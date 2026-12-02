@@ -106,6 +106,14 @@ class Update_Post
             $content   = $args['content'];
             $sanitized = $this->kses->sanitization($post_id, is_scalar($content) ? (string) $content : '');
         }
+        if (array_key_exists('excerpt', $args)) {
+            // The excerpt save runs kses too; reported the same way (#1262).
+            $excerpt   = $args['excerpt'];
+            $sanitized = Kses_Safety::merge_sanitization(
+                $sanitized ?? [],
+                $this->kses->sanitization($post_id, is_scalar($excerpt) ? (string) $excerpt : '', 'post_excerpt')
+            );
+        }
         if (isset($args['status']) && ! in_array($args['status'], self::VALID_STATUSES, true)) {
             throw new \InvalidArgumentException('Invalid status.');
         }

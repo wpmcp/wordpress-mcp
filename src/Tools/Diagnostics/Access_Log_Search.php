@@ -3,6 +3,8 @@
 namespace WPMCP\Tools\Diagnostics;
 
 use WPMCP\MCP\Opt_In_Required;
+use WPMCP\MCP\Refused;
+use WPMCP\MCP\Unavailable;
 use WPMCP\Privacy\Masking;
 use WPMCP\Tools\Filesystem\Filesystem_Guard;
 
@@ -250,16 +252,40 @@ class Access_Log_Search
                 }
             }
             if (! $allowed) {
-                throw new \RuntimeException(esc_html(sprintf(
+                $contract = new Unavailable(
+                    'object_denied',
+                    '',
+                    sprintf('Pass a path inside one of the allowed folders, or leave path out; a site developer adds a folder with the WPMCP_ACCESS_LOG constant or the %s filter.', self::PATHS_FILTER),
+                    [ 'who' => 'user' ]
+                );
+                $error = $contract->attach(new \WP_Error('access_log_path_not_allowed', sprintf(
                     'The path %s is not inside a known access log folder. Allowed folders are those of: %s. Add a folder with the WPMCP_ACCESS_LOG constant or the %s filter.',
                     $requested,
                     implode(', ', $candidates),
                     self::PATHS_FILTER
-                )));
+                ), [
+                    'status'          => 403,
+                    'path'            => $requested,
+                    'allowed_folders' => array_values(array_unique(array_map('dirname', $candidates))),
+                ]));
+                // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Refused escapes the message it is given.
+                throw new Refused($error);
             }
             $real = realpath($requested);
             if (false === $real || dirname($real) !== $dir || ! is_file($real) || ! is_readable($real) || Filesystem_Guard::is_protected($real)) {
-                throw new \RuntimeException(esc_html(sprintf('The access log %s does not exist or cannot be read.', $requested)));
+                $contract = new Unavailable(
+                    'environment',
+                    '',
+                    'Pass the path of a log file in that folder the web server user can read, or leave path out to use the first log found.',
+                    [ 'who' => 'user', 'retryable' => 'with_different_input', 'hidden' => false ]
+                );
+                $error = $contract->attach(new \WP_Error(
+                    'access_log_not_found',
+                    sprintf('The access log %s does not exist or cannot be read.', $requested),
+                    [ 'status' => 404, 'path' => $requested ]
+                ));
+                // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Refused escapes the message it is given.
+                throw new Refused($error);
             }
             return $real;
         }
@@ -271,11 +297,19 @@ class Access_Log_Search
             }
         }
 
-        throw new \RuntimeException(esc_html(sprintf(
+        $contract = new Unavailable(
+            'environment',
+            '',
+            sprintf('A site developer defines WPMCP_ACCESS_LOG in wp-config.php with the full path of a log the web server user can read, or adds paths with the %s filter.', self::PATHS_FILTER),
+            [ 'hidden' => false ]
+        );
+        $error = $contract->attach(new \WP_Error('access_log_not_found', sprintf(
             'No readable web server access log was found. Tried: %s. Define WPMCP_ACCESS_LOG in wp-config.php with the full path of the log, or add paths with the %s filter; the web server user must be able to read it.',
             implode(', ', $candidates),
             self::PATHS_FILTER
-        )));
+        ), [ 'status' => 404, 'tried' => $candidates ]));
+        // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Refused escapes the message it is given.
+        throw new Refused($error);
     }
 
     /**
@@ -345,7 +379,7 @@ class Access_Log_Search
             return [ 0, null ];
         }
         if (1 !== preg_match('/^(\d+):(\d*)$/', $cursor, $m) || (int) $m[1] >= $files) {
-            throw new \InvalidArgumentException('Invalid cursor: pass the next_cursor of the previous call unchanged.');
+            throw self::invalid('cursor', 'Invalid cursor: pass the next_cursor of the previous call unchanged.');
         }
         return [ (int) $m[1], '' === $m[2] ? null : (int) $m[2] ];
     }
@@ -387,10 +421,13 @@ class Access_Log_Search
         $since = isset($raw['since']) ? self::time($raw['since'], 'since') : null;
         $until = isset($raw['until']) ? self::time($raw['until'], 'until') : null;
 
-        if (isset($raw['around_file']) && '' !== (string) $raw['around_file']) {
-            $abs = Filesystem_Guard::resolve_path((string) $raw['around_file']);
+        $around = $raw['around_file'] ?? '';
+        $around = is_scalar($around) ? (string) $around : '';
+        if ('' !== $around) {
+            $abs = Filesystem_Guard::resolve_path($around);
             if (is_wp_error($abs) || ! file_exists($abs)) {
-                throw new \InvalidArgumentException(esc_html(sprintf('around_file %s is not a file inside the WordPress installation.', (string) $raw['around_file'])));
+                // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Refused escapes the message it is given.
+                throw self::invalid('filter.around_file', sprintf('around_file %s is not a file inside the WordPress installation.', $around));
             }
             $window = isset($raw['window']) ? max(1, min(1440, (int) $raw['window'])) : 10;
             $mtime  = (int) filemtime($abs);
@@ -400,7 +437,7 @@ class Access_Log_Search
 
         $status = isset($raw['status']) ? strtolower(trim((string) $raw['status'])) : '';
         if ('' !== $status && 1 !== preg_match('/^[1-5](\d\d|xx)$/', $status)) {
-            throw new \InvalidArgumentException('status must be a code such as 404 or a class such as 4xx.');
+            throw self::invalid('filter.status', 'status must be a code such as 404 or a class such as 4xx.');
         }
 
         return [
@@ -422,9 +459,20 @@ class Access_Log_Search
         }
         $ts = strtotime((string) $value);
         if (false === $ts) {
-            throw new \InvalidArgumentException(esc_html(sprintf('%s must be a date and time such as 2026-10-10T12:00:00Z or a Unix timestamp.', $name)));
+            // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Refused escapes the message it is given.
+            throw self::invalid('filter.' . $name, sprintf('%s must be a date and time such as 2026-10-10T12:00:00Z or a Unix timestamp.', $name));
         }
         return $ts;
+    }
+
+    /**
+     * A bad argument, refused with the invalid_args code and the argument it
+     * is about (issue #1269), not as a crashed callback. The message says
+     * what to pass instead.
+     */
+    private static function invalid(string $argument, string $message): Refused
+    {
+        return new Refused(new \WP_Error('invalid_args', $message, [ 'status' => 400, 'argument' => $argument ]));
     }
 
     /**

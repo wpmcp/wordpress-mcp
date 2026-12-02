@@ -38,6 +38,15 @@ class Update_Media
             $description = $args['description'];
             $sanitized   = $this->kses->sanitization($media_id, is_scalar($description) ? (string) $description : '');
         }
+        if (array_key_exists('caption', $args)) {
+            // The caption keeps no markup (sanitize_text_field() below), and
+            // what it loses is reported like the description's (#1262).
+            $caption   = is_scalar($args['caption']) ? (string) $args['caption'] : '';
+            $sanitized = Kses_Safety::merge_sanitization(
+                $sanitized ?? [],
+                $this->kses->sanitization($media_id, $caption, 'post_excerpt', sanitize_text_field($caption))
+            );
+        }
 
         $out = Safe_Mutation::run(
             [

@@ -805,9 +805,13 @@ abstract class Integration_Dispatcher
     {
         // A session another user started is refused before anything runs
         // (issue #461); Snapshot_Store::save() refuses it again per row.
-        $denial = null === $session_id ? null : Snapshot_Store::session_write_denial($session_id);
-        if (null !== $denial) {
-            return $this->error('session_not_owned', $denial, [ 'operation' => $op ]);
+        // Its own code and the issue #627 contract, as on a core write (#1267).
+        $refusal = null === $session_id ? null : Snapshot_Store::session_write_refusal($session_id);
+        if (null !== $refusal) {
+            $data = (array) $refusal->get_error_data();
+            unset($data['status']);
+
+            return $this->error((string) $refusal->get_error_code(), $refusal->get_error_message(), [ 'operation' => $op ] + $data);
         }
 
         if (! empty($def['self_snapshotting'])) {
