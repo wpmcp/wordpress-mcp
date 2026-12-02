@@ -32,6 +32,9 @@ $counts = array_map( 'intval', array_slice( $argv, 3 ) );
 
 $files = array();
 foreach ( array( 'tests/free', 'tests/pro' ) as $dir ) {
+	if ( ! is_dir( "$root/$dir" ) ) {
+		continue; // tests/pro lives in the private pro/ submodule since 2.0.
+	}
 	$it = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( "$root/$dir", FilesystemIterator::SKIP_DOTS ) );
 	foreach ( $it as $f ) {
 		if ( $f->isFile() && str_ends_with( $f->getFilename(), 'Test.php' ) ) {
