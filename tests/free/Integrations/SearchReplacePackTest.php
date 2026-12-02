@@ -41,6 +41,7 @@ class SearchReplacePackTest extends \WP_UnitTestCase
         remove_all_filters('wpmcp_search_replace_active');
         remove_all_filters('wpmcp_enable_search_replace_write');
         remove_all_filters('wpmcp_search_replace_max_rows');
+        remove_all_filters('wpmcp_search_replace_max_listed_tables');
         delete_option(Search_Replace_Pack::LAST_RUN_OPTION);
         delete_option(Search_Replace_Pack::SEARCH_REGEX_PRESETS);
         delete_transient(Search_Replace_Pack::BSR_RESULTS);
@@ -155,6 +156,40 @@ class SearchReplacePackTest extends \WP_UnitTestCase
         $this->assertSame('old.example', $out['profiles'][0]['search']);
         $this->assertSame([ 'posts' ], $out['profiles'][0]['sources']);
         $this->assertTrue($out['history']['better_search_replace_last_result']);
+    }
+
+    /** Issue #1270: a capped list says so, gives the total, and the rest can be paged or filtered. */
+    public function test_list_tables_says_when_it_is_cut_off_and_pages_the_rest(): void
+    {
+        global $wpdb;
+        $all = $this->read('searchreplace-list-tables');
+        $this->assertArrayNotHasKey('error', $all, (string) wp_json_encode($all));
+        $this->assertFalse($all['truncated']);
+        $this->assertSame(count($all['tables']), $all['total']);
+        $this->assertArrayNotHasKey('next_offset', $all);
+        $names = array_column($all['tables'], 'name');
+        $this->assertGreaterThan(4, count($names));
+
+        add_filter('wpmcp_search_replace_max_listed_tables', static fn (): int => 3);
+        $first = $this->read('searchreplace-list-tables');
+        $this->assertTrue($first['truncated']);
+        $this->assertSame(count($names), $first['total']);
+        $this->assertSame(array_slice($names, 0, 3), array_column($first['tables'], 'name'));
+        $this->assertSame(3, $first['next_offset']);
+
+        $rest = [];
+        for ($offset = 0, $guard = 0; null !== $offset && $guard < 100; $guard++) {
+            $page   = $this->read('searchreplace-list-tables', [ 'offset' => $offset ]);
+            $rest   = array_merge($rest, array_column($page['tables'], 'name'));
+            $offset = $page['next_offset'] ?? null;
+        }
+        $this->assertSame($names, $rest, 'paging with offset lists every table once');
+
+        $posts = $this->read('searchreplace-list-tables', [ 'name_prefix' => $wpdb->posts ]);
+        $this->assertSame([ $wpdb->posts ], array_column($posts['tables'], 'name'));
+        $this->assertSame(1, $posts['total']);
+        $this->assertFalse($posts['truncated']);
+        remove_all_filters('wpmcp_search_replace_max_listed_tables');
     }
 
     public function test_dry_run_reports_matches_and_samples_and_changes_nothing(): void

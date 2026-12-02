@@ -215,6 +215,35 @@ class PublishPressPackTest extends \WP_UnitTestCase
         $this->assertSame('draft', get_post_status($id));
     }
 
+    /**
+     * Issue #1280: an undated draft (post_date_gmt zero) keeps its day on
+     * the calendar: draft to pending, pending to draft and on to a custom
+     * status change only the status. A dated draft keeps its date too.
+     */
+    public function test_set_post_status_keeps_the_date_of_an_undated_post(): void
+    {
+        global $wpdb;
+        $id = $this->post([ 'status' => 'draft', 'date' => '2026-11-18 01:04:46' ]);
+        $wpdb->update($wpdb->posts, [ 'post_date_gmt' => '0000-00-00 00:00:00' ], [ 'ID' => $id ]);
+        clean_post_cache($id);
+        $dates = static function (int $id): array {
+            global $wpdb;
+            return (array) $wpdb->get_row($wpdb->prepare("SELECT post_status, post_date, post_date_gmt FROM {$wpdb->posts} WHERE ID = %d", $id), ARRAY_A);
+        };
+
+        foreach ([ 'pending', 'draft', 'pitch' ] as $status) {
+            $out = $this->ok($this->write('publishpress-set-post-status', [ 'id' => $id, 'status' => $status ]));
+            $this->assertSame([ 'post_status' => $status, 'post_date' => '2026-11-18 01:04:46', 'post_date_gmt' => '0000-00-00 00:00:00' ], $dates($id), "to {$status}");
+        }
+        $this->assertTrue(Rollback_Service::restore_operation($out['operation_id']));
+        $this->assertSame([ 'post_status' => 'draft', 'post_date' => '2026-11-18 01:04:46', 'post_date_gmt' => '0000-00-00 00:00:00' ], $dates($id));
+
+        $dated = $this->post([ 'status' => 'draft', 'date' => '2030-01-10 09:00:00' ]);
+        $gmt   = $dates($dated)['post_date_gmt'];
+        $this->ok($this->write('publishpress-set-post-status', [ 'id' => $dated, 'status' => 'pending' ]));
+        $this->assertSame([ 'post_status' => 'pending', 'post_date' => '2030-01-10 09:00:00', 'post_date_gmt' => $gmt ], $dates($dated));
+    }
+
     public function test_set_post_status_refuses_published_posts_public_statuses_and_unknown_ones(): void
     {
         $draft     = $this->post();

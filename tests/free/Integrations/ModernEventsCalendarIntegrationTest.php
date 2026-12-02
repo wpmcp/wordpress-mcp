@@ -31,7 +31,14 @@ class ModernEventsCalendarIntegrationTest extends \WP_UnitTestCase
         $id = self::factory()->post->create([ 'post_type' => 'mec-events', 'post_title' => $title ]);
         update_post_meta($id, 'mec_start_date', $start);
         update_post_meta($id, 'mec_end_date', $end);
-        update_post_meta($id, 'mec_start_time', '18:00');
+        // The keys MEC's editor writes (issue #1279): 6:00 PM to 9:30 PM.
+        update_post_meta($id, 'mec_start_time_hour', '6');
+        update_post_meta($id, 'mec_start_time_minutes', '00');
+        update_post_meta($id, 'mec_start_time_ampm', 'PM');
+        update_post_meta($id, 'mec_end_time_hour', '9');
+        update_post_meta($id, 'mec_end_time_minutes', '30');
+        update_post_meta($id, 'mec_end_time_ampm', 'PM');
+        update_post_meta($id, 'mec_allday', '0');
         update_post_meta($id, 'mec_location_id', 7);
         return $id;
     }
@@ -64,7 +71,38 @@ class ModernEventsCalendarIntegrationTest extends \WP_UnitTestCase
         $this->assertSame('2026-08-01', $out['result']['event']['schedule']['start_date']);
         $this->assertSame('2026-08-02', $out['result']['event']['schedule']['end_date']);
         $this->assertSame('18:00', $out['result']['event']['schedule']['start_time']);
+        $this->assertSame('21:30', $out['result']['event']['schedule']['end_time']);
+        $this->assertFalse($out['result']['event']['schedule']['all_day']);
         $this->assertSame('7', (string) $out['result']['event']['schedule']['location_id']);
+    }
+
+    /** Issue #1279: 12 AM and 12 PM read as 00:00 and 12:00; an all-day event has no times. */
+    public function test_get_event_times_at_noon_midnight_and_all_day(): void
+    {
+        $id = $this->make_event('Midnight run', '2026-08-01', '2026-08-01');
+        update_post_meta($id, 'mec_start_time_hour', '12');
+        update_post_meta($id, 'mec_start_time_ampm', 'AM');
+        update_post_meta($id, 'mec_end_time_hour', '12');
+        update_post_meta($id, 'mec_end_time_minutes', '05');
+        update_post_meta($id, 'mec_end_time_ampm', 'PM');
+        $schedule = $this->integration->handle_read([ 'operation' => 'get-event', 'args' => [ 'event_id' => $id ] ])['result']['event']['schedule'];
+        $this->assertSame('00:00', $schedule['start_time']);
+        $this->assertSame('12:05', $schedule['end_time']);
+
+        // MEC's editor stores 8 AM to 6 PM behind an all-day event; it shows no times.
+        $fair = $this->make_event('Fair', '2026-08-01', '2026-08-02');
+        update_post_meta($fair, 'mec_allday', '1');
+        $schedule = $this->integration->handle_read([ 'operation' => 'get-event', 'args' => [ 'event_id' => $fair ] ])['result']['event']['schedule'];
+        $this->assertTrue($schedule['all_day']);
+        $this->assertSame('', $schedule['start_time']);
+        $this->assertSame('', $schedule['end_time']);
+
+        // An event with no time stored reads no time, not 00:00.
+        $bare = self::factory()->post->create([ 'post_type' => 'mec-events', 'post_title' => 'Bare' ]);
+        update_post_meta($bare, 'mec_start_date', '2026-08-03');
+        $schedule = $this->integration->handle_read([ 'operation' => 'get-event', 'args' => [ 'event_id' => $bare ] ])['result']['event']['schedule'];
+        $this->assertSame('', $schedule['start_time']);
+        $this->assertFalse($schedule['all_day']);
     }
 
     public function test_get_event_null_for_non_event_post(): void

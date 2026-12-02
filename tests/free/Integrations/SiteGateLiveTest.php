@@ -143,10 +143,14 @@ class SiteGateLiveTest extends \WP_UnitTestCase
         $load->invoke(\MTNC::getInstance());
         $before = get_option('mtnc-options');
         $this->assertIsObject($before['options']['themes'][ $before['options']['theme_global'] ], 'the plugin stores its theme as an object');
+        $default = $this->settings_read()['result']['content']['headline'] ?? null;
+        $this->assertNotEmpty($default);
+        $this->assertSame($default, $this->gate()['headline'], 'on the default design the status read shows the heading the page shows (issue #1281)');
 
         $out   = $this->settings('set-site-gate-content', [ 'headline' => 'Live heading', 'message' => '<p>Live text</p>' ]);
         $read  = $this->settings_read()['result']['content'] ?? [];
         $this->assertSame('Live heading', $read['headline'] ?? null, 'the plugin\'s own default design has a header module');
+        $this->assertSame('Live heading', $this->gate()['headline']);
         $this->assertSame('<p>Live text</p>', $read['message'] ?? null);
         (new Rollback_Operation())->handle([ 'operation_id' => $out['operation_id'] ]);
         $this->assertEquals($before, get_option('mtnc-options'), 'undo puts the plugin\'s theme objects back');

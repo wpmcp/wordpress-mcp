@@ -117,6 +117,17 @@ class SiteGateSettingsTest extends \WP_UnitTestCase
         return self::factory()->attachment->create_object([ 'file' => 'logo.png', 'post_mime_type' => 'image/png', 'post_type' => 'attachment' ]);
     }
 
+    /** The headline get-site-gate-status reports for one gate plugin. */
+    private function status_headline(string $id): ?string
+    {
+        foreach (\WPMCP\Maintenance\Site_Gate::status(false)['gates'] ?? [] as $gate) {
+            if ($id === ($gate['source'] ?? null)) {
+                return $gate['headline'] ?? null;
+            }
+        }
+        $this->fail("no {$id} gate in the status read");
+    }
+
     /** The Maintenance plugin keeps its designer themes as stdClass trees (json_decode without assoc). */
     private function maintenance_options(array $access = []): array
     {
@@ -349,10 +360,12 @@ class SiteGateSettingsTest extends \WP_UnitTestCase
         $read = $this->read([ 'plugin' => 'maintenance' ])['result'];
         $this->assertSame('Old heading', $read['content']['headline']);
         $this->assertSame('Old message', $read['content']['message']);
+        $this->assertSame('Old heading', $this->status_headline('maintenance'), 'get-site-gate-status agrees with the settings read (issue #1281)');
 
         $out = $this->write('set-site-gate-content', [ 'headline' => 'New heading', 'message' => '<p>New message</p>', 'logo' => $logo ]);
 
         $this->assertArrayNotHasKey('error', $out, (string) wp_json_encode($out));
+        $this->assertSame('New heading', $this->status_headline('maintenance'));
         $theme = get_option('mtnc-options')['options']['themes']['abc'];
         $this->assertIsObject($theme, 'the plugin reads its theme with -> so it stays an object');
         $this->assertSame('New heading', $theme->modules->{'header-1'}->groups->header->fields->text->value);

@@ -153,6 +153,9 @@ class ModernEventsCalendarWritesTest extends \WP_UnitTestCase
         $this->assertSame('2026-07-04', $date['start']['date']);
         $this->assertSame('PM', $date['end']['ampm']);
         $this->assertSame('19:30', $out['result']['event']['start_time']);
+        // get-event reads back the times the write returned (issue #1279).
+        $schedule = $this->ok($this->read('get-event', [ 'event_id' => $id ]))['result']['event']['schedule'];
+        $this->assertSame([ '19:30', '22:00', false ], [ $schedule['start_time'], $schedule['end_time'], $schedule['all_day'] ]);
 
         $rows = $this->rows($id);
         $this->assertSame([ 'start' => '2026-07-04', 'end' => '2026-07-04', 'repeat' => '0', 'time_start' => '70200', 'time_end' => '79200' ], $rows['event']);
@@ -171,6 +174,8 @@ class ModernEventsCalendarWritesTest extends \WP_UnitTestCase
         $out = $this->create([ 'title' => 'Fair', 'start_date' => '2026-08-01', 'end_date' => '2026-08-02', 'all_day' => true ]);
         $id  = $out['result']['event']['id'];
         $this->assertSame('1', (string) get_post_meta($id, 'mec_allday', true));
+        $schedule = $this->ok($this->read('get-event', [ 'event_id' => $id ]))['result']['event']['schedule'];
+        $this->assertSame([ '', '', true ], [ $schedule['start_time'], $schedule['end_time'], $schedule['all_day'] ]);
         $this->assertSame((string) (gmmktime(0, 1, 0, 8, 1, 2026)), $this->rows($id)['dates'][0]['tstart']);
 
         $base  = [ 'title' => 'x', 'start_date' => '2026-07-04', 'start_time' => '19:00', 'end_date' => '2026-07-04', 'end_time' => '20:00' ];
