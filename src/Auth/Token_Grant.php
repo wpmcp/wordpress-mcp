@@ -88,6 +88,12 @@ class Token_Grant
             $client_id = (string) Client_Assertion::unverified_issuer($assertion);
         }
 
+        $cut_off = 'refresh_token' === $grant_type ? self::cut_off_refusal($params, $client_id) : null;
+        if (null !== $cut_off) {
+            self::audit(false, $client_id);
+            return $cut_off;
+        }
+
         $authenticated = self::authenticate($client_id, $client_secret, $assertion);
         if (is_wp_error($authenticated)) {
             self::audit(false, $client_id);
@@ -166,6 +172,36 @@ class Token_Grant
         return is_wp_error($verified)
             ? new \WP_Error('invalid_client', 'Client authentication failed: ' . $verified->get_error_message())
             : true;
+    }
+
+    /**
+     * The refusal of a refresh by a client that was revoked, blocked or is
+     * waiting for approval (issue #1291), or null to go on as usual. It is
+     * invalid_grant, so the app drops the refresh token and starts a new
+     * authorization, and its description says what the person has to do.
+     *
+     * Only for a client whose state is known: a metadata document client
+     * (its client_id is a public URL, and /authorize already says when it
+     * is blocked), or a client that presents one of its own refresh tokens.
+     * Any other unknown client_id still fails client authentication as
+     * invalid_client, so this is no oracle for made-up ids.
+     *
+     * @param array<mixed> $params
+     */
+    private static function cut_off_refusal(array $params, string $client_id): ?\WP_Error
+    {
+        $reason = Token_Store::cut_off_reason($client_id);
+        if (null === $reason) {
+            return null;
+        }
+
+        $known = Client_Metadata_Document::looks_like_url($client_id) && Client_Metadata_Document::is_enabled();
+        if (! $known) {
+            $presented = is_string($params['refresh_token'] ?? null) ? $params['refresh_token'] : '';
+            $known     = '' !== $presented && null !== Refresh_Token_Store::scope_of($presented, $client_id);
+        }
+
+        return $known ? new \WP_Error('invalid_grant', Token_Store::cut_off_message($reason)) : null;
     }
 
     /**

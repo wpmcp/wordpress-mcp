@@ -8,6 +8,7 @@ use WPMCP\Auth\Client_Access;
 use WPMCP\Auth\Client_Metadata_Document;
 use WPMCP\Auth\Client_Store;
 use WPMCP\Auth\Code_Store;
+use WPMCP\Auth\Endpoints;
 use WPMCP\Auth\Mcp_Resource;
 use WPMCP\Auth\Oauth_Gc;
 use WPMCP\Auth\Refresh_Token_Store;
@@ -33,6 +34,9 @@ class RevokedClientTokenTest extends \WP_UnitTestCase
     private const VERIFIER  = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
     private const CHALLENGE = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
     private const CIMD_ID   = 'https://claude.ai/oauth/mcp-oauth-client-metadata';
+    private const REMOVED   = 'This connection was removed on example.org. Reconnect your AI app to WPMCP (it will ask you to approve access again).';
+    private const BLOCKED   = 'A site administrator blocked this app on example.org. Ask them to unblock it on WPMCP > Connection.';
+    private const PENDING   = 'A site administrator has to approve this app on example.org first. Ask them to approve it on WPMCP > Connection.';
 
     private $original_request_uri;
 
@@ -173,7 +177,8 @@ class RevokedClientTokenTest extends \WP_UnitTestCase
 
         $again = $this->refresh_cimd($raced['refresh_token']);
         $this->assertInstanceOf(\WP_Error::class, $again);
-        $this->assertSame('invalid_client', $again->get_error_code());
+        $this->assertSame('invalid_grant', $again->get_error_code());
+        $this->assertSame(self::BLOCKED, $again->get_error_message());
     }
 
     public function test_a_refresh_racing_forget_leaves_the_client_with_no_usable_token(): void
@@ -188,7 +193,8 @@ class RevokedClientTokenTest extends \WP_UnitTestCase
         $this->assertNull(Token_Store::validate($raced['access_token']));
         $again = $this->refresh_cimd($raced['refresh_token']);
         $this->assertInstanceOf(\WP_Error::class, $again);
-        $this->assertSame('invalid_client', $again->get_error_code());
+        $this->assertSame('invalid_grant', $again->get_error_code());
+        $this->assertSame(self::REMOVED, $again->get_error_message());
     }
 
     public function test_a_refresh_racing_revoke_of_a_registered_client_leaves_no_usable_token(): void
@@ -217,6 +223,8 @@ class RevokedClientTokenTest extends \WP_UnitTestCase
             'client_secret' => $client['client_secret'],
         ]);
         $this->assertInstanceOf(\WP_Error::class, $again);
+        $this->assertSame('invalid_grant', $again->get_error_code());
+        $this->assertSame(self::REMOVED, $again->get_error_message());
     }
 
     public function test_tokens_issued_after_block_are_refused(): void
@@ -331,5 +339,113 @@ class RevokedClientTokenTest extends \WP_UnitTestCase
 
         $this->assertSame('seen', Client_Metadata_Document::status(self::CIMD_ID));
         $this->assertLessThanOrEqual(Client_Metadata_Document::MAX_CLIENTS + 1, count(Client_Metadata_Document::clients()));
+    }
+
+    /**
+     * An MCP request carrying $access_token, run the way WP_REST_Server
+     * serves it: authentication errors first, then rest_post_dispatch.
+     */
+    private function mcp_response(string $access_token): \WP_REST_Response
+    {
+        (new Bearer_Auth())->register();
+        wp_set_current_user(0);
+        $this->authenticates_as($access_token);
+        $result = apply_filters('rest_authentication_errors', null);
+        $this->assertWPError($result, 'The request is refused before it runs.');
+
+        $response = rest_convert_error_to_response($result);
+
+        return apply_filters('rest_post_dispatch', $response, rest_get_server(), new \WP_REST_Request('POST', Mcp_Resource::route()));
+    }
+
+    private function assert_user_sees(\WP_REST_Response $response, string $message): void
+    {
+        $this->assertSame(401, $response->get_status());
+        $this->assertSame('invalid_token', $response->get_data()['code']);
+        $this->assertSame($message, $response->get_data()['message']);
+        $this->assertSame(
+            sprintf('Bearer error="invalid_token", error_description="%s", resource_metadata="%s"', $message, Mcp_Resource::metadata_url()),
+            $response->get_headers()['WWW-Authenticate'] ?? null
+        );
+    }
+
+    public function test_what_users_see_when_their_connection_was_revoked(): void
+    {
+        $user    = $this->admin();
+        $session = $this->connect_registered($user);
+        Client_Store::revoke($session['client']['client_id']);
+        // A token minted by a refresh that raced the revoke.
+        $raced = Token_Store::issue($session['client']['client_id'], $user, 'mcp');
+
+        $this->assert_user_sees($this->mcp_response($raced), self::REMOVED);
+    }
+
+    public function test_what_users_see_when_the_site_no_longer_knows_their_app(): void
+    {
+        $user = $this->admin();
+        $this->connect_cimd($user);
+        Client_Metadata_Document::forget(self::CIMD_ID);
+        $raced = Token_Store::issue(self::CIMD_ID, $user, 'mcp');
+
+        $this->assert_user_sees($this->mcp_response($raced), self::REMOVED);
+        $refresh = $this->refresh_cimd('rt_gone');
+        $this->assertSame('invalid_grant', $refresh->get_error_code());
+        $this->assertSame(self::REMOVED, $refresh->get_error_message());
+    }
+
+    public function test_what_users_see_when_their_app_was_blocked(): void
+    {
+        $user    = $this->admin();
+        $session = $this->connect_cimd($user);
+        Client_Metadata_Document::deny(self::CIMD_ID);
+        $raced = Token_Store::issue(self::CIMD_ID, $user, 'mcp');
+
+        $this->assert_user_sees($this->mcp_response($raced), self::BLOCKED);
+
+        // Block removed the refresh token too; the refresh still says why.
+        $refresh = $this->refresh_cimd($session['refresh_token']);
+        $this->assertSame('invalid_grant', $refresh->get_error_code());
+        $this->assertSame(self::BLOCKED, $refresh->get_error_message());
+    }
+
+    public function test_what_users_see_while_their_app_waits_for_approval(): void
+    {
+        update_option(Client_Metadata_Document::APPROVAL_OPTION, true);
+        $user = $this->admin();
+        $this->connect_cimd($user);
+
+        $this->assert_user_sees($this->mcp_response(Token_Store::issue(self::CIMD_ID, $user, 'mcp')), self::PENDING);
+    }
+
+    public function test_the_token_endpoint_answers_invalid_grant_with_the_message(): void
+    {
+        $user = $this->admin();
+        $this->connect_cimd($user);
+        Client_Metadata_Document::deny(self::CIMD_ID);
+
+        $request = new \WP_REST_Request('POST', '/wpmcp/v1/oauth/token');
+        $request->set_body_params(['grant_type' => 'refresh_token', 'refresh_token' => 'rt_any', 'client_id' => self::CIMD_ID]);
+        $response = (new Endpoints())->token($request);
+
+        $this->assertSame(400, $response->get_status());
+        $this->assertSame(['error' => 'invalid_grant', 'error_description' => self::BLOCKED], $response->get_data());
+    }
+
+    public function test_an_unknown_client_id_with_no_token_still_fails_client_authentication(): void
+    {
+        $refused = Token_Grant::exchange(['grant_type' => 'refresh_token', 'refresh_token' => 'rt_guess', 'client_id' => 'client_made_up', 'client_secret' => 'x']);
+
+        $this->assertSame('invalid_client', $refused->get_error_code());
+    }
+
+    public function test_an_expired_or_unknown_token_keeps_the_plain_challenge(): void
+    {
+        (new Bearer_Auth())->register();
+        wp_set_current_user(0);
+        $this->authenticates_as('at_not_a_token');
+
+        $this->assertNotInstanceOf(\WP_Error::class, apply_filters('rest_authentication_errors', null));
+        $response = apply_filters('rest_post_dispatch', new \WP_REST_Response(['code' => 'rest_forbidden'], 401), rest_get_server(), new \WP_REST_Request('POST', Mcp_Resource::route()));
+        $this->assertSame('Bearer resource_metadata="' . Mcp_Resource::metadata_url() . '"', $response->get_headers()['WWW-Authenticate'] ?? null);
     }
 }

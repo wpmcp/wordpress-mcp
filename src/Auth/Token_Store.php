@@ -180,15 +180,66 @@ class Token_Store
      */
     public static function client_cut_off(string $client_id): bool
     {
+        return null !== self::cut_off_reason($client_id);
+    }
+
+    /**
+     * Why a client may no longer use its tokens, or null when it may:
+     * 'revoked' (Revoke or Forget, or a client the site no longer knows),
+     * 'blocked' (Block) or 'pending' (the site requires approval and the
+     * client is not approved yet). cut_off_message() words each for the
+     * person using the AI app.
+     */
+    public static function cut_off_reason(string $client_id): ?string
+    {
         if ('' === $client_id) {
-            return true;
+            return 'revoked';
         }
-        if (null !== Client_Store::get($client_id)) {
-            return false;
+        if (null !== Client_Store::get($client_id) || (Client_Metadata_Document::looks_like_url($client_id) && Client_Metadata_Document::admits($client_id))) {
+            return null;
+        }
+        if (! Client_Metadata_Document::looks_like_url($client_id)) {
+            return 'revoked';
         }
 
-        return ! Client_Metadata_Document::looks_like_url($client_id)
-            || ! Client_Metadata_Document::admits($client_id);
+        return match (Client_Metadata_Document::status($client_id)) {
+            ''       => 'revoked',
+            'denied' => 'blocked',
+            default  => 'pending',
+        };
+    }
+
+    /**
+     * The cut_off_reason() of the client a presented access token is bound
+     * to, or null when the token is not stored or its client may use it.
+     * Bearer_Auth turns it into an invalid_token answer that says what to do.
+     */
+    public static function refusal_reason(string $token): ?string
+    {
+        $record = self::load()[ self::hash($token) ] ?? null;
+        if (! is_array($record) || ! is_string($record['client_id'] ?? null)) {
+            return null;
+        }
+
+        return self::cut_off_reason($record['client_id']);
+    }
+
+    /**
+     * What the person using the AI app reads when its client is cut off
+     * (issue #1291): what happened on which site, and what to do next. Plain
+     * printable ASCII, so it fits an RFC 6750 error_description as is.
+     */
+    public static function cut_off_message(string $reason): string
+    {
+        $host = (string) wp_parse_url(home_url(), PHP_URL_HOST);
+        $site = (string) preg_replace('/[^A-Za-z0-9.\-]/', '', '' === $host ? 'this site' : $host);
+        $site = '' === $site ? 'this site' : $site;
+
+        return match ($reason) {
+            'blocked' => sprintf('A site administrator blocked this app on %s. Ask them to unblock it on WPMCP > Connection.', $site),
+            'pending' => sprintf('A site administrator has to approve this app on %s first. Ask them to approve it on WPMCP > Connection.', $site),
+            default   => sprintf('This connection was removed on %s. Reconnect your AI app to WPMCP (it will ask you to approve access again).', $site),
+        };
     }
 
     /**
