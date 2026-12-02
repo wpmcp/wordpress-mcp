@@ -318,7 +318,7 @@ final class Popup_Maker_Pack
                 if ([] !== $registered && ! in_array($name, $registered, true)) {
                     return self::refusal(
                         $code,
-                        sprintf('%s[%d].%s %s is not a %s Popup Maker registers, so it would never fire. Registered: %s.', $list, (int) $i, $key, $name, 'triggers' === $list ? 'trigger type' : 'cookie event', implode(', ', $registered)),
+                        sprintf('%s[%d].%s %s is not one of the %s Popup Maker registers, so it would never fire. Registered: %s.', $list, (int) $i, $key, $name, 'triggers' === $list ? 'trigger types' : 'cookie events', implode(', ', $registered)),
                         [ 'index' => (int) $i, $key => $name, 'registered' => $registered ]
                     );
                 }
