@@ -315,12 +315,13 @@ jobs:
           pattern: unit-*
           path: reports
 
-      # The same floor bin/test-local.sh enforces (COVERAGE_FLOOR there is its
-      # one home), on the 7.1 shards' coverage merged.
+      # The free-only floor from bin/test-local.sh (CI_FREE_COVERAGE_FLOOR: CI has
+      # no pro/ submodule, so it cannot reach the local COVERAGE_FLOOR), on the
+      # 7.1 shards' coverage merged.
       - name: Coverage floor
         run: |
-          floor=$(sed -n 's/^COVERAGE_FLOOR=//p' bin/test-local.sh | head -1)
-          [ -n "$floor" ] || { echo "::error::no COVERAGE_FLOOR in bin/test-local.sh"; exit 1; }
+          floor=$(sed -n 's/^CI_FREE_COVERAGE_FLOOR=//p' bin/test-local.sh | head -1)
+          [ -n "$floor" ] || { echo "::error::no CI_FREE_COVERAGE_FLOOR in bin/test-local.sh"; exit 1; }
           mapfile -t covs < <(find reports -path '*unit-phpunit-default-*' -name coverage.cov | sort)
           if [ "${#covs[@]}" -ne 4 ]; then
             echo "::error::expected the coverage of 4 shards, found ${#covs[@]} (a shard crashed or was cancelled)"
