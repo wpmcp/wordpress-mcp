@@ -26,6 +26,36 @@ final class StandardGateTest extends TestCase
 
     private string $base = '';
 
+    /** @var array<string, string> git's repository variables this class cleared, restored after it */
+    private static array $gitEnv = [];
+
+    /**
+     * Git exports GIT_DIR to its hooks, so under the pre-push hook every git
+     * call here, `git -C <scratch>` included, would act on the checkout being
+     * pushed: commit "base" on its branch and set its user.name and
+     * user.email. The repository variables are cleared while this class runs.
+     */
+    public static function setUpBeforeClass(): void
+    {
+        parent::setUpBeforeClass();
+        foreach ([ 'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY', 'GIT_PREFIX' ] as $name) {
+            $value = getenv($name);
+            if (false !== $value) {
+                self::$gitEnv[ $name ] = $value;
+                putenv($name);
+            }
+        }
+    }
+
+    public static function tearDownAfterClass(): void
+    {
+        foreach (self::$gitEnv as $name => $value) {
+            putenv($name . '=' . $value);
+        }
+        self::$gitEnv = [];
+        parent::tearDownAfterClass();
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
