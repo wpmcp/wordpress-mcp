@@ -145,5 +145,12 @@ class UndeclaredArgumentsTest extends \WP_UnitTestCase
         $this->assertSame('Tool "wpmcp-test-1271" does not take b. It takes a. Nothing was changed.', $refusal->get_error_message());
         $this->assertSame([ 'b' ], $refusal->get_error_data()['unknown']);
         $this->assertSame([ 'a' ], $refusal->get_error_data()['allowed']);
+
+        // Issue #1292: the refusal carries the issue #627 contract.
+        $contract = $refusal->get_error_data()['unavailable'];
+        $this->assertSame('input_invalid', $contract['reason']);
+        $this->assertSame('Leave out b and call again; it takes a.', $contract['action']['text']);
+        $this->assertSame('with_different_input', $contract['retryable']);
+        $this->assertSame(\WPMCP\MCP\Unavailable::docs_url('input_invalid'), $contract['docs_url']);
     }
 }

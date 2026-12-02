@@ -3,6 +3,7 @@
 namespace WPMCP\Tests\Free\Integrations;
 
 use WPMCP\MCP\Elicitation;
+use WPMCP\MCP\Unavailable;
 
 /**
  * Dispatch-level validation: unknown/disabled operations and malformed args
@@ -68,6 +69,27 @@ class DispatcherValidationTest extends \WP_UnitTestCase
         ]);
 
         $this->assertSame('invalid_args', $out['error']['code']);
+        $this->assertSame([], Fixture_Integration::$calls);
+    }
+
+    public function test_invalid_args_refusals_carry_the_input_invalid_contract(): void
+    {
+        // Issue #1292: a schema failure names the argument in the action.
+        $wrong_type = $this->integration->handle_write([
+            'operation' => 'set-content',
+            'args'      => [ 'post_id' => 'not-an-int', 'content' => 'x' ],
+        ]);
+        $contract = $wrong_type['error']['data']['unavailable'];
+        $this->assertSame('input_invalid', $contract['reason']);
+        $this->assertSame('with_different_input', $contract['retryable']);
+        $this->assertSame(Unavailable::docs_url('input_invalid'), $contract['docs_url']);
+        $this->assertStringContainsString('post_id', $contract['action']['text']);
+
+        // An argument the operation does not take is named too.
+        $unknown = $this->integration->handle_write([ 'operation' => 'set-content', 'args' => [ 'post_id' => 1, 'content' => 'x', 'stray' => 1 ] ]);
+        $this->assertSame('invalid_args', $unknown['error']['code']);
+        $this->assertSame('input_invalid', $unknown['error']['data']['unavailable']['reason']);
+        $this->assertStringStartsWith('Leave out stray and call again;', $unknown['error']['data']['unavailable']['action']['text']);
         $this->assertSame([], Fixture_Integration::$calls);
     }
 
