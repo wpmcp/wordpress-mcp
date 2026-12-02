@@ -7,6 +7,8 @@ use WPMCP\Integrations\Popup_Maker_Pack;
 use WPMCP\Safety\Rollback_Service;
 use WPMCP\Safety\Snapshot_Store;
 
+require_once __DIR__ . '/../../support/popup-maker-registries.php';
+
 /**
  * Popup Maker (issue #685): free-tier ops on the plugin-data dispatcher
  * pair, so they add no top-level tools.
@@ -62,6 +64,10 @@ class PopupMakerPackTest extends \WP_UnitTestCase
 
     protected function tearDown(): void
     {
+        remove_all_filters('pum_registered_triggers');
+        remove_all_filters('pum_registered_cookies');
+        \PUM_Triggers::$instance = null;
+        \PUM_Cookies::$instance  = null;
         remove_all_filters('wpmcp_popup_maker_active');
         remove_all_filters('wpmcp_enable_popup_maker_write');
         unregister_post_type('popup');
@@ -383,6 +389,47 @@ class PopupMakerPackTest extends \WP_UnitTestCase
         $this->assertSame('trigger_invalid', $this->write('popupmaker-set-popup-triggers', [ 'id' => $id, 'triggers' => [ [ 'type' => 'auto_open', 'settings' => [ 'delay' => [ 'deep' => [ 'x' => 1 ] ] ] ] ] ])['error']['code'] ?? null);
         $this->assertSame('cookie_invalid', $this->write('popupmaker-set-popup-triggers', [ 'id' => $id, 'triggers' => [], 'cookies' => [ [ 'event' => '', 'settings' => [] ] ] ])['error']['code'] ?? null);
         $this->assertSame('auto_open', get_post_meta($id, 'popup_settings', true)['triggers'][0]['type']);
+    }
+
+    /**
+     * Issue #1273: a trigger type or cookie event Popup Maker does not
+     * register never fires, so it is refused by name, with the registered
+     * ones listed, and nothing is written.
+     */
+    public function test_set_popup_triggers_and_create_popup_refuse_an_unregistered_trigger_or_cookie(): void
+    {
+        $id     = $this->popup();
+        $before = get_post_meta($id, 'popup_settings', true);
+
+        $out = $this->write('popupmaker-set-popup-triggers', [ 'id' => $id, 'triggers' => [ [ 'type' => 'auto_open', 'settings' => [] ], [ 'type' => 'teleport' ] ] ]);
+        $this->assertSame('trigger_invalid', $out['error']['code'] ?? null, (string) wp_json_encode($out));
+        $this->assertStringContainsString('teleport', $out['error']['message']);
+        $this->assertStringContainsString('click_open, auto_open, form_submission', $out['error']['message']);
+        $this->assertSame(1, $out['error']['data']['index']);
+        $this->assertSame('teleport', $out['error']['data']['type']);
+        $this->assertSame([ 'click_open', 'auto_open', 'form_submission' ], $out['error']['data']['registered']);
+
+        $out = $this->write('popupmaker-set-popup-triggers', [ 'id' => $id, 'triggers' => [], 'cookies' => [ [ 'event' => 'on_moon_rise', 'settings' => [] ] ] ]);
+        $this->assertSame('cookie_invalid', $out['error']['code'] ?? null, (string) wp_json_encode($out));
+        $this->assertStringContainsString('on_moon_rise', $out['error']['message']);
+        $this->assertContains('on_popup_close', $out['error']['data']['registered']);
+        $this->assertSame($before, get_post_meta($id, 'popup_settings', true), 'nothing is written');
+
+        $count = (int) wp_count_posts('popup')->draft;
+        $out   = $this->write('popupmaker-create-popup', [ 'title' => 'Teleporter', 'triggers' => [ [ 'type' => 'teleport' ] ] ]);
+        $this->assertSame('trigger_invalid', $out['error']['code'] ?? null, (string) wp_json_encode($out));
+        $this->assertSame($count, (int) wp_count_posts('popup')->draft, 'no popup is created');
+    }
+
+    public function test_trigger_types_and_cookie_events_added_by_an_extension_are_accepted(): void
+    {
+        add_filter('pum_registered_triggers', static fn (array $t): array => $t + [ 'exit_intent' => [ 'name' => 'Exit Intent' ] ]);
+        add_filter('pum_registered_cookies', static fn (array $c): array => $c + [ 'on_exit_intent' => [ 'name' => 'Exit Intent' ] ]);
+        $id = $this->popup();
+        $this->ok($this->write('popupmaker-set-popup-triggers', [ 'id' => $id, 'triggers' => [ [ 'type' => 'exit_intent', 'settings' => [] ], [ 'type' => 'form_submission' ] ], 'cookies' => [ [ 'event' => 'on_exit_intent', 'settings' => [] ] ] ]));
+        $settings = get_post_meta($id, 'popup_settings', true);
+        $this->assertSame([ 'exit_intent', 'form_submission' ], array_column($settings['triggers'], 'type'));
+        $this->assertSame('on_exit_intent', $settings['cookies'][0]['event']);
     }
 
     public function test_disable_and_enable_switch_the_popup_and_each_rolls_back(): void
