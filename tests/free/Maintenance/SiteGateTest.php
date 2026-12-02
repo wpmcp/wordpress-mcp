@@ -210,6 +210,38 @@ class SiteGateTest extends \WP_UnitTestCase
         }
     }
 
+    /**
+     * Issue #1281: the headline is the one the page shows, the active
+     * designer theme's first header module, not the legacy header_text the
+     * plugin keeps at its default. With no designer theme, header_text.
+     */
+    public function test_maintenance_headline_is_the_designer_heading_the_page_shows(): void
+    {
+        $this->activate('maintenance');
+        $theme = json_decode((string) wp_json_encode([
+            'modules_order' => [ 'logo-1', 'header-2', 'header-1' ],
+            'modules'       => [
+                'logo-1'   => [ 'type' => 'logo', 'groups' => [ 'logo' => [ 'fields' => [ 'logo' => [ 'value' => 'https://example.org/l.png' ] ] ] ] ],
+                'header-1' => [ 'type' => 'header', 'groups' => [ 'header' => [ 'fields' => [ 'text' => [ 'value' => 'Second heading' ] ] ] ] ],
+                'header-2' => [ 'type' => 'header', 'groups' => [ 'header' => [ 'fields' => [ 'text' => [ 'value' => 'Site is <b>undergoing</b> maintenance' ] ] ] ] ],
+            ],
+        ]));
+        $other = json_decode((string) wp_json_encode([ 'modules_order' => [ 'h' ], 'modules' => [ 'h' => [ 'type' => 'header', 'groups' => [ 'header' => [ 'fields' => [ 'text' => [ 'value' => 'Inactive theme' ] ] ] ] ] ] ]));
+        $options = [ 'status' => '1', 'header_text' => 'Our site is under maintenance!', 'theme_global' => 'abc', 'themes' => [ 'zzz' => $other, 'abc' => $theme ] ];
+        update_option('mtnc-options', [ 'options' => $options ]);
+        $this->assertSame('Site is undergoing maintenance', $this->gate(Site_Gate::status(false), 'maintenance')['headline']);
+
+        // A design without a header module shows no heading.
+        unset($theme->modules->{'header-1'}, $theme->modules->{'header-2'});
+        update_option('mtnc-options', [ 'options' => $options ]);
+        $this->assertNull($this->gate(Site_Gate::status(false), 'maintenance')['headline']);
+
+        // A stored option from before the designer: the legacy header_text.
+        unset($options['theme_global'], $options['themes']);
+        update_option('mtnc-options', [ 'options' => $options ]);
+        $this->assertSame('Our site is under maintenance!', $this->gate(Site_Gate::status(false), 'maintenance')['headline']);
+    }
+
     public function test_cmp_status_mode_roles_and_rest(): void
     {
         $this->activate('cmp-coming-soon-maintenance');

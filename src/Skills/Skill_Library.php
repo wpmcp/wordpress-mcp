@@ -2,6 +2,7 @@
 
 namespace WPMCP\Skills;
 
+use WPMCP\MCP\Registrar;
 use WPMCP\Plugin;
 use WPMCP\Pro\Gate;
 
@@ -51,6 +52,15 @@ if (! defined('ABSPATH')) {
  *    own plugin active (dependency_met). The pair is read duck-typed through
  *    its handler's catalog(), so this file names no integration class.
  *
+ *  - A REGISTERED TOOL IS NOT ENOUGH (issue #1274). An integration pair
+ *    stays registered while its host plugin is inactive, so list-operations
+ *    can say so, and every call then answers plugin_inactive or
+ *    integration_unavailable. A tool named by `requires` or `requires_any`
+ *    therefore counts only while it could run: registered, its catalog's
+ *    `available` (the pair's is_available(), the signal those refusals
+ *    come from) not false, and the plugin its domain depends on loaded
+ *    (the Registrar check behind plugin_missing).
+ *
  *  - TIERING IS PER SKILL, NOT PER SURFACE. The tools and the starter
  *    library are free. A skill declaring `tier: pro` is still listed (an
  *    agent can see it exists) but its body is withheld through Pro\Gate
@@ -81,7 +91,7 @@ class Skill_Library
     /** @var array<int, array{path: string, errors: string[]}> */
     private static array $invalid = [];
 
-    /** @var array<string, array<string, bool>|null> ability => op => dependency met, per index build. */
+    /** @var array<string, array{available: ?bool, operations: array<string, bool>}> ability => catalog_of(), per index build. */
     private static array $operation_cache = [];
 
     /** Shape of one `requires_any` entry: an ability, optionally `#operation`. */
@@ -432,12 +442,33 @@ class Skill_Library
 
         $missing = [];
         foreach ($requires as $name) {
-            if (! wp_has_ability($name)) {
+            if (! wp_has_ability($name) || ! self::host_active($name)) {
                 $missing[] = $name;
             }
         }
 
         return $missing;
+    }
+
+    /**
+     * Whether the plugin behind a registered tool is active (issue #1274):
+     * false when the plugin its domain depends on is not loaded, or when its
+     * handler is an integration pair whose catalog says the host plugin is
+     * not available. A tool the WPMCP registrar does not know (registered by
+     * another plugin through the Abilities API) has no such signal and
+     * counts as active.
+     */
+    private static function host_active(string $ability): bool
+    {
+        $registered = Plugin::instance()->registrar()->get($ability);
+        if (null === $registered) {
+            return true;
+        }
+        if (null !== Registrar::domain_plugin_missing($registered)) {
+            return false;
+        }
+
+        return false !== self::catalog_of($ability)['available'];
     }
 
     /**
@@ -466,43 +497,49 @@ class Skill_Library
         }
 
         [ $ability, $operation ] = explode('#', $entry, 2);
-        $operations              = self::operations_of($ability);
+        $catalog                 = self::catalog_of($ability);
 
-        return true === ($operations[ $operation ] ?? false);
+        // A pair whose host plugin is not available refuses every op, so
+        // an op it lists does not count either (issue #1274).
+        return false !== $catalog['available'] && true === ($catalog['operations'][ $operation ] ?? false);
     }
 
     /**
-     * Operation => dependency met for one registered dispatcher pair, read
-     * from its handler's catalog(); empty when the ability is not registered
-     * on this site or has no operations.
+     * What a registered dispatcher pair's handler catalog() says: whether
+     * its host plugin is available (null when the handler has no catalog,
+     * so nothing is known) and operation => dependency met. Empty when the
+     * ability is not registered on this site or has no operations.
      *
-     * @return array<string, bool>
+     * @return array{available: ?bool, operations: array<string, bool>}
      */
-    private static function operations_of(string $ability): array
+    private static function catalog_of(string $ability): array
     {
-        if (array_key_exists($ability, self::$operation_cache)) {
-            return self::$operation_cache[ $ability ] ?? [];
+        if (isset(self::$operation_cache[ $ability ])) {
+            return self::$operation_cache[ $ability ];
         }
 
-        $operations = [];
+        $out        = [ 'available' => null, 'operations' => [] ];
         $registered = Plugin::instance()->registrar()->get($ability);
         $handler    = null === $registered ? null : $registered->handler;
         if (is_array($handler) && isset($handler[0]) && is_object($handler[0]) && method_exists($handler[0], 'catalog')) {
             try {
-                $catalog = $handler[0]->catalog();
+                $catalog = (array) $handler[0]->catalog();
             } catch (\Throwable $e) {
                 $catalog = [];
             }
+            if (array_key_exists('available', $catalog)) {
+                $out['available'] = true === $catalog['available'];
+            }
             foreach ((array) ($catalog['operations'] ?? []) as $op) {
-                if (is_array($op) && isset($op['name'])) {
-                    $operations[ (string) $op['name'] ] = true === ($op['dependency_met'] ?? false);
+                if (is_array($op) && isset($op['name']) && is_string($op['name'])) {
+                    $out['operations'][ $op['name'] ] = true === ($op['dependency_met'] ?? false);
                 }
             }
         }
 
-        self::$operation_cache[ $ability ] = $operations;
+        self::$operation_cache[ $ability ] = $out;
 
-        return $operations;
+        return $out;
     }
 
     /**

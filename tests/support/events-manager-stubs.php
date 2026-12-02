@@ -14,7 +14,9 @@
  *    date and an end before the start, and save() writes the post with
  *    force_status (publish when none), then save_meta() mirrors every field
  *    into `_<field>` post meta and the em_events row, linking them through
- *    `_event_id`. The double does exactly that much.
+ *    `_event_id`. validate() and save() end in the em_event_validate and
+ *    em_event_save filters, as Events Manager's do. The double does exactly
+ *    that much.
  *
  * DDL commits implicitly, so the tables are created in wpSetUpBeforeClass()
  * and dropped in wpTearDownAfterClass().
@@ -121,6 +123,8 @@ if ( ! class_exists( 'EM_Event' ) ) {
 		public $event_spaces = 0;
 		public $location_id;
 		public $event_type = 'single';
+		public $event_attributes = [];
+		public $post_author;
 		public $errors = [];
 
 		public function __construct( $id = false, $search_by = 'event_id' ) {
@@ -161,7 +165,7 @@ if ( ! class_exists( 'EM_Event' ) ) {
 			} elseif ( $this->event_start_date . ' ' . $this->event_start_time > $this->event_end_date . ' ' . $this->event_end_time ) {
 				$this->add_error( 'Events cannot start after they end.' );
 			}
-			return count( $this->errors ) === 0;
+			return apply_filters( 'em_event_validate', count( $this->errors ) === 0, $this );
 		}
 
 		public function save() {
@@ -181,7 +185,8 @@ if ( ! class_exists( 'EM_Event' ) ) {
 			}
 			$this->post_id     = (int) $post_id;
 			$this->post_status = get_post_status( $post_id );
-			return $this->save_meta();
+			$this->post_author = (int) get_post_field( 'post_author', $post_id );
+			return apply_filters( 'em_event_save', $this->save_meta(), $this );
 		}
 
 		public function save_meta() {

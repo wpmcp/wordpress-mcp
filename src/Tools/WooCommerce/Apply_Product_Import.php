@@ -161,10 +161,7 @@ class Apply_Product_Import
         if (null === $session) {
             return null;
         }
-        $denial = Snapshot_Store::session_write_denial($session);
-        if (null !== $denial) {
-            throw new Mutation_Failed($denial); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- session_write_denial() escapes the only variable part.
-        }
+        Snapshot_Store::assert_session_writable($session);
         return $session;
     }
 

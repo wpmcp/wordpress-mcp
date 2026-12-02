@@ -317,6 +317,20 @@ final class Modern_Events_Calendar_Writes
         return $meta;
     }
 
+    /**
+     * An event's start or end time as HH:MM (24-hour), from the
+     * mec_{side}_time_hour, _minutes and _ampm meta MEC stores; empty when
+     * no hour is stored (issue #1279).
+     */
+    public static function time_of(int $id, string $side): string
+    {
+        $hour = Typed::str(get_post_meta($id, "mec_{$side}_time_hour", true));
+        if ('' === trim($hour)) {
+            return '';
+        }
+        return sprintf('%02d:%02d', self::hour24(Typed::int($hour), Typed::str(get_post_meta($id, "mec_{$side}_time_ampm", true))), Typed::int(get_post_meta($id, "mec_{$side}_time_minutes", true)));
+    }
+
     private static function hour24(int $hour, string $ampm): int
     {
         $hour = $hour % 12;

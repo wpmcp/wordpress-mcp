@@ -444,7 +444,27 @@ final class PublishPress_Pack
     /** @return array<string, mixed> */
     private static function set_status(int $id, string $status): array
     {
-        $out = Save_Filters::set_post_status($id, $status, true);
+        // wp_update_post() stamps an undated draft or pending post (its
+        // post_date_gmt zero) with the current time, and a status that is
+        // not date-floating gives it a GMT date. Only the status changes
+        // here, so the stored dates go back into the row (issue #1280).
+        $stored = get_post($id);
+        $keep   = static function (array $data, array $postarr) use ($id, $stored): array {
+            if ($stored instanceof \WP_Post && $id === Typed::int($postarr['ID'] ?? 0)) {
+                $data['post_date']     = $stored->post_date;
+                $data['post_date_gmt'] = $stored->post_date_gmt;
+            }
+            return $data;
+        };
+        $undated = $stored instanceof \WP_Post && '0000-00-00 00:00:00' === $stored->post_date_gmt;
+        if ($undated) {
+            add_filter('wp_insert_post_data', $keep, PHP_INT_MAX, 2);
+        }
+        try {
+            $out = Save_Filters::set_post_status($id, $status, true);
+        } finally {
+            remove_filter('wp_insert_post_data', $keep, PHP_INT_MAX);
+        }
         if (is_wp_error($out)) {
             throw new Operation_Refused('update_failed', $out->get_error_message());
         }

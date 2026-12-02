@@ -389,12 +389,13 @@ final class Activity_Log_Pack
         $events = [];
         foreach ($rows as $row) {
             $event = self::event($source, $row, $meta[ (int) $row['id'] ] ?? [], true);
+            $keep  = self::version_values($event['details'], Typed::str($event['ip']));
             unset($event['user_agent'], $event['user_roles'], $event['details']);
             $name              = (string) $event['username'];
             $event['username'] = Masking::value($name);
             $event['ip']       = self::mask_ip((string) $event['ip']);
             $message           = '' === $name ? (string) $event['message'] : str_replace($name, (string) $event['username'], (string) $event['message']);
-            $event['message']  = self::mask_text($message);
+            $event['message']  = self::mask_text($message, $keep);
             $events[]         = $event;
         }
 
@@ -588,8 +589,46 @@ final class Activity_Log_Pack
         return '' === $ip ? '' : '***';
     }
 
-    /** Every email address and IP address inside a text masked. */
-    public static function mask_text(string $text): string
+    /**
+     * The four-part version numbers an event stores (PluginData->Version,
+     * NewPluginVersion, plugin_prev_version and the like), which its
+     * message shows and which read like IPv4 addresses (issue #1268). A
+     * value equal to the event's own IP is never one of them.
+     *
+     * @return list<string>
+     */
+    private static function version_values(mixed $details, string $ip, int $depth = 0): array
+    {
+        $out = [];
+        if ($depth > 3 || ! (is_array($details) || $details instanceof \stdClass)) {
+            return $out;
+        }
+        foreach ((array) $details as $key => $value) {
+            if (is_array($value) || $value instanceof \stdClass) {
+                $out = array_merge($out, self::version_values($value, $ip, $depth + 1));
+                continue;
+            }
+            $quad = is_string($value) && 1 === preg_match('/^\d{1,3}(?:\.\d{1,3}){3}$/', $value);
+            if ($quad && false !== stripos((string) $key, 'version') && $value !== trim($ip)) {
+                $out[] = $value;
+            }
+        }
+        return array_values(array_unique($out));
+    }
+
+    /**
+     * Every email address and IP address inside a text masked.
+     *
+     * A dotted quad right after the word "version" (WP Activity Log's
+     * "Version: 2.9.2.3"), or one of the $keep values (the versions the
+     * event itself stores), is a version number, not an address, and is
+     * left as it is (issue #1268). IPv6 addresses (with at least one digit,
+     * so Foo::bar style text is left alone) are masked as mask_ip() masks
+     * them.
+     *
+     * @param list<string> $keep
+     */
+    public static function mask_text(string $text, array $keep = []): string
     {
         $text = (string) preg_replace_callback(
             '/([A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]*@([A-Za-z0-9.\-]+\.[A-Za-z]{2,})/',
@@ -597,8 +636,28 @@ final class Activity_Log_Pack
             $text
         );
         $text = (string) preg_replace_callback(
-            '/\b(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}\b/',
-            static fn (array $m): string => $m[1] . '.' . $m[2] . '.*.*',
+            '/(?<![\w.])(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}(?!\w|\.\d)/',
+            static function (array $m) use ($text, $keep): string {
+                $quad   = $m[0][0];
+                $before = substr($text, max(0, $m[0][1] - 40), min(40, $m[0][1]));
+                $line   = substr($before, (int) strrpos("\n" . $before, "\n"));
+                if (in_array($quad, $keep, true) || 1 === preg_match('/\bversion\s*:?\s*$/i', $line)) {
+                    return $quad;
+                }
+                return $m[1][0] . '.' . $m[2][0] . '.*.*';
+            },
+            $text,
+            flags: PREG_OFFSET_CAPTURE
+        );
+        $text = (string) preg_replace_callback(
+            '/(?<![\w:])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?![\w:]|\.\d)/',
+            static function (array $m): string {
+                $candidate = $m[0];
+                if (1 !== preg_match('/\d/', $candidate) || false === filter_var($candidate, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+                    return $candidate;
+                }
+                return self::mask_ip($candidate);
+            },
             $text
         );
         return $text;

@@ -613,7 +613,7 @@ final class Plugin_Data_Integration extends Integration_Dispatcher
             return [
                 'code'    => 'operation_denied',
                 'message' => sprintf('You are not allowed to %s post %d.', $write ? 'edit' : 'read', $post_id),
-                'data'    => [ 'reason' => 'capability' ],
+                'data'    => [ 'reason' => 'capability', 'post_id' => $post_id ],
             ];
         }
         return null;

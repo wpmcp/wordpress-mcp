@@ -113,6 +113,9 @@ class Snapshot_Store
     /** Longest object_ref the column holds (VARCHAR(191), utf8mb4 index safe). */
     public const OBJECT_REF_MAX = 191;
 
+    /** The code a write into another user's session is refused with (issue #1267). */
+    public const SESSION_NOT_OWNED = 'session_not_owned';
+
     /**
      * What the ledger row names as its object when it has no numeric id
      * (issue #723): the caller's own label when it gave one (a plugin file,
@@ -167,10 +170,7 @@ class Snapshot_Store
         // session the caller may not add to is refused (issue #461). Safe_Mutation
         // saves before it writes, and the creation recorders undo their
         // creation when this throws, so nothing is left changed.
-        $denial = self::session_write_denial($session_id);
-        if (null !== $denial) {
-            throw new Mutation_Failed($denial); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- session_write_denial() escapes the only variable part.
-        }
+        self::assert_session_writable($session_id);
 
         $row = [
             'operation_id' => $operation_id,
@@ -402,20 +402,49 @@ class Snapshot_Store
     /**
      * Why the current user may not write into a session, or null when they
      * may (foreign_session_owner()). Otherwise the owner's rollback-session
-     * would also undo the other caller's writes.
+     * would also undo the other caller's writes. The refusal has its own
+     * code, session_not_owned (issue #1267), the session in its data, and
+     * the issue #627 contract (object_denied: the caller retries without
+     * that session_id). A session written with no user gets the same code
+     * with its own message.
      */
-    public static function session_write_denial(string $session_id): ?string
+    public static function session_write_refusal(string $session_id): ?\WP_Error
     {
         $owner = self::foreign_session_owner($session_id);
         if (null === $owner) {
             return null;
         }
-        return sprintf(
+        $message = sprintf(
             0 === $owner
                 ? 'Session "%s" has no recorded owner (it was written outside any user account), so only a site administrator can add changes to it. The change was not made: leave session_id out or pass a new one.'
                 : 'Session "%s" was started by another user, so only they or a site administrator can add changes to it. The change was not made: leave session_id out or pass a new one.',
-            esc_html($session_id)
+            $session_id
         );
+        $contract = new \WPMCP\MCP\Unavailable(
+            'object_denied',
+            '',
+            'Leave session_id out or pass a new one, or ask the owner of the session or a site administrator to make the change.',
+            [ 'who' => 'user' ]
+        );
+
+        return $contract->attach(new \WP_Error(self::SESSION_NOT_OWNED, $message, [ 'status' => 403, 'session_id' => $session_id ]));
+    }
+
+    /**
+     * A write into a session the current user may not add to, refused
+     * before anything is written (issue #1267). The thrown refusal is a
+     * Mutation_Failed, so callers that undo on one still do; the Registrar
+     * returns the carried WP_Error.
+     *
+     * @throws Post_Write_Refused When the session belongs to another user or to no user.
+     */
+    public static function assert_session_writable(string $session_id): void
+    {
+        $refusal = self::session_write_refusal($session_id);
+        if (null !== $refusal) {
+            // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Post_Write_Refused escapes the message it is given.
+            throw new Post_Write_Refused($refusal);
+        }
     }
 
     /**

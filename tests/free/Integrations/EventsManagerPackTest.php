@@ -8,6 +8,7 @@ use WPMCP\Safety\Rollback_Service;
 use WPMCP\Safety\Snapshot_Store;
 
 require_once __DIR__ . '/../../support/events-manager-stubs.php';
+require_once __DIR__ . '/../../support/events-manager-consent-stubs.php';
 
 /**
  * Events Manager (issue #678): free-tier ops on the plugin-data dispatcher
@@ -304,6 +305,68 @@ class EventsManagerPackTest extends \WP_UnitTestCase
         $this->assertNotEmpty($out['operation_ids']);
         $this->assertGreaterThan(0, Rollback_Service::restore_session($out['session_id']));
         $this->assertSame('trash', get_post_status($post->ID));
+    }
+
+    /** @return array<string, array{0: int}> */
+    public static function consent_settings(): array
+    {
+        return [ 'consent for every submission' => [ 1 ], 'consent only for guests' => [ 2 ] ];
+    }
+
+    /**
+     * Issue #1272: Events Manager hooks its front-end consent checks on
+     * every request that is not wp-admin, a REST request included, and on
+     * init, before an application password user is set, so "only for
+     * guests" (2) hooks them for an administrator too. create-event and
+     * update-event save without them and leave the consent options, the
+     * user's stored consent and the hooks as they found them.
+     *
+     * @dataProvider consent_settings
+     */
+    public function test_create_and_update_event_save_past_the_front_end_consent_checks(int $setting): void
+    {
+        update_option('dbem_data_privacy_consent_events', $setting);
+        update_option('dbem_data_privacy_consent_remember', 1);
+        update_option('dbem_data_privacy_consent_cpt_error', 'Please check the consent box so we can collect and store your submitted information.');
+        update_option('dbem_data_comms_consent_events', $setting);
+        $admin = get_current_user_id();
+        update_user_meta($admin, 'em_comms_consent', '2030-01-01 00:00:00');
+        wp_set_current_user(0);
+        \EM\Consent\Privacy::hooks();
+        \EM\Consent\Comms::hooks();
+        wp_set_current_user($admin);
+
+        try {
+            $out = $this->ok($this->write('eventsmanager-create-event', [ 'title' => 'WPMCP 678 event', 'content' => 'WPMCP 678 test event', 'start_date' => '2030-12-10', 'end_date' => '2030-12-10', 'start_time' => '18:00', 'end_time' => '20:00', 'status' => 'publish' ]));
+            $this->assertNotEmpty($out['operation_ids']);
+            $id = (int) $out['result']['event']['id'];
+            $this->assertSame('publish', get_post_status($id));
+            $this->assertNotEmpty($this->em_row($id));
+
+            $this->ok($this->write('eventsmanager-update-event', [ 'id' => $id, 'title' => 'Renamed' ]));
+            $this->assertSame('Renamed', get_post($id)->post_title);
+
+            $this->assertSame($setting, (int) get_option('dbem_data_privacy_consent_events'), 'the consent option is untouched');
+            $this->assertSame('', get_user_meta($admin, 'em_data_privacy_consent', true), 'no consent is recorded for the user');
+            $this->assertSame('2030-01-01 00:00:00', get_user_meta($admin, 'em_comms_consent', true), 'the stored consent is not revoked');
+            $this->assertSame(10, has_filter('em_event_validate', [ \EM\Consent\Privacy::class, 'cpt_validate' ]), 'the check is back in place after the save');
+            $this->assertSame(10, has_filter('em_event_save', [ \EM\Consent\Comms::class, 'cpt_save' ]));
+
+            $front = new \EM_Event();
+            $front->event_name       = 'Visitor submission';
+            $front->event_start_date = '2030-12-11';
+            $front->event_end_date   = '2030-12-11';
+            $front->event_start_time = '18:00';
+            $front->event_end_time   = '20:00';
+            $this->assertFalse($front->validate(), 'a save outside the op still meets the consent check');
+        } finally {
+            remove_all_filters('em_event_validate');
+            remove_all_filters('em_event_save');
+            delete_option('dbem_data_privacy_consent_events');
+            delete_option('dbem_data_privacy_consent_remember');
+            delete_option('dbem_data_privacy_consent_cpt_error');
+            delete_option('dbem_data_comms_consent_events');
+        }
     }
 
     public function test_create_event_all_day_runs_the_whole_day(): void

@@ -193,6 +193,9 @@ $summary[] = sprintf( 'Impact map: `%s`, built %s from %s at `%s`.', $map['path'
 
 $all_tests = array();
 foreach ( array( 'tests/free', 'tests/pro' ) as $dir ) {
+	if ( ! is_dir( $dir ) ) {
+		continue; // tests/pro lives in the private pro/ submodule since 2.0.
+	}
 	$it = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $dir, FilesystemIterator::SKIP_DOTS ) );
 	foreach ( $it as $f ) {
 		if ( $f->isFile() && str_ends_with( $f->getFilename(), 'Test.php' ) ) {

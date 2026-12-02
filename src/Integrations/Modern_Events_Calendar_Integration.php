@@ -12,8 +12,8 @@ if (! defined('ABSPATH')) {
  * Modern Events Calendar (MEC) read integration (wpmcp/mec-read pair).
  *
  * MEC stores each event as a `mec-events` custom post type, with its schedule
- * and details in `mec_*` postmeta (mec_start_date, mec_end_date, mec_start_time,
- * mec_location_id, mec_organizer_id, ... ; verified against MEC's source). This
+ * and details in `mec_*` postmeta (mec_start_date, mec_end_date,
+ * mec_start_time_hour/_minutes/_ampm, mec_allday, mec_location_id, mec_organizer_id, ... ; verified against MEC's source). This
  * integration lists events and reads one event's curated schedule fields, so an
  * agent can answer "what is on next week?" without the caller having to know
  * MEC's meta-key names.
@@ -27,13 +27,14 @@ class Modern_Events_Calendar_Integration extends Integration_Dispatcher
 {
     public const POST_TYPE = 'mec-events';
 
-    /** Curated MEC meta keys surfaced by get-event, neutral name => meta key. */
+    /**
+     * Curated MEC meta keys surfaced by get-event, neutral name => meta key.
+     * start_time, end_time and all_day are built by event_dates() from
+     * the keys MEC really writes (issue #1279).
+     */
     private const EVENT_META = [
         'start_date'   => 'mec_start_date',
         'end_date'     => 'mec_end_date',
-        'start_time'   => 'mec_start_time',
-        'end_time'     => 'mec_end_time',
-        'all_day'      => 'mec_allday',
         'location_id'  => 'mec_location_id',
         'organizer_id' => 'mec_organizer_id',
         'cost'         => 'mec_cost',
@@ -60,7 +61,14 @@ class Modern_Events_Calendar_Integration extends Integration_Dispatcher
         foreach (self::EVENT_META as $field => $key) {
             $out[ $field ] = get_post_meta($post_id, $key, true);
         }
-        return $out;
+        $all_day = '1' === Typed::str(get_post_meta($post_id, 'mec_allday', true));
+        $times   = [
+            'start_time' => $all_day ? '' : Modern_Events_Calendar_Writes::time_of($post_id, 'start'),
+            'end_time'   => $all_day ? '' : Modern_Events_Calendar_Writes::time_of($post_id, 'end'),
+            'all_day'    => $all_day,
+        ];
+        // Keep the documented field order: dates, times, all_day, the rest.
+        return array_slice($out, 0, 2, true) + $times + array_slice($out, 2, null, true);
     }
 
     protected function operations(): array

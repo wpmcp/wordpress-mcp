@@ -142,6 +142,100 @@ class MemoryPageTest extends \WP_UnitTestCase
         $this->assertSame([], $entry['targets']);
     }
 
+    /**
+     * Issue #1275: a published entry saved with an empty body and a block
+     * rule (Add New, Publish) is refused by the validator. It must not stay
+     * published as a plain fact/note, the admin must see why, and the box
+     * must keep what was entered.
+     */
+    public function test_an_empty_body_block_rule_is_moved_to_draft_with_a_notice(): void
+    {
+        $id = self::factory()->post->create([
+            'post_type'    => Memory_Store::POST_TYPE,
+            'post_status'  => 'publish',
+            'post_title'   => 'WPMCP 627 block',
+            'post_content' => '',
+        ]);
+
+        $_POST[ Memory_Page::NONCE ]    = wp_create_nonce(Memory_Page::NONCE);
+        $_POST['wpmcp_memory_kind']     = 'guardrail';
+        $_POST['wpmcp_memory_severity'] = 'block';
+        $_POST['wpmcp_memory_targets']  = 'tool:create-post';
+
+        $page = new Memory_Page();
+        $page->save_meta_box($id);
+
+        $this->assertSame('draft', get_post_status($id), 'A refused entry must not stay published as a different rule.');
+        $this->assertSame('', (string) get_post_meta($id, Memory_Store::META_SEVERITY, true));
+        $this->assertSame([], array_column(Memory_Store::block_rules(), 'id'));
+
+        // post.php redirects with message=6 ("Post published."), which would contradict the notice.
+        $location = apply_filters('redirect_post_location', admin_url('post.php?post=' . $id . '&action=edit&message=6'), $id);
+        $this->assertStringNotContainsString('message=', $location);
+        remove_filter('redirect_post_location', [$page, 'drop_saved_message'], 10);
+
+        // The next load of the edit screen: the metabox shows what was entered, the notice says why.
+        $GLOBALS['post'] = get_post($id);
+        $next            = new Memory_Page();
+        $next->add_meta_box();
+
+        $this->assertNotFalse(has_action('admin_notices', [$next, 'render_save_error']));
+        ob_start();
+        $next->render_save_error();
+        $notice = (string) ob_get_clean();
+        remove_action('admin_notices', [$next, 'render_save_error']);
+
+        $this->assertStringContainsString('notice-error', $notice);
+        $this->assertStringContainsString('A memory entry needs non-empty text.', $notice);
+        $this->assertStringContainsString('draft', $notice);
+
+        ob_start();
+        $next->render_meta_box(get_post($id));
+        $html = (string) ob_get_clean();
+        $this->assertStringContainsString('value="guardrail" selected', $html);
+        $this->assertStringContainsString('value="block" selected', $html);
+        $this->assertStringContainsString('tool:create-post', $html);
+
+        // The notice is shown once.
+        $again = new Memory_Page();
+        $again->add_meta_box();
+        $this->assertFalse(has_action('admin_notices', [$again, 'render_save_error']));
+        unset($GLOBALS['post']);
+    }
+
+    /**
+     * A bad target on a pending proposal leaves it pending (it is not
+     * enforced either way) and still tells the admin why.
+     */
+    public function test_an_invalid_target_on_a_pending_entry_keeps_it_pending_and_reports_it(): void
+    {
+        $id = Memory_Store::propose(['text' => 'A note.']);
+
+        $_POST[ Memory_Page::NONCE ]    = wp_create_nonce(Memory_Page::NONCE);
+        $_POST['wpmcp_memory_kind']     = 'guardrail';
+        $_POST['wpmcp_memory_severity'] = 'warn';
+        $_POST['wpmcp_memory_targets']  = 'nonsense';
+
+        $page = new Memory_Page();
+        $page->save_meta_box($id);
+        remove_filter('redirect_post_location', [$page, 'drop_saved_message'], 10);
+
+        $this->assertSame('pending', get_post_status($id));
+        $this->assertSame('note', Memory_Store::get($id)['severity']);
+
+        $GLOBALS['post'] = get_post($id);
+        $next            = new Memory_Page();
+        $next->add_meta_box();
+        ob_start();
+        $next->render_save_error();
+        $notice = (string) ob_get_clean();
+        remove_action('admin_notices', [$next, 'render_save_error']);
+        unset($GLOBALS['post']);
+
+        $this->assertStringContainsString('notice-error', $notice);
+        $this->assertStringNotContainsString('draft', $notice);
+    }
+
     public function test_saving_without_a_valid_nonce_changes_nothing(): void
     {
         $id = Memory_Store::propose(['text' => 'A note.']);

@@ -11,8 +11,13 @@
  *    multisite install that shares them);
  *  - classes/theme.class.php: Mega_Menu_Theme::get_default() (a few of its
  *    ~100 keys), from_settings() and test_compilation(), which compiles the
- *    theme's SCSS and answers a WP_Error when it does not compile (here:
- *    custom_css holding "@error");
+ *    theme's SCSS and answers a WP_Error when it does not compile (here: a
+ *    setting value holding "}", or custom_css holding "@error"). As
+ *    Mega_Menu_Location::format_scss_compile_error_message() in 3.10.11
+ *    does, the error message is admin HTML: a warning paragraph, the
+ *    compiler's message escaped, a label and a textarea holding the full
+ *    SCSS sent to the compiler (the setting variables, the bundled SCSS,
+ *    about 100 KB, and custom_css; issue #1282);
  *  - classes/nav-menus.class.php: Mega_Menu_Nav_Menus::get_menu_item_defaults().
  *
  * Loaded only where the real plugin is not. It never defines
@@ -85,8 +90,33 @@ if (! class_exists('Mega_Menu_Theme')) {
 
         public function test_compilation()
         {
-            if (false !== strpos((string) ($this->settings['custom_css'] ?? ''), '@error')) {
-                return new WP_Error('scss_compile_fail', 'Error: unexpected @error on line 1');
+            $lines = [];
+            foreach ($this->settings as $key => $value) {
+                if ('custom_css' !== $key && is_scalar($value)) {
+                    $lines[] = '$' . $key . ': ' . $value . ';';
+                }
+            }
+            $vars = count($lines);
+            for ($i = 0; $i < 2500; $i++) {
+                $lines[] = '#{$wrap} #{$menu} > li.mega-menu-item-' . $i . ' { visibility: inherit; }';
+            }
+            $lines  = array_merge($lines, explode("\n", html_entity_decode((string) ($this->settings['custom_css'] ?? ''), ENT_QUOTES)));
+            $source = implode("\n", $lines);
+            foreach ($lines as $i => $line) {
+                $brace = $i < $vars ? strpos($line, '}') : false;
+                $at    = strpos($line, '@error');
+                if (false !== $brace || false !== $at) {
+                    $col = false !== $brace ? $brace : $at;
+                    $msg = (false !== $brace ? 'unexpected }' : 'unexpected @error') . ': failed at `' . substr($line, $col) . '` (stdin) on line ' . ($i + 1) . ', at column ' . ($col + 1);
+                    $html  = '<p>' . esc_html('Warning: CSS compilation failed. Please check your changes or revert the theme.') . '</p>';
+                    $html .= '<p>' . esc_html($msg) . '</p>';
+                    $html .= '<p><label for="megamenu-compile-failed-scss"><strong>' . esc_html('Full SCSS sent to the compiler:') . '</strong></label></p>';
+                    $html .= '<div class="megamenu-compile-failed-scss-editor">';
+                    $html .= '<textarea id="megamenu-compile-failed-scss" readonly="readonly" rows="18" class="large-text code megamenu-compile-failed-scss__textarea" style="width:100%;box-sizing:border-box;">';
+                    $html .= esc_textarea($source);
+                    $html .= '</textarea></div>';
+                    return new WP_Error('scss_compile_fail', $html);
+                }
             }
             return '#mega-menu-wrap-test {}';
         }

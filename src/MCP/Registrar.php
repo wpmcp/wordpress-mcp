@@ -232,7 +232,7 @@ class Registrar
             ?? self::identity_refusal($a)
             ?? Content_Guard::input_refusal($a, $input)
             ?? self::capability_refusal($a, $input)
-            ?? $this->memory_refusal($a, $input)
+            ?? $this->input_refusal($a, $input)
             ?? false;
     }
 
@@ -254,23 +254,30 @@ class Registrar
     }
 
     /**
-     * The refusal when a published severity=block project memory entry is
-     * what denied the call (issue #627), as memory_blocked with the entry id.
-     * Asked only after every other refusal came back empty, and only when
-     * the denial's own reason is that memory block, so it never takes the
-     * blame for a post or object denial.
+     * The refusal when the input is what denied the call (issue #627),
+     * asked only after every other refusal came back empty: memory_blocked
+     * with the entry id when a published severity=block project memory
+     * entry matched, or object_denied when the caller holds the tool's
+     * capability but may not reach a post or object the input names
+     * (issue #1278: another user's post for update-post, another user's
+     * event for an integration op). Null for any other denial (governance,
+     * tier), which stays a bare false.
      *
      * @param array<string, mixed> $input
      */
-    private function memory_refusal(Ability $a, array $input): ?\WP_Error
+    private function input_refusal(Ability $a, array $input): ?\WP_Error
     {
         $reason = (string) $this->denial_reason($a, $input);
-        if (0 !== strpos($reason, 'memory-block:')) {
+        if (0 === strpos($reason, 'memory-block:')) {
+            $entry = (int) substr($reason, strlen('memory-block:'));
+
+            return Availability::memory_blocked($a, $entry)->to_wp_error('', [ 'memory_entry' => $entry ]);
+        }
+        if ('' === $reason || 'insufficient_scope' === $reason) {
             return null;
         }
-        $entry = (int) substr($reason, strlen('memory-block:'));
 
-        return Availability::memory_blocked($a, $entry)->to_wp_error('', [ 'memory_entry' => $entry ]);
+        return Availability::object_denied($a, $reason)->to_wp_error('', [ 'tool' => str_replace('/', '-', $a->name) ]);
     }
 
     /**
@@ -967,6 +974,15 @@ class Registrar
                 return $missing;
             }
 
+            // A write tool refuses a key its schema does not declare before
+            // its handler runs (issue #1271): dry_run sent to a tool without
+            // one must not become a real write.
+            $undeclared = self::undeclared_args_refusal($a, $args[0] ?? null);
+            if (null !== $undeclared) {
+                $this->record_outcome($a, $client, $undeclared, 0, $args, null);
+                return $undeclared;
+            }
+
             // Bracket the call rather than resetting the context, so a tool
             // that dispatches another tool cannot steal this call's undo point.
             $mark    = Operation_Context::mark();
@@ -1034,6 +1050,56 @@ class Registrar
     }
 
     /**
+     * The invalid_args refusal for top-level arguments a write tool's input
+     * schema does not declare (issue #1271), or null. The same rule as the
+     * dispatcher ops (issue #956): a schema that states
+     * additionalProperties or patternProperties itself, or lists no
+     * properties at all, decides for itself and is left alone, and keys
+     * listed in a top-level oneOf, anyOf or allOf branch count as declared.
+     * Read-only tools are not checked, so a stray key on a read still
+     * answers as before.
+     *
+     * @param mixed $input The call's arguments.
+     */
+    public static function undeclared_args_refusal(Ability $a, mixed $input): ?\WP_Error
+    {
+        $schema = $a->input_schema;
+        if ($a->read_only_hint || ! is_array($input) || [] === $input) {
+            return null;
+        }
+        if (array_key_exists('additionalProperties', $schema) || isset($schema['patternProperties']) || ! isset($schema['properties'])) {
+            return null;
+        }
+
+        $allowed = array_map('strval', array_keys((array) $schema['properties']));
+        foreach ([ 'oneOf', 'anyOf', 'allOf' ] as $combinator) {
+            foreach ((array) ($schema[ $combinator ] ?? []) as $branch) {
+                $allowed = array_merge($allowed, array_map('strval', array_keys((array) (((array) $branch)['properties'] ?? []))));
+            }
+        }
+        $allowed = array_values(array_unique($allowed));
+        $unknown = array_values(array_diff(array_map('strval', array_keys($input)), $allowed));
+        if ([] === $unknown) {
+            return null;
+        }
+
+        return new \WP_Error(
+            'invalid_args',
+            sprintf(
+                'Tool "%s" does not take %s. %s Nothing was changed.',
+                Tool_Exposure::tool_name($a->name),
+                implode(', ', $unknown),
+                [] === $allowed ? 'It takes no arguments.' : sprintf('It takes %s.', implode(', ', $allowed))
+            ),
+            [
+                'tool'    => Tool_Exposure::tool_name($a->name),
+                'unknown' => $unknown,
+                'allowed' => $allowed,
+            ]
+        );
+    }
+
+    /**
      * The WP_Error a thrown exception becomes. This wrapper catches what a
      * callback throws before core 7.1's own catch in WP_Ability can, so the
      * outcome is the same on every supported WordPress (issue #612).
@@ -1052,8 +1118,9 @@ class Registrar
      * crash. A PHP engine error (\Error, such as a TypeError) is a real
      * crash, so it keeps the prefix. An Opt_In_Required refusal gets the
      * opt_in_required code, with its filter in the data and the
-     * unavailability contract (issue #628); everything else keeps
-     * ability_callback_exception.
+     * unavailability contract (issue #628). A Refused exception is the
+     * WP_Error it carries, with its own reason code (issue #1269);
+     * everything else keeps ability_callback_exception.
      */
     private static function exception_error(Ability $a, \Throwable $e): \WP_Error
     {
@@ -1073,6 +1140,10 @@ class Registrar
 
         if ($e instanceof Opt_In_Required) {
             return $e->refusal($message);
+        }
+
+        if ($e instanceof Refused) {
+            return $e->error();
         }
 
         return new \WP_Error('ability_callback_exception', $message);

@@ -285,6 +285,40 @@ class MaxMegaMenuPackTest extends \WP_UnitTestCase
         $this->assertSame($before, get_option('megamenu_themes'));
     }
 
+    /**
+     * Issue #1282: Max Mega Menu builds its compile error for its admin
+     * screen, warning HTML plus the full SCSS sent to the compiler. The
+     * refusal keeps only the compiler's line, as plain text under 1 KB, and
+     * names the setting that broke it.
+     */
+    public function test_a_theme_that_does_not_compile_is_refused_with_the_compiler_line_only(): void
+    {
+        $before = get_option('megamenu_themes');
+        $raw    = \Mega_Menu_Theme::from_settings([ 'menu_item_link_font_size' => '14px;}} body{display:none', 'custom_css' => '' ])->test_compilation();
+        $this->assertGreaterThan(100000, strlen($raw->get_error_message()), 'the double answers as Max Mega Menu does');
+
+        $out = $this->write('megamenu-update-theme', [ 'theme' => 'default', 'settings' => [ 'menu_item_link_font_size' => '14px;}} body{display:none' ] ]);
+        $this->assertSame('theme_compile_failed', $out['error']['code'] ?? null, (string) wp_json_encode($out));
+        $message = $out['error']['message'];
+        $this->assertLessThan(1024, strlen($message));
+        $this->assertStringStartsWith('The theme would not compile, so nothing was saved: unexpected }: failed at `}} body{display:none;`', $message);
+        $this->assertMatchesRegularExpression('/on line \d+, at column \d+\.$/', $message);
+        $this->assertSame(wp_strip_all_tags($message), $message, 'no HTML tags');
+        $this->assertSame(html_entity_decode($message, ENT_QUOTES | ENT_HTML5), $message, 'no HTML entities');
+        $this->assertStringNotContainsString('(stdin)', $message);
+        $this->assertStringNotContainsString('mega-menu-item-', $message, 'no SCSS source');
+        $this->assertSame('menu_item_link_font_size', $out['error']['data']['key'] ?? null);
+        $this->assertSame('default', $out['error']['data']['theme'] ?? null);
+        $this->assertLessThan(2048, strlen((string) wp_json_encode($out)));
+
+        $out = $this->write('megamenu-update-theme', [ 'theme' => 'dark', 'settings' => [ 'custom_css' => "a { color: red; }\n@error \"x\";" ] ]);
+        $this->assertSame('theme_compile_failed', $out['error']['code'] ?? null, (string) wp_json_encode($out));
+        $this->assertLessThan(1024, strlen($out['error']['message']));
+        $this->assertStringContainsString('failed at `@error "x";`', $out['error']['message']);
+        $this->assertSame('custom_css', $out['error']['data']['key'] ?? null);
+        $this->assertSame($before, get_option('megamenu_themes'), 'nothing is saved');
+    }
+
     public function test_update_theme_refuses_unknown_keys_bad_scss_and_custom_css_without_unfiltered_html(): void
     {
         $before = get_option('megamenu_themes');

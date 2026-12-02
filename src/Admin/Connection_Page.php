@@ -130,6 +130,8 @@ class Connection_Page
             case 'oauth_client_deny':
             case 'oauth_client_forget':
                 return $this->decide_oauth_client($action, self::str($post['client_id'] ?? ''));
+            case 'oauth_client_revoke':
+                return $this->revoke_oauth_client(self::str($post['client_id'] ?? ''));
             case 'oauth_access':
                 return $this->set_oauth_access($post);
             case 'uninstall_data':
@@ -207,7 +209,8 @@ class Connection_Page
 
     /**
      * Approve, deny or forget an OAuth client that connected with a Client
-     * ID Metadata Document (issue #388). Denying also revokes its tokens.
+     * ID Metadata Document (issue #388). Denying and forgetting also revoke
+     * its tokens (issue #1276).
      */
     private function decide_oauth_client(string $action, string $client_id): array
     {
@@ -224,6 +227,36 @@ class Connection_Page
         }
 
         return ['action' => $action, 'client_id' => $client_id];
+    }
+
+    /**
+     * Revoke an OAuth client that has no metadata document entry (issue
+     * #1276): one from dynamic registration, or a metadata client forgotten
+     * while it still held tokens. Every access and refresh token bound to
+     * it stops working on the next request. A registered client also loses
+     * its registration and its stored access levels, so it has to register
+     * and be approved again. The gateway credential is refused here: it is
+     * provisioned and torn down on its own screen.
+     *
+     * @return array<string, string>
+     */
+    private function revoke_oauth_client(string $client_id): array
+    {
+        if ('' === $client_id || Client_Store::is_protected($client_id)) {
+            return ['error' => __('That OAuth client is not known to this site.', 'wpmcp')];
+        }
+
+        $registered = null !== Client_Store::get($client_id);
+        // Matched exactly against the stored client_ids; revoke() removes
+        // the registration if there is one and every token bound to it.
+        if (! Client_Store::revoke($client_id)) {
+            return ['error' => __('That OAuth client is not known to this site.', 'wpmcp')];
+        }
+        if ($registered) {
+            Client_Access::forget_client($client_id);
+        }
+
+        return ['action' => 'oauth_client_revoke', 'client_id' => $client_id];
     }
 
     /**
@@ -758,6 +791,8 @@ class Connection_Page
             printf('<div class="notice notice-success"><p>%s</p></div>', esc_html(true === ($result['enabled'] ?? null)
                 ? __('OAuth sign-in is on. ChatGPT and the Claude custom connector can now sign in.', 'wpmcp')
                 : __('OAuth sign-in is off. New sign-ins are refused, and so are OAuth connections made earlier.', 'wpmcp')));
+        } elseif ('oauth_client_revoke' === $action) {
+            printf('<div class="notice notice-success"><p>%s</p></div>', esc_html__('OAuth client revoked. Its tokens no longer work.', 'wpmcp'));
         } elseif ('management_access' === $action) {
             printf('<div class="notice notice-success"><p>%s</p></div>', esc_html__('Management access saved.', 'wpmcp'));
         }
@@ -1379,6 +1414,14 @@ class Connection_Page
                                     <?php submit_button($label, 'oauth_client_approve' === $action ? 'secondary' : 'delete', 'submit', false); ?>
                                 </form>
                             <?php endforeach; ?>
+                        <?php elseif ([] !== $row['connections']) : ?>
+                            <form method="post" style="display: inline;">
+                                <input type="hidden" name="wpmcp_connection_action" value="oauth_client_revoke">
+                                <input type="hidden" name="_wpnonce" value="<?php echo esc_attr($nonce); ?>">
+                                <input type="hidden" name="client_id" value="<?php echo esc_attr($client_id); ?>">
+                                <?php submit_button(__('Revoke', 'wpmcp'), 'delete', 'submit', false); ?>
+                            </form>
+                            <p class="description"><?php echo esc_html__('Ends its connection now. To connect again it must sign in and be approved again.', 'wpmcp'); ?></p>
                         <?php else : ?>
                             -
                         <?php endif; ?>

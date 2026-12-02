@@ -299,14 +299,28 @@ final class Popup_Maker_Pack
         return self::refusal('theme_not_found', sprintf('%d is not a Popup Maker theme.', (int) $args['theme_id']), [ 'theme_id' => (int) $args['theme_id'] ]);
     }
 
-    /** Triggers and cookies are lists of {type|event, settings} with flat settings. */
+    /**
+     * Triggers and cookies are lists of {type|event, settings} with flat
+     * settings, and each type or event is one Popup Maker registers
+     * (issue #1273): an unknown one is stored but never fires.
+     */
     private static function rules_refusal(array $args): ?array
     {
         foreach ([ 'triggers' => 'type', 'cookies' => 'event' ] as $list => $key) {
-            $code = 'triggers' === $list ? 'trigger_invalid' : 'cookie_invalid';
+            $code       = 'triggers' === $list ? 'trigger_invalid' : 'cookie_invalid';
+            $registered = null;
             foreach ((array) ($args[ $list ] ?? []) as $i => $rule) {
                 if (! is_array($rule) || 1 !== preg_match('/^[a-z0-9_]{1,64}$/', (string) ($rule[ $key ] ?? ''))) {
                     return self::refusal($code, sprintf('%s[%d] needs a %s of lowercase letters, digits and underscores.', $list, (int) $i, $key), [ 'index' => (int) $i ]);
+                }
+                $name         = is_string($rule[ $key ]) ? $rule[ $key ] : '';
+                $registered ??= self::registered($list);
+                if ([] !== $registered && ! in_array($name, $registered, true)) {
+                    return self::refusal(
+                        $code,
+                        sprintf('%s[%d].%s %s is not one of the %s Popup Maker registers, so it would never fire. Registered: %s.', $list, (int) $i, $key, $name, 'triggers' === $list ? 'trigger types' : 'cookie events', implode(', ', $registered)),
+                        [ 'index' => (int) $i, $key => $name, 'registered' => $registered ]
+                    );
                 }
                 $settings = $rule['settings'] ?? [];
                 if (! is_array($settings)) {
@@ -326,6 +340,30 @@ final class Popup_Maker_Pack
             }
         }
         return null;
+    }
+
+    /**
+     * The trigger types or cookie events Popup Maker registers, its own and
+     * those its extensions add through pum_registered_triggers and
+     * pum_registered_cookies, or [] when its registry cannot be read, in
+     * which case the type is not checked.
+     *
+     * @return list<string>
+     */
+    private static function registered(string $list): array
+    {
+        $class  = 'triggers' === $list ? 'PUM_Triggers' : 'PUM_Cookies';
+        $method = 'triggers' === $list ? 'get_triggers' : 'get_cookies';
+        if (! is_callable([ $class, 'instance' ])) {
+            return [];
+        }
+        try {
+            $registry = call_user_func([ $class, 'instance' ]);
+            $types    = is_object($registry) && is_callable([ $registry, $method ]) ? call_user_func([ $registry, $method ]) : null;
+        } catch (\Throwable $e) {
+            return [];
+        }
+        return is_array($types) ? array_map('strval', array_keys($types)) : [];
     }
 
     // ------------------------------------------------------------ reads

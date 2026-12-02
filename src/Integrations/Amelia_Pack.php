@@ -1508,7 +1508,7 @@ final class Amelia_Pack
         return self::refusal(
             'operation_denied',
             sprintf('Event %d is not %s, and Amelia shows its attendees only to the site\'s administrators and Amelia managers.', $event_id, 'customer' === $viewer['type'] ? 'one you booked' : 'assigned to you'),
-            [ 'reason' => 'capability' ]
+            [ 'reason' => 'capability', 'event_id' => $event_id ]
         );
     }
 

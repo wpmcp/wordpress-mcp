@@ -4,6 +4,7 @@ namespace WPMCP\Admin;
 
 use WPMCP\Memory\Memory_Entry;
 use WPMCP\Memory\Memory_Store;
+use WPMCP\Safety\Save_Filters;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -25,10 +26,27 @@ if (! defined('ABSPATH')) {
  *  - the pending-proposal count badge, rendered in the WordPress bubble style
  *    on both the wpmcp top-level menu and the memory submenu, so a waiting
  *    proposal is visible from any wpmcp screen.
+ *
+ * A save the validator refuses (issue #1275) is never silent: the entry is
+ * moved to draft when it was live, so it is not enforced as a rule other than
+ * the one entered, and the next load of the edit screen shows the validation
+ * message as an admin notice with the entered fields kept in the box.
  */
 class Memory_Page
 {
     public const NONCE = 'wpmcp_memory_meta';
+
+    /** Transient prefix (plus user id and post id) carrying a refused save to the next load. */
+    public const SAVE_ERROR_TRANSIENT = 'wpmcp_memory_save_error_';
+
+    /** Statuses under which a memory entry is live, and which a refused save leaves. */
+    private const LIVE_STATUSES = ['publish', 'future', 'private'];
+
+    /** Set while a refused save moves its entry to draft, whose save_post must not run the box again. */
+    private static bool $demoting = false;
+
+    /** @var array<string, mixed>|null The refused save shown on this load: message, demoted, fields, post_id. */
+    private ?array $save_error = null;
 
     /** admin_menu slug for the CPT list table. */
     public static function submenu_slug(): string
@@ -88,12 +106,66 @@ class Memory_Page
             Memory_Store::POST_TYPE,
             'side'
         );
+
+        // The edit screen registers its boxes before admin-header.php prints
+        // the notices, so a refused save is picked up here, once.
+        $post = get_post();
+        if (null === $post || ! Memory_Store::is_entry($post->ID)) {
+            return;
+        }
+        $key   = self::save_error_key($post->ID);
+        $error = get_transient($key);
+        if (! is_array($error)) {
+            return;
+        }
+        delete_transient($key);
+        $this->save_error = ['post_id' => $post->ID] + $error;
+        add_action('admin_notices', [$this, 'render_save_error']);
+    }
+
+    /** admin_notices: why the last save of this entry was refused. */
+    public function render_save_error(): void
+    {
+        if (null === $this->save_error) {
+            return;
+        }
+
+        $message = is_string($this->save_error['message'] ?? null) ? $this->save_error['message'] : '';
+        $text    = true === ($this->save_error['demoted'] ?? false)
+            /* translators: %s: the validation message, e.g. "A memory entry needs non-empty text." */
+            ? __('The memory entry was not saved as entered and was moved to draft, so it is not enforced: %s Fix the entry and publish it again.', 'wpmcp')
+            /* translators: %s: the validation message, e.g. "A memory entry needs non-empty text." */
+            : __('The memory entry was not saved as entered: %s Fix the entry and save it again.', 'wpmcp');
+
+        printf('<div class="notice notice-error"><p>%s</p></div>', esc_html(sprintf($text, $message)));
+    }
+
+    /**
+     * redirect_post_location, added only for a refused save: drop core's
+     * "Post published." / "Post updated." message, which the notice
+     * contradicts.
+     */
+    public function drop_saved_message(string $location, int $post_id = 0): string
+    {
+        if (! Memory_Store::is_entry($post_id)) {
+            return $location;
+        }
+        return remove_query_arg('message', $location);
+    }
+
+    private static function save_error_key(int $post_id): string
+    {
+        return self::SAVE_ERROR_TRANSIENT . get_current_user_id() . '_' . $post_id;
     }
 
     /** @param \WP_Post $post */
     public function render_meta_box($post): void
     {
         $entry = Memory_Store::get((int) $post->ID) ?? ['kind' => 'fact', 'severity' => 'note', 'targets' => []];
+        if (null !== $this->save_error && $post->ID === $this->save_error['post_id']) {
+            // Show what was entered in the refused save, not the stored fields.
+            $entry = array_merge($entry, (array) ($this->save_error['fields'] ?? []));
+        }
 
         wp_nonce_field(self::NONCE, self::NONCE);
 
@@ -139,10 +211,12 @@ class Memory_Page
      * users without the management capability. Validation is Memory_Store::update_fields
      * (i.e. Memory_Entry), the same path agent proposals take, so an admin
      * cannot store a malformed target or an untargeted block rule either.
+     * A refused save is reported and, when the entry is live, moved to draft
+     * (refuse_save()).
      */
     public function save_meta_box(int $post_id): void
     {
-        if (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) {
+        if (self::$demoting || (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE)) {
             return;
         }
         // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified on the next line.
@@ -157,15 +231,56 @@ class Memory_Page
             return;
         }
 
-        $post = get_post($post_id);
-
-        Memory_Store::update_fields($post_id, [
-            'title'    => null === $post ? '' : $post->post_title,
-            'text'     => null === $post ? '' : $post->post_content,
+        $post   = get_post($post_id);
+        $fields = [
             'kind'     => isset($posted['wpmcp_memory_kind']) ? sanitize_text_field($posted['wpmcp_memory_kind']) : 'fact',
             'severity' => isset($posted['wpmcp_memory_severity']) ? sanitize_text_field($posted['wpmcp_memory_severity']) : 'note',
             'targets'  => self::parse_targets(isset($posted['wpmcp_memory_targets']) ? (string) $posted['wpmcp_memory_targets'] : ''),
-        ]);
+        ];
+
+        $saved = Memory_Store::update_fields($post_id, [
+            'title' => null === $post ? '' : $post->post_title,
+            'text'  => null === $post ? '' : $post->post_content,
+        ] + $fields);
+
+        if (is_wp_error($saved)) {
+            $this->refuse_save($post_id, $saved, $fields);
+        }
+    }
+
+    /**
+     * A save the validator refused (issue #1275). The stored fields are not
+     * what the admin entered, so a live entry is moved to draft: enforcing
+     * the previous rule, or a fact/note in place of the block rule just
+     * entered, would be a different rule than the one on screen. A pending
+     * or draft entry is not enforced and keeps its status. The message and
+     * the entered fields wait in a transient for the next load of the edit
+     * screen (add_meta_box()), and core's "published" message is dropped
+     * from the redirect.
+     *
+     * @param array{kind: string, severity: string, targets: string[]} $fields
+     */
+    private function refuse_save(int $post_id, \WP_Error $error, array $fields): void
+    {
+        $demoted = false;
+        if (in_array(get_post_status($post_id), self::LIVE_STATUSES, true)) {
+            self::$demoting = true;
+            try {
+                $moved = Save_Filters::set_post_status($post_id, 'draft', true);
+            } finally {
+                self::$demoting = false;
+            }
+            $demoted = ! is_wp_error($moved) && $moved > 0;
+            Memory_Store::flush_rules_cache();
+        }
+
+        set_transient(self::SAVE_ERROR_TRANSIENT . get_current_user_id() . '_' . $post_id, [
+            'message' => $error->get_error_message(),
+            'demoted' => $demoted,
+            'fields'  => $fields,
+        ], 10 * MINUTE_IN_SECONDS);
+
+        add_filter('redirect_post_location', [$this, 'drop_saved_message'], 10, 2);
     }
 
     /** @return string[] one target per non-empty line. */

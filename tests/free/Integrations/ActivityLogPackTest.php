@@ -301,6 +301,58 @@ class ActivityLogPackTest extends \WP_UnitTestCase
         $this->assertSame('', Activity_Log_Pack::mask_ip(''));
         $this->assertSame('j***@example.com from 10.1.*.*', Activity_Log_Pack::mask_text('jane.doe@example.com from 10.1.2.3'));
     }
+
+    /** Issue #1268: a four-part version is not an address; an address inside a message still is. */
+    public function test_mask_text_keeps_four_part_versions_and_masks_addresses(): void
+    {
+        $this->assertSame("Deactivated the plugin JetElements.\nVersion: 2.9.2.3", Activity_Log_Pack::mask_text("Deactivated the plugin JetElements.\nVersion: 2.9.2.3"));
+        $this->assertSame('Reinstalled plugin "X" version 1.0.0.12', Activity_Log_Pack::mask_text('Reinstalled plugin "X" version 1.0.0.12'));
+        $this->assertSame('Updated plugin "X" to 2.9.2.4 from 2.9.2.3', Activity_Log_Pack::mask_text('Updated plugin "X" to 2.9.2.4 from 2.9.2.3', [ '2.9.2.4', '2.9.2.3' ]));
+        $this->assertSame('Release 1.2.3.4.5 shipped', Activity_Log_Pack::mask_text('Release 1.2.3.4.5 shipped'), 'five dotted groups are no address');
+
+        $this->assertSame('Failed login from 198.51.*.*.', Activity_Log_Pack::mask_text('Failed login from 198.51.100.23.'));
+        $this->assertSame('Failed login from 2001:db8:* (blocked)', Activity_Log_Pack::mask_text('Failed login from 2001:db8:85a3::8a2e:370:7334 (blocked)'));
+        $this->assertSame('Blocked [2001:db8:*]', Activity_Log_Pack::mask_text('Blocked [2001:db8::1]'));
+        $this->assertSame('Meeting 10:30:45, Foo::bar() and a::b', Activity_Log_Pack::mask_text('Meeting 10:30:45, Foo::bar() and a::b'), 'times and code are no address');
+    }
+
+    /** Issue #1268: 5002 and 5032 list the full four-part versions; the IP of the event stays masked. */
+    public function test_list_activity_shows_four_part_plugin_versions(): void
+    {
+        $data = (object) [ 'Name' => 'JetElements For Elementor', 'Version' => '2.9.2.3', 'PluginRepoUrl' => '', 'Network' => 'False' ];
+        wpmcp_test_wsal_event(
+            [ 'alert_id' => 5002, 'object' => 'plugin', 'event_type' => 'deactivated', 'post_id' => 0 ],
+            [ 'PluginFile' => '/var/www/html/wp-content/plugins/jet-elements/jet-elements.php', 'PluginData' => serialize($data) ] // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- the plugin stores it with maybe_serialize().
+        );
+        wpmcp_test_wsal_event(
+            [ 'alert_id' => 5032, 'object' => 'plugin', 'event_type' => 'updated', 'post_id' => 0, 'client_ip' => '198.51.100.23' ],
+            [ 'PluginName' => 'Elementor', 'NewPluginVersion' => '3.19.0.1', 'CurrentPluginVersion' => '3.18.2.0' ]
+        );
+        wpmcp_test_wsal_event([ 'alert_id' => 1004, 'object' => 'user', 'event_type' => 'blocked', 'post_id' => 0 ]);
+
+        $list     = $this->ok($this->read('activitylog-list-activity', [ 'source' => 'wp-activity-log' ]));
+        $messages = array_column($list['events'], 'message', 'event');
+        $this->assertStringContainsString('Version: 2.9.2.3', $messages['5002']);
+        $this->assertStringContainsString("Available version: 3.19.0.1\nInstalled version: 3.18.2.0", $messages['5032']);
+        $this->assertSame("Login blocked because other session(s) already exist for this user.\nIP address: 203.0.*.*", $messages['1004']);
+        $this->assertSame('198.51.*.*', array_column($list['events'], 'ip', 'event')['5032']);
+    }
+
+    /** Issue #1268: Simple History's "to {plugin_version} from {plugin_prev_version}" keeps both versions. */
+    public function test_list_activity_keeps_simple_history_update_versions(): void
+    {
+        remove_all_filters('wpmcp_wp_activity_log_active');
+        add_filter('wpmcp_wp_activity_log_active', '__return_false');
+        add_filter('wpmcp_simple_history_active', '__return_true');
+        wpmcp_test_simple_history_event(
+            [ 'message' => 'Updated plugin "{plugin_name}" to {plugin_version} from {plugin_prev_version}', 'logger' => 'SimplePluginLogger' ],
+            [ 'plugin_name' => 'JetElements', 'plugin_version' => '2.9.2.4', 'plugin_prev_version' => '2.9.2.3', '_server_remote_addr' => '2.9.2.4' ]
+        );
+
+        $event = $this->ok($this->read('activitylog-list-activity'))['events'][0];
+        $this->assertSame('Updated plugin "JetElements" to 2.9.*.* from 2.9.2.3', $event['message'], 'a value that is also the event IP stays masked');
+        $this->assertSame('2.9.*.*', $event['ip']);
+    }
 }
 
 /** Counts __wakeup() calls: an unserialize that instantiated it would count one. */
