@@ -518,7 +518,12 @@ class Client_Metadata_Document
         return $changed;
     }
 
-    /** Drop a client from the registry, so it is treated as newly seen next time. */
+    /**
+     * Drop a client from the registry, so it is treated as newly seen next
+     * time, and revoke every token it holds (issue #1276): a forgotten
+     * client must authorize again, and with approval on it waits for an
+     * administrator, so a token it kept would skip that.
+     */
     public static function forget(string $client_id): bool
     {
         $clients = self::clients();
@@ -528,6 +533,8 @@ class Client_Metadata_Document
         unset($clients[ $client_id ]);
         self::save($clients);
         self::flush_cache($client_id);
+        Token_Store::revoke_for_client($client_id);
+        Refresh_Token_Store::revoke_for_client($client_id);
 
         return true;
     }
