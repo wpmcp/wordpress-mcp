@@ -16,6 +16,10 @@ use WPMCP\Tools\Media\Update_Media;
 use WPMCP\Tools\SiteEditor\Site_Templates_Write;
 use WPMCP\Tools\ThemeBuilder\Template_Store;
 
+// place_table() reads TablePress::$shortcode; the stub stands in for TablePress
+// in the free suite, where nothing else loads it (the Pro suite used to).
+require_once __DIR__ . '/../../../support/tablepress-stubs.php';
+
 /**
  * Issue #1243, the public builder, site editor and block-markup writers,
  * for a user without unfiltered_html (a site administrator on a network).
