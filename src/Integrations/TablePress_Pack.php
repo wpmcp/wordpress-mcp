@@ -497,7 +497,7 @@ final class TablePress_Pack
             return self::refusal('table_not_found', sprintf('There is no TablePress table "%s".', $table_id), [ 'table_id' => $table_id ]);
         }
         if (null !== $capability && ! current_user_can($capability, $table_id)) {
-            return self::refusal('operation_denied', sprintf('You are not allowed to do this to TablePress table "%s" (%s).', $table_id, $capability), [ 'reason' => 'capability' ]);
+            return self::refusal('operation_denied', sprintf('You are not allowed to do this to TablePress table "%s" (%s).', $table_id, $capability), [ 'reason' => 'capability', 'table_id' => $table_id ]);
         }
         if ($writable) {
             $table = self::model()->load($table_id, true, true);

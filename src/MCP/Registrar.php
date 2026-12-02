@@ -232,7 +232,7 @@ class Registrar
             ?? self::identity_refusal($a)
             ?? Content_Guard::input_refusal($a, $input)
             ?? self::capability_refusal($a, $input)
-            ?? $this->memory_refusal($a, $input)
+            ?? $this->input_refusal($a, $input)
             ?? false;
     }
 
@@ -254,23 +254,30 @@ class Registrar
     }
 
     /**
-     * The refusal when a published severity=block project memory entry is
-     * what denied the call (issue #627), as memory_blocked with the entry id.
-     * Asked only after every other refusal came back empty, and only when
-     * the denial's own reason is that memory block, so it never takes the
-     * blame for a post or object denial.
+     * The refusal when the input is what denied the call (issue #627),
+     * asked only after every other refusal came back empty: memory_blocked
+     * with the entry id when a published severity=block project memory
+     * entry matched, or object_denied when the caller holds the tool's
+     * capability but may not reach a post or object the input names
+     * (issue #1278: another user's post for update-post, another user's
+     * event for an integration op). Null for any other denial (governance,
+     * tier), which stays a bare false.
      *
      * @param array<string, mixed> $input
      */
-    private function memory_refusal(Ability $a, array $input): ?\WP_Error
+    private function input_refusal(Ability $a, array $input): ?\WP_Error
     {
         $reason = (string) $this->denial_reason($a, $input);
-        if (0 !== strpos($reason, 'memory-block:')) {
+        if (0 === strpos($reason, 'memory-block:')) {
+            $entry = (int) substr($reason, strlen('memory-block:'));
+
+            return Availability::memory_blocked($a, $entry)->to_wp_error('', [ 'memory_entry' => $entry ]);
+        }
+        if ('' === $reason || 'insufficient_scope' === $reason) {
             return null;
         }
-        $entry = (int) substr($reason, strlen('memory-block:'));
 
-        return Availability::memory_blocked($a, $entry)->to_wp_error('', [ 'memory_entry' => $entry ]);
+        return Availability::object_denied($a, $reason)->to_wp_error('', [ 'tool' => str_replace('/', '-', $a->name) ]);
     }
 
     /**

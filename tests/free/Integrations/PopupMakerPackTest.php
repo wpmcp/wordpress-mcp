@@ -198,6 +198,28 @@ class PopupMakerPackTest extends \WP_UnitTestCase
         $this->assertSame('1', get_post_meta($id, 'enabled', true));
     }
 
+    public function test_the_capability_refusal_carries_the_unavailable_contract(): void
+    {
+        // Issue #1277: a pack's own capability refusal keeps its code and
+        // data and gains the issue #627 contract, on the wire too.
+        wp_set_current_user(self::factory()->user->create([ 'role' => 'author' ]));
+        $out = $this->read('popupmaker-list-popups');
+
+        $this->assertSame('operation_denied', $out['error']['code'] ?? null, (string) wp_json_encode($out));
+        $this->assertSame('capability', $out['error']['data']['reason']);
+        $this->assertSame('edit_others_posts', $out['error']['data']['capability']);
+        $contract = $out['error']['data']['unavailable'];
+        $this->assertSame('capability_missing', $contract['reason']);
+        $this->assertSame(admin_url('users.php'), $contract['action']['admin_url']);
+        $this->assertSame('after_human_action', $contract['retryable']);
+        $this->assertSame(\WPMCP\MCP\Unavailable::docs_url('capability_missing'), $contract['docs_url']);
+
+        $envelope = \WPMCP\MCP\Refusal_Result::for_outcome($out)['_meta'][ \WPMCP\MCP\Refusal_Result::META_KEY ];
+        $this->assertSame('operation_denied', $envelope['code']);
+        $this->assertSame('capability_missing', $envelope['reason']);
+        $this->assertSame('plugin-data', $envelope['data']['integration']);
+    }
+
     // ---------------------------------------------------------------
     // Reads
     // ---------------------------------------------------------------

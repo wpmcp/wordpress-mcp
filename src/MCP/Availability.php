@@ -343,11 +343,7 @@ final class Availability
             $denied = Object_Guard::denial((array) ($a->objects)($input));
         }
         if (null !== $denied) {
-            return new Unavailable(
-                'object_denied',
-                sprintf('The caller may not reach an object this %s call names (%s).', $a->name, $denied),
-                'Try another object, or ask a site administrator for access to this one.'
-            );
+            return self::object_denied($a, $denied);
         }
 
         $rule = Memory_Guard::blocking_rule($a, $input);
@@ -355,6 +351,19 @@ final class Availability
             return self::memory_blocked($a, (int) $rule['id']);
         }
         return null;
+    }
+
+    /**
+     * The caller may not reach a post or object the input names. $denied is
+     * the denial's audit reason (post-capability, private-post, ...).
+     */
+    public static function object_denied(Ability $a, string $denied): Unavailable
+    {
+        return new Unavailable(
+            'object_denied',
+            sprintf('The caller may not reach an object this %s call names (%s).', $a->name, $denied),
+            'Try another object, or ask a site administrator for access to this one.'
+        );
     }
 
     /** A published severity=block memory entry stops this call. */
