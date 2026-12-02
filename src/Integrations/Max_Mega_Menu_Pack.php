@@ -334,10 +334,64 @@ final class Max_Mega_Menu_Pack
         if (class_exists('Mega_Menu_Theme') && method_exists('Mega_Menu_Theme', 'from_settings')) {
             $compiled = \Mega_Menu_Theme::from_settings(self::prepare_theme(array_merge($current, $settings)))->test_compilation();
             if (is_wp_error($compiled)) {
-                return self::refusal('theme_compile_failed', 'The theme would not compile, so nothing was saved: ' . $compiled->get_error_message(), [ 'theme' => $theme ]);
+                [ $error, $key ] = self::compile_error($compiled->get_error_message(), $settings);
+                return self::refusal('theme_compile_failed', 'The theme would not compile, so nothing was saved: ' . $error, [ 'theme' => $theme ] + (null === $key ? [] : [ 'key' => $key ]));
             }
         }
         return null;
+    }
+
+    /**
+     * The compiler's own line out of Max Mega Menu's compile error (issue
+     * #1282), and the given setting it points at, if one can be told.
+     * Max Mega Menu builds the message for its admin screen: a warning
+     * paragraph, the compiler's message, a label and a textarea with the
+     * full SCSS sent to the compiler, about 150 KB in all. Only the
+     * compiler's message is kept (the paragraph naming a line, else the last
+     * one that is not a label), as plain text without the "(stdin)"
+     * source name, its "failed at" excerpt and the whole line cut short so
+     * the refusal stays under 1 KB. The key is the one setting given whose
+     * value holds that excerpt.
+     *
+     * @param array<string, mixed> $settings
+     * @return array{0: string, 1: ?string}
+     */
+    private static function compile_error(string $raw, array $settings): array
+    {
+        $text  = (string) preg_replace('#<textarea\b.*?</textarea>#is', '', $raw);
+        $parts = 1 <= (int) preg_match_all('#<p\b[^>]*>(.*?)</p>#is', $text, $m) ? $m[1] : [ $text ];
+        $line  = '';
+        foreach ($parts as $part) {
+            $plain = trim((string) preg_replace('/\s+/', ' ', wp_strip_all_tags(html_entity_decode(wp_strip_all_tags((string) $part), ENT_QUOTES | ENT_HTML5, 'UTF-8'))));
+            if ('' === $plain || ':' === substr($plain, -1)) {
+                continue;
+            }
+            $line = $plain;
+            if (1 === preg_match('/\bline:? \d+/i', $plain)) {
+                break;
+            }
+        }
+        $line    = trim((string) preg_replace('/\s*\(stdin\)/', '', $line));
+        $excerpt = 1 === preg_match('/failed at `(.*?)`/s', $line, $f) ? $f[1] : '';
+        if (strlen($excerpt) > 200) {
+            $line = str_replace('`' . $excerpt . '`', '`' . mb_strcut($excerpt, 0, 200, 'UTF-8') . '...`', $line);
+        }
+        if (strlen($line) > 800) {
+            $line = mb_strcut($line, 0, 800, 'UTF-8') . '...';
+        }
+        if ('' === $line) {
+            $line = 'Max Mega Menu gave no reason';
+        }
+        $line .= '.' === substr($line, -1) ? '' : '.';
+
+        $needle = trim($excerpt, " \t;");
+        $keys   = [];
+        foreach ($settings as $key => $value) {
+            if ('' !== $needle && is_scalar($value) && false !== strpos(html_entity_decode((string) $value, ENT_QUOTES), $needle)) {
+                $keys[] = (string) $key;
+            }
+        }
+        return [ $line, 1 === count($keys) ? $keys[0] : null ];
     }
 
     private static function item_write_refusal(int $id, array $settings): ?array

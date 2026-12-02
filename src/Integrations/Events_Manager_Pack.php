@@ -42,7 +42,10 @@ if (! defined('ABSPATH')) {
  *    rollback-session restores both. Recurring events are refused, since a
  *    save regenerates their recurrences.
  * Writes take manage_options, the capability a db_rows restore needs, so
- * whoever made the change can undo it.
+ * whoever made the change can undo it. They save without Events Manager's
+ * front-end consent checks (issue #1272), which it hooks on every request
+ * outside wp-admin, a REST request included: an administrator's write is not
+ * a visitor's submission, so it is saved as from Events > Add New.
  *
  * Presence is filterable (wpmcp_events_manager_active, default: EM_VERSION
  * is defined).
@@ -78,6 +81,12 @@ final class Events_Manager_Pack
     private const DATE = '^\d{4}-\d{2}-\d{2}$';
 
     private const TIME = '^\d{2}:\d{2}(:\d{2})?$';
+
+    /** The hooks Events Manager's consent classes check and record a front-end submission on. */
+    private const CONSENT_HOOKS = [ 'em_event_get_post_meta', 'em_event_validate', 'em_event_save', 'em_location_get_post_meta', 'em_location_validate', 'em_location_save' ];
+
+    /** Events Manager's consent classes: the base of 6.6 and later, and the class before it. */
+    private const CONSENT_CLASSES = [ 'EM\\Consent\\Consent', 'EM_Data_Privacy_Consent' ];
 
     public static function active(): bool
     {
@@ -571,13 +580,67 @@ final class Events_Manager_Pack
     private static function save(object $event): void
     {
         $errors = [];
-        $ok     = $event->validate() && $event->save();
+        $ok     = self::without_consent_checks(static fn (): bool => $event->validate() && $event->save());
         if (! $ok) {
             array_walk_recursive($event->errors, static function ($e) use (&$errors): void {
                 $errors[] = wp_strip_all_tags((string) $e);
             });
             throw new Operation_Refused('save_failed', 'Events Manager did not save the event' . ([] === $errors ? '.' : ': ' . implode(' ', $errors)), [ 'errors' => $errors ]);
         }
+    }
+
+    /**
+     * Run $save with Events Manager's consent callbacks off the event and
+     * location hooks, and put them back after it, whatever it does. Events
+     * Manager hooks them for a front-end submission, on any request outside
+     * wp-admin, a REST request included: there cpt_validate refuses a new
+     * event without the visitor's consent box, and cpt_save records or, for
+     * a consent that is not required, revokes the author's stored consent.
+     * Neither applies to an administrator's write, and the options and the
+     * stored consent are left as they are.
+     */
+    private static function without_consent_checks(callable $save): bool
+    {
+        global $wp_filter;
+
+        $lifted = [];
+        foreach (self::CONSENT_HOOKS as $hook) {
+            if (! isset($wp_filter[ $hook ]) || ! $wp_filter[ $hook ] instanceof \WP_Hook) {
+                continue;
+            }
+            foreach ($wp_filter[ $hook ]->callbacks as $priority => $callbacks) {
+                foreach ($callbacks as $callback) {
+                    if (self::is_consent_callback($callback['function'])) {
+                        $lifted[] = [ $hook, $callback['function'], (int) $priority, (int) $callback['accepted_args'] ];
+                    }
+                }
+            }
+        }
+        foreach ($lifted as [ $hook, $function, $priority ]) {
+            remove_filter($hook, $function, $priority);
+        }
+        try {
+            return (bool) $save();
+        } finally {
+            foreach ($lifted as [ $hook, $function, $priority, $accepted ]) {
+                add_filter($hook, $function, $priority, $accepted);
+            }
+        }
+    }
+
+    /** Whether a hooked callback is a method of one of Events Manager's consent classes. */
+    private static function is_consent_callback(mixed $function): bool
+    {
+        if (! is_array($function) || ! isset($function[0])) {
+            return false;
+        }
+        $class = is_object($function[0]) ? get_class($function[0]) : (string) $function[0];
+        foreach (self::CONSENT_CLASSES as $consent) {
+            if (is_a($class, $consent, true)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** @return array<string, mixed> */
