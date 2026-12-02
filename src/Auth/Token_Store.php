@@ -147,6 +147,17 @@ class Token_Store
             return null;
         }
 
+        // A revoked or blocked client holds no usable token (issue #1291).
+        // Revoke and Block remove the client's tokens, but a refresh that
+        // passed client authentication just before can still write a fresh
+        // pair afterwards: the token stores are rewritten whole, without a
+        // lock. Asking the client's state at use time closes that race
+        // whatever the timing.
+        $client_id = is_array($record) && is_string($record['client_id'] ?? null) ? $record['client_id'] : '';
+        if (self::client_cut_off($client_id)) {
+            return null;
+        }
+
         return [
             'client_id' => $record['client_id'],
             'user_id'   => $record['user_id'],
@@ -155,6 +166,29 @@ class Token_Store
             // were only ever minted for the MCP endpoint.
             'resource'  => (string) ($record['resource'] ?? Mcp_Resource::canonical()),
         ];
+    }
+
+    /**
+     * Whether a client may no longer use any token it holds (issue #1291):
+     * it was revoked (its registration is gone, or its metadata document
+     * entry was forgotten) or blocked (its entry is denied, or the site
+     * requires approval and it is not approved). The rule the token
+     * endpoint applies when the client authenticates, minus the secret, so
+     * a token is honoured only while its client could still get one.
+     * Switching metadata document clients off is left to the token
+     * endpoint, as before.
+     */
+    public static function client_cut_off(string $client_id): bool
+    {
+        if ('' === $client_id) {
+            return true;
+        }
+        if (null !== Client_Store::get($client_id)) {
+            return false;
+        }
+
+        return ! Client_Metadata_Document::looks_like_url($client_id)
+            || ! Client_Metadata_Document::admits($client_id);
     }
 
     /**

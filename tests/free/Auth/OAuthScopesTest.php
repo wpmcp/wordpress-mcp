@@ -32,6 +32,8 @@ use WPMCP\Identity\Ip_Allowlist;
  */
 class OAuthScopesTest extends \WP_UnitTestCase
 {
+    use Registered_Clients;
+
     private const VERIFIER  = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
     private const CHALLENGE = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
 
@@ -279,6 +281,7 @@ class OAuthScopesTest extends \WP_UnitTestCase
 
     public function test_connections_made_before_scopes_keep_full_access(): void
     {
+        self::register_clients('client_legacy');
         $admin = $this->admin();
         // A token minted by an earlier version: the client's own scope string, no stored level.
         $token = Token_Store::issue('client_legacy', $admin, 'read write');
@@ -319,6 +322,7 @@ class OAuthScopesTest extends \WP_UnitTestCase
 
     public function test_the_owner_can_lower_a_connection_made_before_scopes(): void
     {
+        self::register_clients('client_legacy');
         $user  = $this->admin();
         $token = Token_Store::issue('client_legacy', $user, '');
         Refresh_Token_Store::issue('client_legacy', $user, '');

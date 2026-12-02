@@ -103,14 +103,19 @@ class Token_Grant
             return self::invalid_target();
         }
 
-        // Opportunistic, throttled housekeeping (issue #133). Runs after
-        // client authentication so an unauthenticated caller cannot use the
-        // endpoint to trigger store rewrites.
-        Oauth_Gc::run_throttled();
-
-        return 'refresh_token' === $grant_type
+        $result = 'refresh_token' === $grant_type
             ? self::refresh($params, $client_id)
             : self::authorization_code($params, $client_id);
+
+        // Opportunistic, throttled housekeeping (issue #133). Runs after
+        // client authentication so an unauthenticated caller cannot use the
+        // endpoint to trigger store rewrites, and after the grant (issue
+        // #1291): run before it, the orphan sweep could remove the row of
+        // the very client being granted, which holds no token yet, and the
+        // fresh token would then be refused as a revoked client's.
+        Oauth_Gc::run_throttled();
+
+        return $result;
     }
 
     /**
@@ -185,7 +190,11 @@ class Token_Grant
         return $assertion;
     }
 
-    /** The RFC 6749 4.1.3 authorization_code exchange, PKCE-verified. */
+    /**
+     * The RFC 6749 4.1.3 authorization_code exchange, PKCE-verified.
+     *
+     * @return array{access_token: string, token_type: string, expires_in: int, scope: string, refresh_token: string}|\WP_Error
+     */
     private static function authorization_code(array $params, string $client_id): array|\WP_Error
     {
         $code = (string) ($params['code'] ?? '');
@@ -251,6 +260,8 @@ class Token_Grant
      * The RFC 6749 6 refresh_token grant, with rotation. The presented
      * token is bound to the authenticated client before any state change,
      * so a guessed token cannot be burned by a caller who does not own it.
+     *
+     * @return array{access_token: string, token_type: string, expires_in: int, scope: string, refresh_token: string}|\WP_Error
      */
     private static function refresh(array $params, string $client_id): array|\WP_Error
     {

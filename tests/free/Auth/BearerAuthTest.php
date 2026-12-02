@@ -23,6 +23,8 @@ use WPMCP\Governance\Governance_Audit_Log;
  */
 class BearerAuthTest extends \WP_UnitTestCase
 {
+    use Registered_Clients;
+
     private $original_request_uri;
 
     protected function setUp(): void
@@ -30,6 +32,7 @@ class BearerAuthTest extends \WP_UnitTestCase
         parent::setUp();
         delete_option(Token_Store::OPTION);
         delete_option(Governance_Audit_Log::OPTION);
+        self::register_clients('client_abc');
         unset($_SERVER['HTTP_AUTHORIZATION']);
         $this->original_request_uri = $_SERVER['REQUEST_URI'] ?? null;
         // Tokens are honoured only on requests to the MCP endpoint they are
