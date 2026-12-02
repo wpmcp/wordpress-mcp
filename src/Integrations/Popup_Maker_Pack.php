@@ -313,12 +313,13 @@ final class Popup_Maker_Pack
                 if (! is_array($rule) || 1 !== preg_match('/^[a-z0-9_]{1,64}$/', (string) ($rule[ $key ] ?? ''))) {
                     return self::refusal($code, sprintf('%s[%d] needs a %s of lowercase letters, digits and underscores.', $list, (int) $i, $key), [ 'index' => (int) $i ]);
                 }
+                $name         = is_string($rule[ $key ]) ? $rule[ $key ] : '';
                 $registered ??= self::registered($list);
-                if ([] !== $registered && ! in_array($rule[ $key ], $registered, true)) {
+                if ([] !== $registered && ! in_array($name, $registered, true)) {
                     return self::refusal(
                         $code,
-                        sprintf('%s[%d].%s %s is not a %s Popup Maker registers, so it would never fire. Registered: %s.', $list, (int) $i, $key, (string) $rule[ $key ], 'triggers' === $list ? 'trigger type' : 'cookie event', implode(', ', $registered)),
-                        [ 'index' => (int) $i, $key => (string) $rule[ $key ], 'registered' => $registered ]
+                        sprintf('%s[%d].%s %s is not a %s Popup Maker registers, so it would never fire. Registered: %s.', $list, (int) $i, $key, $name, 'triggers' === $list ? 'trigger type' : 'cookie event', implode(', ', $registered)),
+                        [ 'index' => (int) $i, $key => $name, 'registered' => $registered ]
                     );
                 }
                 $settings = $rule['settings'] ?? [];
@@ -351,12 +352,14 @@ final class Popup_Maker_Pack
      */
     private static function registered(string $list): array
     {
-        [ $class, $method ] = 'triggers' === $list ? [ 'PUM_Triggers', 'get_triggers' ] : [ 'PUM_Cookies', 'get_cookies' ];
-        if (! class_exists($class) || ! method_exists($class, 'instance') || ! method_exists($class, $method)) {
+        $class  = 'triggers' === $list ? 'PUM_Triggers' : 'PUM_Cookies';
+        $method = 'triggers' === $list ? 'get_triggers' : 'get_cookies';
+        if (! is_callable([ $class, 'instance' ])) {
             return [];
         }
         try {
-            $types = $class::instance()->$method();
+            $registry = call_user_func([ $class, 'instance' ]);
+            $types    = is_object($registry) && is_callable([ $registry, $method ]) ? call_user_func([ $registry, $method ]) : null;
         } catch (\Throwable $e) {
             return [];
         }

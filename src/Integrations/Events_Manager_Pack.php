@@ -580,6 +580,7 @@ final class Events_Manager_Pack
     private static function save(object $event): void
     {
         $errors = [];
+        // @phpstan-ignore method.notFound, method.notFound (EM_Event's own validate() and save(), Events Manager is not loaded for analysis.)
         $ok     = self::without_consent_checks(static fn (): bool => $event->validate() && $event->save());
         if (! $ok) {
             array_walk_recursive($event->errors, static function ($e) use (&$errors): void {
@@ -603,15 +604,17 @@ final class Events_Manager_Pack
     {
         global $wp_filter;
 
-        $lifted = [];
+        $filters = is_array($wp_filter) ? $wp_filter : [];
+        $lifted  = [];
         foreach (self::CONSENT_HOOKS as $hook) {
-            if (! isset($wp_filter[ $hook ]) || ! $wp_filter[ $hook ] instanceof \WP_Hook) {
+            $filter = $filters[ $hook ] ?? null;
+            if (! $filter instanceof \WP_Hook) {
                 continue;
             }
-            foreach ($wp_filter[ $hook ]->callbacks as $priority => $callbacks) {
+            foreach ($filter->callbacks as $priority => $callbacks) {
                 foreach ($callbacks as $callback) {
                     if (self::is_consent_callback($callback['function'])) {
-                        $lifted[] = [ $hook, $callback['function'], (int) $priority, (int) $callback['accepted_args'] ];
+                        $lifted[] = [ $hook, $callback['function'], $priority, $callback['accepted_args'] ];
                     }
                 }
             }
@@ -634,7 +637,7 @@ final class Events_Manager_Pack
         if (! is_array($function) || ! isset($function[0])) {
             return false;
         }
-        $class = is_object($function[0]) ? get_class($function[0]) : (string) $function[0];
+        $class = is_object($function[0]) ? get_class($function[0]) : (is_string($function[0]) ? $function[0] : '');
         foreach (self::CONSENT_CLASSES as $consent) {
             if (is_a($class, $consent, true)) {
                 return true;

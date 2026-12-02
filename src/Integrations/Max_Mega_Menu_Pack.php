@@ -353,7 +353,7 @@ final class Max_Mega_Menu_Pack
      * the refusal stays under 1 KB. The key is the one setting given whose
      * value holds that excerpt.
      *
-     * @param array<string, mixed> $settings
+     * @param array<int|string, mixed> $settings
      * @return array{0: string, 1: ?string}
      */
     private static function compile_error(string $raw, array $settings): array
@@ -362,7 +362,7 @@ final class Max_Mega_Menu_Pack
         $parts = 1 <= (int) preg_match_all('#<p\b[^>]*>(.*?)</p>#is', $text, $m) ? $m[1] : [ $text ];
         $line  = '';
         foreach ($parts as $part) {
-            $plain = trim((string) preg_replace('/\s+/', ' ', wp_strip_all_tags(html_entity_decode(wp_strip_all_tags((string) $part), ENT_QUOTES | ENT_HTML5, 'UTF-8'))));
+            $plain = trim((string) preg_replace('/\s+/', ' ', wp_strip_all_tags(html_entity_decode(wp_strip_all_tags($part), ENT_QUOTES | ENT_HTML5, 'UTF-8'))));
             if ('' === $plain || ':' === substr($plain, -1)) {
                 continue;
             }
