@@ -74,7 +74,12 @@ class BuddyPressPrivateGroupLiveTest extends \WP_UnitTestCase
 
     protected function tearDown(): void
     {
-        $this->as_user(0);
+        // A skipped run (no BuddyPress) has no buddypress(); calling it would
+        // throw before parent::tearDown(), leaking this test's temporary-table
+        // query filters into the next class, whose tables then go missing.
+        if (function_exists('buddypress')) {
+            $this->as_user(0);
+        }
         parent::tearDown();
     }
 
