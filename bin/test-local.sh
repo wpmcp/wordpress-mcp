@@ -413,6 +413,11 @@ WP_VERSIONS="7.1 6.9"
 # Line coverage floor for the default leg. A ratchet: only ever raise it.
 COVERAGE_FLOOR=90.3
 
+# The same ratchet for GitHub CI, which runs without the private pro/ submodule
+# (no Pro tests, so the free code they exercise counts as uncovered). Measured
+# 71.74 on main on 2026-12-03 (run 46994906921); only ever raise it.
+CI_FREE_COVERAGE_FLOOR=71.5
+
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 CACHE=${WPMCP_TEST_CACHE:-$HOME/.cache/wpmcp-tests}
 PORT=${WPMCP_TEST_DB_PORT:-3399}
