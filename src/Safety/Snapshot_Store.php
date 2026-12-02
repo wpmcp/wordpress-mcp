@@ -414,12 +414,7 @@ class Snapshot_Store
         if (null === $owner) {
             return null;
         }
-        $message = sprintf(
-            0 === $owner
-                ? 'Session "%s" has no recorded owner (it was written outside any user account), so only a site administrator can add changes to it. The change was not made: leave session_id out or pass a new one.'
-                : 'Session "%s" was started by another user, so only they or a site administrator can add changes to it. The change was not made: leave session_id out or pass a new one.',
-            $session_id
-        );
+        $message = self::session_refusal_message($owner, $session_id);
         $contract = new \WPMCP\MCP\Unavailable(
             'object_denied',
             '',
@@ -428,6 +423,32 @@ class Snapshot_Store
         );
 
         return $contract->attach(new \WP_Error(self::SESSION_NOT_OWNED, $message, [ 'status' => 403, 'session_id' => $session_id ]));
+    }
+
+    /**
+     * The refusal message of session_write_refusal() as a string, or null
+     * when the current user may write into the session. Kept for callers
+     * outside this plugin's free code: WPMCP Pro (Woo_Write) calls it, and
+     * a site may run a Pro build older than this free code.
+     */
+    public static function session_write_denial(string $session_id): ?string
+    {
+        $owner = self::foreign_session_owner($session_id);
+        return null === $owner ? null : self::session_refusal_message($owner, esc_html($session_id));
+    }
+
+    /**
+     * The text of a session refusal: $owner is the foreign owner's user id,
+     * 0 when the session was written with no user.
+     */
+    private static function session_refusal_message(int $owner, string $session_id): string
+    {
+        return sprintf(
+            0 === $owner
+                ? 'Session "%s" has no recorded owner (it was written outside any user account), so only a site administrator can add changes to it. The change was not made: leave session_id out or pass a new one.'
+                : 'Session "%s" was started by another user, so only they or a site administrator can add changes to it. The change was not made: leave session_id out or pass a new one.',
+            $session_id
+        );
     }
 
     /**
