@@ -9,6 +9,7 @@ use WPMCP\MCP\Ability;
 use WPMCP\MCP\Elicitation;
 use WPMCP\MCP\Opt_In_Required;
 use WPMCP\MCP\Registrar;
+use WPMCP\MCP\Unavailable;
 use WPMCP\Safety\Safe_Mutation;
 use WPMCP\Safety\Snapshot_Store;
 
@@ -928,7 +929,7 @@ abstract class Integration_Dispatcher
                 'Operation "%s" requires the "%s" capability.',
                 $op,
                 $base
-            ), [ 'reason' => 'capability' ]);
+            ), [ 'reason' => 'capability', 'capability' => $base, 'operation' => $op ]);
         }
 
         $capability = $def['capability'] ?? null;
@@ -937,7 +938,7 @@ abstract class Integration_Dispatcher
                 'Operation "%s" requires the "%s" capability.',
                 $op,
                 $capability
-            ), [ 'reason' => 'capability' ]);
+            ), [ 'reason' => 'capability', 'capability' => $capability, 'operation' => $op ]);
         }
 
         return null;
@@ -1135,8 +1136,19 @@ abstract class Integration_Dispatcher
         ];
     }
 
+    /**
+     * The error envelope every refusal of this pair goes out in. An
+     * operation_denied refusal for a missing capability, the dispatcher's
+     * own or one an op raised (validate, Operation_Error), gains the issue
+     * #627 contract under 'unavailable' (issue #1277), as Registrar's
+     * capability refusal carries it; its code and data stay as they were.
+     */
     private function error(string $code, string $message, array $data = []): array
     {
+        if ('operation_denied' === $code && 'capability' === ($data['reason'] ?? null) && ! isset($data['unavailable'])) {
+            $data['unavailable'] = self::capability_contract($data)->to_array();
+        }
+
         return [
             'integration' => $this->integration(),
             'error'       => [
@@ -1145,5 +1157,24 @@ abstract class Integration_Dispatcher
                 'data'    => $data,
             ],
         ];
+    }
+
+    /**
+     * The contract for a capability refusal (issue #1277): object_denied
+     * when it names the one object it is about (an id key, such as id or
+     * post_id), since another object may be allowed; capability_missing
+     * with the Users link otherwise.
+     *
+     * @param array<array-key, mixed> $data
+     */
+    private static function capability_contract(array $data): Unavailable
+    {
+        foreach (array_keys($data) as $key) {
+            if ('id' === $key || str_ends_with((string) $key, '_id')) {
+                return new Unavailable('object_denied', '', 'Try another object, or ask a site administrator for access to this one.');
+            }
+        }
+
+        return new Unavailable('capability_missing', '', 'Ask a site administrator for a role that has the capability.', [ 'admin_url' => admin_url('users.php') ]);
     }
 }

@@ -125,7 +125,7 @@ final class Cmb2_Request_Resolver
             return new Cmb2_Refusal('cmb2_box_not_for_post', sprintf('The CMB2 box "%s" is shown on %s, not on the %s post %d.', $box->id, implode(', ', $box->post_types), $post->post_type, $post_id), [ 'post_types' => $box->post_types ]);
         }
         if (! current_user_can('write' === $access ? 'edit_post' : 'read_post', $post_id)) {
-            return new Cmb2_Refusal('operation_denied', sprintf('You cannot %s post %d.', 'write' === $access ? 'edit' : 'read', $post_id), [ 'reason' => 'capability' ]);
+            return new Cmb2_Refusal('operation_denied', sprintf('You cannot %s post %d.', 'write' === $access ? 'edit' : 'read', $post_id), [ 'reason' => 'capability', 'post_id' => $post_id ]);
         }
         return [ $box, Cmb2_Target::post($post_id) ];
     }
