@@ -1059,8 +1059,9 @@ class Registrar
      * crash. A PHP engine error (\Error, such as a TypeError) is a real
      * crash, so it keeps the prefix. An Opt_In_Required refusal gets the
      * opt_in_required code, with its filter in the data and the
-     * unavailability contract (issue #628); everything else keeps
-     * ability_callback_exception.
+     * unavailability contract (issue #628). A Refused exception is the
+     * WP_Error it carries, with its own reason code (issue #1269);
+     * everything else keeps ability_callback_exception.
      */
     private static function exception_error(Ability $a, \Throwable $e): \WP_Error
     {
@@ -1080,6 +1081,10 @@ class Registrar
 
         if ($e instanceof Opt_In_Required) {
             return $e->refusal($message);
+        }
+
+        if ($e instanceof Refused) {
+            return $e->error();
         }
 
         return new \WP_Error('ability_callback_exception', $message);

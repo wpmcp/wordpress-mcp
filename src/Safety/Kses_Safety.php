@@ -65,20 +65,48 @@ final class Kses_Safety
      * and JSON payloads use content_refusal() instead, where sanitizing
      * corrupts the page.
      *
+     * $field is the post column the save writes (post_excerpt runs the same
+     * kses, issue #1262). $written is the value the tool hands the save when
+     * it is not $planned (a caption the tool runs through
+     * sanitize_text_field() first): what that removed is reported too, for
+     * every user, since the tool removes it whatever the user may post.
+     *
      * @return array{sanitized?: true, removed?: list<string>}
      */
-    public function sanitization(int $post_id, string $planned): array
+    public function sanitization(int $post_id, string $planned, string $field = 'post_content', ?string $written = null): array
     {
-        if (current_user_can('unfiltered_html')) {
-            return [];
+        $stored = $written ?? $planned;
+        if (! current_user_can('unfiltered_html')) {
+            $stored = sanitize_post_field($field, wp_slash($stored), $post_id, 'db');
+            $stored = is_string($stored) ? wp_unslash($stored) : '';
         }
-        $stored = sanitize_post_field('post_content', wp_slash($planned), $post_id, 'db');
-        $stored = is_string($stored) ? wp_unslash($stored) : '';
         if (Markup_Equivalence::same($planned, $stored)) {
             return [];
         }
 
         return ['sanitized' => true, 'removed' => Markup_Equivalence::removed($planned, $stored)];
+    }
+
+    /**
+     * Several sanitization() reports of one write as one: sanitized:true
+     * when any is, and each removed entry once.
+     *
+     * @param array{sanitized?: true, removed?: list<string>} ...$reports
+     * @return array{sanitized?: true, removed?: list<string>}
+     */
+    public static function merge_sanitization(array ...$reports): array
+    {
+        $removed = [];
+        foreach ($reports as $report) {
+            if (true === ($report['sanitized'] ?? null)) {
+                array_push($removed, ...($report['removed'] ?? []));
+            }
+        }
+        if ([] === $removed) {
+            return [];
+        }
+
+        return ['sanitized' => true, 'removed' => array_values(array_unique($removed))];
     }
 
     /**
