@@ -37,6 +37,11 @@ if ( ! class_exists( '\\WSAL\\Controllers\\Alert' ) ) {
 				[ 'Version' => '%PluginData->Version%', 'Install location' => '%PluginFile%' ],
 				[ 'View plugin information' => '%PluginData->PluginRepoUrl%' ],
 			],
+			5032 => [
+				'Plugin update available for plugin %PluginName%.',
+				[ 'Available version' => '%NewPluginVersion%', 'Installed version' => '%CurrentPluginVersion%' ],
+				[],
+			],
 			1004 => [
 				'Login blocked because other session(s) already exist for this user.',
 				[ 'IP address' => '%ClientIP%' ],

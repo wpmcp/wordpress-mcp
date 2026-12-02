@@ -302,7 +302,7 @@ final class Site_Gate
 
         return self::gate('maintenance', '1' === (string) ($options['status'] ?? '0'), 'maintenance', [
             'http_status'  => ! empty($options['blockse']) ? 503 : 200,
-            'headline'     => isset($options['header_text']) ? wp_strip_all_tags((string) $options['header_text']) : null,
+            'headline'     => self::maintenance_headline($options),
             'bypass'       => [
                 'roles'           => [],
                 'logged_in_users' => '1' === (string) ($options['show_logged_in'] ?? '') ? 'every logged-in user' : 'nobody: logged-in users see the page too',
@@ -312,6 +312,41 @@ final class Site_Gate
             ],
             'visitors_see' => 'The Maintenance plugin page' . (! empty($options['blockse']) ? ' with a 503.' : ' with a 200 (its 503 option is off). The free plugin does not exempt the REST API.'),
         ]);
+    }
+
+    /**
+     * The heading the Maintenance page shows (issue #1281): the text of the
+     * first header module, in module order, of the designer theme named by
+     * theme_global, as the plugin's frontend/index.php renders it and
+     * get-site-gate-settings reads it. The plugin keeps the legacy
+     * header_text at its default and never shows it; it is read only when
+     * the option has no designer themes at all. Null when the design has
+     * no header module.
+     *
+     * @param array<mixed> $options
+     */
+    private static function maintenance_headline(array $options): ?string
+    {
+        $get  = static fn (mixed $node, string $key): mixed => is_array($node) ? ($node[ $key ] ?? null) : ($node instanceof \stdClass && isset($node->{$key}) ? $node->{$key} : null);
+        $text = static fn (mixed $value): ?string => is_scalar($value) ? wp_strip_all_tags((string) $value) : null;
+
+        if (! isset($options['themes'])) {
+            return $text($options['header_text'] ?? null);
+        }
+        $theme   = $get($options['themes'], (string) $text($options['theme_global'] ?? ''));
+        $modules = $get($theme, 'modules');
+        if (! is_array($modules) && ! $modules instanceof \stdClass) {
+            return null;
+        }
+        $order = $get($theme, 'modules_order');
+        $order = is_array($order) ? $order : array_keys(is_array($modules) ? $modules : get_object_vars($modules));
+        foreach ($order as $id) {
+            $module = $get($modules, (string) $text($id));
+            if ('header' === $get($module, 'type')) {
+                return $text($get($get($get($get($get($module, 'groups'), 'header'), 'fields'), 'text'), 'value'));
+            }
+        }
+        return null;
     }
 
     private static function cmp_gate(): array

@@ -32,7 +32,9 @@ if (! defined('ABSPATH')) {
  *
  * Reads:
  *  - searchreplace-list-tables: this site's tables with an estimated row
- *    count, primary key and whether a run may write them, plus the plugins'
+ *    count, primary key and whether a run may write them, at most 500 a
+ *    page (total, truncated and next_offset say when there are more;
+ *    offset and name_prefix reach the rest, issue #1270), plus the plugins'
  *    own saved state: Search Regex presets (its searchregex_presets option)
  *    and whether Better Search Replace has a last result.
  *  - searchreplace-dry-run: per-table rows and matches, up to three samples
@@ -141,6 +143,12 @@ final class Search_Replace_Pack
         );
     }
 
+    /** The most tables one searchreplace-list-tables page lists. */
+    private static function max_listed_tables(): int
+    {
+        return max(1, min(self::MAX_LISTED_TABLES, Typed::int(apply_filters('wpmcp_search_replace_max_listed_tables', self::MAX_LISTED_TABLES), self::MAX_LISTED_TABLES)));
+    }
+
     /** The most rows one run may change. */
     public static function max_rows(): int
     {
@@ -175,9 +183,15 @@ final class Search_Replace_Pack
         return [
             'searchreplace-list-tables' => $base + [
                 'mode'         => 'read',
-                'description'  => 'Search and replace (Better Search Replace, Search Regex): this site\'s tables with estimated rows, primary key and whether a run may write them (writable:false with the reason), plus Search Regex saved presets and whether Better Search Replace has a last result',
-                'input_schema' => [ 'type' => 'object', 'properties' => [] ],
-                'handler'      => static fn (): array => self::list_tables(),
+                'description'  => 'Search and replace (Better Search Replace, Search Regex): this site\'s tables with estimated rows, primary key and whether a run may write them (writable:false with the reason), 500 a page (truncated, total, next_offset; offset or name_prefix for the rest), plus Search Regex saved presets and whether Better Search Replace has a last result',
+                'input_schema' => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'offset'      => [ 'type' => 'integer', 'minimum' => 0 ],
+                        'name_prefix' => [ 'type' => 'string', 'minLength' => 1, 'maxLength' => 64 ],
+                    ],
+                ],
+                'handler'      => static fn (array $a): array => self::list_tables($a),
             ],
             'searchreplace-dry-run'     => $base + [
                 'mode'         => 'read',
@@ -339,23 +353,42 @@ final class Search_Replace_Pack
     // Reads
     // ------------------------------------------------------------------
 
-    private static function list_tables(): array
+    /**
+     * This site's tables, one page of them. truncated and total say when
+     * the page is not the whole list, next_offset where the next one starts
+     * (issue #1270); name_prefix keeps the tables whose name starts with it.
+     *
+     * @param array<mixed> $args
+     * @return array<string, mixed>
+     */
+    private static function list_tables(array $args = []): array
     {
         global $wpdb;
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the live table list with its row estimates; nothing to cache.
         $status = (array) $wpdb->get_results($wpdb->prepare('SHOW TABLE STATUS LIKE %s', $wpdb->esc_like((string) $wpdb->prefix) . '%'), ARRAY_A);
 
-        $tables = [];
+        $prefix  = Typed::str($args['name_prefix'] ?? '');
+        $matched = [];
         foreach ($status as $row) {
-            $name = (string) ($row['Name'] ?? '');
-            if ('' === $name || ! Database_Guard::table_in_scope($name)) {
+            $row  = Typed::map($row);
+            $name = Typed::str($row['Name'] ?? '');
+            if ('' === $name || ! Database_Guard::table_in_scope($name) || ('' !== $prefix && 0 !== strpos($name, $prefix))) {
                 continue;
             }
+            $matched[] = $row;
+        }
+        $total  = count($matched);
+        $offset = max(0, Typed::int($args['offset'] ?? 0));
+        $page   = array_slice($matched, $offset, self::max_listed_tables());
+
+        $tables = [];
+        foreach ($page as $row) {
+            $name = Typed::str($row['Name'] ?? '');
             $why  = self::unwritable_reason($name);
             $item = [
                 'name'          => $name,
-                'rows_estimate' => (int) ($row['Rows'] ?? 0),
+                'rows_estimate' => Typed::int($row['Rows'] ?? 0),
                 'primary_key'   => Database_Guard::primary_key($name),
                 'writable'      => null === $why,
             ];
@@ -363,13 +396,15 @@ final class Search_Replace_Pack
                 $item['reason'] = $why;
             }
             $tables[] = $item;
-            if (count($tables) >= self::MAX_LISTED_TABLES) {
-                break;
-            }
+        }
+        $paging = [ 'total' => $total, 'truncated' => $offset > 0 || $offset + count($tables) < $total ];
+        if ($offset + count($tables) < $total) {
+            $paging['next_offset'] = $offset + count($tables);
         }
 
         return [
             'tables'   => $tables,
+        ] + $paging + [
             'plugins'  => [
                 'better_search_replace' => self::bsr_active(),
                 'search_regex'          => self::search_regex_active(),

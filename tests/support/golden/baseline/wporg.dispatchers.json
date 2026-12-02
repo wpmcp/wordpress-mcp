@@ -9540,14 +9540,24 @@
           {
             "name": "searchreplace-list-tables",
             "mode": "read",
-            "description": "Search and replace (Better Search Replace, Search Regex): this site's tables with estimated rows, primary key and whether a run may write them (writable:false with the reason), plus Search Regex saved presets and whether Better Search Replace has a last result",
+            "description": "Search and replace (Better Search Replace, Search Regex): this site's tables with estimated rows, primary key and whether a run may write them (writable:false with the reason), 500 a page (truncated, total, next_offset; offset or name_prefix for the rest), plus Search Regex saved presets and whether Better Search Replace has a last result",
             "capability": "manage_options",
             "enabled": true,
             "requires_confirm": false,
             "dependency_met": false,
             "input_schema": {
               "type": "object",
-              "properties": []
+              "properties": {
+                "offset": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "name_prefix": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
+              }
             }
           },
           {
