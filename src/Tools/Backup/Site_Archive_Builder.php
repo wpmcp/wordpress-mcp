@@ -288,26 +288,18 @@ class Site_Archive_Builder
      * during close() and renames on success; issue #783), the scratch dump
      * and a chunked build's file list and directory queue. $progress is the
      * record build() reported, as stored on the job; every path in it is
-     * checked to be inside the backup directory, because the record comes
-     * out of an option and a tampered one must not be able to delete
-     * anything else.
+     * checked to be inside a backup folder, because the record comes out
+     * of an option and a tampered one must not be able to delete anything
+     * else (see discardable()).
      */
     public static function discard_partial(array $progress): void
     {
         $root = realpath(Site_Backup_Dir::path());
-        if (false === $root) {
-            return;
-        }
-        $root = trailingslashit($root);
+        $root = false === $root ? null : trailingslashit($root);
 
-        $inside = static function (string $path) use ($root): bool {
-            $dir = realpath(dirname($path));
-            return false !== $dir && trailingslashit($dir) === $root;
-        };
-
-        foreach (['partial_file', 'scratch_file', 'list_file', 'dirs_file'] as $key) {
+        foreach (array_keys(self::SCRATCH_NAMES) as $key) {
             $path = $progress[ $key ] ?? null;
-            if (! is_string($path) || '' === $path || ! $inside($path)) {
+            if (! is_string($path) || '' === $path || ! self::discardable($key, $path, $root)) {
                 continue;
             }
             if (is_file($path)) {
@@ -325,6 +317,45 @@ class Site_Archive_Builder
                 }
             }
         }
+    }
+
+    /**
+     * The file name each progress key's file is given when a build starts
+     * (archive_path(), build(), Chunked_Archive_Build::start()).
+     */
+    private const SCRATCH_NAMES = [
+        'partial_file' => '/^wpmcp-[a-z]+-\d{8}-\d{6}-[A-Za-z0-9]+\.zip\.part$/',
+        'scratch_file' => '/^db-[A-Za-z0-9]+\.sql$/',
+        'list_file'    => '/^wpmcp-list-[A-Za-z0-9]+\.jsonl$/',
+        'dirs_file'    => '/^wpmcp-dirs-[A-Za-z0-9]+\.json$/',
+    ];
+
+    /**
+     * Whether discard_partial() may remove $path, the file a job record
+     * names under $key.
+     *
+     * Anything directly in the current backup folder, as before. A build
+     * started before WPMCP_BACKUP_DIR was set, changed or removed wrote
+     * into the folder in use then (issue #1266): uploads, or the one the
+     * constant named. Its files are removed there too, but only when that
+     * folder carries the backup folder's name and the file carries the
+     * name a build gives that kind of file, so a tampered record can reach
+     * no other file. A dump left under uploads is readable on a server that
+     * ignores .htaccess, which is why it may not simply be skipped.
+     */
+    private static function discardable(string $key, string $path, ?string $root): bool
+    {
+        $dir = realpath(dirname($path));
+        if (false === $dir) {
+            return false;
+        }
+        $dir = trailingslashit($dir);
+        if ($dir === $root) {
+            return true;
+        }
+
+        return Site_Backup_Dir::DIR_NAME === basename($dir)
+            && 1 === preg_match(self::SCRATCH_NAMES[ $key ], basename($path));
     }
 
     /**

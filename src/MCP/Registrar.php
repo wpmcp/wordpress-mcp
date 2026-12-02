@@ -974,6 +974,15 @@ class Registrar
                 return $missing;
             }
 
+            // A write tool refuses a key its schema does not declare before
+            // its handler runs (issue #1271): dry_run sent to a tool without
+            // one must not become a real write.
+            $undeclared = self::undeclared_args_refusal($a, $args[0] ?? null);
+            if (null !== $undeclared) {
+                $this->record_outcome($a, $client, $undeclared, 0, $args, null);
+                return $undeclared;
+            }
+
             // Bracket the call rather than resetting the context, so a tool
             // that dispatches another tool cannot steal this call's undo point.
             $mark    = Operation_Context::mark();
@@ -1038,6 +1047,56 @@ class Registrar
             );
             return $result;
         };
+    }
+
+    /**
+     * The invalid_args refusal for top-level arguments a write tool's input
+     * schema does not declare (issue #1271), or null. The same rule as the
+     * dispatcher ops (issue #956): a schema that states
+     * additionalProperties or patternProperties itself, or lists no
+     * properties at all, decides for itself and is left alone, and keys
+     * listed in a top-level oneOf, anyOf or allOf branch count as declared.
+     * Read-only tools are not checked, so a stray key on a read still
+     * answers as before.
+     *
+     * @param mixed $input The call's arguments.
+     */
+    public static function undeclared_args_refusal(Ability $a, mixed $input): ?\WP_Error
+    {
+        $schema = $a->input_schema;
+        if ($a->read_only_hint || ! is_array($input) || [] === $input) {
+            return null;
+        }
+        if (array_key_exists('additionalProperties', $schema) || isset($schema['patternProperties']) || ! isset($schema['properties'])) {
+            return null;
+        }
+
+        $allowed = array_map('strval', array_keys((array) $schema['properties']));
+        foreach ([ 'oneOf', 'anyOf', 'allOf' ] as $combinator) {
+            foreach ((array) ($schema[ $combinator ] ?? []) as $branch) {
+                $allowed = array_merge($allowed, array_map('strval', array_keys((array) (((array) $branch)['properties'] ?? []))));
+            }
+        }
+        $allowed = array_values(array_unique($allowed));
+        $unknown = array_values(array_diff(array_map('strval', array_keys($input)), $allowed));
+        if ([] === $unknown) {
+            return null;
+        }
+
+        return new \WP_Error(
+            'invalid_args',
+            sprintf(
+                'Tool "%s" does not take %s. %s Nothing was changed.',
+                Tool_Exposure::tool_name($a->name),
+                implode(', ', $unknown),
+                [] === $allowed ? 'It takes no arguments.' : sprintf('It takes %s.', implode(', ', $allowed))
+            ),
+            [
+                'tool'    => Tool_Exposure::tool_name($a->name),
+                'unknown' => $unknown,
+                'allowed' => $allowed,
+            ]
+        );
     }
 
     /**
