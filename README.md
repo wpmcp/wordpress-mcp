@@ -30,7 +30,7 @@
 **What you get**
 
 - **Undo for AI edits:** a snapshot before each supported write, automatic rollback when the check after it fails, and undo of one change or a whole AI session, free.
-- **Your own AI, no usage limits:** works with Claude, ChatGPT, Cursor, Antigravity or any MCP client. WPMCP adds no usage limits; only your AI plan's own limits apply.
+- **Your own AI, no usage caps or credits:** use your own Claude, ChatGPT, Cursor, Antigravity or any MCP client as much as your AI plan allows. A built-in safety speed limit (120 actions a minute, adjustable) stops a runaway agent from flooding your site.
 - **Content and page builders:** posts, pages, media, menus and Gutenberg blocks in the free plugin; Elementor, Bricks, Divi and other builders with Pro.
 - **WooCommerce:** products, variations, prices, stock, orders and coupons, each supported write with undo.
 - **Self-hosted and free:** a GPL plugin that runs on your own WordPress site. 274 free abilities, 407 with Pro.

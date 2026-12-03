@@ -949,19 +949,16 @@ class Registrar
             $client = Rate_Limiter::client_key();
             $status = Rate_Limiter::check($client);
             if (! $status['allowed']) {
-                $error = new \WP_Error(
+                $refusal = Availability::rate_limited($a, $status['retry_after'], $status['limit'], $status['window']);
+                $error   = new \WP_Error(
                     'wpmcp_rate_limited',
-                    sprintf(
-                        'Rate limit exceeded for "%s". Retry after %d second(s).',
-                        $a->name,
-                        $status['retry_after']
-                    ),
+                    $refusal->message . ' ' . $refusal->action,
                     [
                         'retry_after' => $status['retry_after'],
                         'remaining'   => $status['remaining'],
                     ]
                 );
-                Availability::rate_limited($a, (int) $status['retry_after'])->attach($error);
+                $refusal->attach($error);
                 $this->record_outcome($a, $client, $error, 0, $args, null);
                 return $error;
             }

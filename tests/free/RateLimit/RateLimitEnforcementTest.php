@@ -92,6 +92,41 @@ class RateLimitEnforcementTest extends \WP_UnitTestCase
     }
 
     /**
+     * The refusal says in plain words what happened and what to do: the
+     * limit in force, how many seconds to wait, and the filters a site
+     * administrator uses to raise it. The clock sits 40 seconds before the
+     * end of its 60 second window.
+     */
+    public function test_the_refusal_says_how_long_to_wait_and_how_an_admin_raises_the_limit(): void
+    {
+        $this->admin_user();
+        add_filter('wpmcp_rate_limit', fn() => 2);
+        add_filter('wpmcp_rate_limit_window', fn() => 60);
+
+        $id = self::factory()->post->create(['post_type' => 'page', 'post_title' => 'Hi']);
+        $ability = $this->get_page_ability();
+        $ability->execute(['id' => $id]);
+        $ability->execute(['id' => $id]);
+        $throttled = $ability->execute(['id' => $id]);
+
+        $this->assertInstanceOf(\WP_Error::class, $throttled);
+        $this->assertSame('wpmcp_rate_limited', $throttled->get_error_code());
+        $action = 'Wait 40 second(s), then retry. To raise the limit, a site administrator can use the '
+            . 'wpmcp_rate_limit filter (calls per window) or the wpmcp_rate_limit_window filter (seconds).';
+        $this->assertSame(
+            'Too many calls: "wpmcp/get-page" was not run. The safety speed limit allows 2 calls every 60 seconds per user. ' . $action,
+            $throttled->get_error_message()
+        );
+
+        $data = $throttled->get_error_data();
+        $this->assertSame(40, $data['retry_after']);
+        $this->assertSame(0, $data['remaining']);
+        $this->assertSame('rate_limited', $data['unavailable']['reason']);
+        $this->assertSame($action, $data['unavailable']['action']['text']);
+        $this->assertSame(40, $data['unavailable']['retry_after']);
+    }
+
+    /**
      * The limiter budget is global per-client across ALL abilities, not
      * per-ability: exhausting the budget on one ability must throttle a
      * different ability for the same client too.

@@ -89,7 +89,10 @@ class Rate_Limiter
      * Record one call for $key and report whether it is allowed under the
      * current window's budget.
      *
-     * @return array{allowed: bool, remaining: int, retry_after: int}
+     * The limit and window in force come back too, so a refusal can say
+     * what the limit is.
+     *
+     * @return array{allowed: bool, remaining: int, retry_after: int, limit: int, window: int}
      */
     public static function check(string $key): array
     {
@@ -98,6 +101,8 @@ class Rate_Limiter
                 'allowed'     => true,
                 'remaining'   => self::limit(),
                 'retry_after' => 0,
+                'limit'       => self::limit(),
+                'window'      => self::window(),
             ];
         }
 
@@ -119,6 +124,8 @@ class Rate_Limiter
             'allowed'     => $allowed,
             'remaining'   => $remaining,
             'retry_after' => $retry_after,
+            'limit'       => $limit,
+            'window'      => $window,
         ];
     }
 }
