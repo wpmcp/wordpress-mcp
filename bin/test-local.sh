@@ -2461,6 +2461,9 @@ prune_parallel_extras() {
 	if [ "$all" = true ] && ! ls "$CACHE"/locks/run-* >/dev/null 2>&1; then
 		rm -rf "$CACHE/parallel-datadir-seed" "$CACHE/bench"
 	fi
+	# The PHPCS caches every worktree once shared; each checkout keeps its own
+	# in build/phpcs now (bin/parallel-gate.php).
+	rm -f "$CACHE/phpcs-psr12.cache" "$CACHE/phpcs-wpcs.cache"
 	for d in "$CACHE"/cores/.trash-*; do
 		[ -d "$d" ] || continue
 		pid_alive "${d##*-}" || rm -rf "$d"

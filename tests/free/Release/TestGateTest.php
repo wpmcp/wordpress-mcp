@@ -292,6 +292,72 @@ class TestGateTest extends TestCase
     }
 
     /**
+     * A --parallel shard runs only the classes its --filter names, and
+     * bin/parallel-gate.php reads each file's class from its source. Files
+     * that declare a helper class first, or use braced namespaces for their
+     * stand-ins, named the wrong class, so their tests ran in no shard.
+     */
+    public function test_a_shard_filter_names_the_test_class_of_each_file(): void
+    {
+        $source = (string) file_get_contents($this->repository() . '/bin/parallel-gate.php');
+        $this->assertSame(1, preg_match('/^function file_class\(.*?^}\n/ms', $source, $m), 'bin/parallel-gate.php has no file_class()');
+
+        $files = [
+            'HelperFirstTest.php' => "<?php\nnamespace A\\B;\n\nclass Helper_Double extends \\stdClass\n{\n}\n\nclass HelperFirstTest extends \\stdClass\n{\n}\n",
+            'BracedTest.php' => "<?php\nnamespace Vendor\\Render {\n    class Stand_In\n    {\n    }\n}\n\nnamespace A\\C {\n    final class BracedTest extends \\stdClass\n    {\n    }\n}\n",
+            'GlobalBracedTest.php' => "<?php\nnamespace A\\D {\n    class Double\n    {\n    }\n}\n\nnamespace {\n    class GlobalBracedTest extends \\stdClass\n    {\n    }\n}\n",
+            'PlainTest.php' => "<?php\n\nnamespace A\\E;\n\nclass PlainTest extends \\stdClass\n{\n}\n",
+        ];
+        $dir = sys_get_temp_dir() . '/wpmcp-file-class-' . getmypid();
+        @mkdir($dir, 0777, true);
+        $script = $dir . '/classes.php';
+        try {
+            foreach ($files as $name => $body) {
+                file_put_contents($dir . '/' . $name, $body);
+            }
+            file_put_contents($script, "<?php\n" . $m[0] . "\n\$out = [];\nforeach (array_slice(\$argv, 2) as \$f) {\n    \$out[\$f] = file_class(\$argv[1], \$f);\n}\necho json_encode(\$out);\n");
+            $command = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($script) . ' ' . escapeshellarg($dir);
+            foreach (array_keys($files) as $name) {
+                $command .= ' ' . escapeshellarg($name);
+            }
+            exec($command . ' 2>&1', $output, $status);
+            $this->assertSame(0, $status, implode("\n", $output));
+
+            $this->assertSame(
+                [
+                    'HelperFirstTest.php' => 'A\\B\\HelperFirstTest',
+                    'BracedTest.php' => 'A\\C\\BracedTest',
+                    'GlobalBracedTest.php' => 'GlobalBracedTest',
+                    'PlainTest.php' => 'A\\E\\PlainTest',
+                ],
+                json_decode(implode("\n", $output), true)
+            );
+        } finally {
+            foreach (array_keys($files) as $name) {
+                @unlink($dir . '/' . $name);
+            }
+            @unlink($script);
+            @rmdir($dir);
+        }
+    }
+
+    /**
+     * The lint jobs of a --parallel run keep their PHPCS caches in the
+     * checkout. One cache in ~/.cache shared by every worktree kept each
+     * tree's entries, grew with every new worktree, and ran PHPCS out of
+     * memory under php-fast's 128M.
+     */
+    public function test_the_parallel_lint_jobs_keep_their_phpcs_cache_in_the_checkout(): void
+    {
+        $source = (string) file_get_contents($this->repository() . '/bin/parallel-gate.php');
+
+        $this->assertStringContainsString("\$phpcs_cache = \$root . '/build/phpcs';", $source);
+        $this->assertSame(2, preg_match_all('/--cache=[^\n]*\$phpcs_cache/', $source));
+        $this->assertStringNotContainsString("\$cache . '/phpcs-", $source);
+        $this->assertStringNotContainsString('{$cache}/phpcs-', $source);
+    }
+
+    /**
      * The free-tree leg runs PHPUnit in a copy of the checkout. Under
      * --parallel its job is handed a configuration written for the checkout,
      * whose bootstrap loads the checkout's Composer autoloader beside the

@@ -375,10 +375,22 @@ TXT;
 function file_class(string $root, string $file): ?string
 {
     $src = (string) @file_get_contents($root . '/' . $file);
-    if (! preg_match('/^\s*(?:final\s+)?class\s+(\w+)/m', $src, $c)) {
+    // The class named after the file, as PHPUnit picks it; a file may declare
+    // helper classes first. Otherwise the first class.
+    $named = '/^\s*(?:(?:final|abstract)\s+)*class\s+(' . preg_quote(basename($file, '.php'), '/') . ')\b/m';
+    if (! preg_match($named, $src, $c, PREG_OFFSET_CAPTURE) && ! preg_match('/^\s*(?:final\s+)?class\s+(\w+)/m', $src, $c, PREG_OFFSET_CAPTURE)) {
         return null;
     }
-    return (preg_match('/^namespace\s+([^;]+);/m', $src, $n) ? trim($n[1]) . '\\' : '') . $c[1];
+    // The namespace in force there: the last one declared before it, in the
+    // `namespace X;`, braced `namespace X {` or global `namespace {` form.
+    $ns = '';
+    preg_match_all('/^\s*namespace\b\s*([\w\\\\]*)\s*[;{]/m', $src, $n, PREG_OFFSET_CAPTURE);
+    foreach ($n[0] as $i => [, $at]) {
+        if ($at < $c[1][1]) {
+            $ns = $n[1][$i][0] === '' ? '' : $n[1][$i][0] . '\\';
+        }
+    }
+    return $ns . $c[1][0];
 }
 
 /**
@@ -1104,7 +1116,13 @@ if ($report_only) {
 
     $base_env = getenv();
     unset($base_env['WPMCP_PARALLEL_LEGS']);
-    $start_job = static function (array $job) use ($root, $ws, $log_dir, $port, $sock, $bin, $run_id, $use_templates, $base_env, $state, $cache, $workers): array {
+    // The lint jobs' PHPCS caches live in the checkout (build/ is ignored and
+    // never packaged). One cache shared by every worktree kept the entries
+    // of each tree it had seen, none of which this tree can use, and grew
+    // until PHPCS ran out of memory under php-fast's default 128M.
+    $phpcs_cache = $root . '/build/phpcs';
+    @mkdir($phpcs_cache, 0777, true);
+    $start_job = static function (array $job) use ($root, $ws, $log_dir, $port, $sock, $bin, $run_id, $use_templates, $base_env, $state, $cache, $workers, $phpcs_cache): array {
         $id   = $job['id'];
         $jdir = $ws . '/junit/' . $id;
         $tmp  = $ws . '/tmp/' . $id;
@@ -1141,8 +1159,8 @@ if ($report_only) {
         }
         $tl = escapeshellarg($root . '/bin/test-local.sh');
         $cmd = match ($job['cmd']) {
-            'psr12' => escapeshellarg($ws . '/php-fast') . ' vendor/bin/phpcs -q --parallel=4 --cache=' . escapeshellarg($cache . '/phpcs-psr12.cache'),
-            'wpcs' => 'WPMCP_PHPCS_EXTRA_ARGS=' . escapeshellarg("--parallel=4\n--cache={$cache}/phpcs-wpcs.cache") . ' ' . escapeshellarg($ws . '/php-fast') . ' bin/check-phpcs-baseline.php',
+            'psr12' => escapeshellarg($ws . '/php-fast') . ' vendor/bin/phpcs -q --parallel=4 --cache=' . escapeshellarg($phpcs_cache . '/psr12.cache'),
+            'wpcs' => 'WPMCP_PHPCS_EXTRA_ARGS=' . escapeshellarg("--parallel=4\n--cache={$phpcs_cache}/wpcs.cache") . ' ' . escapeshellarg($ws . '/php-fast') . ' bin/check-phpcs-baseline.php',
             'drift' => escapeshellarg($ws . '/php-fast') . ' bin/check-ability-drift.php --strict',
             'fast' => escapeshellarg($ws . '/php-fast') . ' vendor/bin/paratest -c phpunit-fast.xml.dist --testsuite fast --processes=' . max(2, intdiv($workers, 3)) . ' --log-junit ' . escapeshellarg($jdir . '/run-1.xml'),
             'fast-heavy' => escapeshellarg($ws . '/php-fast') . ' vendor/bin/paratest -c phpunit-fast.xml.dist --testsuite heavy --processes=' . max(2, intdiv($workers, 3)) . ' --log-junit ' . escapeshellarg($jdir . '/run-1.xml'),
