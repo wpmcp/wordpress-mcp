@@ -575,6 +575,13 @@
           1
         ]
       ],
+      "rest_authentication_errors": [
+        [
+          95,
+          "WPMCP\\Auth\\Bearer_Auth::authentication_error",
+          1
+        ]
+      ],
       "rest_dispatch_request": [
         [
           10,
@@ -2678,6 +2685,13 @@
           1
         ]
       ],
+      "rest_authentication_errors": [
+        [
+          95,
+          "WPMCP\\Auth\\Bearer_Auth::authentication_error",
+          1
+        ]
+      ],
       "rest_dispatch_request": [
         [
           10,
@@ -4773,6 +4787,13 @@
           1
         ]
       ],
+      "rest_authentication_errors": [
+        [
+          95,
+          "WPMCP\\Auth\\Bearer_Auth::authentication_error",
+          1
+        ]
+      ],
       "rest_dispatch_request": [
         [
           10,
@@ -6836,6 +6857,13 @@
         [
           10,
           "closure@pro/src/Pro/Plugin_Slots.php:2791",
+          1
+        ]
+      ],
+      "rest_authentication_errors": [
+        [
+          95,
+          "WPMCP\\Auth\\Bearer_Auth::authentication_error",
           1
         ]
       ],
@@ -8905,6 +8933,13 @@
           1
         ]
       ],
+      "rest_authentication_errors": [
+        [
+          95,
+          "WPMCP\\Auth\\Bearer_Auth::authentication_error",
+          1
+        ]
+      ],
       "rest_dispatch_request": [
         [
           10,
@@ -10968,6 +11003,13 @@
         [
           10,
           "closure@pro/src/Pro/Plugin_Slots.php:2791",
+          1
+        ]
+      ],
+      "rest_authentication_errors": [
+        [
+          95,
+          "WPMCP\\Auth\\Bearer_Auth::authentication_error",
           1
         ]
       ],

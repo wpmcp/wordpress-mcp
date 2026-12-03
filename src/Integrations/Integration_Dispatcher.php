@@ -677,9 +677,12 @@ abstract class Integration_Dispatcher
         $schema = $def['input_schema'] ?? [ 'type' => 'object' ];
         $valid  = rest_validate_value_from_schema($op_args, $schema, 'args');
         if (is_wp_error($valid)) {
+            $param = ((array) $valid->get_error_data())['param'] ?? '';
+
             return $this->error('invalid_args', $valid->get_error_message(), [
                 'operation'    => $op,
                 'input_schema' => $schema,
+                'unavailable'  => self::input_contract(is_string($param) ? $param : '')->to_array(),
             ]);
         }
 
@@ -1146,11 +1149,20 @@ abstract class Integration_Dispatcher
      * own or one an op raised (validate, Operation_Error), gains the issue
      * #627 contract under 'unavailable' (issue #1277), as Registrar's
      * capability refusal carries it; its code and data stay as they were.
+     * So does an invalid_args refusal (issue #1292), with input_invalid and
+     * an action naming the argument to change.
      */
     private function error(string $code, string $message, array $data = []): array
     {
         if ('operation_denied' === $code && 'capability' === ($data['reason'] ?? null) && ! isset($data['unavailable'])) {
             $data['unavailable'] = self::capability_contract($data)->to_array();
+        }
+        if ('invalid_args' === $code && ! isset($data['unavailable'])) {
+            $data['unavailable'] = (
+                [] !== self::strings($data['unknown'] ?? [])
+                    ? Unavailable::undeclared_args(self::strings($data['unknown'] ?? []), self::strings($data['allowed'] ?? []))
+                    : self::input_contract(is_string($data['argument'] ?? null) ? $data['argument'] : '')
+            )->to_array();
         }
 
         return [
@@ -1161,6 +1173,35 @@ abstract class Integration_Dispatcher
                 'data'    => $data,
             ],
         ];
+    }
+
+    /**
+     * The strings in a list of argument names, in order.
+     *
+     * @return list<string>
+     */
+    private static function strings(mixed $list): array
+    {
+        $out = [];
+        foreach (is_array($list) ? $list : [] as $item) {
+            if (is_string($item)) {
+                $out[] = $item;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The input_invalid contract for a bad argument (issue #1292). The
+     * refusal's message says what is wrong; the action names the argument
+     * when the refusal knows it.
+     */
+    private static function input_contract(string $argument): Unavailable
+    {
+        return Unavailable::input_invalid('' === $argument
+            ? 'Change the argument the message names, then call again.'
+            : sprintf('Change %s as the message says, then call again.', $argument));
     }
 
     /**

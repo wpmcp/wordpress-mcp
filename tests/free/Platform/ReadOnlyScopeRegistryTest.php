@@ -8,6 +8,7 @@ use WPMCP\Auth\Mcp_Resource;
 use WPMCP\Auth\Token_Store;
 use WPMCP\MCP\Registrar;
 use WPMCP\Pro\Gate;
+use WPMCP\Tests\Free\Auth\Registered_Clients;
 
 /**
  * Registry-wide companion to OAuthScopesTest (issue #454).
@@ -22,6 +23,8 @@ use WPMCP\Pro\Gate;
  */
 class ReadOnlyScopeRegistryTest extends \WP_UnitTestCase
 {
+    use Registered_Clients;
+
     private $original_request_uri;
 
     protected function setUp(): void
@@ -32,6 +35,7 @@ class ReadOnlyScopeRegistryTest extends \WP_UnitTestCase
         add_filter('user_has_cap', [$this, 'grant_everything']);
         delete_option(Token_Store::OPTION);
         delete_option(Client_Access::OPTION);
+        self::register_clients('client_registry');
         $this->original_request_uri = $_SERVER['REQUEST_URI'] ?? null;
     }
 

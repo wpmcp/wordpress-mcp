@@ -21,7 +21,8 @@ use WPMCP\Tools\Diagnostics\Get_Debug_Log;
  * (issue #1269), not ability_callback_exception: access_log_not_found with
  * the paths it tried, access_log_path_not_allowed with the allowed folders,
  * each with the issue #627 envelope, and invalid_args for a bad cursor,
- * around_file, status or date.
+ * around_file, status or date, with the envelope too since issue #1292
+ * (reason input_invalid).
  */
 final class AccessLogRefusalTest extends \WP_UnitTestCase
 {
@@ -180,9 +181,33 @@ final class AccessLogRefusalTest extends \WP_UnitTestCase
         $this->assertSame('invalid_args', $error->get_error_code());
         $this->assertSame($argument, ((array) $error->get_error_data())['argument']);
 
+        // Issue #1292: the bad-argument refusal carries the issue #627 contract.
+        $contract = ((array) $error->get_error_data())['unavailable'];
+        $this->assertSame('input_invalid', $contract['reason']);
+        $this->assertSame('user', $contract['action']['who']);
+        $this->assertStringContainsString($argument, $contract['action']['text']);
+        $this->assertSame('with_different_input', $contract['retryable']);
+        $this->assertSame(Unavailable::docs_url('input_invalid'), $contract['docs_url']);
+        $this->assertFalse($contract['hidden']);
+
         $result = wp_get_ability('wpmcp/get-debug-log')->execute([ 'source' => 'access' ] + $args);
         $this->assertWPError($result);
         $this->assertSame('invalid_args', $result->get_error_code());
+        $this->assertSame('input_invalid', ((array) $result->get_error_data())['unavailable']['reason']);
+    }
+
+    public function test_a_bad_argument_reaches_the_client_with_reason_action_retryable_and_docs_url(): void
+    {
+        $this->write_log();
+
+        $envelope = $this->refused([ 'filter' => [ 'status' => '99' ] ]);
+
+        $this->assertSame('invalid_args', $envelope['code']);
+        $this->assertSame('input_invalid', $envelope['reason']);
+        $this->assertSame([ 'who' => 'user', 'text' => 'Change filter.status to a status code such as 404 or a class such as 4xx.' ], $envelope['action']);
+        $this->assertSame('with_different_input', $envelope['retryable']);
+        $this->assertSame('https://wpmcp-pro.com/docs.html#unavailable-input-invalid', $envelope['docs_url']);
+        $this->assertSame('filter.status', $envelope['data']['argument']);
     }
 
     public function test_the_refusals_stay_runtime_exceptions_for_direct_callers(): void

@@ -19,7 +19,9 @@ if (! defined('ABSPATH')) {
  *
  * `hidden` describes what the plugin does today, not a wish: plugin, license
  * and governance reasons leave the tool out of tools/list; an opt-in, scope,
- * capability or input reason lists it and refuses at call time.
+ * capability or input reason lists it and refuses at call time. A bad
+ * argument answers input_invalid (issue #1292): the caller, not a human,
+ * changes the argument the action names.
  */
 final class Unavailable
 {
@@ -55,6 +57,7 @@ final class Unavailable
         'rate_limited'            => [ 'who' => 'none', 'retryable' => 'later', 'hidden' => false ],
         'memory_blocked'          => [ 'who' => 'site_admin', 'retryable' => 'with_different_input', 'hidden' => false ],
         'object_denied'           => [ 'who' => 'site_admin', 'retryable' => 'with_different_input', 'hidden' => false ],
+        'input_invalid'           => [ 'who' => 'user', 'retryable' => 'with_different_input', 'hidden' => false ],
     ];
 
     public string $reason;
@@ -92,6 +95,32 @@ final class Unavailable
         $this->retryable   = $retry;
         $this->retry_after = max(0, (int) ($overrides['retry_after'] ?? 0));
         $this->hidden      = (bool) ($overrides['hidden'] ?? $defaults['hidden']);
+    }
+
+    /**
+     * The contract for a bad argument (issue #1292): the caller changes the
+     * argument $action names and calls again. Nothing is wrong with the
+     * site, so no human has to act.
+     */
+    public static function input_invalid(string $action): self
+    {
+        return new self('input_invalid', '', $action);
+    }
+
+    /**
+     * The input_invalid contract for arguments a tool or operation does not
+     * take (issues #956, #1271): leave them out.
+     *
+     * @param string[] $unknown
+     * @param string[] $allowed
+     */
+    public static function undeclared_args(array $unknown, array $allowed): self
+    {
+        return self::input_invalid(sprintf(
+            'Leave out %s and call again; %s',
+            implode(', ', $unknown),
+            [] === $allowed ? 'it takes no arguments.' : sprintf('it takes %s.', implode(', ', $allowed))
+        ));
     }
 
     /** The docs anchor for a reason: one per reason, on the flat docs page. */

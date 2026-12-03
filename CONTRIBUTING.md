@@ -14,6 +14,29 @@ The local merge gate is: `composer standard`, `composer lint`, `composer
 check:flavors`, and the targeted tests for what changed. GitHub Actions is not
 part of it.
 
+## Running GitHub CI locally
+
+`bin/ci-local.sh` (`composer ci`) runs what GitHub CI runs, free only (no
+`pro/`, as CI checks out), on a throwaway worktree of the commit, with the
+workflow's own `.github/ci` scripts, so a CI-only failure shows before the push:
+
+```
+composer ci                      # --impact on a branch, --full on main
+bin/ci-local.sh --impact         # what a pull request runs: the impact-selected tests, about 3 minutes
+bin/ci-local.sh --full           # what main runs: all 12 shards, coverage floor, free live legs
+bin/ci-local.sh --quick          # local loop: impact tests on WP 7.1, last failures first, stop at the first
+bin/ci-local.sh --dirty          # the working tree instead of the last commit
+bin/ci-local.sh --with-pro       # also the private Pro suite (CI never sees it)
+bin/ci-local.sh --ci-run=<id>    # the exact shard files of a CI run, to reproduce a shard-order failure
+```
+
+Use `--impact` before pushing a branch, `--full` before merging anything that
+touches the harness, `.github/` or core files (CI runs full for those too), and
+`--quick` while fixing. `bin/test-local.sh` stays the full local gate with Pro
+and the licensed legs. Logs are in `~/.cache/wpmcp-tests/ci-local/runs`, pruned
+on exit; `bin/ci-local.sh --prune` prunes now. See the script's header for how it
+differs from CI.
+
 
 ## Release flavors: shared code must not name integration or Pro classes
 

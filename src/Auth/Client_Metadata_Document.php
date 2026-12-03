@@ -500,7 +500,23 @@ class Client_Metadata_Document
             return false;
         }
 
-        return self::admitted_status(self::status($client_id), self::requires_approval());
+        return self::admits($client_id);
+    }
+
+    /**
+     * Whether the registry admits a client_id right now, setting aside
+     * whether metadata document clients are switched on: it has an entry
+     * (every client that authorized has one, so a missing entry means
+     * Forget, or Revoke after Forget), the entry is not denied (Block), and
+     * it is approved when the site requires approval. Token_Store asks this
+     * at use time so a revoked or blocked client's tokens stop working
+     * whatever the timing (issue #1291).
+     */
+    public static function admits(string $client_id): bool
+    {
+        $status = self::status($client_id);
+
+        return '' !== $status && self::admitted_status($status, self::requires_approval());
     }
 
     public static function approve(string $client_id): bool
@@ -589,14 +605,27 @@ class Client_Metadata_Document
         return array_values(array_unique($hosts));
     }
 
-    /** Keep the registry bounded by dropping the least recently seen undecided entries, never an administrator's decision. */
+    /**
+     * Keep the registry bounded by dropping the least recently seen
+     * undecided entries, never an administrator's decision and never a
+     * client that still holds a token: without its entry the client is
+     * treated as revoked (issue #1291), so dropping it would cut off a
+     * working connection.
+     */
     private static function trim(array $clients): array
     {
         if (count($clients) <= self::MAX_CLIENTS) {
             return $clients;
         }
 
-        $pending = array_filter($clients, static fn (array $c): bool => in_array($c['status'] ?? '', ['pending', 'seen'], true));
+        $pending = array_filter(
+            $clients,
+            static fn (mixed $c, int|string $client_id): bool => is_array($c)
+                && in_array($c['status'] ?? '', ['pending', 'seen'], true)
+                && ! Token_Store::has_tokens_for_client((string) $client_id)
+                && ! Refresh_Token_Store::has_tokens_for_client((string) $client_id),
+            ARRAY_FILTER_USE_BOTH
+        );
         uasort($pending, static fn (array $a, array $b): int => (int) $a['last_seen'] <=> (int) $b['last_seen']);
         foreach (array_keys($pending) as $client_id) {
             if (count($clients) <= self::MAX_CLIENTS) {

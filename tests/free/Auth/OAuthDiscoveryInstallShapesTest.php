@@ -38,6 +38,8 @@ use WPMCP\Auth\Token_Store;
  */
 class OAuthDiscoveryInstallShapesTest extends \WP_UnitTestCase
 {
+    use Registered_Clients;
+
     private $original_request_uri;
 
     /** @var callable|null */
@@ -363,6 +365,7 @@ class OAuthDiscoveryInstallShapesTest extends \WP_UnitTestCase
         $user_id = self::factory()->user->create(['role' => 'administrator']);
 
         $this->as_site('http://example.org/shop');
+        self::register_clients('client_abc');
         $token = Token_Store::issue('client_abc', $user_id, 'mcp', '', false, Mcp_Resource::canonical());
         $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . $token;
 

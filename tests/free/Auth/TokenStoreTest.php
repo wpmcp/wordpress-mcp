@@ -15,10 +15,13 @@ use WPMCP\Auth\Token_Store;
  */
 class TokenStoreTest extends \WP_UnitTestCase
 {
+    use Registered_Clients;
+
     protected function setUp(): void
     {
         parent::setUp();
         delete_option(Token_Store::OPTION);
+        self::register_clients('client_abc');
         Token_Store::set_clock_override(null);
     }
 
