@@ -15,7 +15,8 @@
 #                                PHP 8.1 WP 6.9 x2), the coverage floor and
 #                                every free live leg
 #   bin/ci-local.sh --quick      the local loop: the impact selection on WP 7.1
-#                                only, no live legs, no coverage, the tests that
+#                                only, split over 8 shards, no live legs, no
+#                                coverage, no static checks, the tests that
 #                                failed last time first and a stop at the first
 #                                failure (PHPUnit's result cache). Not a CI
 #                                mirror: run --impact before pushing.
@@ -393,8 +394,20 @@ if [ "$live" = true ] && [ "$quick" = false ]; then
 	fi
 fi
 if [ "$quick" = true ]; then
-	# WP 7.1 rows only.
-	"$PHP83" -r '$r = json_decode(file_get_contents($argv[1]), true); echo json_encode(array_values(array_filter($r, fn($x) => $x["leg"] !== "phpunit-floor")));' "$RUN/unit-matrix.json" >"$RUN/unit-matrix.json.tmp"
+	# Not a CI mirror: the same selection split by shard.php over more shards
+	# (WPMCP_CI_LOCAL_QUICK_SHARDS, default 8), on WP 7.1 only, so the wall
+	# clock is about the slowest test class instead of the whole selection.
+	q=${WPMCP_CI_LOCAL_QUICK_SHARDS:-8}
+	rm -rf shards
+	if [ "$mode" = impact ]; then
+		nsel=$(grep -c . "$RUN/impact/tests.txt")
+		[ "$q" -le "$nsel" ] || q=$nsel
+		SHARD_ONLY=$RUN/impact/tests.txt "$PHP83" .github/ci/shard.php shards "$timings" "$q" >"$RUN/shard.txt"
+	else
+		"$PHP83" .github/ci/shard.php shards "$timings" "$q" >"$RUN/shard.txt"
+	fi
+	# shellcheck disable=SC2016 # PHP code.
+	"$PHP83" -r '$n = (int) $argv[1]; $first = json_decode(file_get_contents($argv[2]), true)[0]; echo json_encode(array_map(fn($i) => ["label" => "quick WP " . $first["wp"], "leg" => "phpunit-default", "wp" => $first["wp"], "php" => $first["php"], "multisite" => false, "coverage" => false, "of" => $n, "shard" => $i], range(1, $n)));' "$q" "$RUN/unit-matrix.json" >"$RUN/unit-matrix.json.tmp"
 	mv "$RUN/unit-matrix.json.tmp" "$RUN/unit-matrix.json"
 fi
 
