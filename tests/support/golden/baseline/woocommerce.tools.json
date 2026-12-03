@@ -6373,7 +6373,9 @@
         "key": {
           "type": "string"
         },
-        "value": {},
+        "value": {
+          "description": "The meta value, any JSON type. null deletes the key; an empty string is written as one."
+        },
         "session_id": {
           "type": "string"
         }

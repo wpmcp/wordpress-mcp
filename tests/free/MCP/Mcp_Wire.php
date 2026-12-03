@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace WPMCP\Tests\Free\MCP;
 
+use WPMCP\MCP\Protocol_Revision;
 use WPMCP\MCP\Registrar;
 use WPMCP\MCP\Stdio_Transport;
 use WPMCP\Plugin;
@@ -24,6 +25,32 @@ trait Mcp_Wire
 
     /** @var list<string> abilities a test registered into the live registry */
     private array $wire_abilities = [];
+
+    /**
+     * A 2025-11-25 HTTP tools/call for a name nothing declares is the
+     * adapter's to answer (Http_Tool_Call leaves it alone), and the answer
+     * depends on the adapter that mounts the route. The bundled 0.6.x copy
+     * answers its own -32003 "Tool not found" with HTTP 404. The released
+     * MCP Adapter plugin 0.7.0 and later (McpErrorFactory::tool_not_found)
+     * answers -32602 with HTTP 200, the code the MCP spec gives for an
+     * unknown tool (server/tools, Error Handling, 2025-06-18 through
+     * 2026-07-28) and the one WPMCP's own stdio and 2026-07-28 routes send.
+     * Either way it is a protocol error, never a result.
+     *
+     * @param array<string, mixed> $answer
+     */
+    private function assert_adapter_unknown_tool(int $status, array $answer, string $message = ''): void
+    {
+        $this->assertArrayNotHasKey('result', $answer, $message);
+        if (Protocol_Revision::adapter_speaks_modern()) {
+            $this->assertSame(-32602, $answer['error']['code'] ?? null, $message . ' (adapter 0.7.0 and later: Invalid params, as the spec says)');
+            $this->assertSame(200, $status, $message);
+        } else {
+            $this->assertSame(-32003, $answer['error']['code'] ?? null, $message . ' (bundled adapter 0.6.x: its own "Tool not found")');
+            $this->assertSame(404, $status, $message);
+        }
+        $this->assertStringContainsString('Tool not found', (string) ($answer['error']['message'] ?? ''), $message);
+    }
 
     private function restore_wire(): void
     {
@@ -173,7 +200,10 @@ trait Mcp_Wire
      */
     private function http(string $tool, array $arguments = [], bool $modern = false): array
     {
-        return $this->http_request('tools/call', [ 'name' => $tool, 'arguments' => $arguments ], $modern);
+        // No arguments go out as {}, as a client sends them: an empty PHP
+        // array encodes as the list [], which the released adapter (0.7.0
+        // and later) rejects as invalid params before it looks the tool up.
+        return $this->http_request('tools/call', [ 'name' => $tool, 'arguments' => [] === $arguments ? new \stdClass() : $arguments ], $modern);
     }
 
     /**

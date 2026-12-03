@@ -275,9 +275,7 @@ final class RefusalEnvelopeWireTest extends \WP_UnitTestCase
         // A name nothing declares stays a protocol error, with each route's own code.
         $this->assertSame(-32602, $this->stdio('wpmcp-fixture-628-nothing')['error']['code'] ?? null);
         [ $status, $legacy ] = $this->http('wpmcp-fixture-628-nothing');
-        $this->assertArrayNotHasKey('result', $legacy);
-        $this->assertSame(-32003, $legacy['error']['code'] ?? null, 'The adapter keeps its "Tool not found" for an unknown name.');
-        $this->assertSame(404, $status);
+        $this->assert_adapter_unknown_tool($status, $legacy, 'The adapter keeps its "Tool not found" for an unknown name.');
         [ , $modern ] = $this->http('wpmcp-fixture-628-nothing', [], true);
         $this->assertSame(-32602, $modern['error']['code'] ?? null);
     }
