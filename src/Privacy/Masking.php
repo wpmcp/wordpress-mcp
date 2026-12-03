@@ -20,6 +20,7 @@ if (! defined('ABSPATH')) {
  *
  * Packs call value() for names, emails, phones, IPs, user agents and every
  * free-text field that can hold them, and add masked:true to the response.
+ * A name inside a longer text (a log message) is masked with name_in_text().
  */
 final class Masking
 {
@@ -67,5 +68,46 @@ final class Masking
             }
         }
         return $row;
+    }
+
+    /**
+     * A text with $name masked wherever it stands as a word of its own
+     * (issue #1352): "Changed the role of user admin" reads "user a***".
+     *
+     * The name is left alone where it is only a run of letters inside
+     * something longer: next to an ASCII letter or digit, "_", "-", "/" or
+     * "\", or joined to a letter or digit by a dot (wp-admin, administrator,
+     * admin.php, /home/admin/, admin.example.com). A link (scheme://...) and
+     * an email address are returned as they are, so a link still works and
+     * an address reaches the email mask whole: the caller masks addresses
+     * afterwards (Activity_Log_Pack::mask_text()). A link or an address that
+     * is the name itself is masked here.
+     *
+     * Everything else is a boundary, text that is not ASCII included, so in
+     * doubt the name is masked. Matching is by exact case and by byte: it
+     * behaves the same on text that is not valid UTF-8, and if the pattern
+     * engine gives up the name is replaced everywhere rather than shown.
+     */
+    public static function name_in_text(string $text, string $name): string
+    {
+        if ('' === $name || '' === $text) {
+            return $text;
+        }
+        $masked = self::value($name);
+        $masked = is_string($masked) ? $masked : '***';
+        // The characters that join the name to something longer.
+        $join = 'A-Za-z0-9_\\\\/-';
+        // An address as Activity_Log_Pack::mask_text() reads one: what is skipped here is what that masks.
+        $email = '(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]++@[A-Za-z0-9.-]+\.[A-Za-z]{2,}';
+        $link  = '(?<![A-Za-z0-9+.-])[A-Za-z][A-Za-z0-9+.-]*+://[A-Za-z0-9._\~:/?#\[\]@!$&()*+,;=%-]++';
+        $own   = '(?<![' . $join . '])(?<![A-Za-z0-9]\.)' . preg_quote($name, '~') . '(?![' . $join . '])(?!\.[A-Za-z0-9])';
+        // A link or an address (group 1) is tried first, so it is consumed whole and kept.
+        $out = preg_replace_callback(
+            '~(' . $link . '|' . $email . ')|' . $own . '~',
+            static fn (array $match): string => in_array($match[1] ?? '', [ '', $name ], true) ? $masked : $match[0],
+            $text
+        );
+        // No result means the pattern engine gave up: mask every occurrence rather than show the name.
+        return is_string($out) ? $out : str_replace($name, $masked, $text);
     }
 }
