@@ -823,11 +823,15 @@ final class Amelia_Pack
     /**
      * Amelia 2.4.16 refuses a new customer whose first or last name is blank
      * once trimmed ("Invalid customer data"); this names the field instead.
+     *
+     * @param array<mixed> $args
+     * @return array<string, mixed>|null
      */
     private static function customer_name_refusal(array $args): ?array
     {
         foreach ([ 'first_name', 'last_name' ] as $key) {
-            if ('' === sanitize_text_field((string) ($args[ $key ] ?? ''))) {
+            $value = $args[ $key ] ?? '';
+            if (! is_string($value) || '' === sanitize_text_field($value)) {
                 return self::refusal('invalid_args', sprintf('%s is required and cannot be blank: Amelia needs a first and last name for a new customer.', $key));
             }
         }
