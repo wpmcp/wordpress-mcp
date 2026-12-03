@@ -2,7 +2,6 @@
 
 namespace WPMCP\Auth;
 
-use WPMCP\Admin\Connection_Page;
 use WPMCP\Connect\Client_Config_Generator;
 
 if (! defined('ABSPATH')) {
@@ -231,14 +230,15 @@ class Token_Store
      * Where the person fixes a cut-off connection, built from this site
      * (issue #1291): the Connection screen in this site's wp-admin (the
      * current site's on a network), and the MCP endpoint address the
-     * Connection screen shows.
+     * Connection screen shows. Both come from Client_Config_Generator, not
+     * from the admin page class, so a refusal never loads wp-admin code.
      *
      * @return array{connection_url: string, mcp_url: string}
      */
     public static function cut_off_links(): array
     {
         return [
-            'connection_url' => admin_url('admin.php?page=' . Connection_Page::SLUG),
+            'connection_url' => Client_Config_Generator::connection_url(),
             'mcp_url'        => Client_Config_Generator::endpoint(),
         ];
     }
