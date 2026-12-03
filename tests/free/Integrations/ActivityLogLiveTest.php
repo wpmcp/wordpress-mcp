@@ -163,6 +163,59 @@ class ActivityLogLiveTest extends \WP_UnitTestCase
         $this->assertStringContainsString('"jane.doe"', $one['message']);
     }
 
+    /**
+     * Issue #1352: with the login admin, the plugin's own messages keep
+     * their wp-admin links and the longer words that contain the login, and
+     * the login on its own is still masked. Both events are stored with the
+     * metadata WP Activity Log's sensors store: the deactivated plugin of the
+     * report (5002) and a role change of the acting user (4002).
+     */
+    public function test_a_wp_activity_log_event_keeps_its_links_and_masks_the_login_when_the_login_is_admin(): void
+    {
+        $repo_url = network_admin_url('plugin-install.php?tab=plugin-information&plugin=events-manager&TB_iframe=true&width=640&height=600');
+        $edit_url = add_query_arg('user_id', 1, network_admin_url('user-edit.php'));
+        $base     = [ 'Username' => 'admin', 'CurrentUserID' => 1, 'ClientIP' => '203.0.113.7', 'Severity' => 300 ];
+        \WSAL\Entities\Occurrences_Entity::store_record(
+            $base + [
+                'Object'     => 'plugin',
+                'EventType'  => 'deactivated',
+                'PluginFile' => WP_PLUGIN_DIR . '/events-manager/events-manager.php',
+                'PluginData' => (object) [ 'Name' => 'Events Manager', 'PluginURI' => '', 'PluginRepoUrl' => $repo_url, 'Version' => '7.2.2.1', 'Author' => '', 'Network' => 'False' ],
+            ],
+            5002,
+            microtime(true),
+            get_current_blog_id()
+        );
+        \WSAL\Entities\Occurrences_Entity::store_record(
+            $base + [
+                'Object'         => 'user',
+                'EventType'      => 'modified',
+                'TargetUsername' => 'admin',
+                'NewRole'        => 'editor',
+                'OldRole'        => 'administrator',
+                'FirstName'      => '',
+                'LastName'       => '',
+                'EditUserLink'   => $edit_url,
+            ],
+            4002,
+            microtime(true),
+            get_current_blog_id()
+        );
+
+        $list     = $this->read('activitylog-list-activity', [ 'source' => 'wp-activity-log', 'username' => 'admin' ]);
+        $messages = array_column($list['events'], 'message', 'event');
+        $this->assertSame([ 'a***' ], array_values(array_unique(array_column($list['events'], 'username'))), (string) wp_json_encode($list));
+
+        $this->assertStringContainsString($repo_url, $messages['5002'], 'the plugin information link keeps wp-admin');
+        $this->assertStringContainsString('Version: 7.2.2.1', $messages['5002'], 'issue #1268: the four-part version stays');
+
+        $this->assertStringContainsString('user a*** to editor', $messages['4002'], 'the login on its own is masked');
+        $this->assertStringNotContainsString('user admin', $messages['4002']);
+        $this->assertStringContainsString('administrator', $messages['4002'], 'a longer word that starts with the login is left alone');
+        $this->assertStringContainsString($edit_url, $messages['4002'], 'the profile link keeps wp-admin');
+        $this->assertStringNotContainsString('wp-a***', (string) wp_json_encode($list));
+    }
+
     public function test_both_plugins_active_ask_for_a_source(): void
     {
         $out = (new Plugin_Data_Integration())->handle_read([ 'operation' => 'activitylog-list-activity', 'args' => [] ]);

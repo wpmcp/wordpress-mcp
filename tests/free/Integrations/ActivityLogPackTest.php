@@ -353,6 +353,124 @@ class ActivityLogPackTest extends \WP_UnitTestCase
         $this->assertSame('Updated plugin "JetElements" to 2.9.*.* from 2.9.2.3', $event['message'], 'a value that is also the event IP stays masked');
         $this->assertSame('2.9.*.*', $event['ip']);
     }
+
+    /**
+     * Logins that also occur inside the plugin deactivated message of the
+     * report: in the wp-admin link, the plugin slug and the file names.
+     *
+     * @return array<string, array{string, string}>
+     */
+    public static function logins_inside_longer_strings(): array
+    {
+        return [
+            'admin, as reported (wp-admin)' => [ 'admin', 'a***' ],
+            'info (plugin-information)'     => [ 'info', 'i***' ],
+            'manager (events-manager)'      => [ 'manager', 'm***' ],
+            'install (plugin-install.php)'  => [ 'install', 'i***' ],
+        ];
+    }
+
+    /**
+     * Issue #1352: a login that only occurs inside a link, a path or a
+     * longer word of the message leaves the message as the plugin wrote it.
+     * The link is the one WP Activity Log stores for a deactivated plugin
+     * (network_admin_url('plugin-install.php?tab=plugin-information&plugin=...')),
+     * and the four-part version of issue #1268 sits in the same message.
+     *
+     * @dataProvider logins_inside_longer_strings
+     */
+    public function test_list_activity_keeps_links_and_words_that_only_contain_the_login(string $login, string $masked): void
+    {
+        $url  = 'http://example.org/wp-admin/plugin-install.php?tab=plugin-information&plugin=events-manager&TB_iframe=true&width=640&height=600';
+        $data = (object) [ 'Name' => 'Events Manager', 'Version' => '7.2.2.1', 'PluginRepoUrl' => $url, 'Network' => 'False' ];
+        wpmcp_test_wsal_event(
+            [ 'username' => $login, 'user_id' => 1, 'alert_id' => 5002, 'object' => 'plugin', 'event_type' => 'deactivated', 'post_id' => 0 ],
+            [ 'PluginFile' => '/var/www/html/wp-content/plugins/events-manager/events-manager.php', 'PluginData' => serialize($data) ] // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- the plugin stores it with maybe_serialize().
+        );
+
+        $list  = $this->ok($this->read('activitylog-list-activity'));
+        $event = $list['events'][0];
+        $this->assertSame(
+            "Deactivated the plugin Events Manager.\nVersion: 7.2.2.1\nInstall location: /var/www/html/wp-content/plugins/events-manager/events-manager.php\nView plugin information: " . $url,
+            $event['message']
+        );
+        $this->assertSame($masked, $event['username'], 'the username field itself stays masked');
+        $this->assertSame('203.0.*.*', $event['ip']);
+        $this->assertTrue($list['masked']);
+    }
+
+    /**
+     * Issue #1352: where the message names the user, the login is still
+     * masked in a list, beside a longer word (administrator) and a wp-admin
+     * link that both contain it. The single read returns it in full.
+     */
+    public function test_list_activity_still_masks_the_login_where_it_names_the_user(): void
+    {
+        $id = wpmcp_test_wsal_event(
+            [ 'username' => 'admin', 'user_id' => 1, 'alert_id' => 4002, 'object' => 'user', 'event_type' => 'modified', 'post_id' => 0 ],
+            [
+                'TargetUsername' => 'admin', 'NewRole' => 'editor', 'OldRole' => 'administrator',
+                'FirstName' => 'Ada', 'LastName' => 'Lovelace',
+                'EditUserLink' => 'http://example.org/wp-admin/user-edit.php?user_id=1',
+            ]
+        );
+
+        $event = $this->ok($this->read('activitylog-list-activity'))['events'][0];
+        $this->assertSame('a***', $event['username']);
+        $this->assertStringStartsWith("Changed the role of user a*** to editor.\n", $event['message'], 'the login on its own is masked');
+        $this->assertStringNotContainsString('user admin', $event['message']);
+        $this->assertStringContainsString("\nPrevious role: administrator\n", $event['message'], 'a longer word that starts with the login is left alone');
+        $this->assertStringEndsWith("\nUser profile page: http://example.org/wp-admin/user-edit.php?user_id=1", $event['message'], 'the link keeps wp-admin');
+
+        $one = $this->ok($this->read('activitylog-get-activity', [ 'id' => $id ]))['event'];
+        $this->assertSame('admin', $one['username']);
+        $this->assertStringContainsString('Changed the role of user admin to editor.', $one['message']);
+    }
+
+    /**
+     * Issue #1352: an email address whose domain contains the login is still
+     * masked as an address. The by-value login mask used to write *** into
+     * the domain first, which hid the address from the email mask and left
+     * its local part readable.
+     */
+    public function test_list_activity_masks_an_email_whose_domain_holds_the_login(): void
+    {
+        remove_all_filters('wpmcp_wp_activity_log_active');
+        add_filter('wpmcp_wp_activity_log_active', '__return_false');
+        add_filter('wpmcp_simple_history_active', '__return_true');
+        wpmcp_test_simple_history_event(
+            [ 'message' => 'Mail to {recipient} was queued', 'logger' => 'SimpleLogger' ],
+            [ 'recipient' => 'jane.doe@acme.com', '_user_id' => '2', '_user_login' => 'acme' ]
+        );
+
+        $list = $this->ok($this->read('activitylog-list-activity'));
+        $this->assertSame('Mail to j***@acme.com was queued', $list['events'][0]['message']);
+        $this->assertStringNotContainsString('jane.doe', (string) wp_json_encode($list));
+    }
+
+    /**
+     * Issue #1352, the Simple History source: a word that contains the login
+     * (Canada, login ada) is left alone, and the login on its own is masked
+     * by value. {owner} is not one of the username placeholders of issue
+     * #948, so only the by-value mask reaches it.
+     */
+    public function test_list_activity_masks_a_simple_history_login_on_its_own_and_keeps_words_that_contain_it(): void
+    {
+        remove_all_filters('wpmcp_wp_activity_log_active');
+        add_filter('wpmcp_wp_activity_log_active', '__return_false');
+        add_filter('wpmcp_simple_history_active', '__return_true');
+        $id = wpmcp_test_simple_history_event(
+            [ 'message' => 'Updated {post_type} "{post_title}" for {owner}' ],
+            [ 'post_type' => 'page', 'post_title' => 'Canada trip', 'owner' => 'ada', '_user_id' => '2', '_user_login' => 'ada' ]
+        );
+
+        $event = $this->ok($this->read('activitylog-list-activity'))['events'][0];
+        $this->assertSame('Updated page "Canada trip" for a***', $event['message']);
+        $this->assertSame('a***', $event['username']);
+
+        $one = $this->ok($this->read('activitylog-get-activity', [ 'id' => $id ]))['event'];
+        $this->assertSame('Updated page "Canada trip" for ada', $one['message']);
+    }
 }
 
 /** Counts __wakeup() calls: an unserialize that instantiated it would count one. */

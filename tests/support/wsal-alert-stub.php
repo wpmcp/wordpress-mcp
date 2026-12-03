@@ -47,6 +47,11 @@ if ( ! class_exists( '\\WSAL\\Controllers\\Alert' ) ) {
 				[ 'IP address' => '%ClientIP%' ],
 				[ 'Get instant alerts for events like this with Premium' => 'https://melapress.com/wordpress-activity-log/pricing/?utm_source=plugin&utm_medium=wsal&utm_campaign=viewer-cta-1004' ],
 			],
+			4002 => [
+				'Changed the role of user %TargetUsername% to %NewRole%.',
+				[ 'Previous role' => '%OldRole%', 'First name' => '%FirstName%', 'Last name' => '%LastName%' ],
+				[ 'User profile page' => '%EditUserLink%' ],
+			],
 		];
 
 		/**
