@@ -28,7 +28,16 @@ bin/ci-local.sh --quick          # local loop: impact tests on WP 7.1, last fail
 bin/ci-local.sh --dirty          # the working tree instead of the last commit
 bin/ci-local.sh --with-pro       # also the private Pro suite (CI never sees it)
 bin/ci-local.sh --ci-run=<id>    # the exact shard files of a CI run, to reproduce a shard-order failure
+bin/ci-local.sh --plugin-check   # also Plugin Check on the whole directory build (on by default in --full)
+bin/plugin-check-local.sh        # only that: the ci.yml plugin-check job as a push to main runs it
 ```
+
+A pull request's Plugin Check on CI scans only the files it changes; a push to
+main scans the whole build in one process, under the memory cap in
+`.github/ci/plugin-check.wp-env.override.json`. `bin/plugin-check-local.sh`
+(Docker and wp-env) runs that full scan with the same cap and prints the peak
+memory, so a break that only main would see shows before the merge.
+`bin/plugin-check-local.sh --prune` destroys its site.
 
 Use `--impact` before pushing a branch, `--full` before merging anything that
 touches the harness, `.github/` or core files (CI runs full for those too), and

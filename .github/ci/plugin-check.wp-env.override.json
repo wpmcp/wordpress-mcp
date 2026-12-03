@@ -1,0 +1,6 @@
+{
+	"core": "https://wordpress.org/latest.zip",
+	"config": {
+		"WP_MAX_MEMORY_LIMIT": "512M"
+	}
+}
