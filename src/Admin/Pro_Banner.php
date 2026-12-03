@@ -130,9 +130,11 @@ class Pro_Banner
      * percent to 1..99, the URL through esc_url_raw with the pricing page as
      * the fallback.
      *
-     * $medium is the utm_medium the link carries: 'admin-banner' for the
+     * $medium names the surface the link is on: 'admin-banner' for the
      * notice, 'tool-refusal' when a Pro-only tool call is turned down (see
      * MCP\Pro_Refusal), so the pricing page can tell the two triggers apart.
+     * It is the utm_content inside the campaign window and the utm_medium
+     * outside it (Promotions::utm()).
      *
      * @return array{coupon: string, percent: int, url: string}
      */
@@ -260,7 +262,11 @@ class Pro_Banner
         return ['coupon' => $coupon, 'percent' => $percent, 'base' => $base];
     }
 
-    /** The pricing link with the coupon and the attribution parameters. */
+    /**
+     * The pricing link with the coupon and the attribution parameters
+     * (Promotions::utm(): the campaign's wp-admin set inside its window,
+     * else source plugin, $medium as the medium, campaign pro-banner).
+     */
     private static function link(string $base, string $coupon, string $medium): string
     {
         $medium = (string) preg_replace('/[^a-z0-9_-]/', '', strtolower($medium));
@@ -268,15 +274,7 @@ class Pro_Banner
             $medium = 'admin-banner';
         }
 
-        return add_query_arg(
-            [
-                'coupon'       => $coupon,
-                'utm_source'   => 'plugin',
-                'utm_medium'   => $medium,
-                'utm_campaign' => 'pro-banner',
-            ],
-            $base
-        );
+        return add_query_arg(['coupon' => $coupon] + Promotions::utm(self::clock(), $medium, 'pro-banner'), $base);
     }
 
     /**

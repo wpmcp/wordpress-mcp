@@ -12,8 +12,8 @@ use WPMCP\Pro\Gate;
 
 /**
  * The sentence a free install sends back when an AI client asks for a
- * Pro-only tool or ability. It must carry the upgrade link with the
- * tool-refusal medium so the pricing page can tell this trigger from the
+ * Pro-only tool or ability. It must carry the upgrade link with
+ * tool-refusal as the screen so the pricing page can tell this trigger from the
  * admin banner, and it must read well when a client relays it verbatim.
  */
 class ProRefusalTest extends \WP_UnitTestCase
@@ -146,7 +146,7 @@ class ProRefusalTest extends \WP_UnitTestCase
         $this->assertSame(' Until Dec 31, Pro for unlimited sites is $199 once, for life, with code LIFETIME199: ' . $url, Pro_Refusal::upgrade_sentence());
         $this->assertSame($url, Pro_Refusal::upgrade_url());
         $this->assertStringContainsString('coupon=LIFETIME199', $url);
-        $this->assertStringContainsString('utm_medium=tool-refusal', $url);
+        $this->assertStringContainsString('utm_source=wp-admin&utm_medium=plugin&utm_campaign=yearend2026&utm_content=tool-refusal', $url);
         $this->assertStringNotContainsString('WPMCP20', Pro_Refusal::message('This tool'));
     }
 
@@ -179,7 +179,7 @@ class ProRefusalTest extends \WP_UnitTestCase
             $message = $registrar->pro_required('wpmcp/test-pro-only')->get_error_message();
 
             $this->assertStringContainsString('$199 once, for life, with code LIFETIME199: https://wpmcp-pro.com/pricing.html?coupon=LIFETIME199', $message);
-            $this->assertStringContainsString('utm_medium=tool-refusal', $message);
+            $this->assertStringContainsString('utm_content=tool-refusal', $message);
             $this->assertStringNotContainsString(mb_chr(0x2013, 'UTF-8'), $message);
             $this->assertStringNotContainsString(mb_chr(0x2014, 'UTF-8'), $message);
         });

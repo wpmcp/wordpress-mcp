@@ -174,7 +174,7 @@ final class Upgrade_Page
         }
         $links['upgrade'] = sprintf(
             '<a href="%s">%s</a>',
-            esc_url(self::url(['utm_source' => 'plugin', 'utm_medium' => 'plugins-list', 'utm_campaign' => 'upgrade-page'])),
+            esc_url(self::url(Promotions::utm(self::clock(), 'plugins-list', 'upgrade-page'))),
             esc_html_x('Upgrade', 'plugins list action', 'wpmcp')
         );
 
@@ -210,7 +210,7 @@ final class Upgrade_Page
         if (self::SDK_PRICING_SLUG !== $page || isset($query['checkout']) || ! self::available()) {
             return null;
         }
-        $args = ['utm_source' => 'plugin', 'utm_medium' => 'freemius-menu', 'utm_campaign' => 'upgrade-page'];
+        $args = Promotions::utm(self::clock(), 'freemius-menu', 'upgrade-page');
         if (isset($query['billing_cycle']) && 'lifetime' === $query['billing_cycle']) {
             $args['billing_cycle'] = 'lifetime';
         }
@@ -234,7 +234,7 @@ final class Upgrade_Page
     {
         $sale   = Promotions::sale($now);
         $deal   = Promotions::lifetime_deal($now);
-        $utm    = self::utm($query);
+        $utm    = self::utm($query, $now);
         $coupon = (string) preg_replace('/[^A-Za-z0-9_-]/', '', $query['coupon'] ?? '');
         $coupon = strlen($coupon) <= 32 ? $coupon : '';
 
@@ -301,6 +301,11 @@ final class Upgrade_Page
      * hosted checkout otherwise. Every value is a preset the buyer can still
      * change on the checkout.
      *
+     * The coupon goes out as its in-dashboard alias
+     * (Promotions::checkout_code(): YEAREND20WP, LIFETIME199WP), the marker
+     * that keeps the website's purchase tracker from joining this purchase
+     * to a website visitor's session. The page itself shows the public code.
+     *
      * @param array<string, string> $utm
      * @return Checkout
      */
@@ -312,7 +317,7 @@ final class Upgrade_Page
             'billing_cycle' => $cycle,
         ];
         if ('' !== $coupon) {
-            $params['coupon'] = $coupon;
+            $params['coupon'] = Promotions::checkout_code($coupon);
         }
         $params += $utm;
 
@@ -330,6 +335,12 @@ final class Upgrade_Page
         unset($params['plan_id']);
 
         return ['url' => add_query_arg(array_map('rawurlencode', $params), sprintf(self::CHECKOUT_URL, $id, $plan_id)), 'external' => true];
+    }
+
+    /** The clock: the test override, else now. */
+    private static function clock(): int
+    {
+        return self::$now_override ?? time();
     }
 
     /** Whether the SDK's pricing screen (hidden or not) is a registered admin page. */
@@ -350,15 +361,16 @@ final class Upgrade_Page
 
     /**
      * The attribution the page carries on to checkout and the pricing page:
-     * the request's utm_* values, cleaned, over the page's own defaults.
+     * the request's utm_* values, cleaned, over the page's own defaults
+     * (Promotions::utm() for the upgrade-page screen at $now).
      *
      * @param array<string, string> $query
-     * @return array{utm_source: string, utm_medium: string, utm_campaign: string}
+     * @return array<string, string>
      */
-    private static function utm(array $query): array
+    private static function utm(array $query, int $now): array
     {
-        $utm = ['utm_source' => 'plugin', 'utm_medium' => 'upgrade-page', 'utm_campaign' => 'upgrade-page'];
-        foreach (array_keys($utm) as $key) {
+        $utm = Promotions::utm($now, 'upgrade-page', 'upgrade-page');
+        foreach (['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'] as $key) {
             $value = (string) preg_replace('/[^a-z0-9_-]/', '', strtolower($query[ $key ] ?? ''));
             if ('' !== $value && strlen($value) <= 64) {
                 $utm[ $key ] = $value;
@@ -430,14 +442,14 @@ final class Upgrade_Page
 
         // phpcs:disable WordPress.Security.NonceVerification.Recommended -- display only: coupon, cycle and attribution presets.
         $query = [];
-        foreach (['coupon', 'billing_cycle', 'utm_source', 'utm_medium', 'utm_campaign'] as $key) {
+        foreach (['coupon', 'billing_cycle', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content'] as $key) {
             if (isset($_GET[ $key ]) && is_string($_GET[ $key ])) {
                 $query[ $key ] = sanitize_text_field(wp_unslash($_GET[ $key ]));
             }
         }
         // phpcs:enable WordPress.Security.NonceVerification.Recommended
 
-        $view = self::view(Pro_Pricing::get(), self::$now_override ?? time(), $query);
+        $view = self::view(Pro_Pricing::get(), self::clock(), $query);
         $this->print_styles();
         $this->print_intro();
         $this->print_offers($view);
