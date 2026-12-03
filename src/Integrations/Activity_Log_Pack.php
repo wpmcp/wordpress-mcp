@@ -35,7 +35,9 @@ if (! defined('ABSPATH')) {
  * activitylog-get-activity. Activity logs hold personal data, so a list
  * leaves out the user agent and the session, shows the IP address with its
  * last part hidden and every email address in a message masked
- * (j***@example.com); get-activity returns one event in full. Both
+ * (j***@example.com), and masks the acting user's login where a message
+ * names them, never as a run of letters inside a link, a path or a longer
+ * word (issue #1352); get-activity returns one event in full. Both
  * plugins can be active at once, so the source is asked for then.
  *
  * Presence is filterable (wpmcp_wp_activity_log_active,
@@ -394,8 +396,7 @@ final class Activity_Log_Pack
             $name              = (string) $event['username'];
             $event['username'] = Masking::value($name);
             $event['ip']       = self::mask_ip((string) $event['ip']);
-            $message           = '' === $name ? (string) $event['message'] : str_replace($name, (string) $event['username'], (string) $event['message']);
-            $event['message']  = self::mask_text($message, $keep);
+            $event['message']  = self::mask_text(Masking::name_in_text(Typed::str($event['message']), $name), $keep);
             $events[]         = $event;
         }
 
