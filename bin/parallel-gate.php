@@ -399,7 +399,17 @@ function class_filter(array $classes): string
 function write_config(string $root, string $path, ?array $files): void
 {
     $xml = (string) file_get_contents($root . '/phpunit.xml.dist');
-    $xml = (string) preg_replace('#<directory>(tests/[^<]+)</directory>#', '<directory>' . $root . '/$1</directory>', $xml);
+    // Every relative <directory> and <file> made absolute, whatever its
+    // attributes. PHPUnit reads a relative path from the directory of the
+    // configuration, which here is the run's configs/ directory; the Pro
+    // suites (pro/tests/free*, pro/tests/pro*) end in a * that turns off
+    // PHPUnit's missing directory check, so left relative they loaded no
+    // test at all and the gate ran without the Pro suite.
+    $xml = (string) preg_replace_callback(
+        '#(<(directory|file)\b[^>]*>)\s*([^<\s/][^<]*?)\s*(</\2>)#',
+        static fn (array $m): string => $m[1] . htmlspecialchars($root . '/' . $m[3], ENT_XML1) . $m[4],
+        $xml
+    );
     if ($files === null) {
         $files = [];
         $keep_suites = true;
@@ -412,7 +422,6 @@ function write_config(string $root, string $path, ?array $files): void
         $xml = (string) preg_replace('#<testsuites>.*</testsuites>#s', "<testsuites>\n    <testsuite name=\"shard\">\n{$list}    </testsuite>\n  </testsuites>", $xml, 1);
     }
     $xml = str_replace('bootstrap="tests/bootstrap.php"', 'bootstrap="' . $root . '/tests/bootstrap.php" cacheResult="false"', $xml);
-    $xml = str_replace('<directory suffix=".php">src</directory>', '<directory suffix=".php">' . $root . '/src</directory>', $xml);
     file_put_contents($path, $xml);
 }
 

@@ -73,4 +73,9 @@ echo "free-tree: php bin/pro-split.php check"
 php "$COPY/bin/pro-split.php" check --root="$COPY"
 
 echo "free-tree: phpunit ${phpunit_args[*]}"
+# The copy runs PHPUnit with its own phpunit.xml.dist. A configuration the
+# --parallel scheduler wrote for this job names the checkout's bootstrap and
+# test directories, and with them the checkout's autoloader, which then
+# collides with the copy's (Cannot redeclare ComposerAutoloaderInit...).
+unset WPMCP_PHPUNIT_CONFIG
 bash "$COPY/bin/test-local.sh" -- "${phpunit_args[@]}"

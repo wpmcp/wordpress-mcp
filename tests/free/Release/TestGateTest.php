@@ -237,4 +237,75 @@ class TestGateTest extends TestCase
         $this->assertNotSame(0, $status);
         $this->assertStringContainsString('targeted run', implode("\n", $output));
     }
+
+    /**
+     * A --parallel job runs PHPUnit with a configuration bin/parallel-gate.php
+     * writes into the run's configs/ directory, and PHPUnit reads a relative
+     * path from the directory of the configuration. Every suite and coverage
+     * path in it must therefore name the same place as in phpunit.xml.dist:
+     * left relative, the Pro suites (pro/tests/free*, pro/tests/pro*, whose
+     * trailing * turns off PHPUnit's missing directory check) loaded no test,
+     * and every parallel suite and live leg ran without them.
+     */
+    public function test_a_parallel_job_configuration_names_the_same_suites_as_phpunit_xml_dist(): void
+    {
+        $source = (string) file_get_contents($this->repository() . '/bin/parallel-gate.php');
+        $this->assertSame(1, preg_match('/^function write_config\(.*?^}\n/ms', $source, $m), 'bin/parallel-gate.php has no write_config()');
+
+        $dir = sys_get_temp_dir() . '/wpmcp-write-config-' . getmypid();
+        @mkdir($dir . '/configs', 0777, true);
+        $script = $dir . '/write.php';
+        $config = $dir . '/configs/whole.xml';
+        try {
+            file_put_contents($script, "<?php\n" . $m[0] . "\nwrite_config(\$argv[1], \$argv[2], null);\n");
+            exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($script) . ' ' . escapeshellarg($this->repository()) . ' ' . escapeshellarg($config) . ' 2>&1', $output, $status);
+            $this->assertSame(0, $status, implode("\n", $output));
+
+            $loader   = new \PHPUnit\TextUI\XmlConfiguration\Loader();
+            $expected = $loader->load($this->repository() . '/phpunit.xml.dist');
+            $actual   = $loader->load($config);
+            $paths    = static function ($configuration): array {
+                $out = [];
+                foreach ($configuration->testSuite() as $suite) {
+                    foreach ($suite->directories() as $directory) {
+                        $out[] = $suite->name() . ' ' . $directory->path();
+                    }
+                    foreach ($suite->files() as $file) {
+                        $out[] = $suite->name() . ' ' . $file->path();
+                    }
+                }
+                foreach ($configuration->codeCoverage()->directories() as $directory) {
+                    $out[] = 'coverage ' . $directory->path();
+                }
+                return $out;
+            };
+
+            $this->assertContains('free ' . $this->repository() . '/pro/tests/free*', $paths($expected));
+            $this->assertSame($paths($expected), $paths($actual));
+            $this->assertSame($expected->phpunit()->bootstrap(), $actual->phpunit()->bootstrap());
+        } finally {
+            @unlink($config);
+            @unlink($script);
+            @rmdir($dir . '/configs');
+            @rmdir($dir);
+        }
+    }
+
+    /**
+     * The free-tree leg runs PHPUnit in a copy of the checkout. Under
+     * --parallel its job is handed a configuration written for the checkout,
+     * whose bootstrap loads the checkout's Composer autoloader beside the
+     * copy's (Cannot redeclare ComposerAutoloaderInit...). The copy must run
+     * with its own phpunit.xml.dist.
+     */
+    public function test_the_free_tree_copy_runs_with_its_own_phpunit_configuration(): void
+    {
+        $script = (string) file_get_contents($this->repository() . '/bin/free-tree-smoke.sh');
+
+        $unset = strpos($script, "\nunset WPMCP_PHPUNIT_CONFIG\n");
+        $run   = strpos($script, 'bash "$COPY/bin/test-local.sh"');
+        $this->assertIsInt($unset, 'bin/free-tree-smoke.sh must drop WPMCP_PHPUNIT_CONFIG before it runs the copy');
+        $this->assertIsInt($run);
+        $this->assertLessThan($run, $unset);
+    }
 }
