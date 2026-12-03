@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Helper of bin/ci-local.sh: turns the CI plan into parallel-gate jobs, and
  * reads a finished run back into the CI verdict. Not meant to be run by hand.
