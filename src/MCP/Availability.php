@@ -9,6 +9,7 @@ use WPMCP\Identity\Identity_Context;
 use WPMCP\Identity\Identity_Store;
 use WPMCP\Identity\Ip_Allowlist;
 use WPMCP\Memory\Memory_Guard;
+use WPMCP\RateLimit\Rate_Limiter;
 use WPMCP\Tools\Content\Content_Guard;
 
 if (! defined('ABSPATH')) {
@@ -377,13 +378,24 @@ final class Availability
         );
     }
 
-    /** The throttled call's contract, for the refusal the rate limiter returns. */
-    public static function rate_limited(Ability $a, int $retry_after): Unavailable
+    /**
+     * The throttled call's contract, for the refusal the rate limiter
+     * returns: the limit in force, how long to wait, and the filters a site
+     * administrator uses to raise it.
+     */
+    public static function rate_limited(Ability $a, int $retry_after, int $limit = Rate_Limiter::DEFAULT_LIMIT, int $window = Rate_Limiter::DEFAULT_WINDOW): Unavailable
     {
         return new Unavailable(
             'rate_limited',
-            sprintf('Rate limit exceeded for "%s".', $a->name),
-            sprintf('Wait %d second(s), then retry.', $retry_after),
+            sprintf(
+                'Too many calls: "%1$s" was not run. The safety speed limit allows %2$d %3$s every %4$d %5$s per user.',
+                $a->name,
+                $limit,
+                1 === $limit ? 'call' : 'calls',
+                $window,
+                1 === $window ? 'second' : 'seconds'
+            ),
+            sprintf('Wait %d second(s), then retry. To raise the limit, a site administrator can use the wpmcp_rate_limit filter (calls per window) or the wpmcp_rate_limit_window filter (seconds).', $retry_after),
             [ 'retry_after' => $retry_after ]
         );
     }

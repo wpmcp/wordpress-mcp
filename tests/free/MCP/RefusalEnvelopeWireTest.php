@@ -166,7 +166,7 @@ final class RefusalEnvelopeWireTest extends \WP_UnitTestCase
         $this->assertSame('later', $envelope['retryable']);
         $this->assertSame(12, $envelope['retry_after']);
         $this->assertSame([ 'retry_after' => 12, 'remaining' => 0 ], $envelope['data']);
-        $this->assertStringStartsWith('Unavailable (rate_limited): Rate limit exceeded for "wpmcp/list-operations". Retry after 12 second(s).', $throttled['stdio']['content'][0]['text']);
+        $this->assertStringStartsWith('Unavailable (rate_limited): Too many calls: "wpmcp/list-operations" was not run. The safety speed limit allows 1 call every 60 seconds per user. Wait 12 second(s), then retry.', $throttled['stdio']['content'][0]['text']);
     }
 
     public function test_a_capability_refusal_keeps_its_code_and_reason_on_both_transports(): void

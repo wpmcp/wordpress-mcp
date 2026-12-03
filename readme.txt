@@ -174,6 +174,10 @@ Any MCP client: Claude Code, Claude Desktop, ChatGPT, Cursor, Windsurf, and othe
 
 OAuth is off by default. Clients configured with an application password (Claude Code, Cursor, the Claude Desktop bundle or config file) do not need it. The Claude Desktop and claude.ai "Add custom connector" option does: it can only sign in with OAuth, and on a site with OAuth off it fails with "Couldn't register with WPMCP's sign-in service". ChatGPT is the same: it signs in only with OAuth. To switch OAuth on, pick ChatGPT on the WPMCP Connection screen and click "Turn on OAuth sign-in", or turn on "Allow OAuth sign-in" on its Settings tab; developers can instead add define('WPMCP_OAUTH_ENABLED', true); to wp-config.php or return true from the wpmcp_oauth_enabled filter, and either one wins over the switch. The Connection screen shows whether OAuth is on and the steps to add the Claude connector and ChatGPT.
 
+= Is there a usage limit? =
+
+No usage caps or credits: use your own Claude, ChatGPT, Cursor or any MCP client as much as your AI plan allows. A built-in safety speed limit stops a runaway agent from flooding your site: by default each user can run 120 actions a minute across all tools. A call over the limit is not run; the refusal says how many seconds to wait, then the agent retries. Site developers can change it with three filters: `wpmcp_rate_limit` (actions per window, default 120), `wpmcp_rate_limit_window` (window length in seconds, default 60) and `wpmcp_rate_limit_enabled` (return false to turn the limit off).
+
 = Is it really free? =
 
 Yes. The safety core and the MCP server are free and GPL. Pro adds convenience and depth (Elementor deep editing, builders, cloud sync), not safety. Snapshot retention is not part of that: it is the same flat, filterable number on every install.

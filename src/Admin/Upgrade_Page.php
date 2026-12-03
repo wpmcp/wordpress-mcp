@@ -6,6 +6,7 @@ namespace WPMCP\Admin;
 
 use WPMCP\Freemius\Bootstrap;
 use WPMCP\Pro\Gate;
+use WPMCP\RateLimit\Rate_Limiter;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -452,10 +453,15 @@ final class Upgrade_Page
 
     private function print_intro(): void
     {
+        $usage = sprintf(
+            /* translators: %d: default number of actions a minute the safety speed limit allows. */
+            __('No usage caps or credits: use your own Claude, ChatGPT, Cursor or any MCP client as much as your AI plan allows. A built-in safety speed limit (%d actions a minute, adjustable) stops a runaway agent from flooding your site.', 'wpmcp'),
+            Rate_Limiter::DEFAULT_LIMIT
+        );
         ?>
         <p class="wpmcp-upgrade__headline"><?php esc_html_e('Let your AI assistant do the site work for you, and undo any of it.', 'wpmcp'); ?></p>
         <p class="wpmcp-upgrade__lead"><?php esc_html_e('Pro takes the assistant you already use past posts and blocks: it builds and edits in your page builder, works with your forms, courses, memberships and funnels, and keeps every snapshot, so nothing it changes is permanent.', 'wpmcp'); ?></p>
-        <p class="wpmcp-upgrade__lead"><?php esc_html_e('Use your own Claude, ChatGPT, Cursor or any other agent. WPMCP adds no usage limits; only your AI plan\'s own limits apply.', 'wpmcp'); ?></p>
+        <p class="wpmcp-upgrade__lead"><?php echo esc_html($usage); ?></p>
         <?php
     }
 
