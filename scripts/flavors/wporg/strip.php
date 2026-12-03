@@ -1195,6 +1195,9 @@ $plugin_edits[] = [
     '',
     1,
 ];
+// The upgrade page (src/Admin/Upgrade_Page.php) leaves with the banner, so
+// its one registration line goes too.
+$plugin_edits[] = ["            \\WPMCP\\Admin\\Upgrade_Page::register(); // WPMCP > Upgrade: Pro plans and prices, in place of the licensing SDK's pricing screen.\n", '', 1]; // central-list-ok: the upgrade page is paid-tier like Pro_Banner
 $plugin_edits[] = [
     "            // GitHub star prompt: once, on the History and Connection screens,\n"
         . "            // after the 3rd agent write or the first rollback, never beside\n"

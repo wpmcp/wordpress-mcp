@@ -48,6 +48,12 @@ return [
         // first submissions ship no promotional notices, and it also names
         // Pro_Banner and the Pro gate, which this build does not have.
         'src/Admin/Star_Prompt.php',
+        // The upgrade page (WPMCP > Upgrade) shows the paid plans and opens
+        // the licensing checkout, and the dated offers it reads leave with
+        // it, for the same decision as the banner.
+        'src/Admin/Upgrade_Page.php', // central-list-ok: the upgrade page leaves with the paid tier, like Pro_Banner
+        'src/Admin/Pro_Pricing.php', // central-list-ok: the upgrade page leaves with the paid tier, like Pro_Banner
+        'src/Admin/Promotions.php', // central-list-ok: the upgrade page leaves with the paid tier, like Pro_Banner
         // Update checks against GitHub releases for free installs of the
         // self-hosted build. A directory plugin is updated by WordPress.org
         // and nothing else (guideline 8), and the WooCommerce flavor shares
