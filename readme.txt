@@ -4,7 +4,7 @@ Tags: mcp, ai, ai agent, automation, undo
 Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 2.0.3
+Stable tag: 2.0.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -183,6 +183,18 @@ No usage caps or credits: use your own Claude, ChatGPT, Cursor or any MCP client
 Yes. The safety core and the MCP server are free and GPL. Pro adds convenience and depth (Elementor deep editing, builders, cloud sync), not safety. Snapshot retention is not part of that: it is the same flat, filterable number on every install.
 
 == Changelog ==
+
+= 2.0.4 =
+Clearer rate limit refusals and wording, and purchases started in wp-admin are credited to the right source.
+
+Usage and the safety speed limit:
+
+* WPMCP sets no usage caps or credits: use your own AI app as much as your AI plan allows. A built-in safety speed limit, by default 120 actions a minute per user across all tools, stops a runaway agent from flooding your site, and site developers can change it with the wpmcp_rate_limit, wpmcp_rate_limit_window and wpmcp_rate_limit_enabled filters (see the new FAQ entry "Is there a usage limit?"). The WPMCP > Upgrade page now says this instead of "no usage limits" (#1344).
+* A call over the limit gets a clearer refusal: it names the tool that was not run, the limit, how many seconds to wait before retrying, and how a site administrator raises the limit (#1344).
+
+Upgrade page and offers (free plugin only):
+
+* Purchases started in wp-admin (the upgrade banner, the Pro-only refusals and the WPMCP > Upgrade page) are now credited to wp-admin instead of being mixed up with website visits. The in-dashboard checkout applies the December codes through their wp-admin versions (YEAREND20WP for YEAREND20, LIFETIME199WP for LIFETIME199, with the same discount and end date), while the page still shows the public codes. Links from wp-admin to wpmcp-pro.com carry only the campaign name and the screen they came from (#1345).
 
 = 2.0.3 =
 Clear reconnect messages for AI apps, bad-argument refusals that say what to change, and a new Upgrade page with the December Pro offers.
@@ -1277,6 +1289,9 @@ Admin and tooling:
 * Freemius licensing shows its stock, default-off opt-in screen on activation rather than deciding consent for you. Sites that ran a pre-release build under anonymous mode see that connect screen once after upgrading; Skip dismisses it and the plugin keeps working unchanged. The WordPress.org build ships no licensing SDK at all.
 
 == Upgrade Notice ==
+
+= 2.0.4 =
+Clearer rate limit refusals: they say how long to wait and how an administrator raises the safety speed limit (120 actions a minute by default). Purchases started from the WPMCP > Upgrade page are credited correctly.
 
 = 2.0.3 =
 Some AI apps may need to reconnect once: a connection the site removed, blocked or no longer knows is refused, and the message names your Connection page and MCP address. New WPMCP > Upgrade page with the December Pro offers.
