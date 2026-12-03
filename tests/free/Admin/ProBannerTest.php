@@ -225,6 +225,16 @@ class ProBannerTest extends \WP_UnitTestCase
         $this->assertStringNotContainsString('utm_medium=admin-banner', $refusal['url']);
     }
 
+    public function test_inside_the_campaign_the_surface_moves_to_utm_content(): void
+    {
+        Pro_Banner::set_now_for_tests(self::offer_start());
+        $refusal = Pro_Banner::current_offer('tool-refusal')['url'];
+
+        $this->assertStringContainsString('utm_source=wp-admin&utm_medium=plugin&utm_campaign=yearend2026&utm_content=tool-refusal', $refusal);
+        $this->assertStringContainsString('utm_content=admin-banner', Pro_Banner::offer()['url']);
+        $this->assertStringContainsString('coupon=LIFETIME199', $refusal, 'links to the website keep the public code');
+    }
+
     public function test_the_offer_is_filterable_and_sanitized(): void
     {
         add_filter('wpmcp_pro_banner_offer', static fn (array $offer): array => [
@@ -533,11 +543,11 @@ class ProBannerTest extends \WP_UnitTestCase
         parse_str($primary['query'], $query);
         $this->assertSame('https://wpmcp-pro.com/pricing.html', $primary['scheme'] . '://' . $primary['host'] . $primary['path']);
         $this->assertSame('lifetime', $primary['fragment'], 'lands on the lifetime cards');
-        $this->assertSame(['coupon' => 'LIFETIME199', 'utm_source' => 'plugin', 'utm_medium' => 'admin-banner', 'utm_campaign' => 'pro-banner'], $query);
+        $this->assertSame(['coupon' => 'LIFETIME199', 'utm_source' => 'wp-admin', 'utm_medium' => 'plugin', 'utm_campaign' => 'yearend2026', 'utm_content' => 'admin-banner'], $query);
 
         $secondary = wp_parse_url($campaign['sale_url']);
         parse_str($secondary['query'], $sale_query);
-        $this->assertSame(['coupon' => 'YEAREND20', 'utm_source' => 'plugin', 'utm_medium' => 'admin-banner', 'utm_campaign' => 'pro-banner'], $sale_query);
+        $this->assertSame(['coupon' => 'YEAREND20', 'utm_source' => 'wp-admin', 'utm_medium' => 'plugin', 'utm_campaign' => 'yearend2026', 'utm_content' => 'admin-banner'], $sale_query);
 
         $html = $this->rendered();
         $this->assertStringContainsString('href="' . esc_url($campaign['url']) . '"', $html);

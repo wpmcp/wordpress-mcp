@@ -14,8 +14,9 @@ if (! defined('ABSPATH')) {
  * strongest upgrade trigger after the admin banner, so the refusal names
  * the plan and carries the same offer the banner does
  * (Pro_Banner::current_offer: the dated lifetime offer inside its window,
- * the evergreen coupon outside it), with utm_medium=tool-refusal so the
- * pricing page can tell the two apart.
+ * the evergreen coupon outside it), with tool-refusal as the screen
+ * (utm_content inside the campaign window, utm_medium outside it, see
+ * Admin\Promotions::utm()) so the pricing page can tell the two apart.
  * The copy is one plain sentence pair an AI client can relay verbatim.
  *
  * The directory flavor strips Pro_Banner (scripts/flavors/wporg/policy.php),

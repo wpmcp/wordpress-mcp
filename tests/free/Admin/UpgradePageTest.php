@@ -193,7 +193,7 @@ class UpgradePageTest extends \WP_UnitTestCase
 
         $html = $this->rendered();
         $this->assertStringContainsString('could not be loaded from Freemius', $html);
-        $this->assertStringContainsString('href="https://wpmcp-pro.com/pricing?utm_source=plugin&#038;utm_medium=upgrade-page&#038;utm_campaign=upgrade-page"', $html);
+        $this->assertStringContainsString('href="https://wpmcp-pro.com/pricing?utm_source=wp-admin&#038;utm_medium=plugin&#038;utm_campaign=yearend2026&#038;utm_content=upgrade-page"', $html);
         $this->assertStringNotContainsString('class="wpmcp-upgrade__cards"', $html, 'no plan cards without data');
         $this->assertStringContainsString('LIFETIME199', $html, 'the running offer still shows its code');
     }
@@ -241,8 +241,14 @@ class UpgradePageTest extends \WP_UnitTestCase
         $target = Upgrade_Page::sdk_pricing_redirect(['page' => 'wpmcp-pricing', 'billing_cycle' => 'lifetime']);
         $this->assertNotNull($target);
         $this->assertStringContainsString('page=wpmcp-upgrade', $target);
-        $this->assertStringContainsString('utm_medium=freemius-menu', $target);
+        $this->assertStringContainsString('utm_source=wp-admin&utm_medium=plugin&utm_campaign=yearend2026&utm_content=freemius-menu', $target);
         $this->assertStringContainsString('billing_cycle=lifetime', $target);
+
+        Upgrade_Page::set_now_for_tests((int) strtotime('2027-01-01T00:00:00Z'));
+        $after = (string) Upgrade_Page::sdk_pricing_redirect(['page' => 'wpmcp-pricing']);
+        $this->assertStringContainsString('utm_source=plugin&utm_medium=freemius-menu&utm_campaign=upgrade-page', $after, 'after the campaign: the old attribution');
+        $this->assertStringNotContainsString('utm_content', $after);
+        Upgrade_Page::set_now_for_tests(self::IN_DECEMBER);
 
         $this->assertNull(Upgrade_Page::sdk_pricing_redirect(['page' => 'wpmcp-pricing', 'checkout' => 'true']), 'the purchase hand-off stays with the SDK');
         $this->assertNull(Upgrade_Page::sdk_pricing_redirect(['page' => 'wpmcp-account']));
@@ -257,7 +263,12 @@ class UpgradePageTest extends \WP_UnitTestCase
 
         $this->assertArrayHasKey('upgrade', $links);
         $this->assertStringContainsString('page=wpmcp-upgrade', $links['upgrade']);
-        $this->assertStringContainsString('utm_medium=plugins-list', $links['upgrade']);
+        $this->assertStringContainsString('utm_source=wp-admin&#038;utm_medium=plugin&#038;utm_campaign=yearend2026&#038;utm_content=plugins-list', $links['upgrade']);
+
+        Upgrade_Page::set_now_for_tests((int) strtotime('2026-12-01T23:59:59Z'));
+        $before = Upgrade_Page::filter_action_links([]);
+        $this->assertStringContainsString('utm_source=plugin&#038;utm_medium=plugins-list&#038;utm_campaign=upgrade-page', $before['upgrade'], 'before the campaign: the old attribution');
+        Upgrade_Page::set_now_for_tests(self::IN_DECEMBER);
 
         Gate::set_pro_for_tests(true);
         $this->assertArrayNotHasKey('upgrade', Upgrade_Page::filter_action_links([]));
@@ -267,6 +278,7 @@ class UpgradePageTest extends \WP_UnitTestCase
     {
         add_filter('wpmcp_pro_banner_offer', [Upgrade_Page::class, 'filter_banner_offer'], 20);
         set_current_screen('dashboard');
+        Pro_Banner::set_now_for_tests((int) strtotime('2027-02-01T00:00:00Z'));
 
         $this->assertStringStartsWith('https://wpmcp-pro.com/pricing.html', Pro_Banner::offer()['url'], 'no page registered yet: the public page');
 
@@ -276,6 +288,15 @@ class UpgradePageTest extends \WP_UnitTestCase
         $this->assertStringContainsString('utm_medium=admin-banner', $url);
         $this->assertStringContainsString('utm_campaign=pro-banner', $url);
         $this->assertStringContainsString('coupon=', $url);
+
+        Pro_Banner::set_now_for_tests(self::IN_DECEMBER);
+        $url = Pro_Banner::current_offer()['url'];
+        $this->assertStringContainsString('wp-admin/admin.php?page=wpmcp-upgrade', $url);
+        $this->assertStringContainsString('utm_source=wp-admin&utm_medium=plugin&utm_campaign=yearend2026&utm_content=admin-banner', $url);
+        $query = [];
+        parse_str((string) wp_parse_url($url, PHP_URL_QUERY), $query);
+        $view = Upgrade_Page::view(Pro_Pricing::get(), self::IN_DECEMBER, array_map('strval', $query));
+        $this->assertStringContainsString('utm_source=wp-admin&utm_medium=plugin&utm_campaign=yearend2026&utm_content=admin-banner', $view['pricing_url'], 'the page carries the banner attribution on');
 
         set_current_screen('front');
         $this->assertStringStartsWith('https://wpmcp-pro.com/pricing.html', Pro_Banner::offer('tool-refusal')['url'], 'outside wp-admin (a tool refusal) the public page stays');
@@ -376,7 +397,7 @@ class UpgradePageTest extends \WP_UnitTestCase
 
     public function test_without_the_sdk_screen_a_card_opens_the_hosted_checkout_with_everything_preset(): void
     {
-        $view     = Upgrade_Page::view(Pro_Pricing::get(), self::IN_DECEMBER, ['utm_medium' => 'admin-banner', 'utm_campaign' => 'pro-banner']);
+        $view     = Upgrade_Page::view(Pro_Pricing::get(), self::IN_DECEMBER, ['utm_content' => 'admin-banner']);
         $checkout = self::card($view, 0)['cycles']['lifetime']['checkout'];
 
         $this->assertTrue($checkout['external']);
@@ -385,10 +406,53 @@ class UpgradePageTest extends \WP_UnitTestCase
         parse_str((string) wp_parse_url($checkout['url'], PHP_URL_QUERY), $query);
         $this->assertSame('unlimited', $query['licenses']);
         $this->assertSame('lifetime', $query['billing_cycle']);
-        $this->assertSame('LIFETIME199', $query['coupon']);
+        $this->assertSame('LIFETIME199WP', $query['coupon'], 'the in-dashboard alias of the lifetime deal');
+        $this->assertSame('LIFETIME199', self::card($view, 0)['cycles']['lifetime']['code'], 'the page shows the public code');
+        $this->assertSame('wp-admin', $query['utm_source']);
+        $this->assertSame('plugin', $query['utm_medium']);
+        $this->assertSame('yearend2026', $query['utm_campaign']);
+        $this->assertSame('admin-banner', $query['utm_content']);
+
+        $annual = [];
+        parse_str((string) wp_parse_url(self::card($view, 1)['cycles']['annual']['checkout']['url'], PHP_URL_QUERY), $annual);
+        $this->assertSame('YEAREND20WP', $annual['coupon'], 'the in-dashboard alias of the sale');
+        $this->assertSame('YEAREND20', self::card($view, 1)['cycles']['annual']['code'], 'the page shows the public sale code');
+    }
+
+    public function test_outside_december_a_card_keeps_the_old_attribution_and_an_evergreen_coupon_as_is(): void
+    {
+        $view  = Upgrade_Page::view(Pro_Pricing::get(), (int) strtotime('2027-02-01T00:00:00Z'), ['coupon' => 'WPMCP20']);
+        $query = [];
+        parse_str((string) wp_parse_url(self::card($view, 1)['cycles']['annual']['checkout']['url'], PHP_URL_QUERY), $query);
+
+        $this->assertSame('WPMCP20', $query['coupon'], 'a code with no alias passes through');
         $this->assertSame('plugin', $query['utm_source']);
-        $this->assertSame('admin-banner', $query['utm_medium']);
-        $this->assertSame('pro-banner', $query['utm_campaign']);
+        $this->assertSame('upgrade-page', $query['utm_medium']);
+        $this->assertSame('upgrade-page', $query['utm_campaign']);
+        $this->assertArrayNotHasKey('utm_content', $query);
+    }
+
+    public function test_checkout_code_maps_only_the_campaign_codes_to_their_aliases(): void
+    {
+        $this->assertSame('YEAREND20WP', Promotions::checkout_code('YEAREND20'));
+        $this->assertSame('YEAREND20WP', Promotions::checkout_code('yearend20'));
+        $this->assertSame('LIFETIME199WP', Promotions::checkout_code('LIFETIME199'));
+        $this->assertSame('WPMCP20', Promotions::checkout_code('WPMCP20'));
+        $this->assertSame('', Promotions::checkout_code(''));
+    }
+
+    /** @dataProvider window_cases */
+    public function test_utm_switches_exactly_on_the_campaign_window(string $at, bool $running): void
+    {
+        $utm = Promotions::utm((int) strtotime($at), 'admin-banner', 'pro-banner');
+
+        $this->assertSame(
+            $running
+                ? ['utm_source' => 'wp-admin', 'utm_medium' => 'plugin', 'utm_campaign' => 'yearend2026', 'utm_content' => 'admin-banner']
+                : ['utm_source' => 'plugin', 'utm_medium' => 'admin-banner', 'utm_campaign' => 'pro-banner'],
+            $utm,
+            "utm at {$at}"
+        );
     }
 
     public function test_with_the_sdk_screen_registered_a_card_goes_through_the_sdk_checkout(): void
@@ -408,10 +472,10 @@ class UpgradePageTest extends \WP_UnitTestCase
         Bootstrap::set_fs_for_tests($fs);
         $GLOBALS['_registered_pages']['admin_page_wpmcp-pricing'] = true;
 
-        $checkout = Upgrade_Page::checkout(57477, 10, 'annual', 'YEAREND20', ['utm_source' => 'plugin']);
+        $checkout = Upgrade_Page::checkout(57477, 10, 'annual', 'YEAREND20', ['utm_source' => 'wp-admin']);
 
         $this->assertFalse($checkout['external'], 'same tab: the SDK hands the licence back to this site');
-        $this->assertSame([['annual', false, ['plan_id' => '57477', 'licenses' => '10', 'billing_cycle' => 'annual', 'coupon' => 'YEAREND20', 'utm_source' => 'plugin']]], $fs->calls);
+        $this->assertSame([['annual', false, ['plan_id' => '57477', 'licenses' => '10', 'billing_cycle' => 'annual', 'coupon' => 'YEAREND20WP', 'utm_source' => 'wp-admin']]], $fs->calls, 'the SDK checkout carries the in-dashboard alias');
     }
 
     // Rendering.

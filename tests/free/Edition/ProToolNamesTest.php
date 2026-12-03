@@ -138,7 +138,8 @@ final class ProToolNamesTest extends \WP_UnitTestCase
             $text = $result['content'][0]['text'];
             $this->assertStringStartsWith('Unavailable (pro_required): ', $text);
             $this->assertStringContainsString('https://wpmcp-pro.com/pricing', $text, 'the upgrade link');
-            $this->assertStringContainsString('utm_medium=tool-refusal', $text);
+            // The screen is utm_content inside the campaign window, utm_medium outside it.
+            $this->assertMatchesRegularExpression('/utm_(?:medium|content)=tool-refusal/', $text);
             $this->assertStringEndsWith('Docs: ' . Unavailable::docs_url('pro_required'), $text);
             $this->assertSame($envelope, json_decode($result['content'][1]['text'], true));
         }
