@@ -4317,7 +4317,11 @@ final class Plugin
                     'term_id'    => [ 'type' => 'integer' ],
                     'slug'       => [ 'type' => 'string' ],
                     'key'        => [ 'type' => 'string' ],
-                    'value'      => [],
+                    // Any JSON type, so no 'type'; a description keeps the
+                    // schema a JSON object on the wire. An empty [] went out
+                    // as the list [] where the released adapter (0.7.0 and
+                    // later) answers 2026-07-28 tools/list itself.
+                    'value'      => [ 'description' => 'The meta value, any JSON type. null deletes the key; an empty string is written as one.' ],
                     'session_id' => [ 'type' => 'string' ],
                 ],
                 'required'   => [ 'taxonomy', 'key' ],

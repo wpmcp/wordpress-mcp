@@ -284,7 +284,9 @@ class ToolsListWireSchemaTest extends \WP_UnitTestCase
 
         $this->assertArrayHasKey('wpmcp-set-term-meta', $tools);
         $this->assertIsObject($tools['wpmcp-set-term-meta']->inputSchema->properties->value, $transport . ' (#591)');
-        $this->assertStringContainsString('"value":{}', (string) wp_json_encode($tools['wpmcp-set-term-meta']), $transport . ' (#591)');
+        // Any JSON type: an object schema with no type (it carries a description).
+        $this->assertFalse(property_exists($tools['wpmcp-set-term-meta']->inputSchema->properties->value, 'type'), $transport . ' (#591)');
+        $this->assertStringNotContainsString('"value":[]', (string) wp_json_encode($tools['wpmcp-set-term-meta']), $transport . ' (#591)');
     }
 
     public function test_http_2026_07_28_tools_list_sends_every_schema_as_an_object(): void
