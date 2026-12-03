@@ -428,24 +428,40 @@ class ActivityLogPackTest extends \WP_UnitTestCase
     }
 
     /**
-     * Issue #1352: an email address whose domain contains the login is still
-     * masked as an address. The by-value login mask used to write *** into
-     * the domain first, which hid the address from the email mask and left
-     * its local part readable.
+     * [ login, address, the address as a list shows it ]
+     *
+     * @return array<string, array{string, string, string}>
      */
-    public function test_list_activity_masks_an_email_whose_domain_holds_the_login(): void
+    public static function emails_that_hold_the_login(): array
+    {
+        return [
+            'in the domain'            => [ 'acme', 'jane.doe@acme.com', 'j***@acme.com' ],
+            'as a tag before the @'    => [ 'shop', 'jane.doe+shop@example.com', 'j***@example.com' ],
+            'as the whole local part'  => [ 'jane', 'jane@example.com', 'j***@example.com' ],
+        ];
+    }
+
+    /**
+     * Issue #1352: an email address that contains the login is still masked
+     * as an address. The by-value login mask used to write *** into the
+     * address first, which hid it from the email mask and left the rest of
+     * its local part readable.
+     *
+     * @dataProvider emails_that_hold_the_login
+     */
+    public function test_list_activity_masks_an_email_that_holds_the_login(string $login, string $address, string $masked): void
     {
         remove_all_filters('wpmcp_wp_activity_log_active');
         add_filter('wpmcp_wp_activity_log_active', '__return_false');
         add_filter('wpmcp_simple_history_active', '__return_true');
         wpmcp_test_simple_history_event(
             [ 'message' => 'Mail to {recipient} was queued', 'logger' => 'SimpleLogger' ],
-            [ 'recipient' => 'jane.doe@acme.com', '_user_id' => '2', '_user_login' => 'acme' ]
+            [ 'recipient' => $address, '_user_id' => '2', '_user_login' => $login ]
         );
 
         $list = $this->ok($this->read('activitylog-list-activity'));
-        $this->assertSame('Mail to j***@acme.com was queued', $list['events'][0]['message']);
-        $this->assertStringNotContainsString('jane.doe', (string) wp_json_encode($list));
+        $this->assertSame('Mail to ' . $masked . ' was queued', $list['events'][0]['message']);
+        $this->assertStringNotContainsString('jane', (string) wp_json_encode($list));
     }
 
     /**
