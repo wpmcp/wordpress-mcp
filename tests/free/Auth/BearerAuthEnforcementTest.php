@@ -14,6 +14,8 @@ use WPMCP\Safety\Snapshot_Store;
  */
 class BearerAuthEnforcementTest extends \WP_UnitTestCase
 {
+    use Registered_Clients;
+
     private $original_request_uri;
 
     public static function wpSetUpBeforeClass(): void
@@ -28,6 +30,7 @@ class BearerAuthEnforcementTest extends \WP_UnitTestCase
         parent::setUp();
         Snapshot_Store::install();
         delete_option(Token_Store::OPTION);
+        self::register_clients('client_abc');
         unset($_SERVER['HTTP_AUTHORIZATION']);
         $this->original_request_uri = $_SERVER['REQUEST_URI'] ?? null;
         // Tokens are honoured only on requests to the MCP endpoint they are

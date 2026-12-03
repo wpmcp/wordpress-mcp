@@ -29,6 +29,8 @@ use WPMCP\Governance\Governance_Audit_Log;
  */
 class AudienceBindingTest extends \WP_UnitTestCase
 {
+    use Registered_Clients;
+
     private const VERIFIER  = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
     private const CHALLENGE = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
 
@@ -45,6 +47,7 @@ class AudienceBindingTest extends \WP_UnitTestCase
         $this->original_request_uri = $_SERVER['REQUEST_URI'] ?? null;
         unset($_SERVER['HTTP_AUTHORIZATION'], $_GET['rest_route'], $_POST['rest_route']);
         wp_set_current_user(0);
+        Bearer_Auth::reset_for_tests();
     }
 
     protected function tearDown(): void
@@ -385,6 +388,7 @@ class AudienceBindingTest extends \WP_UnitTestCase
     {
         add_filter('wpmcp_oauth_enabled', '__return_true');
         $user_id = self::factory()->user->create(['role' => 'administrator']);
+        self::register_clients('client_abc');
         $token   = Token_Store::issue('client_abc', $user_id, 'mcp', '', false, 'https://other.example/mcp');
         $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . $token;
         $_SERVER['REQUEST_URI']        = '/wp-json/mcp/wpmcp-server';

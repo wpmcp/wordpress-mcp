@@ -68,7 +68,7 @@ if (! defined('ABSPATH')) {
  */
 class Connection_Page
 {
-    public const SLUG         = 'wpmcp-connection';
+    public const SLUG         = Client_Config_Generator::CONNECTION_SLUG;
     public const NONCE_ACTION = 'wpmcp_connection';
     public const OPTION       = 'wpmcp_connection_passwords';
 

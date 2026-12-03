@@ -379,7 +379,7 @@ class Access_Log_Search
             return [ 0, null ];
         }
         if (1 !== preg_match('/^(\d+):(\d*)$/', $cursor, $m) || (int) $m[1] >= $files) {
-            throw self::invalid('cursor', 'Invalid cursor: pass the next_cursor of the previous call unchanged.');
+            throw self::invalid('cursor', 'Invalid cursor: pass the next_cursor of the previous call unchanged.', 'Pass the next_cursor of the previous call unchanged as cursor, or leave cursor out to start again.');
         }
         return [ (int) $m[1], '' === $m[2] ? null : (int) $m[2] ];
     }
@@ -427,7 +427,7 @@ class Access_Log_Search
             $abs = Filesystem_Guard::resolve_path($around);
             if (is_wp_error($abs) || ! file_exists($abs)) {
                 // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Refused escapes the message it is given.
-                throw self::invalid('filter.around_file', sprintf('around_file %s is not a file inside the WordPress installation.', $around));
+                throw self::invalid('filter.around_file', sprintf('around_file %s is not a file inside the WordPress installation.', $around), 'Change filter.around_file to a file inside the WordPress installation, or leave it out.');
             }
             $window = isset($raw['window']) ? max(1, min(1440, (int) $raw['window'])) : 10;
             $mtime  = (int) filemtime($abs);
@@ -437,7 +437,7 @@ class Access_Log_Search
 
         $status = isset($raw['status']) ? strtolower(trim((string) $raw['status'])) : '';
         if ('' !== $status && 1 !== preg_match('/^[1-5](\d\d|xx)$/', $status)) {
-            throw self::invalid('filter.status', 'status must be a code such as 404 or a class such as 4xx.');
+            throw self::invalid('filter.status', 'status must be a code such as 404 or a class such as 4xx.', 'Change filter.status to a status code such as 404 or a class such as 4xx.');
         }
 
         return [
@@ -460,19 +460,22 @@ class Access_Log_Search
         $ts = strtotime((string) $value);
         if (false === $ts) {
             // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Refused escapes the message it is given.
-            throw self::invalid('filter.' . $name, sprintf('%s must be a date and time such as 2026-10-10T12:00:00Z or a Unix timestamp.', $name));
+            throw self::invalid('filter.' . $name, sprintf('%s must be a date and time such as 2026-10-10T12:00:00Z or a Unix timestamp.', $name), sprintf('Change filter.%s to a date and time such as 2026-10-10T12:00:00Z or a Unix timestamp.', $name));
         }
         return $ts;
     }
 
     /**
      * A bad argument, refused with the invalid_args code and the argument it
-     * is about (issue #1269), not as a crashed callback. The message says
-     * what to pass instead.
+     * is about (issue #1269), not as a crashed callback, with the issue #627
+     * contract (issue #1292): input_invalid, and $action saying which
+     * argument to change and to what.
      */
-    private static function invalid(string $argument, string $message): Refused
+    private static function invalid(string $argument, string $message, string $action): Refused
     {
-        return new Refused(new \WP_Error('invalid_args', $message, [ 'status' => 400, 'argument' => $argument ]));
+        return new Refused(Unavailable::input_invalid($action)->attach(
+            new \WP_Error('invalid_args', $message, [ 'status' => 400, 'argument' => $argument ])
+        ));
     }
 
     /**

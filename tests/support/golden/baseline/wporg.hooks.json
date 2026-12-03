@@ -315,6 +315,13 @@
           1
         ]
       ],
+      "rest_authentication_errors": [
+        [
+          95,
+          "WPMCP\\Auth\\Bearer_Auth::authentication_error",
+          1
+        ]
+      ],
       "rest_dispatch_request": [
         [
           10,
@@ -1557,6 +1564,13 @@
         [
           10,
           "WPMCP\\Tools\\Media\\Upload_Grant::register_routes",
+          1
+        ]
+      ],
+      "rest_authentication_errors": [
+        [
+          95,
+          "WPMCP\\Auth\\Bearer_Auth::authentication_error",
           1
         ]
       ],
@@ -2805,6 +2819,13 @@
           1
         ]
       ],
+      "rest_authentication_errors": [
+        [
+          95,
+          "WPMCP\\Auth\\Bearer_Auth::authentication_error",
+          1
+        ]
+      ],
       "rest_dispatch_request": [
         [
           10,
@@ -4047,6 +4068,13 @@
         [
           10,
           "WPMCP\\Tools\\Media\\Upload_Grant::register_routes",
+          1
+        ]
+      ],
+      "rest_authentication_errors": [
+        [
+          95,
+          "WPMCP\\Auth\\Bearer_Auth::authentication_error",
           1
         ]
       ],
@@ -5295,6 +5323,13 @@
           1
         ]
       ],
+      "rest_authentication_errors": [
+        [
+          95,
+          "WPMCP\\Auth\\Bearer_Auth::authentication_error",
+          1
+        ]
+      ],
       "rest_dispatch_request": [
         [
           10,
@@ -6537,6 +6572,13 @@
         [
           10,
           "WPMCP\\Tools\\Media\\Upload_Grant::register_routes",
+          1
+        ]
+      ],
+      "rest_authentication_errors": [
+        [
+          95,
+          "WPMCP\\Auth\\Bearer_Auth::authentication_error",
           1
         ]
       ],

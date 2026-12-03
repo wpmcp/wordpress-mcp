@@ -67,6 +67,14 @@ class Bearer_Auth
      */
     private static ?array $current = null;
 
+    /**
+     * Why THIS request's bearer token was refused, when it was refused
+     * because its client was revoked, blocked or is waiting for approval
+     * (Token_Store::cut_off_reason(), issue #1291), else null. Cleared on
+     * every resolve() like $current.
+     */
+    private static ?string $refusal = null;
+
     /** @return array{client_id: string, user_id: int, scope: string}|null */
     public static function current_token(): ?array
     {
@@ -86,6 +94,7 @@ class Bearer_Auth
     public static function forget_current(): void
     {
         self::$current = null;
+        self::$refusal = null;
     }
 
     /** Test seam: forget the request-scoped token record. */
@@ -97,6 +106,7 @@ class Bearer_Auth
     public function register(): void
     {
         add_filter('determine_current_user', [self::class, 'resolve'], 20);
+        add_filter('rest_authentication_errors', [self::class, 'authentication_error'], 95);
         add_filter('rest_post_dispatch', [self::class, 'add_challenge_header'], 10, 3);
         // A 401 for a Basic credential while Application Passwords are off says so (issue #883).
         add_filter('rest_post_dispatch', [App_Passwords_Status::class, 'explain_unauthorized'], 11, 3);
@@ -114,6 +124,7 @@ class Bearer_Auth
     public static function resolve($incoming_user_id)
     {
         self::$current = null;
+        self::$refusal = null;
 
         if (! OAuth_Config::is_enabled()) {
             return $incoming_user_id;
@@ -130,6 +141,7 @@ class Bearer_Auth
 
         $record = Token_Store::validate($token);
         if (null === $record || ! Mcp_Resource::matches((string) $record['resource'])) {
+            self::$refusal = null === $record ? Token_Store::refusal_reason($token) : null;
             self::audit(false);
             return $incoming_user_id;
         }
@@ -158,6 +170,25 @@ class Bearer_Auth
     }
 
     /**
+     * rest_authentication_errors: a request whose bearer token was refused
+     * because its client was revoked, blocked or is waiting for approval
+     * (issue #1291) fails with an RFC 6750 invalid_token 401 whose message
+     * says what to do, instead of running unauthenticated. Another
+     * listener's decision, and a request some other credential
+     * authenticated, are left alone.
+     *
+     * @param mixed $result A WP_Error, true or null from earlier listeners.
+     */
+    public static function authentication_error(mixed $result): mixed
+    {
+        if (null !== $result || 0 !== get_current_user_id() || null === self::$refusal) {
+            return $result;
+        }
+
+        return new \WP_Error('invalid_token', Token_Store::cut_off_message(self::$refusal), [ 'status' => 401 ] + Token_Store::cut_off_links());
+    }
+
+    /**
      * rest_post_dispatch: attach the RFC 9728 resource-metadata challenge to
      * a 401 from the MCP route, so a client that connected without (or with
      * an expired) token learns where to authorize.
@@ -179,9 +210,31 @@ class Bearer_Auth
             return $response;
         }
 
-        $response->header('WWW-Authenticate', 'Bearer resource_metadata="' . Mcp_Resource::metadata_url() . '"');
+        $challenge = 'Bearer resource_metadata="' . Mcp_Resource::metadata_url() . '"';
+        if (null !== self::$refusal) {
+            // RFC 6750 3.1: invalid_token tells the client to get a new
+            // token; the description says what the person has to do.
+            $challenge = sprintf(
+                'Bearer error="invalid_token", error_description="%s", resource_metadata="%s"',
+                self::quoted_text(Token_Store::cut_off_message(self::$refusal)),
+                Mcp_Resource::metadata_url()
+            );
+        }
+        $response->header('WWW-Authenticate', $challenge);
 
         return $response;
+    }
+
+    /**
+     * $text as an RFC 6750 error_description: printable ASCII without '"'
+     * or '\\'. Accents are dropped, quotes become apostrophes and anything
+     * else outside the range is removed; the JSON body keeps the full text.
+     */
+    public static function quoted_text(string $text): string
+    {
+        $text = str_replace([ '"', '\\' ], [ "'", '/' ], remove_accents($text));
+
+        return (string) preg_replace('/[^\x20-\x7E]/', '', $text);
     }
 
     private static function bearer_token_from_request(): ?string
