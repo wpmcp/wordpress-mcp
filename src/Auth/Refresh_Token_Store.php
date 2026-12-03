@@ -423,12 +423,49 @@ class Refresh_Token_Store
         return $removed;
     }
 
-    /** Revoke every refresh token bound to a client. Returns the number removed. */
+    /**
+     * Revoke every refresh token bound to a client. Returns the number
+     * removed. The ones that could still be redeemed are then noted in
+     * Cut_Off_Tokens (issue #1349), so a refresh with one of them can be
+     * told what happened; see was_cut_off(). Rotated tokens, kept until
+     * then as reuse tripwires, are removed without a note.
+     */
     public static function revoke_for_client(string $client_id): int
     {
-        return self::remove_where(
-            static fn (array $record): bool => (string) ($record['client_id'] ?? '') === $client_id
+        $cut_off = self::mutate(
+            static function (array $stored) use ($client_id): array {
+                $cut_off = [];
+                foreach ($stored as $key => $record) {
+                    $owner = is_array($record) ? $record['client_id'] ?? '' : '';
+                    if ($owner !== $client_id) {
+                        continue;
+                    }
+                    $cut_off[ $key ] = $record;
+                    unset($stored[ $key ]);
+                }
+
+                return [[] === $cut_off ? null : $stored, $cut_off];
+            },
+            []
         );
+        $cut_off = is_array($cut_off) ? $cut_off : [];
+
+        Cut_Off_Tokens::remember(Cut_Off_Tokens::REFRESH, $client_id, $cut_off, self::ttl(false), self::now());
+
+        return count($cut_off);
+    }
+
+    /**
+     * Whether $token is a refresh token of $client_id that Revoke, Block or
+     * Forget removed while it could still be redeemed (issue #1349). True
+     * for as long as the token would have lived, and only for the client it
+     * was issued to; it never makes the token redeemable again. The token
+     * endpoint asks it to tell such a client what happened instead of
+     * failing its authentication without a word.
+     */
+    public static function was_cut_off(string $token, string $client_id): bool
+    {
+        return Cut_Off_Tokens::client_of(Cut_Off_Tokens::REFRESH, self::hash($token), self::now()) === $client_id;
     }
 
     /** Whether any refresh token is currently bound to a client. */

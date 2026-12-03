@@ -43,11 +43,19 @@ if (! defined('ABSPATH')) {
  *    separate revocation store needed. The fingerprint is an internal
  *    bookkeeping field only: it is never included in validate()'s returned
  *    record, never logged, and never surfaced in any endpoint response.
+ *
+ * Revoke, Block and Forget remove a client's rows (revoke_for_client()).
+ * The tokens among them that still worked are noted in Cut_Off_Tokens
+ * (issue #1349), which refusal_reason() reads so the refusal can say what
+ * happened. validate() never reads those notes.
  */
 class Token_Store
 {
     public const OPTION      = 'wpmcp_oauth_tokens';
     public const TTL_SECONDS = 3600;
+
+    /** What every access token starts with. */
+    private const PREFIX = 'at_';
 
     private static $clock_override = null;
 
@@ -87,7 +95,7 @@ class Token_Store
      */
     public static function issue(string $client_id, int $user_id, string $scope, string $chain_id = '', bool $gateway = false, string $resource = ''): string
     {
-        $token = 'at_' . bin2hex(random_bytes(32));
+        $token = self::PREFIX . bin2hex(random_bytes(32));
 
         $stored                       = self::load();
         $stored[ self::hash($token) ] = [
@@ -213,17 +221,32 @@ class Token_Store
 
     /**
      * The cut_off_reason() of the client a presented access token is bound
-     * to, or null when the token is not stored or its client may use it.
+     * to, or null when the token is unknown or its client may use it.
      * Bearer_Auth turns it into an invalid_token answer that says what to do.
+     *
+     * The token is known while its row is stored (one a refresh minted
+     * while Revoke or Block was clicked, issue #1291), and after the click
+     * removed the row, for as long as the token would have worked (issue
+     * #1349, Cut_Off_Tokens). Either way the reason is the client's state
+     * now, so an app that was unblocked, or signed in again after Forget,
+     * gets no stale explanation for a dead token. Called only for a token
+     * validate() already refused.
      */
     public static function refusal_reason(string $token): ?string
     {
-        $record = self::load()[ self::hash($token) ] ?? null;
-        if (! is_array($record) || ! is_string($record['client_id'] ?? null)) {
-            return null;
+        $key    = self::hash($token);
+        $record = self::load()[ $key ] ?? null;
+        if (! is_array($record)) {
+            // Looked up only for a value shaped like our tokens, so any
+            // other refused bearer value costs no read.
+            $cut_off = str_starts_with($token, self::PREFIX) ? Cut_Off_Tokens::client_of(Cut_Off_Tokens::ACCESS, $key, self::now()) : null;
+
+            return null === $cut_off ? null : self::cut_off_reason($cut_off);
         }
 
-        return self::cut_off_reason($record['client_id']);
+        $client_id = $record['client_id'] ?? null;
+
+        return is_string($client_id) ? self::cut_off_reason($client_id) : null;
     }
 
     /**
@@ -298,24 +321,30 @@ class Token_Store
         return $removed;
     }
 
-    /** Revoke every access token bound to a client. Returns the number removed. */
+    /**
+     * Revoke every access token bound to a client. Returns the number
+     * removed. The ones that still worked are then noted in Cut_Off_Tokens
+     * (issue #1349), so the app's next call can be told what happened;
+     * the rows themselves are gone either way.
+     */
     public static function revoke_for_client(string $client_id): int
     {
         $stored  = self::load();
-        $removed = 0;
+        $cut_off = [];
 
         foreach ($stored as $key => $record) {
             if ((string) ($record['client_id'] ?? '') === $client_id) {
+                $cut_off[ $key ] = $record;
                 unset($stored[ $key ]);
-                $removed++;
             }
         }
 
-        if ($removed > 0) {
+        if ([] !== $cut_off) {
             self::save($stored);
+            Cut_Off_Tokens::remember(Cut_Off_Tokens::ACCESS, $client_id, $cut_off, self::TTL_SECONDS, self::now());
         }
 
-        return $removed;
+        return count($cut_off);
     }
 
     /** Whether any access token is currently bound to a client. */

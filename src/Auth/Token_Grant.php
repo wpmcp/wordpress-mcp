@@ -182,7 +182,11 @@ class Token_Grant
      *
      * Only for a client whose state is known: a metadata document client
      * (its client_id is a public URL, and /authorize already says when it
-     * is blocked), or a client that presents one of its own refresh tokens.
+     * is blocked), or a client that presents one of its own refresh tokens:
+     * one still stored, or one that Revoke, Block or Forget removed (issue
+     * #1349, Refresh_Token_Store::was_cut_off()). Before that, a registered
+     * client lost its registration and its tokens to the same Revoke click,
+     * so its refresh could only fail client authentication.
      * Any other unknown client_id still fails client authentication as
      * invalid_client, so this is no oracle for made-up ids.
      *
@@ -198,7 +202,7 @@ class Token_Grant
         $known = Client_Metadata_Document::looks_like_url($client_id) && Client_Metadata_Document::is_enabled();
         if (! $known) {
             $presented = is_string($params['refresh_token'] ?? null) ? $params['refresh_token'] : '';
-            $known     = '' !== $presented && null !== Refresh_Token_Store::scope_of($presented, $client_id);
+            $known     = '' !== $presented && (null !== Refresh_Token_Store::scope_of($presented, $client_id) || Refresh_Token_Store::was_cut_off($presented, $client_id));
         }
 
         return $known ? new \WP_Error('invalid_grant', Token_Store::cut_off_message($reason), Token_Store::cut_off_links()) : null;
