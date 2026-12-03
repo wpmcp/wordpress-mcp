@@ -21,6 +21,9 @@ use WPMCP\Pro\Gate;
  */
 class ProBannerTest extends \WP_UnitTestCase
 {
+    /** 2027-01-15 UTC: outside the dated offer, so the evergreen banner shows. */
+    private const EVERGREEN_NOW = 1_800_000_000;
+
     private int $admin_id;
 
     protected function setUp(): void
@@ -30,7 +33,9 @@ class ProBannerTest extends \WP_UnitTestCase
         wp_set_current_user($this->admin_id);
         set_current_screen('dashboard');
         Gate::set_pro_for_tests(false);
-        Pro_Banner::set_now_for_tests(null);
+        // The evergreen tests below must not depend on the real date, which
+        // may fall inside the dated offer.
+        Pro_Banner::set_now_for_tests(self::EVERGREEN_NOW);
     }
 
     protected function tearDown(): void
@@ -443,6 +448,191 @@ class ProBannerTest extends \WP_UnitTestCase
         $this->dismiss_with_nonce();
         $state = get_user_meta($this->admin_id, Pro_Banner::META_KEY, true);
         $this->assertSame(1, $state['dismissals'], 'a negative count never lets a user exceed the budget');
+    }
+
+    private static function offer_start(): int
+    {
+        return (int) strtotime(Pro_Banner::CAMPAIGN['starts_at']);
+    }
+
+    private static function offer_end(): int
+    {
+        return (int) strtotime(Pro_Banner::CAMPAIGN['ends_at']);
+    }
+
+    public function test_the_december_offer_matches_the_marketing_numbers(): void
+    {
+        // wpmcp-marketing src/consts.ts (DECEMBER_OFFER, SALE) and src/data/plans.ts.
+        $this->assertSame('2026-12-02T00:00:00Z', Pro_Banner::CAMPAIGN['starts_at']);
+        $this->assertSame('2026-12-31T23:59:59Z', Pro_Banner::CAMPAIGN['ends_at']);
+        $this->assertSame('LIFETIME199', Pro_Banner::CAMPAIGN['coupon']);
+        $this->assertSame(199, Pro_Banner::CAMPAIGN['price']);
+        $this->assertSame(298, Pro_Banner::CAMPAIGN['list_price']);
+        $this->assertSame(149, Pro_Banner::CAMPAIGN['annual_price']);
+        $this->assertSame('YEAREND20', Pro_Banner::CAMPAIGN['sale_coupon']);
+        $this->assertSame(20, Pro_Banner::CAMPAIGN['sale_percent']);
+        $this->assertSame(gmmktime(0, 0, 0, 12, 2, 2026), self::offer_start());
+        $this->assertSame(gmmktime(23, 59, 59, 12, 31, 2026), self::offer_end());
+    }
+
+    public function test_the_offer_switches_on_at_the_first_second_of_the_window(): void
+    {
+        Pro_Banner::set_now_for_tests(self::offer_start() - 1);
+        $before = $this->rendered();
+        $this->assertStringContainsString('coupon=WPMCP20', $before);
+        $this->assertStringNotContainsString('LIFETIME199', $before);
+        $this->assertNull(Pro_Banner::campaign());
+
+        Pro_Banner::set_now_for_tests(self::offer_start());
+        $after = $this->rendered();
+        $this->assertStringContainsString('coupon=LIFETIME199', $after);
+        $this->assertStringContainsString('wpmcp-pro-banner--offer', $after);
+        $this->assertStringNotContainsString('coupon=WPMCP20', $after);
+    }
+
+    public function test_the_offer_falls_back_to_the_evergreen_banner_after_the_last_second(): void
+    {
+        Pro_Banner::set_now_for_tests(self::offer_end());
+        $last = $this->rendered();
+        $this->assertStringContainsString('coupon=LIFETIME199', $last, 'the last second is still inside the window');
+
+        Pro_Banner::set_now_for_tests(self::offer_end() + 1);
+        $after = $this->rendered();
+        $this->assertNull(Pro_Banner::campaign());
+        $this->assertStringNotContainsString('LIFETIME199', $after);
+        $this->assertStringNotContainsString('YEAREND20', $after);
+        $this->assertStringNotContainsString('wpmcp-pro-banner--offer', $after);
+        $this->assertStringContainsString('coupon=WPMCP20', $after);
+        $this->assertStringContainsString('See Pro pricing', $after);
+        $this->assertStringContainsString('Code <code>WPMCP20</code> takes 20% off at checkout.', $after);
+    }
+
+    public function test_the_december_banner_leads_with_the_lifetime_deal(): void
+    {
+        Pro_Banner::set_now_for_tests(self::offer_start() + DAY_IN_SECONDS);
+        $html = $this->rendered();
+
+        $this->assertStringContainsString('WPMCP Pro lifetime offer, until Dec 31', $html);
+        $this->assertStringContainsString('WPMCP Pro on unlimited sites, for life: $199 once instead of $298', $html);
+        $this->assertStringContainsString('Pay once and never renew: every Pro update, on every site you run.', $html);
+        $this->assertStringContainsString('It costs less than 2 years of the Unlimited annual plan ($149 a year).', $html);
+        $this->assertStringContainsString('You save $99 today.', $html);
+        $this->assertStringContainsString('Get lifetime for $199', $html);
+        $this->assertStringContainsString('Prefer a yearly plan? Code <code>YEAREND20</code> takes 20% off your first year.', $html);
+        $this->assertStringContainsString('Hide for 30 days', $html);
+        $this->assertSame(1, substr_count($html, 'button-primary'), 'one primary button');
+    }
+
+    public function test_the_december_links_carry_the_right_coupon_and_utm(): void
+    {
+        Pro_Banner::set_now_for_tests(self::offer_start() + DAY_IN_SECONDS);
+        $campaign = Pro_Banner::campaign();
+        $this->assertNotNull($campaign);
+
+        $primary = wp_parse_url($campaign['url']);
+        parse_str($primary['query'], $query);
+        $this->assertSame('https://wpmcp-pro.com/pricing.html', $primary['scheme'] . '://' . $primary['host'] . $primary['path']);
+        $this->assertSame('lifetime', $primary['fragment'], 'lands on the lifetime cards');
+        $this->assertSame(['coupon' => 'LIFETIME199', 'utm_source' => 'plugin', 'utm_medium' => 'admin-banner', 'utm_campaign' => 'pro-banner'], $query);
+
+        $secondary = wp_parse_url($campaign['sale_url']);
+        parse_str($secondary['query'], $sale_query);
+        $this->assertSame(['coupon' => 'YEAREND20', 'utm_source' => 'plugin', 'utm_medium' => 'admin-banner', 'utm_campaign' => 'pro-banner'], $sale_query);
+
+        $html = $this->rendered();
+        $this->assertStringContainsString('href="' . esc_url($campaign['url']) . '"', $html);
+        $this->assertStringContainsString('href="' . esc_url($campaign['sale_url']) . '"', $html);
+        $this->assertSame(2, substr_count($html, 'rel="noopener noreferrer"'));
+    }
+
+    public function test_the_december_copy_makes_no_overclaims_and_has_no_dashes(): void
+    {
+        Pro_Banner::set_now_for_tests(self::offer_start() + DAY_IN_SECONDS);
+        $html  = $this->rendered();
+        $lower = strtolower($html);
+
+        foreach (['forever free', 'free forever', 'best', 'cheapest', 'guarantee', 'upgrade to unlock', 'unlock this feature', 'pro feature', 'available in pro', 'only in pro', 'upgrade now', 'go pro', 'buy now', 'upgrade to pro'] as $phrase) {
+            $this->assertStringNotContainsString($phrase, $lower, "phrase present: {$phrase}");
+        }
+        $this->assertStringNotContainsString("\u{2014}", $html, 'em dash'); // dash-guard-ignore: the test looks for the character
+        $this->assertStringNotContainsString("\u{2013}", $html, 'en dash'); // dash-guard-ignore: the test looks for the character
+    }
+
+    public function test_the_december_banner_is_still_hidden_for_pro_and_below_management(): void
+    {
+        Pro_Banner::set_now_for_tests(self::offer_start() + DAY_IN_SECONDS);
+
+        Gate::set_pro_for_tests(true);
+        $this->assertSame('', $this->rendered(), 'a paying customer never sees it');
+        Gate::set_pro_for_tests(false);
+
+        wp_set_current_user(self::factory()->user->create(['role' => 'editor']));
+        $this->assertSame('', $this->rendered());
+    }
+
+    public function test_a_snooze_from_before_the_window_shows_the_december_banner_once(): void
+    {
+        Pro_Banner::set_now_for_tests(self::offer_start() - 5 * DAY_IN_SECONDS);
+        $this->dismiss_with_nonce();
+        $this->assertSame('', $this->rendered(), 'the evergreen snooze works before the window');
+
+        Pro_Banner::set_now_for_tests(self::offer_start() + HOUR_IN_SECONDS);
+        $this->assertStringContainsString('coupon=LIFETIME199', $this->rendered(), 'a new offer shows once despite the snooze');
+
+        $this->dismiss_with_nonce();
+        $state = get_user_meta($this->admin_id, Pro_Banner::META_KEY, true);
+        $this->assertSame(2, $state['dismissals'], 'the December dismissal counts like any other');
+        $this->assertSame('', $this->rendered(), 'dismissed again: hidden');
+
+        Pro_Banner::set_now_for_tests(self::offer_start() + 20 * DAY_IN_SECONDS);
+        $this->assertSame('', $this->rendered(), 'then the normal 30-day snooze applies');
+    }
+
+    public function test_a_permanent_dismissal_before_the_window_stays_permanent(): void
+    {
+        update_user_meta($this->admin_id, Pro_Banner::META_KEY, [
+            'dismissed_at' => self::offer_start() - DAY_IN_SECONDS,
+            'dismissals'   => Pro_Banner::MAX_DISMISSALS,
+        ]);
+
+        Pro_Banner::set_now_for_tests(self::offer_start() + DAY_IN_SECONDS);
+        $this->assertSame('', $this->rendered(), '"Do not show this again" is a promise');
+    }
+
+    public function test_a_december_dismissal_keeps_its_snooze_after_the_window(): void
+    {
+        $dismissed = self::offer_end() - 10 * DAY_IN_SECONDS;
+        Pro_Banner::set_now_for_tests($dismissed);
+        $this->dismiss_with_nonce();
+
+        Pro_Banner::set_now_for_tests(self::offer_end() + DAY_IN_SECONDS);
+        $this->assertSame('', $this->rendered(), 'the fallback does not reset a fresh snooze');
+
+        Pro_Banner::set_now_for_tests($dismissed + 30 * DAY_IN_SECONDS + 1);
+        $this->assertStringContainsString('coupon=WPMCP20', $this->rendered(), 'and returns as the evergreen banner');
+    }
+
+    public function test_the_offer_filter_still_works_during_the_december_window(): void
+    {
+        Pro_Banner::set_now_for_tests(self::offer_start() + DAY_IN_SECONDS);
+        add_filter('wpmcp_pro_banner_offer', static fn (array $offer): array => [
+            'coupon'  => 'SAVE30',
+            'percent' => 30,
+            'url'     => 'https://example.com/buy',
+        ]);
+
+        $offer = Pro_Banner::offer('tool-refusal');
+        $this->assertSame('SAVE30', $offer['coupon'], 'the tool refusal keeps the filtered evergreen offer');
+        $this->assertStringStartsWith('https://example.com/buy?coupon=SAVE30', $offer['url']);
+
+        $campaign = Pro_Banner::campaign();
+        $this->assertStringStartsWith('https://example.com/buy?coupon=LIFETIME199', $campaign['url'], 'a moved pricing page moves the offer links');
+        $this->assertStringStartsWith('https://example.com/buy?coupon=YEAREND20', $campaign['sale_url']);
+
+        add_filter('wpmcp_pro_banner_offer', static fn (): array => ['url' => 'javascript:alert(1)'], 20);
+        $html = $this->rendered();
+        $this->assertStringNotContainsString('javascript:', $html);
+        $this->assertStringContainsString('https://wpmcp-pro.com/pricing.html?coupon=LIFETIME199', $html, 'an unusable URL falls back to the pricing page');
     }
 
     public function test_register_hooks_the_notice_and_the_dismiss_handler(): void
