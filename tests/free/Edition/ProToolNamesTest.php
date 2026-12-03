@@ -178,9 +178,7 @@ final class ProToolNamesTest extends \WP_UnitTestCase
         $this->assertSame(-32602, $this->stdio($unknown)['error']['code'] ?? null);
         $this->assertSame(-32602, $this->stdio($unknown, [], true)['error']['code'] ?? null);
         [ $status, $legacy ] = $this->http($unknown);
-        $this->assertArrayNotHasKey('result', $legacy);
-        $this->assertSame(-32003, $legacy['error']['code'] ?? null, 'the adapter keeps its "Tool not found"');
-        $this->assertSame(404, $status);
+        $this->assert_adapter_unknown_tool($status, $legacy, 'the adapter keeps its "Tool not found"');
         [ , $modern ] = $this->http($unknown, [], true);
         $this->assertSame(-32602, $modern['error']['code'] ?? null);
         $this->assertNull(Plugin::instance()->registrar()->pro_required('wpmcp/nothing-by-this-name'));
