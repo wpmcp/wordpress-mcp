@@ -375,10 +375,22 @@ TXT;
 function file_class(string $root, string $file): ?string
 {
     $src = (string) @file_get_contents($root . '/' . $file);
-    if (! preg_match('/^\s*(?:final\s+)?class\s+(\w+)/m', $src, $c)) {
+    // The class named after the file, as PHPUnit picks it; a file may declare
+    // helper classes first. Otherwise the first class.
+    $named = '/^\s*(?:(?:final|abstract)\s+)*class\s+(' . preg_quote(basename($file, '.php'), '/') . ')\b/m';
+    if (! preg_match($named, $src, $c, PREG_OFFSET_CAPTURE) && ! preg_match('/^\s*(?:final\s+)?class\s+(\w+)/m', $src, $c, PREG_OFFSET_CAPTURE)) {
         return null;
     }
-    return (preg_match('/^namespace\s+([^;]+);/m', $src, $n) ? trim($n[1]) . '\\' : '') . $c[1];
+    // The namespace in force there: the last one declared before it, in the
+    // `namespace X;`, braced `namespace X {` or global `namespace {` form.
+    $ns = '';
+    preg_match_all('/^\s*namespace\b\s*([\w\\\\]*)\s*[;{]/m', $src, $n, PREG_OFFSET_CAPTURE);
+    foreach ($n[0] as $i => [, $at]) {
+        if ($at < $c[1][1]) {
+            $ns = $n[1][$i][0] === '' ? '' : $n[1][$i][0] . '\\';
+        }
+    }
+    return $ns . $c[1][0];
 }
 
 /**
@@ -399,7 +411,17 @@ function class_filter(array $classes): string
 function write_config(string $root, string $path, ?array $files): void
 {
     $xml = (string) file_get_contents($root . '/phpunit.xml.dist');
-    $xml = (string) preg_replace('#<directory>(tests/[^<]+)</directory>#', '<directory>' . $root . '/$1</directory>', $xml);
+    // Every relative <directory> and <file> made absolute, whatever its
+    // attributes. PHPUnit reads a relative path from the directory of the
+    // configuration, which here is the run's configs/ directory; the Pro
+    // suites (pro/tests/free*, pro/tests/pro*) end in a * that turns off
+    // PHPUnit's missing directory check, so left relative they loaded no
+    // test at all and the gate ran without the Pro suite.
+    $xml = (string) preg_replace_callback(
+        '#(<(directory|file)\b[^>]*>)\s*([^<\s/][^<]*?)\s*(</\2>)#',
+        static fn (array $m): string => $m[1] . htmlspecialchars($root . '/' . $m[3], ENT_XML1) . $m[4],
+        $xml
+    );
     if ($files === null) {
         $files = [];
         $keep_suites = true;
@@ -412,7 +434,6 @@ function write_config(string $root, string $path, ?array $files): void
         $xml = (string) preg_replace('#<testsuites>.*</testsuites>#s', "<testsuites>\n    <testsuite name=\"shard\">\n{$list}    </testsuite>\n  </testsuites>", $xml, 1);
     }
     $xml = str_replace('bootstrap="tests/bootstrap.php"', 'bootstrap="' . $root . '/tests/bootstrap.php" cacheResult="false"', $xml);
-    $xml = str_replace('<directory suffix=".php">src</directory>', '<directory suffix=".php">' . $root . '/src</directory>', $xml);
     file_put_contents($path, $xml);
 }
 
@@ -1095,7 +1116,13 @@ if ($report_only) {
 
     $base_env = getenv();
     unset($base_env['WPMCP_PARALLEL_LEGS']);
-    $start_job = static function (array $job) use ($root, $ws, $log_dir, $port, $sock, $bin, $run_id, $use_templates, $base_env, $state, $cache, $workers): array {
+    // The lint jobs' PHPCS caches live in the checkout (build/ is ignored and
+    // never packaged). One cache shared by every worktree kept the entries
+    // of each tree it had seen, none of which this tree can use, and grew
+    // until PHPCS ran out of memory under php-fast's default 128M.
+    $phpcs_cache = $root . '/build/phpcs';
+    @mkdir($phpcs_cache, 0777, true);
+    $start_job = static function (array $job) use ($root, $ws, $log_dir, $port, $sock, $bin, $run_id, $use_templates, $base_env, $state, $cache, $workers, $phpcs_cache): array {
         $id   = $job['id'];
         $jdir = $ws . '/junit/' . $id;
         $tmp  = $ws . '/tmp/' . $id;
@@ -1132,8 +1159,8 @@ if ($report_only) {
         }
         $tl = escapeshellarg($root . '/bin/test-local.sh');
         $cmd = match ($job['cmd']) {
-            'psr12' => escapeshellarg($ws . '/php-fast') . ' vendor/bin/phpcs -q --parallel=4 --cache=' . escapeshellarg($cache . '/phpcs-psr12.cache'),
-            'wpcs' => 'WPMCP_PHPCS_EXTRA_ARGS=' . escapeshellarg("--parallel=4\n--cache={$cache}/phpcs-wpcs.cache") . ' ' . escapeshellarg($ws . '/php-fast') . ' bin/check-phpcs-baseline.php',
+            'psr12' => escapeshellarg($ws . '/php-fast') . ' vendor/bin/phpcs -q --parallel=4 --cache=' . escapeshellarg($phpcs_cache . '/psr12.cache'),
+            'wpcs' => 'WPMCP_PHPCS_EXTRA_ARGS=' . escapeshellarg("--parallel=4\n--cache={$phpcs_cache}/wpcs.cache") . ' ' . escapeshellarg($ws . '/php-fast') . ' bin/check-phpcs-baseline.php',
             'drift' => escapeshellarg($ws . '/php-fast') . ' bin/check-ability-drift.php --strict',
             'fast' => escapeshellarg($ws . '/php-fast') . ' vendor/bin/paratest -c phpunit-fast.xml.dist --testsuite fast --processes=' . max(2, intdiv($workers, 3)) . ' --log-junit ' . escapeshellarg($jdir . '/run-1.xml'),
             'fast-heavy' => escapeshellarg($ws . '/php-fast') . ' vendor/bin/paratest -c phpunit-fast.xml.dist --testsuite heavy --processes=' . max(2, intdiv($workers, 3)) . ' --log-junit ' . escapeshellarg($jdir . '/run-1.xml'),
