@@ -7,6 +7,7 @@ use WPMCP\Admin\Pro_Pricing;
 use WPMCP\Admin\Promotions;
 use WPMCP\Admin\Upgrade_Page;
 use WPMCP\Freemius\Bootstrap;
+use WPMCP\MCP\Pro_Refusal;
 use WPMCP\Pro\Gate;
 
 /**
@@ -45,6 +46,7 @@ class UpgradePageTest extends \WP_UnitTestCase
         Gate::set_pro_for_tests(null);
         Bootstrap::set_fs_for_tests(null);
         Upgrade_Page::set_now_for_tests(null);
+        Pro_Banner::set_now_for_tests(null);
         Pro_Pricing::set_fetcher_for_tests(null);
         Pro_Pricing::flush();
         unset($GLOBALS['_registered_pages']['admin_page_wpmcp-pricing']);
@@ -334,6 +336,40 @@ class UpgradePageTest extends \WP_UnitTestCase
         $this->assertSame('WPMCP20script', $one['cycles']['annual']['code'], 'the request coupon is cleaned to [A-Za-z0-9_-]');
         $this->assertNull($view['deal']);
         $this->assertNull($view['sale']);
+    }
+
+    /**
+     * One campaign, one switch: the banner's offer, the Pro-only tool
+     * refusal and the upgrade page read Promotions, so at every edge of the
+     * window they agree on whether the lifetime deal runs, its code and its
+     * price.
+     */
+    public function test_banner_refusal_and_upgrade_page_switch_at_the_same_instant(): void
+    {
+        $pricing = Pro_Pricing::get();
+        foreach (self::window_cases() as $label => [$at, $running]) {
+            $now = (int) strtotime($at);
+            Pro_Banner::set_now_for_tests($now);
+            Upgrade_Page::set_now_for_tests($now);
+
+            $banner  = Pro_Banner::current_offer();
+            $refusal = Pro_Refusal::upgrade_sentence();
+            $page    = Upgrade_Page::view($pricing, $now);
+            $code    = Promotions::LIFETIME_DEAL['code'];
+
+            $this->assertSame($running, 'lifetime' === $banner['kind'], "banner, {$label}");
+            $this->assertSame($running, str_contains($refusal, $code), "refusal, {$label}");
+            $this->assertSame($running, null !== $page['deal'], "upgrade page, {$label}");
+            if (! $running || null === $page['deal']) {
+                $this->assertSame(Pro_Banner::COUPON, $banner['coupon'], "banner falls back to the evergreen code, {$label}");
+                continue;
+            }
+            $this->assertSame($code, $banner['coupon']);
+            $this->assertSame($code, $page['deal']['code']);
+            $this->assertSame($banner['ends'], $page['deal']['ends'], 'one last second');
+            $this->assertSame((float) $banner['price'], $page['deal']['price'], 'the quoted price is what the page computes from the Freemius list price');
+            $this->assertStringContainsString('$' . $banner['price'] . ' once', $refusal);
+        }
     }
 
     // Checkout links.

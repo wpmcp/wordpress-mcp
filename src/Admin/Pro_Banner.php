@@ -61,7 +61,7 @@ class Pro_Banner
     public const PRICING_URL = 'https://wpmcp-pro.com/pricing.html';
 
     /**
-     * The dated offer, in one block so the next sale is a config change.
+     * The dated offer, as the banner reads it.
      *
      * Inside starts_at to ends_at (UTC, both inclusive) the banner leads
      * with the lifetime deal: `coupon` takes the lifetime price for
@@ -70,20 +70,21 @@ class Pro_Banner
      * carries `sale_coupon` (`sale_percent` off the first payment of any
      * plan). Prices are whole US dollars.
      *
-     * Source of truth: wpmcp-marketing src/consts.ts (DECEMBER_OFFER, SALE)
-     * and src/data/plans.ts. The owner confirms both coupons exist in
-     * Freemius before a release.
+     * Every value comes from Admin\Promotions, the one place the campaign's
+     * codes, window and quoted prices are written, so this banner, the
+     * Pro-only tool refusal (which reads current_offer()) and the upgrade
+     * page switch on the same second.
      */
     public const CAMPAIGN = [
-        'starts_at'    => '2026-12-02T00:00:00Z',
-        'ends_at'      => '2026-12-31T23:59:59Z',
-        'coupon'       => 'LIFETIME199',
-        'price'        => 199,
-        'list_price'   => 298,
-        'annual_price' => 149,
-        'sale_coupon'  => 'YEAREND20',
-        'sale_percent' => 20,
-        'anchor'       => 'lifetime',
+        'starts_at'    => Promotions::LIFETIME_DEAL['starts_at'],
+        'ends_at'      => Promotions::LIFETIME_DEAL['ends_at'],
+        'coupon'       => Promotions::LIFETIME_DEAL['code'],
+        'price'        => Promotions::LIFETIME_DEAL['price'],
+        'list_price'   => Promotions::LIFETIME_DEAL['list_price'],
+        'annual_price' => Promotions::LIFETIME_DEAL['annual_price'],
+        'sale_coupon'  => Promotions::SALE['code'],
+        'sale_percent' => Promotions::SALE['percent'],
+        'anchor'       => Promotions::LIFETIME_DEAL['cycle'],
     ];
 
     /** Exact screen ids the banner renders on, before the filter. */
@@ -196,10 +197,6 @@ class Pro_Banner
         if (null === $window) {
             return null;
         }
-        $now = self::clock();
-        if ($now < $window[0] || $now > $window[1]) {
-            return null;
-        }
 
         $base = self::filtered_offer()['base'];
 
@@ -216,21 +213,12 @@ class Pro_Banner
         ];
     }
 
-    /** @return array{0: int, 1: int}|null The window as UTC timestamps, or null when unparseable. */
+    /** @return array{0: int, 1: int}|null The deal's window as UTC timestamps while the clock is inside it, else null. */
     private static function campaign_window(): ?array
     {
-        $start = self::timestamp(self::CAMPAIGN['starts_at']);
-        $end   = self::timestamp(self::CAMPAIGN['ends_at']);
+        $deal = Promotions::lifetime_deal(self::clock());
 
-        return null === $start || null === $end || $end < $start ? null : [$start, $end];
-    }
-
-    /** An ISO 8601 date as a timestamp, or null when it does not parse. */
-    private static function timestamp(string $iso): ?int
-    {
-        $time = strtotime($iso);
-
-        return false === $time ? null : $time;
+        return null === $deal ? null : [$deal['starts'], $deal['ends']];
     }
 
     /**
@@ -528,7 +516,7 @@ class Pro_Banner
             </style>
             <p class="wpmcp-pro-banner__eyebrow">
                 <?php
-                /* translators: %s: last day of the offer, for example "Dec 31". */
+                /* translators: %s: last day of the offer, as a short date such as "Jan 5". */
                 echo esc_html(sprintf(__('WPMCP Pro lifetime offer, until %s', 'wpmcp'), $until));
                 ?>
             </p>

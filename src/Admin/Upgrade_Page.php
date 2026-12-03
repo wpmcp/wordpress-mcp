@@ -387,7 +387,7 @@ final class Upgrade_Page
         return sprintf(_n('%s site', '%s sites', $licenses, 'wpmcp'), number_format_i18n($licenses));
     }
 
-    /** An offer's end, in UTC: "31 December 2026 at 23:59 UTC". */
+    /** An offer's end, in UTC: "<day> <month> <year> at <HH:MM> UTC". */
     private static function ends_label(int $ends): string
     {
         $utc = new \DateTimeZone('UTC');

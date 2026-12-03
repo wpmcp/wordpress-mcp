@@ -63,9 +63,9 @@ final class Pro_Refusal
 
     /**
      * One sentence with the link, with a leading space: the lifetime offer
-     * ("Until Dec 31, Pro for unlimited sites is $199 once, for life, with
-     * code LIFETIME199: <url>") or the evergreen one ("<lead> at <url> (code
-     * X takes N% off).").
+     * ("Until <last day>, Pro for unlimited sites is $<price> once, for
+     * life, with code <code>: <url>", all from Admin\Promotions) or the
+     * evergreen one ("<lead> at <url> (code X takes N% off).").
      *
      * @param array{kind: string, coupon: string, url: string, percent: int, price: int, ends: int} $offer
      */
