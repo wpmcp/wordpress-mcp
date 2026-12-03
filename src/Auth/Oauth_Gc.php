@@ -84,9 +84,10 @@ class Oauth_Gc
     /**
      * Sweep every OAuth store once.
      *
-     * @return array{codes: int, access_tokens: int, refresh_tokens: int, clients: int}
+     * @return array{codes: int, access_tokens: int, refresh_tokens: int, clients: int, cut_off_tokens: int}
      *         How many records each store dropped, so the caller (and the
-     *         tests) can assert on the work actually done.
+     *         tests) can assert on the work actually done. cut_off_tokens
+     *         are the notes of Cut_Off_Tokens that have ended (issue #1349).
      */
     public static function run(): array
     {
@@ -94,12 +95,14 @@ class Oauth_Gc
         $access_tokens  = Token_Store::gc();
         $refresh_tokens = Refresh_Token_Store::gc();
         $clients        = Client_Store::gc(self::orphan_grace());
+        $cut_off_tokens = Cut_Off_Tokens::gc();
 
         return [
             'codes'          => $codes,
             'access_tokens'  => $access_tokens,
             'refresh_tokens' => $refresh_tokens,
             'clients'        => $clients,
+            'cut_off_tokens' => $cut_off_tokens,
         ];
     }
 

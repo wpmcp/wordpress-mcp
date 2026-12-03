@@ -351,6 +351,43 @@ class GatewayCredentialTest extends \WP_UnitTestCase
         }
     }
 
+    public function test_tearing_down_the_gateway_remembers_none_of_its_tokens(): void
+    {
+        // Issue #1349: the site remembers which tokens Revoke, Block and
+        // Forget cut off, to tell the person using an AI app what happened.
+        // The gateway is a server-side proxy with its own screen, and that
+        // wording is not for it: its tokens are never remembered, and its
+        // refusals stay as they were.
+        $user_id = $this->admin();
+        $first   = Gateway_Credential::issue_for_user($user_id);
+        $minted  = Token_Grant::exchange([
+            'grant_type'    => 'refresh_token',
+            'client_id'     => $first['client_id'],
+            'client_secret' => $first['client_secret'],
+            'refresh_token' => $first['refresh_token'],
+        ]);
+        $this->assertNotWPError($minted);
+
+        $second = Gateway_Credential::issue_for_user($user_id);
+        $this->assertFalse(get_option('wpmcp_oauth_cut_off_tokens', false), 'rotating the credential remembers nothing');
+
+        $this->assertTrue(Gateway_Credential::deprovision());
+        $this->assertFalse(get_option('wpmcp_oauth_cut_off_tokens', false), 'tearing it down remembers nothing');
+
+        $this->assertNull(Token_Store::refusal_reason($minted['access_token']), 'its old access token gets the plain refusal');
+        foreach ([$minted['refresh_token'], $second['refresh_token']] as $old) {
+            $refused = Token_Grant::exchange([
+                'grant_type'    => 'refresh_token',
+                'client_id'     => $second['client_id'],
+                'client_secret' => $second['client_secret'],
+                'refresh_token' => $old,
+            ]);
+            $this->assertWPError($refused);
+            $this->assertSame('invalid_client', $refused->get_error_code());
+            $this->assertSame('Client authentication failed.', $refused->get_error_message());
+        }
+    }
+
     public function test_the_gateway_scope_constant_has_one_definition(): void
     {
         $this->assertSame(Refresh_Token_Store::GATEWAY_SCOPE, Gateway_Credential::SCOPE);
