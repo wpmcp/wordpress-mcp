@@ -80,9 +80,10 @@ final class Paid_Memberships_Pro_Pack
 
     private const LEVEL_INT = [ 'cycle_number', 'billing_limit', 'trial_limit', 'expiration_number' ];
 
+    /** The pair's own answer, so these ops and the level reads cannot disagree (issue #1274). */
     public static function active(): bool
     {
-        return (bool) apply_filters('wpmcp_pmpro_active', defined('PMPRO_VERSION'));
+        return Paid_Memberships_Pro_Integration::plugin_active();
     }
 
     public static function table(string $name): string

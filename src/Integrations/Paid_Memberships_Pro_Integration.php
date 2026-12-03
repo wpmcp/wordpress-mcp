@@ -40,8 +40,27 @@ class Paid_Memberships_Pro_Integration extends Integration_Dispatcher
         return 'pmpro';
     }
 
+    /**
+     * Whether Paid Memberships Pro is loaded in this request: its main file
+     * defines PMPRO_VERSION. Filterable through wpmcp_pmpro_active. The
+     * plugin's tables are not the signal (issue #1274): they stay when it is
+     * deactivated and go only when it is uninstalled.
+     */
+    public static function plugin_active(): bool
+    {
+        return (bool) apply_filters('wpmcp_pmpro_active', defined('PMPRO_VERSION'));
+    }
+
+    /**
+     * The plugin is loaded and its levels table exists. A loaded plugin has
+     * no tables until its first wp-admin or WP-CLI request creates them, and
+     * the level reads must not run against a missing table.
+     */
     public function is_available(): bool
     {
+        if (! self::plugin_active()) {
+            return false;
+        }
         global $wpdb;
         $table    = self::levels_table();
         $suppress = $wpdb->suppress_errors(true);

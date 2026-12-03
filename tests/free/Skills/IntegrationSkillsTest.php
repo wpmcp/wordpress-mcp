@@ -34,6 +34,7 @@ class IntegrationSkillsTest extends \WP_UnitTestCase
             $this->original_registrar = null;
         }
         Gate::set_pro_for_tests(null);
+        wp_set_current_user(0);
         $this->clean_up_skill_fixtures();
         parent::tearDown();
     }
@@ -185,12 +186,19 @@ class IntegrationSkillsTest extends \WP_UnitTestCase
      * The two bundled skills from issue #1274, against the real pairs: the
      * test site runs none of The Events Calendar, Modern Events Calendar,
      * Paid Memberships Pro or Paid Member Subscriptions, while their tools
-     * are registered.
+     * are registered. This is the site that never ran them; what a
+     * deactivated plugin leaves behind is covered by the next test for
+     * Events and by PaidMembershipsProIntegrationTest for Memberships.
      */
     public function test_bundled_events_and_memberships_skills_are_hidden_while_their_plugins_are_inactive(): void
     {
         $this->assertFalse(post_type_exists('tribe_events'), 'The suite site must not run The Events Calendar.');
         $this->assertFalse(post_type_exists('mec-events'), 'The suite site must not run Modern Events Calendar.');
+        $this->assertFalse(defined('PMPRO_VERSION'), 'The suite site must not run Paid Memberships Pro.');
+        $this->assertFalse(defined('PMS_VERSION'), 'The suite site must not run Paid Member Subscriptions.');
+        foreach (['wpmcp/tec-read', 'wpmcp/mec-read', 'wpmcp/pmpro-read'] as $tool) {
+            $this->assertTrue(wp_has_ability($tool), $tool . ' stays registered, so missing means inactive, not unregistered.');
+        }
 
         $listed = array_column((new List_Skills())->handle([])['skills'], 'slug');
         $this->assertNotContains('integrations/events', $listed);
@@ -200,7 +208,59 @@ class IntegrationSkillsTest extends \WP_UnitTestCase
         $this->assertFalse($all['integrations/events']['available']);
         $this->assertSame(['wpmcp/tec-read', 'wpmcp/mec-read'], $all['integrations/events']['missing_any']);
         $this->assertFalse($all['integrations/memberships']['available']);
-        $this->assertContains('wpmcp/pmpro-read', $all['integrations/memberships']['missing_any']);
+        $this->assertSame(['wpmcp/pmpro-read', 'wpmcp/plugin-data-read#pms-list-plans'], $all['integrations/memberships']['missing_any']);
+    }
+
+    /**
+     * Issue #1274, the sequence the Memberships half failed on, for Events:
+     * the plugin was active once and its data is still there. A deactivated
+     * events plugin registers no post type, so its leftover posts and
+     * options must neither list the skill nor let a read run.
+     */
+    public function test_events_skill_is_hidden_when_only_event_data_remains_after_deactivation(): void
+    {
+        $this->assertFalse(post_type_exists('tribe_events'), 'The suite site must not run The Events Calendar.');
+        $this->assertFalse(post_type_exists('mec-events'), 'The suite site must not run Modern Events Calendar.');
+        wp_set_current_user(self::factory()->user->create(['role' => 'administrator']));
+        self::factory()->post->create(['post_type' => 'tribe_events', 'post_status' => 'publish', 'post_title' => 'Leftover concert']);
+        self::factory()->post->create(['post_type' => 'mec-events', 'post_status' => 'publish', 'post_title' => 'Leftover meetup']);
+        update_option('tribe_events_calendar_options', ['did_init' => true]);
+        update_option('mec_options', ['settings' => []]);
+        Skill_Library::reset();
+
+        $this->assertNotContains('integrations/events', array_column((new List_Skills())->handle([])['skills'], 'slug'));
+
+        $all = array_column((new List_Skills())->handle(['include_unavailable' => true])['skills'], null, 'slug');
+        $this->assertFalse($all['integrations/events']['available']);
+        $this->assertSame(['wpmcp/tec-read', 'wpmcp/mec-read'], $all['integrations/events']['missing_any']);
+
+        foreach (['wpmcp/tec-read' => 'The Events Calendar', 'wpmcp/mec-read' => 'Modern Events Calendar'] as $tool => $plugin) {
+            $out  = wp_get_ability($tool)->execute(['operation' => 'list-events', 'args' => (object) []]);
+            $json = (string) wp_json_encode($out);
+
+            $this->assertIsArray($out, $tool . ': ' . $json);
+            $this->assertContains($out['error']['code'] ?? null, ['plugin_missing', 'plugin_inactive'], $tool . ': ' . $json);
+            $this->assertStringContainsString($plugin, (string) $out['error']['message'], $tool);
+            $this->assertSame(admin_url('plugins.php'), $out['error']['data']['plugins_url'] ?? null, $tool);
+            $this->assertStringNotContainsString('Leftover', $json, $tool . ' must not read the leftover events');
+        }
+    }
+
+    /** Acceptance criterion 2 of issue #1274, Events half: an active events plugin lists the skill. */
+    public function test_bundled_events_skill_is_listed_while_an_events_plugin_is_active(): void
+    {
+        // What The Events Calendar does while it is loaded.
+        register_post_type('tribe_events', ['public' => true, 'label' => 'Events']);
+        Skill_Library::reset();
+
+        try {
+            $all = array_column((new List_Skills())->handle(['include_unavailable' => true])['skills'], null, 'slug');
+            $this->assertContains('integrations/events', array_column((new List_Skills())->handle([])['skills'], 'slug'));
+            $this->assertTrue($all['integrations/events']['available']);
+        } finally {
+            unregister_post_type('tribe_events');
+            Skill_Library::reset();
+        }
     }
 
     /**
