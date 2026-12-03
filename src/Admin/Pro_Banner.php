@@ -30,6 +30,13 @@ if (! defined('ABSPATH')) {
  * Elementor or Bricks site reads what Pro adds for that builder. Only the
  * copy changes; the screens, the coupon and the dismiss rules do not.
  *
+ * A dated offer (CAMPAIGN) replaces the evergreen copy inside its window:
+ * the banner leads with a lifetime deal and its own coupon, and outside the
+ * window it falls back by itself to the evergreen offer. A user who
+ * snoozed the evergreen banner before the window opened sees the dated
+ * offer once, because it is a new offer; a permanent dismissal stays
+ * permanent.
+ *
  * The off-directory flavors strip this file (scripts/flavors/wporg/policy.php):
  * a build with no paid tier has nothing to link to.
  */
@@ -52,6 +59,32 @@ class Pro_Banner
     public const PERCENT = 20;
 
     public const PRICING_URL = 'https://wpmcp-pro.com/pricing.html';
+
+    /**
+     * The dated offer, in one block so the next sale is a config change.
+     *
+     * Inside starts_at to ends_at (UTC, both inclusive) the banner leads
+     * with the lifetime deal: `coupon` takes the lifetime price for
+     * unlimited sites from `list_price` to `price`, compared with
+     * `annual_price`, the yearly plan for the same sites. A secondary link
+     * carries `sale_coupon` (`sale_percent` off the first payment of any
+     * plan). Prices are whole US dollars.
+     *
+     * Source of truth: wpmcp-marketing src/consts.ts (DECEMBER_OFFER, SALE)
+     * and src/data/plans.ts. The owner confirms both coupons exist in
+     * Freemius before a release.
+     */
+    public const CAMPAIGN = [
+        'starts_at'    => '2026-12-02T00:00:00Z',
+        'ends_at'      => '2026-12-31T23:59:59Z',
+        'coupon'       => 'LIFETIME199',
+        'price'        => 199,
+        'list_price'   => 298,
+        'annual_price' => 149,
+        'sale_coupon'  => 'YEAREND20',
+        'sale_percent' => 20,
+        'anchor'       => 'lifetime',
+    ];
 
     /** Exact screen ids the banner renders on, before the filter. */
     private const SCREENS = ['dashboard', 'plugins', 'toplevel_page_wpmcp'];
@@ -104,10 +137,76 @@ class Pro_Banner
      */
     public static function offer(string $medium = 'admin-banner'): array
     {
-        $medium = (string) preg_replace('/[^a-z0-9_-]/', '', strtolower($medium));
-        if ('' === $medium) {
-            $medium = 'admin-banner';
+        $offer = self::filtered_offer();
+
+        return [
+            'coupon'  => $offer['coupon'],
+            'percent' => $offer['percent'],
+            'url'     => self::link($offer['base'], $offer['coupon'], $medium),
+        ];
+    }
+
+    /**
+     * The dated offer when the clock is inside its window, else null.
+     *
+     * The links use the base URL of the filtered evergreen offer, so a
+     * wpmcp_pro_banner_offer filter that moves the pricing page moves these
+     * links too. `ends` is the last second of the window (UTC timestamp).
+     *
+     * @return array{coupon: string, price: int, list_price: int, annual_price: int, sale_coupon: string, sale_percent: int, ends: int, url: string, sale_url: string}|null
+     */
+    public static function campaign(string $medium = 'admin-banner'): ?array
+    {
+        $window = self::campaign_window();
+        if (null === $window) {
+            return null;
         }
+        $now = self::clock();
+        if ($now < $window[0] || $now > $window[1]) {
+            return null;
+        }
+
+        $base = self::filtered_offer()['base'];
+
+        return [
+            'coupon'       => self::CAMPAIGN['coupon'],
+            'price'        => self::CAMPAIGN['price'],
+            'list_price'   => self::CAMPAIGN['list_price'],
+            'annual_price' => self::CAMPAIGN['annual_price'],
+            'sale_coupon'  => self::CAMPAIGN['sale_coupon'],
+            'sale_percent' => self::CAMPAIGN['sale_percent'],
+            'ends'         => $window[1],
+            'url'          => self::link($base, self::CAMPAIGN['coupon'], $medium) . '#' . rawurlencode(self::CAMPAIGN['anchor']),
+            'sale_url'     => self::link($base, self::CAMPAIGN['sale_coupon'], $medium),
+        ];
+    }
+
+    /** @return array{0: int, 1: int}|null The window as UTC timestamps, or null when unparseable. */
+    private static function campaign_window(): ?array
+    {
+        $start = self::timestamp(self::CAMPAIGN['starts_at']);
+        $end   = self::timestamp(self::CAMPAIGN['ends_at']);
+
+        return null === $start || null === $end || $end < $start ? null : [$start, $end];
+    }
+
+    /** An ISO 8601 date as a timestamp, or null when it does not parse. */
+    private static function timestamp(string $iso): ?int
+    {
+        $time = strtotime($iso);
+
+        return false === $time ? null : $time;
+    }
+
+    /**
+     * The evergreen offer after the wpmcp_pro_banner_offer filter, sanitized:
+     * the coupon to [A-Za-z0-9_-], the percent to 1..99, the URL through
+     * esc_url_raw with the pricing page as the fallback.
+     *
+     * @return array{coupon: string, percent: int, base: string}
+     */
+    private static function filtered_offer(): array
+    {
         $defaults = [
             'coupon'  => self::COUPON,
             'percent' => self::PERCENT,
@@ -135,19 +234,26 @@ class Pro_Banner
             $base = self::PRICING_URL;
         }
 
-        return [
-            'coupon'  => $coupon,
-            'percent' => $percent,
-            'url'     => add_query_arg(
-                [
-                    'coupon'       => $coupon,
-                    'utm_source'   => 'plugin',
-                    'utm_medium'   => $medium,
-                    'utm_campaign' => 'pro-banner',
-                ],
-                $base
-            ),
-        ];
+        return ['coupon' => $coupon, 'percent' => $percent, 'base' => $base];
+    }
+
+    /** The pricing link with the coupon and the attribution parameters. */
+    private static function link(string $base, string $coupon, string $medium): string
+    {
+        $medium = (string) preg_replace('/[^a-z0-9_-]/', '', strtolower($medium));
+        if ('' === $medium) {
+            $medium = 'admin-banner';
+        }
+
+        return add_query_arg(
+            [
+                'coupon'       => $coupon,
+                'utm_source'   => 'plugin',
+                'utm_medium'   => $medium,
+                'utm_campaign' => 'pro-banner',
+            ],
+            $base
+        );
     }
 
     /**
@@ -274,8 +380,18 @@ class Pro_Banner
     /** @param array{dismissed_at: int, dismissals: int} $state */
     private function is_hidden_by(array $state): bool
     {
-        return $state['dismissals'] >= self::MAX_DISMISSALS
-            || $state['dismissed_at'] + self::SNOOZE_DAYS * DAY_IN_SECONDS >= $this->now();
+        if ($state['dismissals'] >= self::MAX_DISMISSALS) {
+            return true;
+        }
+        // A snooze from before the dated offer opened does not cover it: the
+        // user dismissed a different offer. Their next dismissal is dated
+        // inside the window, so after one showing the normal rules apply.
+        $window = null !== self::campaign() ? self::campaign_window() : null;
+        if (null !== $window && $state['dismissed_at'] < $window[0]) {
+            return false;
+        }
+
+        return $state['dismissed_at'] + self::SNOOZE_DAYS * DAY_IN_SECONDS >= $this->now();
     }
 
     /** admin_notices callback. */
@@ -289,9 +405,6 @@ class Pro_Banner
             return;
         }
 
-        $offer       = self::offer();
-        $builder     = self::builder();
-        $headline    = (string) self::builder_headline($builder);
         $dismiss_url = wp_nonce_url(
             add_query_arg(
                 [
@@ -302,6 +415,16 @@ class Pro_Banner
             ),
             self::NONCE_ACTION
         );
+
+        $campaign = self::campaign();
+        if (null !== $campaign) {
+            $this->render_campaign($campaign, $dismiss_url);
+            return;
+        }
+
+        $offer    = self::offer();
+        $builder  = self::builder();
+        $headline = (string) self::builder_headline($builder);
         ?>
         <div class="notice notice-info wpmcp-pro-banner">
             <style>
@@ -338,21 +461,117 @@ class Pro_Banner
                     );
                     ?>
                 </span>
-                <a href="<?php echo esc_url($dismiss_url); ?>">
-                    <?php
-                    if ($this->next_dismissal_is_permanent(get_current_user_id())) {
-                        esc_html_e('Do not show this again', 'wpmcp');
-                    } else {
-                        printf(
-                            /* translators: %d: number of days the banner stays hidden. */
-                            esc_html__('Hide for %d days', 'wpmcp'),
-                            (int) self::SNOOZE_DAYS
-                        );
-                    }
-                    ?>
-                </a>
+                <?php $this->render_dismiss_link($dismiss_url); ?>
             </p>
         </div>
+        <?php
+    }
+
+    /**
+     * The dated offer: a lifetime deal that leads, with the yearly sale code
+     * as a secondary link. The math comes from CAMPAIGN: the saving is list
+     * price less offer price, and the years compared are the smallest whole
+     * number of yearly payments that costs more than the offer.
+     *
+     * @param array{coupon: string, price: int, list_price: int, annual_price: int, sale_coupon: string, sale_percent: int, ends: int, url: string, sale_url: string} $campaign
+     */
+    private function render_campaign(array $campaign, string $dismiss_url): void
+    {
+        $until  = wp_date(_x('M j', 'offer end date', 'wpmcp'), $campaign['ends'], new \DateTimeZone('UTC'));
+        $price  = '$' . number_format_i18n($campaign['price']);
+        $saving = $campaign['list_price'] - $campaign['price'];
+        $years  = $campaign['annual_price'] > 0 ? intdiv($campaign['price'], $campaign['annual_price']) + 1 : 0;
+        ?>
+        <div class="notice notice-info wpmcp-pro-banner wpmcp-pro-banner--offer">
+            <style>
+                .wpmcp-pro-banner { padding: 16px 20px 14px; border-left-color: #1d4ed8; }
+                .wpmcp-pro-banner__eyebrow { margin: 0 0 4px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #1d4ed8; }
+                .wpmcp-pro-banner h2 { margin: 0 0 6px; padding: 0; font-size: 17px; line-height: 1.3; }
+                .wpmcp-pro-banner__line { margin: 0 0 12px; max-width: 760px; }
+                .wpmcp-pro-banner__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0; }
+                .wpmcp-pro-banner__actions code { padding: 2px 6px; }
+            </style>
+            <p class="wpmcp-pro-banner__eyebrow">
+                <?php
+                /* translators: %s: last day of the offer, for example "Dec 31". */
+                echo esc_html(sprintf(__('WPMCP Pro lifetime offer, until %s', 'wpmcp'), $until));
+                ?>
+            </p>
+            <h2>
+                <?php
+                echo esc_html(sprintf(
+                    /* translators: 1: offer price, 2: usual price, both with the currency sign. */
+                    __('WPMCP Pro on unlimited sites, for life: %1$s once instead of %2$s', 'wpmcp'),
+                    $price,
+                    '$' . number_format_i18n($campaign['list_price'])
+                ));
+                ?>
+            </h2>
+            <p class="wpmcp-pro-banner__line">
+                <?php
+                esc_html_e('Pay once and never renew: every Pro update, on every site you run.', 'wpmcp');
+                if ($years > 0) {
+                    echo ' ' . esc_html(sprintf(
+                        /* translators: 1: number of years, 2: yearly price of the Unlimited plan with the currency sign. */
+                        _n(
+                            'It costs less than %1$d year of the Unlimited annual plan (%2$s a year).',
+                            'It costs less than %1$d years of the Unlimited annual plan (%2$s a year).',
+                            $years,
+                            'wpmcp'
+                        ),
+                        $years,
+                        '$' . number_format_i18n($campaign['annual_price'])
+                    ));
+                }
+                if ($saving > 0) {
+                    echo ' ' . esc_html(sprintf(
+                        /* translators: %s: amount saved with the currency sign. */
+                        __('You save %s today.', 'wpmcp'),
+                        '$' . number_format_i18n($saving)
+                    ));
+                }
+                ?>
+            </p>
+            <p class="wpmcp-pro-banner__actions">
+                <a class="button button-primary" href="<?php echo esc_url($campaign['url']); ?>" target="_blank" rel="noopener noreferrer">
+                    <?php
+                    /* translators: %s: offer price with the currency sign. */
+                    echo esc_html(sprintf(__('Get lifetime for %s', 'wpmcp'), $price));
+                    ?>
+                </a>
+                <a class="wpmcp-pro-banner__secondary" href="<?php echo esc_url($campaign['sale_url']); ?>" target="_blank" rel="noopener noreferrer">
+                    <?php
+                    printf(
+                        /* translators: 1: coupon code, 2: percent off. */
+                        esc_html__('Prefer a yearly plan? Code %1$s takes %2$d%% off your first year.', 'wpmcp'),
+                        '<code>' . esc_html($campaign['sale_coupon']) . '</code>',
+                        absint($campaign['sale_percent'])
+                    );
+                    ?>
+                </a>
+                <?php $this->render_dismiss_link($dismiss_url); ?>
+            </p>
+        </div>
+        <?php
+    }
+
+    /** The dismiss link, labelled for a snooze or for the permanent hide. */
+    private function render_dismiss_link(string $dismiss_url): void
+    {
+        ?>
+        <a href="<?php echo esc_url($dismiss_url); ?>">
+            <?php
+            if ($this->next_dismissal_is_permanent(get_current_user_id())) {
+                esc_html_e('Do not show this again', 'wpmcp');
+            } else {
+                printf(
+                    /* translators: %d: number of days the banner stays hidden. */
+                    esc_html__('Hide for %d days', 'wpmcp'),
+                    absint(self::SNOOZE_DAYS)
+                );
+            }
+            ?>
+        </a>
         <?php
     }
 
@@ -408,6 +627,11 @@ class Pro_Banner
     }
 
     private function now(): int
+    {
+        return self::clock();
+    }
+
+    private static function clock(): int
     {
         return self::$now_override ?? time();
     }
