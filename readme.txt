@@ -4,7 +4,7 @@ Tags: mcp, ai, ai agent, automation, undo
 Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 2.0.2
+Stable tag: 2.0.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -179,6 +179,22 @@ OAuth is off by default. Clients configured with an application password (Claude
 Yes. The safety core and the MCP server are free and GPL. Pro adds convenience and depth (Elementor deep editing, builders, cloud sync), not safety. Snapshot retention is not part of that: it is the same flat, filterable number on every install.
 
 == Changelog ==
+
+= 2.0.3 =
+Clear reconnect messages for AI apps, bad-argument refusals that say what to change, and a new Upgrade page with the December Pro offers.
+
+Connections:
+
+* Some AI apps may need to reconnect once after this update. A connection that was revoked, blocked, is still waiting for approval, or that the site no longer knows now holds no usable token, even when a token refresh raced the Revoke, Block or Forget click on the Connection screen. The app is not left guessing: the refusal (401) says what happened and names the exact Connection page of your site and its MCP address, also as connection_url and mcp_url, so you know where to approve, unblock or add it again (#1291).
+
+Refusals:
+
+* A refusal for a bad argument (invalid_args) now carries the standard refusal details, with the reason input_invalid and an action that names the argument to change (#1292).
+
+Upgrade page and December offers (free plugin only):
+
+* New WPMCP > Upgrade page: the WPMCP Pro plans with prices loaded from Freemius, a Yearly / Lifetime switch and the current offer. The upgrade banner and the Upgrade links of the licensing menu and the Plugins screen now open it. It reads only the public price list and sends nothing about your site (see External services).
+* Until December 31, 23:59:59 UTC, the upgrade banner and the Pro-only refusals offer WPMCP Pro on unlimited sites for life at $199 once with code LIFETIME199, and 20% off the first year of a yearly plan with code YEAREND20. After that they switch back to the WPMCP20 offer by themselves.
 
 = 2.0.2 =
 Fixes from the 2.0.1 test pass: tighter write safety, clearer refusals, and integration and admin fixes.
@@ -1257,6 +1273,9 @@ Admin and tooling:
 * Freemius licensing shows its stock, default-off opt-in screen on activation rather than deciding consent for you. Sites that ran a pre-release build under anonymous mode see that connect screen once after upgrading; Skip dismisses it and the plugin keeps working unchanged. The WordPress.org build ships no licensing SDK at all.
 
 == Upgrade Notice ==
+
+= 2.0.3 =
+Some AI apps may need to reconnect once: a connection the site removed, blocked or no longer knows is refused, and the message names your Connection page and MCP address. New WPMCP > Upgrade page with the December Pro offers.
 
 = 2.0.2 =
 Fixes from the 2.0.1 test pass. Write tools now refuse arguments they do not declare (find-broken-links and reindex-search take post_types, not post_type), and Modern Events Calendar get-event returns all_day as true or false.
