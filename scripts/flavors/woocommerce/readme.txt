@@ -143,6 +143,17 @@ Same safety core, same snapshot engine, scoped to what a WooCommerce store needs
 == Changelog ==
 
 = {{VERSION}} =
+Clear reconnect messages for AI apps and bad-argument refusals that say what to change.
+
+Connections:
+
+* Some AI apps may need to reconnect once after this update. A connection that was revoked, blocked, is still waiting for approval, or that the site no longer knows now holds no usable token, even when a token refresh raced the Revoke, Block or Forget click on the Connection screen. The app is not left guessing: the refusal (401) says what happened and names the exact Connection page of your site and its MCP address, also as connection_url and mcp_url, so you know where to approve, unblock or add it again (#1291).
+
+Refusals:
+
+* A refusal for a bad argument (invalid_args) now carries the standard refusal details, with the reason input_invalid and an action that names the argument to change (#1292).
+
+= 2.0.2 =
 Fixes from the 2.0.1 test pass: tighter write safety, clearer refusals and admin fixes.
 
 Safety:
@@ -166,4 +177,7 @@ Admin:
 == Upgrade Notice ==
 
 = {{VERSION}} =
+Some AI apps may need to reconnect once: a connection the site removed, blocked or no longer knows is refused, and the message names your Connection page and MCP address.
+
+= 2.0.2 =
 Write tools now refuse arguments they do not declare (find-broken-links takes post_types, not post_type).
