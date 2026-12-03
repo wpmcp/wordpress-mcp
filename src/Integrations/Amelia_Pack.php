@@ -403,12 +403,13 @@ final class Amelia_Pack
             'amelia-create-customer'    => $base + [
                 'mode'         => 'write',
                 'capability'   => 'amelia_write_customers',
-                'description'  => 'Create an Amelia customer (an email already in use is refused). Undo: rollback-operation',
+                'description'  => 'Create an Amelia customer: first and last name (Amelia requires both), email (one already in use is refused). Undo: rollback-operation',
                 'input_schema' => [
                     'type'       => 'object',
-                    'properties' => $customer + $notify,
-                    'required'   => [ 'first_name' ],
+                    'properties' => array_merge($customer, [ 'last_name' => $name ]) + $notify,
+                    'required'   => [ 'first_name', 'last_name' ],
                 ],
+                'validate'     => static fn (array $args): ?array => self::customer_name_refusal($args),
                 'snapshot'     => $rows('amelia_customer', ''),
                 'handler'      => static fn (array $args, array $context): array => self::save_customer(0, $args, $context),
             ],
@@ -817,6 +818,24 @@ final class Amelia_Pack
         }
         $minutes = 60 * (int) $m[1] + (int) $m[2];
         return $minutes < 1440 || ($end && 1440 === $minutes) ? $minutes : null;
+    }
+
+    /**
+     * Amelia 2.4.16 refuses a new customer whose first or last name is blank
+     * once trimmed ("Invalid customer data"); this names the field instead.
+     *
+     * @param array<mixed> $args
+     * @return array<string, mixed>|null
+     */
+    private static function customer_name_refusal(array $args): ?array
+    {
+        foreach ([ 'first_name', 'last_name' ] as $key) {
+            $value = $args[ $key ] ?? '';
+            if (! is_string($value) || '' === sanitize_text_field($value)) {
+                return self::refusal('invalid_args', sprintf('%s is required and cannot be blank: Amelia needs a first and last name for a new customer.', $key));
+            }
+        }
+        return null;
     }
 
     /** Refuses a working week or days off Amelia could not hold as given. */

@@ -1618,7 +1618,7 @@
       "wpmcp_page_composers": [
         [
           10,
-          "closure@pro/src/Pro/bootstrap.php:49",
+          "closure@pro/src/Pro/bootstrap.php:50",
           1
         ]
       ],
@@ -1841,7 +1841,7 @@
       "wpmcp_skill_sources": [
         [
           10,
-          "closure@pro/src/Pro/bootstrap.php:58",
+          "closure@pro/src/Pro/bootstrap.php:59",
           1
         ]
       ],
@@ -3546,7 +3546,7 @@
       "wpmcp_page_composers": [
         [
           10,
-          "closure@pro/src/Pro/bootstrap.php:49",
+          "closure@pro/src/Pro/bootstrap.php:50",
           1
         ]
       ],
@@ -3769,7 +3769,7 @@
       "wpmcp_skill_sources": [
         [
           10,
-          "closure@pro/src/Pro/bootstrap.php:58",
+          "closure@pro/src/Pro/bootstrap.php:59",
           1
         ]
       ],
@@ -5459,7 +5459,7 @@
       "wpmcp_page_composers": [
         [
           10,
-          "closure@pro/src/Pro/bootstrap.php:49",
+          "closure@pro/src/Pro/bootstrap.php:50",
           1
         ]
       ],
@@ -5682,7 +5682,7 @@
       "wpmcp_skill_sources": [
         [
           10,
-          "closure@pro/src/Pro/bootstrap.php:58",
+          "closure@pro/src/Pro/bootstrap.php:59",
           1
         ]
       ],
@@ -7343,7 +7343,7 @@
       "wpmcp_page_composers": [
         [
           10,
-          "closure@pro/src/Pro/bootstrap.php:49",
+          "closure@pro/src/Pro/bootstrap.php:50",
           1
         ]
       ],
@@ -7566,7 +7566,7 @@
       "wpmcp_skill_sources": [
         [
           10,
-          "closure@pro/src/Pro/bootstrap.php:58",
+          "closure@pro/src/Pro/bootstrap.php:59",
           1
         ]
       ],
@@ -9227,7 +9227,7 @@
       "wpmcp_page_composers": [
         [
           10,
-          "closure@pro/src/Pro/bootstrap.php:49",
+          "closure@pro/src/Pro/bootstrap.php:50",
           1
         ]
       ],
@@ -9450,7 +9450,7 @@
       "wpmcp_skill_sources": [
         [
           10,
-          "closure@pro/src/Pro/bootstrap.php:58",
+          "closure@pro/src/Pro/bootstrap.php:59",
           1
         ]
       ],
@@ -11111,7 +11111,7 @@
       "wpmcp_page_composers": [
         [
           10,
-          "closure@pro/src/Pro/bootstrap.php:49",
+          "closure@pro/src/Pro/bootstrap.php:50",
           1
         ]
       ],
@@ -11334,7 +11334,7 @@
       "wpmcp_skill_sources": [
         [
           10,
-          "closure@pro/src/Pro/bootstrap.php:58",
+          "closure@pro/src/Pro/bootstrap.php:59",
           1
         ]
       ],

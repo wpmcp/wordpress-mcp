@@ -43,7 +43,8 @@ User: "Move Sara's massage on Friday to the next free slot on Monday."
 ## Other writes
 
 - `amelia-book-appointment` books a customer (create one first with
-  `amelia-create-customer` if needed; an email already in use is refused).
+  `amelia-create-customer` if needed, with a first and last name, which
+  Amelia requires; an email already in use is refused).
 - `amelia-set-appointment-status` approves, sets pending, cancels or
   rejects. Appointments are never deleted.
 - Services, categories, employees and events have create and update

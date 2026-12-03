@@ -27202,7 +27202,7 @@
           {
             "name": "amelia-create-customer",
             "mode": "write",
-            "description": "Create an Amelia customer (an email already in use is refused). Undo: rollback-operation",
+            "description": "Create an Amelia customer: first and last name (Amelia requires both), email (one already in use is refused). Undo: rollback-operation",
             "capability": "amelia_write_customers",
             "enabled": true,
             "requires_confirm": false,
@@ -27217,6 +27217,7 @@
                 },
                 "last_name": {
                   "type": "string",
+                  "minLength": 1,
                   "maxLength": 255
                 },
                 "email": {
@@ -27235,7 +27236,8 @@
                 }
               },
               "required": [
-                "first_name"
+                "first_name",
+                "last_name"
               ]
             }
           },
@@ -37848,6 +37850,7 @@
         "capability": "amelia_write_customers",
         "description": "<as listed>",
         "input_schema": "<as listed>",
+        "validate": "<closure>",
         "snapshot": "<closure>",
         "handler": "<closure>"
       },
