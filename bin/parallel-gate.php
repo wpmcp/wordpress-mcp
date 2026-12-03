@@ -678,7 +678,9 @@ if ($ci_file !== '' && $reuse_logs === '') {
 $add_job = static function (array $job) use (&$jobs): void {
     // leg: the summary line the job counts towards; spec: the leg its
     // `bin/test-local.sh --leg` worker runs (the same, but for the canary).
-    $job += ['whole' => false, 'files' => null, 'config' => null, 'coverage' => false, 'cmd' => null, 'env' => [], 'shard' => false, 'filter' => null, 'failfast' => false];
+    // php and ini: a CI job's own PHP binary and ini settings (bin/ci-local.sh);
+    // a gate job has neither and runs on the gate's php-fast or php-cov wrapper.
+    $job += ['whole' => false, 'files' => null, 'config' => null, 'coverage' => false, 'cmd' => null, 'env' => [], 'shard' => false, 'filter' => null, 'failfast' => false, 'php' => null, 'ini' => ''];
     $job['spec'] ??= $job['leg'];
     $jobs[$job['id']] = $job;
 };
