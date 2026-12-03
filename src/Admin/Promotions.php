@@ -11,23 +11,27 @@ if (! defined('ABSPATH')) {
 /**
  * The dated Pro offers, defined once.
  *
- * Every admin surface that mentions a running offer (the upgrade page today)
- * reads its code and its window from here, so a sale is one edit and every
- * surface switches on and off at the same second. Prices are never kept
- * here: a percent or an amount off is a coupon term, and the page applies it
- * to the list price it loads from Freemius.
+ * Every surface that mentions a running offer (the Pro banner, the Pro-only
+ * tool refusal and the upgrade page) reads its codes, its window and its
+ * quoted prices from here, so a sale is one edit and every surface switches
+ * on and off at the same second.
  *
  * Source of truth for the terms: the Freemius coupons themselves, mirrored by
  * wpmcp-marketing src/consts.ts (SALE and DECEMBER_OFFER). The owner confirms
  * each coupon exists in Freemius, with the same code, discount and end date,
  * before a release ships it. Dates are UTC instants and both ends are
- * inclusive.
+ * inclusive. The Pro banner (Pro_Banner::CAMPAIGN) and the Pro-only tool
+ * refusal read the same constants, so all three switch on the same second.
  *
  * The off-directory flavors strip this file with the upgrade page
  * (scripts/flavors/wporg/policy.php).
  */
 final class Promotions
 {
+    /** The December campaign window, both offers: first and last second, UTC. */
+    public const STARTS_AT = '2026-12-02T00:00:00Z';
+    public const ENDS_AT   = '2026-12-31T23:59:59Z';
+
     /**
      * A percent off the first payment of every Pro plan, annual and
      * lifetime alike (Freemius coupon 123195).
@@ -35,23 +39,32 @@ final class Promotions
     public const SALE = [
         'code'      => 'YEAREND20',
         'percent'   => 20,
-        'starts_at' => '2026-12-02T00:00:00Z',
-        'ends_at'   => '2026-12-31T23:59:59Z',
+        'starts_at' => self::STARTS_AT,
+        'ends_at'   => self::ENDS_AT,
     ];
 
     /**
      * A fixed amount off one card: the lifetime licence for unlimited sites
-     * (Freemius coupon 120232, `amount_off` US dollars off the list price).
-     * Where it overlaps SALE it wins on its card, as the bigger discount.
-     * `licenses` 0 means unlimited, as Freemius sends null for it.
+     * (Freemius coupon 120232, `list_price` - `price` US dollars off).
+     * `annual_price` is the yearly plan for the same sites, which the banner
+     * compares it with. Where it overlaps SALE it wins on its card, as the
+     * bigger discount. `licenses` 0 means unlimited, as Freemius sends null
+     * for it.
+     *
+     * The banner, which loads nothing from Freemius on every admin screen,
+     * quotes these whole-dollar prices; the upgrade page loads the live list
+     * price and takes the coupon's amount off it, so it always shows what
+     * the checkout will charge.
      */
     public const LIFETIME_DEAL = [
-        'code'       => 'LIFETIME199',
-        'amount_off' => 99,
-        'cycle'      => 'lifetime',
-        'licenses'   => 0,
-        'starts_at'  => '2026-12-02T00:00:00Z',
-        'ends_at'    => '2026-12-31T23:59:59Z',
+        'code'         => 'LIFETIME199',
+        'price'        => 199,
+        'list_price'   => 298,
+        'annual_price' => 149,
+        'cycle'        => 'lifetime',
+        'licenses'     => 0,
+        'starts_at'    => self::STARTS_AT,
+        'ends_at'      => self::ENDS_AT,
     ];
 
     /**
@@ -88,7 +101,7 @@ final class Promotions
 
         return [
             'code'       => self::LIFETIME_DEAL['code'],
-            'amount_off' => self::LIFETIME_DEAL['amount_off'],
+            'amount_off' => self::LIFETIME_DEAL['list_price'] - self::LIFETIME_DEAL['price'],
             'cycle'      => self::LIFETIME_DEAL['cycle'],
             'licenses'   => self::LIFETIME_DEAL['licenses'],
             'starts'     => $window[0],
