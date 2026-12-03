@@ -38,8 +38,9 @@ use WPMCP\Governance\Governance_Audit_Log;
  *    answered with the body and WWW-Authenticate header an app receives;
  *  - the refresh is a POST to the mounted token route.
  *
- * What the site keeps to recognise a cut-off token is read here only by its
- * option name, so these tests pin what is stored and never how.
+ * What the site keeps to recognise a cut-off token (the notes of
+ * \WPMCP\Auth\Cut_Off_Tokens) is read here only by its option name, so
+ * these tests pin what is stored and what it answers, never how.
  */
 class CutOffAfterClickTest extends \WP_UnitTestCase
 {
