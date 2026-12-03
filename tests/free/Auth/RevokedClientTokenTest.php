@@ -34,9 +34,11 @@ class RevokedClientTokenTest extends \WP_UnitTestCase
     private const VERIFIER  = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
     private const CHALLENGE = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
     private const CIMD_ID   = 'https://claude.ai/oauth/mcp-oauth-client-metadata';
-    private const REMOVED   = 'This connection was removed on example.org. Reconnect your AI app to WPMCP (it will ask you to approve access again).';
-    private const BLOCKED   = 'A site administrator blocked this app on example.org. Ask them to unblock it on WPMCP > Connection.';
-    private const PENDING   = 'A site administrator has to approve this app on example.org first. Ask them to approve it on WPMCP > Connection.';
+    private const CONNECTION = 'http://example.org/wp-admin/admin.php?page=wpmcp-connection';
+    private const MCP_URL    = 'http://example.org/wp-json/mcp/wpmcp-server';
+    private const REMOVED    = 'This connection was removed on Test Blog (http://example.org). In your AI app, remove the WPMCP server and add it again with this address: http://example.org/wp-json/mcp/wpmcp-server. A site admin approves it here: http://example.org/wp-admin/admin.php?page=wpmcp-connection.';
+    private const BLOCKED    = 'A site administrator blocked this app on Test Blog. They can unblock it here: http://example.org/wp-admin/admin.php?page=wpmcp-connection.';
+    private const PENDING    = 'A site administrator has to approve this app first, here: http://example.org/wp-admin/admin.php?page=wpmcp-connection.';
 
     private $original_request_uri;
 
@@ -123,7 +125,7 @@ class RevokedClientTokenTest extends \WP_UnitTestCase
     private function authenticates_as(string $access_token): int
     {
         Bearer_Auth::reset_for_tests();
-        $_SERVER['REQUEST_URI']        = Mcp_Resource::relative_path();
+        $_SERVER['REQUEST_URI']        = (string) wp_parse_url(Mcp_Resource::canonical(), PHP_URL_PATH);
         $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . $access_token;
 
         return (int) Bearer_Auth::resolve(0);
@@ -358,15 +360,19 @@ class RevokedClientTokenTest extends \WP_UnitTestCase
         return apply_filters('rest_post_dispatch', $response, rest_get_server(), new \WP_REST_Request('POST', Mcp_Resource::route()));
     }
 
-    private function assert_user_sees(\WP_REST_Response $response, string $message): void
+    private function assert_user_sees(\WP_REST_Response $response, string $message, string $connection = self::CONNECTION, string $mcp = self::MCP_URL): void
     {
         $this->assertSame(401, $response->get_status());
-        $this->assertSame('invalid_token', $response->get_data()['code']);
-        $this->assertSame($message, $response->get_data()['message']);
+        $body = $response->get_data();
+        $this->assertSame('invalid_token', $body['code']);
+        $this->assertSame($message, $body['message']);
+        $this->assertSame($connection, $body['data']['connection_url']);
+        $this->assertSame($mcp, $body['data']['mcp_url']);
         $this->assertSame(
             sprintf('Bearer error="invalid_token", error_description="%s", resource_metadata="%s"', $message, Mcp_Resource::metadata_url()),
             $response->get_headers()['WWW-Authenticate'] ?? null
         );
+        $this->assertLessThan(320, strlen($message), 'The message stays short.');
     }
 
     public function test_what_users_see_when_their_connection_was_revoked(): void
@@ -428,7 +434,56 @@ class RevokedClientTokenTest extends \WP_UnitTestCase
         $response = (new Endpoints())->token($request);
 
         $this->assertSame(400, $response->get_status());
-        $this->assertSame(['error' => 'invalid_grant', 'error_description' => self::BLOCKED], $response->get_data());
+        $this->assertSame([
+            'error'             => 'invalid_grant',
+            'error_description' => self::BLOCKED,
+            'connection_url'    => self::CONNECTION,
+            'mcp_url'           => self::MCP_URL,
+        ], $response->get_data());
+    }
+
+    public function test_a_site_name_with_quotes_is_escaped_in_the_challenge(): void
+    {
+        update_option('blogname', 'Caf' . "\u{e9}" . ' "North" \\ Shop');
+        $user = $this->admin();
+        $this->connect_cimd($user);
+        Client_Metadata_Document::deny(self::CIMD_ID);
+
+        $response = $this->mcp_response(Token_Store::issue(self::CIMD_ID, $user, 'mcp'));
+
+        $this->assertSame('A site administrator blocked this app on Caf' . "\u{e9}" . ' "North" \\ Shop. They can unblock it here: ' . self::CONNECTION . '.', $response->get_data()['message']);
+        $this->assertSame(
+            'Bearer error="invalid_token", error_description="A site administrator blocked this app on Cafe \'North\' / Shop. They can unblock it here: ' . self::CONNECTION . '.", resource_metadata="' . Mcp_Resource::metadata_url() . '"',
+            $response->get_headers()['WWW-Authenticate']
+        );
+    }
+
+    public function test_a_multisite_subsite_names_its_own_screens(): void
+    {
+        if (! is_multisite()) {
+            $this->markTestSkipped('Needs a multisite network (the --multisite leg).');
+        }
+        // A plugin in the test install still hooks the old site-creation action.
+        $this->setExpectedDeprecated('wpmu_new_blog');
+        $blog = self::factory()->blog->create(['domain' => 'example.org', 'path' => '/shop/']);
+        switch_to_blog($blog);
+        try {
+            update_option('blogname', 'Shop');
+            $user = $this->admin();
+            $this->connect_cimd($user);
+            Client_Metadata_Document::forget(self::CIMD_ID);
+
+            $connection = 'http://example.org/shop/wp-admin/admin.php?page=wpmcp-connection';
+            $mcp        = 'http://example.org/shop/wp-json/mcp/wpmcp-server';
+            $this->assert_user_sees(
+                $this->mcp_response(Token_Store::issue(self::CIMD_ID, $user, 'mcp')),
+                'This connection was removed on Shop (http://example.org/shop). In your AI app, remove the WPMCP server and add it again with this address: ' . $mcp . '. A site admin approves it here: ' . $connection . '.',
+                $connection,
+                $mcp
+            );
+        } finally {
+            restore_current_blog();
+        }
     }
 
     public function test_an_unknown_client_id_with_no_token_still_fails_client_authentication(): void

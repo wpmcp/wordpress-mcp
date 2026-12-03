@@ -2,6 +2,9 @@
 
 namespace WPMCP\Auth;
 
+use WPMCP\Admin\Connection_Page;
+use WPMCP\Connect\Client_Config_Generator;
+
 if (! defined('ABSPATH')) {
     exit;
 }
@@ -225,20 +228,41 @@ class Token_Store
     }
 
     /**
+     * Where the person fixes a cut-off connection, built from this site
+     * (issue #1291): the Connection screen in this site's wp-admin (the
+     * current site's on a network), and the MCP endpoint address the
+     * Connection screen shows.
+     *
+     * @return array{connection_url: string, mcp_url: string}
+     */
+    public static function cut_off_links(): array
+    {
+        return [
+            'connection_url' => admin_url('admin.php?page=' . Connection_Page::SLUG),
+            'mcp_url'        => Client_Config_Generator::endpoint(),
+        ];
+    }
+
+    /**
      * What the person using the AI app reads when its client is cut off
-     * (issue #1291): what happened on which site, and what to do next. Plain
-     * printable ASCII, so it fits an RFC 6750 error_description as is.
+     * (issue #1291): what happened on which site, and exactly where to fix
+     * it, with the links from cut_off_links().
      */
     public static function cut_off_message(string $reason): string
     {
-        $host = (string) wp_parse_url(home_url(), PHP_URL_HOST);
-        $site = (string) preg_replace('/[^A-Za-z0-9.\-]/', '', '' === $host ? 'this site' : $host);
-        $site = '' === $site ? 'this site' : $site;
+        $links = self::cut_off_links();
+        $home  = untrailingslashit(home_url());
+        $name  = trim(wp_specialchars_decode(get_bloginfo('name'), ENT_QUOTES));
 
         return match ($reason) {
-            'blocked' => sprintf('A site administrator blocked this app on %s. Ask them to unblock it on WPMCP > Connection.', $site),
-            'pending' => sprintf('A site administrator has to approve this app on %s first. Ask them to approve it on WPMCP > Connection.', $site),
-            default   => sprintf('This connection was removed on %s. Reconnect your AI app to WPMCP (it will ask you to approve access again).', $site),
+            'blocked' => sprintf('A site administrator blocked this app on %1$s. They can unblock it here: %2$s.', '' === $name ? $home : $name, $links['connection_url']),
+            'pending' => sprintf('A site administrator has to approve this app first, here: %s.', $links['connection_url']),
+            default   => sprintf(
+                'This connection was removed on %1$s. In your AI app, remove the WPMCP server and add it again with this address: %2$s. A site admin approves it here: %3$s.',
+                '' === $name ? $home : sprintf('%s (%s)', $name, $home),
+                $links['mcp_url'],
+                $links['connection_url']
+            ),
         };
     }
 

@@ -379,10 +379,20 @@ class Endpoints
 
     private static function error_response(\WP_Error $error, int $status): \WP_REST_Response
     {
-        return new \WP_REST_Response([
+        $body = [
             'error'             => $error->get_error_code(),
             'error_description' => $error->get_error_message(),
-        ], $status);
+        ];
+        // A refusal that says where to fix it (issue #1291) also carries
+        // the links as fields, so an app can show them as links.
+        $data = $error->get_error_data();
+        foreach ([ 'connection_url', 'mcp_url' ] as $key) {
+            if (is_array($data) && is_string($data[ $key ] ?? null)) {
+                $body[ $key ] = $data[ $key ];
+            }
+        }
+
+        return new \WP_REST_Response($body, $status);
     }
 
     /** The site's own origin, used as the OAuth issuer. The protected resource is Mcp_Resource::canonical(). */

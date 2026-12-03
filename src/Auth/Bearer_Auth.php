@@ -185,7 +185,7 @@ class Bearer_Auth
             return $result;
         }
 
-        return new \WP_Error('invalid_token', Token_Store::cut_off_message(self::$refusal), [ 'status' => 401 ]);
+        return new \WP_Error('invalid_token', Token_Store::cut_off_message(self::$refusal), [ 'status' => 401 ] + Token_Store::cut_off_links());
     }
 
     /**
@@ -216,13 +216,25 @@ class Bearer_Auth
             // token; the description says what the person has to do.
             $challenge = sprintf(
                 'Bearer error="invalid_token", error_description="%s", resource_metadata="%s"',
-                Token_Store::cut_off_message(self::$refusal),
+                self::quoted_text(Token_Store::cut_off_message(self::$refusal)),
                 Mcp_Resource::metadata_url()
             );
         }
         $response->header('WWW-Authenticate', $challenge);
 
         return $response;
+    }
+
+    /**
+     * $text as an RFC 6750 error_description: printable ASCII without '"'
+     * or '\\'. Accents are dropped, quotes become apostrophes and anything
+     * else outside the range is removed; the JSON body keeps the full text.
+     */
+    public static function quoted_text(string $text): string
+    {
+        $text = str_replace([ '"', '\\' ], [ "'", '/' ], remove_accents($text));
+
+        return (string) preg_replace('/[^\x20-\x7E]/', '', $text);
     }
 
     private static function bearer_token_from_request(): ?string

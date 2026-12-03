@@ -201,7 +201,7 @@ class Token_Grant
             $known     = '' !== $presented && null !== Refresh_Token_Store::scope_of($presented, $client_id);
         }
 
-        return $known ? new \WP_Error('invalid_grant', Token_Store::cut_off_message($reason)) : null;
+        return $known ? new \WP_Error('invalid_grant', Token_Store::cut_off_message($reason), Token_Store::cut_off_links()) : null;
     }
 
     /**
