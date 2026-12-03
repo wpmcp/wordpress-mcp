@@ -34,7 +34,9 @@ if (! defined('ABSPATH')) {
  *
  * Nothing is shown and nothing redirects until Authorization_Grant::validate()
  * accepts the request, so the screen never names an unknown client and never
- * sends the browser to a redirect_uri the client did not register. The
+ * sends the browser to a redirect_uri the client did not register (a
+ * loopback address may be on another port than the registered one, since a
+ * native app listens on a free port, issue #1351). The
  * decision is a nonce-checked POST; allowing issues the code through
  * Authorization_Grant::authorize(), which records the choice in
  * Client_Access, and the browser goes back with `code` and `state`. Denying
@@ -86,7 +88,8 @@ class OAuth_Consent_Page
             if (is_wp_error($location)) {
                 wp_die(esc_html($location->get_error_message()), esc_html__('Authorization failed', 'wpmcp'), ['response' => 400]);
             }
-            // The client's own registered redirect_uri, checked by
+            // The client's own registered redirect_uri (a loopback one on
+            // the port the app asked for, issue #1351), checked by
             // Authorization_Grant::validate(); it is on another host by design.
             wp_redirect($location); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect
             exit;
