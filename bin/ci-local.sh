@@ -34,10 +34,16 @@
 #   --no-static      skip the static checks
 #   --no-live        skip the live legs
 #   --no-coverage    skip coverage and the floor in --full
+#   --plugin-check   also run ci.yml's plugin-check job the way a push to main
+#                    runs it (bin/plugin-check-local.sh: the directory build,
+#                    the whole scan, wp-env, the CI memory cap); on by default
+#                    in a full run when Docker is up, about 5 minutes
+#   --no-plugin-check  skip it in a full run too
 #   --keep-going     run the tests even when a static check failed
 #   --plan           print what would run, run nothing
 #   --prune [--all]  apply the cache budget now (--all: remove every run log
-#                    and the CI data), run nothing
+#                    and the CI data, and destroy the Plugin Check site), run
+#                    nothing
 #
 # Why it matches CI: the plan is made by the very scripts the workflow runs,
 # in a throwaway worktree of the commit with no pro/ checked out (as CI checks
@@ -61,9 +67,12 @@
 #     the whole run on a RAM disk instead of one per job (bin/parallel-gate.php).
 #   - Lint runs phpcs with --parallel and a cache: the same rules and result,
 #     only faster.
-#   - The compliance builds and Plugin Check (ci.yml jobs compliance and
-#     plugin-check) are not run: they need the WordPress Plugin Check action
-#     and minutes of build; the summary names them as skipped.
+#   - The compliance builds (ci.yml job compliance) are not run, and Plugin
+#     Check (job plugin-check) runs only in a full run or with --plugin-check,
+#     as a static check: bin/plugin-check-local.sh builds the directory build
+#     and scans all of it on wp-env (Docker), as a push to main does; a pull
+#     request on CI scans only the files it changes. The summary names what
+#     was skipped.
 #   - The coding standard on changed lines (bin/standard.sh --diff) is a
 #     local gate, not CI; it runs in this checkout, as the pre-push hook does.
 #
@@ -101,7 +110,7 @@ now() { perl -MTime::HiRes=time -e 'printf "%.1f", time'; }
 pid_alive() { [ -n "${1:-}" ] && kill -0 "$1" 2>/dev/null; }
 
 mode="" dirty=false ref="" with_pro=false ci_run="" jobs="" static=true live=true coverage=true
-keep_going=false plan_only=false prune=false prune_all=false quick=false
+keep_going=false plan_only=false prune=false prune_all=false quick=false plugin_check=""
 for arg in "$@"; do
 	case "$arg" in
 		--impact) mode=impact ;;
@@ -116,6 +125,8 @@ for arg in "$@"; do
 		--no-live) live=false ;;
 		--no-coverage) coverage=false ;;
 		--keep-going) keep_going=true ;;
+		--plugin-check) plugin_check=true ;;
+		--no-plugin-check) plugin_check=false ;;
 		--plan) plan_only=true ;;
 		--prune) prune=true ;;
 		--all) prune_all=true ;;
@@ -169,6 +180,11 @@ if [ "$prune" = true ]; then
 		remove_tree
 	fi
 	prune_cache "$prune_all"
+	# --all also destroys the Plugin Check site (wp-env containers, volumes and
+	# its WordPress download in $CACHE/plugin-check).
+	if [ "$prune_all" = true ] && [ -x "$SRC/bin/plugin-check-local.sh" ]; then
+		"$SRC/bin/plugin-check-local.sh" --prune || true
+	fi
 	say "Pruned: $(du -sh "$CI_CACHE" 2>/dev/null | cut -f1 || echo 0) left in $CI_CACHE."
 	exit 0
 fi
@@ -192,12 +208,12 @@ acquire_lock() {
 	echo $$ >"$LOCK/pid"
 }
 
-RUN="" gate_status=0
+RUN="" gate_status=0 plugin_check_pid=""
 static_pids=()
 cleanup() {
 	local rc=$?
 	trap - EXIT INT TERM
-	for p in "${static_pids[@]+"${static_pids[@]}"}"; do
+	for p in "${static_pids[@]+"${static_pids[@]}"}" ${plugin_check_pid:-}; do
 		pkill -TERM -P "$p" 2>/dev/null || true
 		kill -TERM "$p" 2>/dev/null || true
 	done
@@ -489,7 +505,25 @@ if [ "$static" = true ] && [ "$quick" = false ]; then
 	fi
 	for p in "${static_pids[@]}"; do wait "$p" || true; done
 	static_pids=()
-	printf 'compliance + plugin-check\tskip\t0\tci.yml jobs not run here (WordPress Plugin Check action, release builds)\n' >>"$RUN/static.tsv"
+	# Plugin Check, the push way: the whole build in one process under the CI
+	# memory cap (main 1ace1bd7 broke on that cap while every PR scan passed).
+	# It takes minutes, so it runs beside the tests and is judged after them.
+	if [ -z "$plugin_check" ]; then
+		plugin_check=false
+		if [ "$mode" = full ] && [ -f "$TREE/bin/plugin-check-local.sh" ] && docker info >/dev/null 2>&1; then plugin_check=true; fi
+	fi
+	if [ "$plugin_check" = true ]; then
+		[ -f "$TREE/bin/plugin-check-local.sh" ] || die "--plugin-check: this commit has no bin/plugin-check-local.sh"
+		say "Plugin Check (whole build, wp-env) runs beside the tests..."
+		run_static plugin-check "$TREE" bash bin/plugin-check-local.sh "--tree=$TREE"
+		plugin_check_pid=${static_pids[0]}
+		static_pids=()
+	fi
+	if [ "$plugin_check" = true ]; then
+		printf 'compliance\tskip\t0\tci.yml job not run here (release builds)\n' >>"$RUN/static.tsv"
+	else
+		printf 'compliance + plugin-check\tskip\t0\tci.yml jobs not run here (release builds; Plugin Check runs in a full run with Docker up, or with --plugin-check)\n' >>"$RUN/static.tsv"
+	fi
 	if awk -F '\t' '$2 != "0" && $2 != "skip" {bad=1} END {exit !bad}' "$RUN/static.tsv"; then
 		static_failed=true
 	fi
@@ -526,6 +560,13 @@ else
 	[ "$gate_status" -eq 0 ] || say "The engine exited $gate_status (its own verdict uses the local baselines for live legs too; the CI verdict below is the one that counts)."
 	# The engine's per-leg table (tests, failures, skips, wall and CPU time).
 	sed -n '/Summary:/,/slowest test classes/p' "$RUN/gate.log" | sed '1d;$d' || true
+fi
+if [ -n "${plugin_check_pid:-}" ]; then
+	wait "$plugin_check_pid" || true
+	if awk -F '\t' '$1 == "plugin-check" && $2 != "0" {bad=1} END {exit !bad}' "$RUN/static.tsv"; then
+		say "Plugin Check failed: $RUN/static-plugin-check.log"
+		static_failed=true
+	fi
 fi
 t_end=$(now)
 

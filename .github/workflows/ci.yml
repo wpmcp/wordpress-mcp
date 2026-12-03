@@ -193,6 +193,24 @@ jobs:
           else
             echo "mode=full" | tee -a "$GITHUB_OUTPUT"
           fi
+      # Plugin Check runs every check in one WP-CLI process, and WordPress
+      # caps that process at WP_MAX_MEMORY_LIMIT, 256M by default. Its
+      # PHP_CodeSniffer checks keep memory from one check to the next, so a
+      # full scan of the directory build peaks at about 257M (main 1ace1bd7,
+      # run 47011924627: "Allowed memory size of 268435456 bytes exhausted")
+      # although each check alone stays far below. A scoped pull request scan
+      # never gets near it, so only pushes to main failed. The action writes
+      # .wp-env.json in the workspace and wp-env merges a
+      # .wp-env.override.json next to it, so this raises the cap to 512M for
+      # both the site and the CLI container. The same file takes WordPress
+      # (still the latest release) from the wordpress.org zip: with "core":
+      # null wp-env clones github.com/WordPress/WordPress, and that clone
+      # answered 403 on all three of the action's tries in attempt 2 of the
+      # same run. bin/plugin-check-local.sh uses the same file and reports the
+      # peak against this cap.
+      - name: Raise the Plugin Check memory cap, fetch WordPress from wordpress.org
+        if: hashFiles('build/wporg/wpmcp/wpmcp.php') != '' && steps.scope.outputs.mode != 'skip'
+        run: cp .github/ci/plugin-check.wp-env.override.json .wp-env.override.json
       - name: Plugin Check
         if: hashFiles('build/wporg/wpmcp/wpmcp.php') != '' && steps.scope.outputs.mode != 'skip'
         uses: wordpress/plugin-check-action@v1
