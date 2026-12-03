@@ -42,6 +42,9 @@ class RevokedClientTokenTest extends \WP_UnitTestCase
 
     private $original_request_uri;
 
+    /** The subsite the multisite test creates, deleted in tearDown(). */
+    private int $created_blog = 0;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -66,6 +69,15 @@ class RevokedClientTokenTest extends \WP_UnitTestCase
         Bearer_Auth::reset_for_tests();
         wp_set_current_user(0);
         parent::tearDown();
+
+        // Something on the new site's setup commits mid-test, so its row
+        // outlives the rollback above and other tests would count it.
+        // Delete it after the rollback and commit that, so it is gone.
+        if ($this->created_blog > 0) {
+            wp_delete_site($this->created_blog);
+            $this->created_blog = 0;
+            self::commit_transaction();
+        }
     }
 
     private function reset(): void
@@ -465,7 +477,8 @@ class RevokedClientTokenTest extends \WP_UnitTestCase
         }
         // A plugin in the test install still hooks the old site-creation action.
         $this->setExpectedDeprecated('wpmu_new_blog');
-        $blog = self::factory()->blog->create(['domain' => 'example.org', 'path' => '/shop/']);
+        $blog               = self::factory()->blog->create(['domain' => 'example.org', 'path' => '/shop/']);
+        $this->created_blog = (int) $blog;
         switch_to_blog($blog);
         try {
             update_option('blogname', 'Shop');
