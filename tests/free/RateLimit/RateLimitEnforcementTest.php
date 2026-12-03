@@ -167,6 +167,38 @@ class RateLimitEnforcementTest extends \WP_UnitTestCase
     }
 
     /**
+     * Issue #1350, the run that was already right: an Editor sends 200
+     * get-post calls one at a time inside one window, at the default limit.
+     * Exactly the first 120 run. This must stay true whatever the limiter
+     * does to count calls that arrive together.
+     */
+    public function test_200_get_post_calls_one_at_a_time_as_an_editor_allow_120_and_refuse_80(): void
+    {
+        wp_set_current_user(self::factory()->user->create(['role' => 'editor']));
+        $id      = self::factory()->post->create(['post_title' => 'Hi']);
+        $ability = wp_get_abilities()['wpmcp/get-post'];
+
+        $outcomes = [];
+        for ($i = 1; $i <= 200; $i++) {
+            $result = $ability->execute(['post_id' => $id]);
+            if (is_wp_error($result)) {
+                $this->assertSame('wpmcp_rate_limited', $result->get_error_code(), "Call {$i}.");
+                $this->assertSame(0, $result->get_error_data()['remaining'], "Call {$i}.");
+                $this->assertSame(40, $result->get_error_data()['retry_after'], "Call {$i}: the window that holds second 1700000000 ends 40 seconds later.");
+            } else {
+                $this->assertSame('Hi', $result['title'], "Call {$i}.");
+            }
+            $outcomes[] = is_wp_error($result) ? 'refused' : 'allowed';
+        }
+
+        $this->assertSame(
+            array_merge(array_fill(0, Rate_Limiter::DEFAULT_LIMIT, 'allowed'), array_fill(0, 200 - Rate_Limiter::DEFAULT_LIMIT, 'refused')),
+            $outcomes,
+            'Calls 1 to 120 run and calls 121 to 200 are refused.'
+        );
+    }
+
+    /**
      * A denied permission_callback (unrelated to rate limiting) must still
      * refuse execution: the rate limit wrapper must not weaken or bypass the
      * existing capability + Governance::is_ability_enabled gate.
