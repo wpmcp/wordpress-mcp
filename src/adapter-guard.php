@@ -69,8 +69,15 @@ if (! function_exists('wpmcp_prefer_shared_mcp_adapter')) {
             return false;
         }
 
-        $loaders = \Composer\Autoload\ClassLoader::getRegisteredLoaders();
-        $loader  = $loaders[ $vendor_dir ] ?? null;
+        // PHP keeps the first declaration of a class. A plugin loaded before
+        // this one may have declared ClassLoader from an older Composer, one
+        // that keeps no registry of loaders (Composer 1.x for one), and our
+        // own autoload.php then built our loader from that class. Calling
+        // getRegisteredLoaders() on it is a fatal on every request (#1348).
+        // @phpstan-ignore function.alreadyNarrowedType (The analysis reads our own vendor's ClassLoader; the class declared at runtime may be another plugin's older one.)
+        $has_registry = method_exists('Composer\\Autoload\\ClassLoader', 'getRegisteredLoaders');
+        $loaders      = $has_registry ? \Composer\Autoload\ClassLoader::getRegisteredLoaders() : [];
+        $loader       = $loaders[ $vendor_dir ] ?? null;
         if (null === $loader) {
             // The registry is keyed by the path Composer computed, which can
             // differ from ours by a symlink.
@@ -81,6 +88,12 @@ if (! function_exists('wpmcp_prefer_shared_mcp_adapter')) {
                     break;
                 }
             }
+        }
+        if (! $has_registry && is_file($vendor_dir . '/autoload.php')) {
+            // No registry to ask, so ask the file that built the loader: the
+            // autoload.php of every Composer returns the loader it registered,
+            // the same instance on every include.
+            $loader = require $vendor_dir . '/autoload.php';
         }
         if (! $loader instanceof \Composer\Autoload\ClassLoader) {
             return false;
