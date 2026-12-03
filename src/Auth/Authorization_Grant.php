@@ -92,10 +92,12 @@ class Authorization_Grant
     /**
      * Vet an authorization request without issuing anything: the user is
      * logged in, the client is known (or its metadata document resolves
-     * and it is admitted), the redirect_uri is one it registered, PKCE is
-     * S256, the resource is this server's and the scope is not reserved.
-     * Only after this succeeds may the consent screen show the client or
-     * redirect anywhere.
+     * and it is admitted), the redirect_uri is one it registered (for a
+     * loopback redirect any port will do, RFC 8252 section 7.3; see
+     * Redirect_Uri_Validator::matches_registered()), PKCE is S256, the
+     * resource is this server's and the scope is not reserved. Only after
+     * this succeeds may the consent screen show the client or redirect
+     * anywhere. The redirect_uri returned is the requested one.
      *
      * @return array{client_id: string, client_name: string, redirect_uri: string, code_challenge: string, code_challenge_method: string, scope: string, resource: string}|\WP_Error
      */
@@ -130,8 +132,12 @@ class Authorization_Grant
             return self::deny('invalid_client', 'Unknown client_id.', $client_id);
         }
 
+        // An exact match, or the registered loopback address on another
+        // port (issue #1351). The request's own redirect_uri is what goes
+        // on: the code is bound to it and the browser is sent back to it.
         $redirect_uri = (string) ($params['redirect_uri'] ?? '');
-        if (! in_array($redirect_uri, $client['redirect_uris'], true)) {
+        $registered   = is_array($client['redirect_uris'] ?? null) ? $client['redirect_uris'] : [];
+        if (! Redirect_Uri_Validator::matches_registered($redirect_uri, $registered)) {
             return self::deny('invalid_request', 'redirect_uri does not match a redirect_uri registered for this client.', $client_id);
         }
 

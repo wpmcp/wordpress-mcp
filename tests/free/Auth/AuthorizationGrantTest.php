@@ -458,4 +458,42 @@ class AuthorizationGrantTest extends \WP_UnitTestCase
         $beside = $ask('http://localhost:8765/callback');
         $this->assertIsArray($beside, is_wp_error($beside) ? $beside->get_error_message() : '');
     }
+
+    /**
+     * A stored row without a list of redirect URIs has registered none, so
+     * whatever is asked of it is refused like any other unregistered
+     * address, instead of ending the request with a TypeError.
+     *
+     * @dataProvider rows_without_a_list_of_redirects
+     * @param array<string, mixed> $row
+     */
+    public function test_a_stored_row_without_a_list_of_redirects_is_refused(array $row): void
+    {
+        update_option(Client_Store::OPTION, ['client_odd' => ['client_id' => 'client_odd', 'client_name' => 'Odd Row'] + $row]);
+        $this->logged_in_user();
+
+        foreach (['http://127.0.0.1/callback', 'http://127.0.0.1:8765/callback', ''] as $requested) {
+            $result = Authorization_Grant::validate([
+                'response_type'         => 'code',
+                'client_id'             => 'client_odd',
+                'redirect_uri'          => $requested,
+                'code_challenge'        => self::CHALLENGE,
+                'code_challenge_method' => 'S256',
+            ]);
+
+            $this->assertInstanceOf(\WP_Error::class, $result, 'Accepted ' . wp_json_encode($requested));
+            $this->assertSame('invalid_request', $result->get_error_code());
+            $this->assertSame(self::REFUSAL, $result->get_error_message());
+        }
+    }
+
+    /** @return array<string, array{array<string, mixed>}> */
+    public static function rows_without_a_list_of_redirects(): array
+    {
+        return [
+            'no redirect_uris at all'  => [[]],
+            'redirect_uris is null'    => [['redirect_uris' => null]],
+            'redirect_uris is a string' => [['redirect_uris' => 'http://127.0.0.1/callback']],
+        ];
+    }
 }
