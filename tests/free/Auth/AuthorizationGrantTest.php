@@ -380,6 +380,9 @@ class AuthorizationGrantTest extends \WP_UnitTestCase
 
             // Both addresses must be written plainly: an odd registered one matches only itself.
             'userinfo on both sides'                    => [['http://user@127.0.0.1/cb'], 'http://user@127.0.0.1:8765/cb'],
+            'the address as userinfo on both sides'     => [['http://127.0.0.1@attacker.example/cb'], 'http://127.0.0.1:8765@attacker.example/cb'],
+            'localhost as userinfo on both sides'       => [['http://localhost@attacker.example/cb'], 'http://localhost:8765@attacker.example/cb'],
+            'a lookalike host on both sides'            => [['http://127.0.0.1.attacker.example/cb'], 'http://127.0.0.1:8765.attacker.example/cb'],
             'a backslash before the host on both sides' => [['http://attacker.example\\@127.0.0.1/cb'], 'http://attacker.example\\@127.0.0.1:8765/cb'],
             'a backslash in the path on both sides'     => [['http://127.0.0.1/cb\\x'], 'http://127.0.0.1:8765/cb\\x'],
             'a space in the path on both sides'         => [['http://127.0.0.1/cb x'], 'http://127.0.0.1:8765/cb x'],
