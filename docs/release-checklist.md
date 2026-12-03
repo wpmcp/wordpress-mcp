@@ -82,6 +82,8 @@ Elsewhere:
     the owner to approve and send.
 14. **Notes.** The handoff or memory note: versions, tags, Freemius tag id,
     hashes, what was verified and what was not. Close the milestone.
+15. **Blog.** One post per feature or fix in the release, about the feature
+    and how it helps customers; publish after the release with the owner's go.
 
 ## Machine gates
 
