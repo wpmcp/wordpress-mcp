@@ -147,6 +147,41 @@ class Pro_Banner
     }
 
     /**
+     * The offer to make right now, for every surface that sells Pro (this
+     * banner and the MCP tool refusal, MCP\Pro_Refusal): the dated lifetime
+     * offer inside its window (kind 'lifetime', `price` in whole dollars,
+     * `ends` its last second), else the filtered evergreen offer (kind
+     * 'percent'). Both come from campaign() and offer(), so the window is
+     * defined once, in CAMPAIGN.
+     *
+     * @return array{kind: string, coupon: string, url: string, percent: int, price: int, ends: int}
+     */
+    public static function current_offer(string $medium = 'admin-banner'): array
+    {
+        $campaign = self::campaign($medium);
+        if (null !== $campaign) {
+            return [
+                'kind'    => 'lifetime',
+                'coupon'  => $campaign['coupon'],
+                'url'     => $campaign['url'],
+                'percent' => 0,
+                'price'   => $campaign['price'],
+                'ends'    => $campaign['ends'],
+            ];
+        }
+        $offer = self::offer($medium);
+
+        return [
+            'kind'    => 'percent',
+            'coupon'  => $offer['coupon'],
+            'url'     => $offer['url'],
+            'percent' => $offer['percent'],
+            'price'   => 0,
+            'ends'    => 0,
+        ];
+    }
+
+    /**
      * The dated offer when the clock is inside its window, else null.
      *
      * The links use the base URL of the filtered evergreen offer, so a

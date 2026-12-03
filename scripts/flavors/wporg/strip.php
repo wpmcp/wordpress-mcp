@@ -789,11 +789,11 @@ $edits['src/Skills/library/wpmcp-safe-writes/SKILL.md'] = [
 $edits['src/MCP/Pro_Refusal.php'] = [
     [
         "        \$banner = '\\\\WPMCP\\\\Admin\\\\Pro_Banner';\n"
-            . "        if (! class_exists(\$banner) || ! method_exists(\$banner, 'offer')) {\n"
+            . "        if (! class_exists(\$banner)) {\n"
             . "            return null;\n"
             . "        }\n"
             . "\n"
-            . "        return \$banner::offer(self::MEDIUM);\n",
+            . "        return \$banner::current_offer(self::MEDIUM);\n",
         "        return null;\n",
         1,
     ],
