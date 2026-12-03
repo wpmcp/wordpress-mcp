@@ -49,13 +49,29 @@
  *   WPMCP_PARALLEL_REUSE_LOGS=<dir> run nothing: report on that run's logs
  *   WPMCP_PARALLEL_PRUNE_BASELINE=1 remove fixed entries from the baselines
  *   WPMCP_PARALLEL_FAIL_FAST=0   run the heavy legs even when the fast tier fails
+ *   WPMCP_PARALLEL_ROOT=<dir>    the tree to test (default: this checkout)
+ *   WPMCP_PARALLEL_LOG_DIR=<dir> this run's log directory (default: a new
+ *                                parallel-<timestamp>/ under the log root)
+ *   WPMCP_PARALLEL_CI_JOBS=<json> CI mode (bin/ci-local.sh): run exactly these
+ *                                jobs, the shards GitHub CI runs, instead of
+ *                                the plan above: no fast tier, no canary, no
+ *                                tests/parallel-shards.tsv, no lint or drift
+ *                                jobs, and no timings saved. The file holds
+ *                                {"legs": [label, ...], "jobs": [{id, leg
+ *                                (a label), spec (the worker's --leg), config
+ *                                (a PHPUnit configuration, or null for a whole
+ *                                live leg), php (binary), ini (extra -d
+ *                                options), coverage, baseline (leg key),
+ *                                est}]}.
  */
 
 declare(strict_types=1);
 
 // --------------------------------------------------------------- settings
 
-$root    = dirname(__DIR__);
+// WPMCP_PARALLEL_ROOT: the tree under test when it is not this script's own
+// checkout (bin/ci-local.sh tests a throwaway copy with this engine).
+$root    = (string) (getenv('WPMCP_PARALLEL_ROOT') ?: dirname(__DIR__));
 $cache   = (string) (getenv('WPMCP_TEST_CACHE') ?: getenv('HOME') . '/.cache/wpmcp-tests');
 $legs    = array_values(array_filter(array_map('trim', explode("\n", (string) getenv('WPMCP_PARALLEL_LEGS')))));
 $workers = max(1, (int) (getenv('WPMCP_PARALLEL_WORKERS') ?: 1));
@@ -645,7 +661,18 @@ $table = leg_table($root);
 $jobs  = [];
 $report_only_early = $reuse_logs !== '';
 // Local time, as the rest of the gate's logs.
-$log_dir = $reuse_logs !== '' ? $reuse_logs : $log_root . '/parallel-' . trim((string) shell_exec('date +%Y%m%d-%H%M%S'));
+$log_dir = $reuse_logs !== '' ? $reuse_logs : (string) (getenv('WPMCP_PARALLEL_LOG_DIR') ?: $log_root . '/parallel-' . trim((string) shell_exec('date +%Y%m%d-%H%M%S')));
+
+// CI mode: the jobs come ready from bin/ci-local.sh. The plan below then sees
+// no legs and adds nothing; the CI jobs are added after it.
+$ci_file = (string) getenv('WPMCP_PARALLEL_CI_JOBS');
+$ci      = null;
+$leg_keys = [];
+if ($ci_file !== '' && $reuse_logs === '') {
+    $ci = json_decode((string) @file_get_contents($ci_file), true);
+    is_array($ci) && isset($ci['jobs'], $ci['legs']) || fail("WPMCP_PARALLEL_CI_JOBS: cannot read {$ci_file}");
+    $legs = [];
+}
 
 /** Adds a job: a `bin/test-local.sh --leg` worker, or a plain command. */
 $add_job = static function (array $job) use (&$jobs): void {
@@ -825,6 +852,26 @@ if ($plan_changed && ! $report_only_early) {
     write_plan($plan_file, $plan);
     say('Shard layout written to tests/parallel-shards.tsv (commit it; see its header).');
 }
+if ($ci !== null) {
+    foreach ($ci['jobs'] as $j) {
+        $add_job([
+            'id' => (string) $j['id'],
+            'leg' => (string) $j['leg'],
+            'spec' => (string) $j['spec'],
+            'est' => (float) ($j['est'] ?? 60),
+            'config' => $j['config'] ?? null,
+            'whole' => empty($j['config']),
+            'coverage' => ! empty($j['coverage']),
+            'php' => $j['php'] ?? null,
+            'ini' => (string) ($j['ini'] ?? ''),
+            'baseline' => $j['baseline'] ?? null,
+            'shard' => ! empty($j['config']),
+            'label' => (string) ($j['label'] ?? $j['leg']),
+        ]);
+        $leg_keys[(string) $j['leg']] = (string) ($j['baseline'] ?? leg_key((string) $j['spec']));
+    }
+    $legs = array_values($ci['legs']);
+}
 
 // --------------------------------------------------------------- workspace
 
@@ -846,12 +893,17 @@ if (! $report_only) {
 
     if ($use_ramdisk) {
         $mb = 4096;
-        [$rc, $dev] = sh('hdiutil attach -nobrowse -nomount ram://' . ($mb * 2048));
-        $dev = trim($dev);
-        if ($rc !== 0 || ! str_starts_with($dev, '/dev/disk')) {
-            fail("could not make a RAM disk: {$dev}");
+        [$rc, $out] = sh('hdiutil attach -nobrowse -nomount ram://' . ($mb * 2048));
+        // Newer macOS prints a deprecation warning before the device name; the
+        // device is recorded before anything can fail, so cleanup detaches it
+        // (a failed run once left a 4 GB RAM disk attached for ten days).
+        $dev = preg_match('#^(/dev/disk\d+)\s*$#m', $out, $m) ? $m[1] : '';
+        if ($dev !== '') {
+            $state['ramdisk'] = $dev;
         }
-        $state['ramdisk'] = $dev;
+        if ($rc !== 0 || $dev === '') {
+            fail("could not make a RAM disk: {$out}");
+        }
         $vol = 'wpmcp-gate-' . $run_id;
         [$rc, $o] = sh('diskutil erasevolume APFS ' . escapeshellarg($vol) . ' ' . escapeshellarg($dev));
         if ($rc !== 0 || ! is_dir('/Volumes/' . $vol)) {
@@ -966,13 +1018,29 @@ if (! $report_only) {
         ? ' -d opcache.enable_cli=1 -d opcache.file_cache=' . escapeshellarg($opcache_dir) . ' -d opcache.validate_timestamps=1 -d opcache.memory_consumption=512 -d opcache.max_accelerated_files=100000'
         : ' -d opcache.enable_cli=1 -d opcache.memory_consumption=512 -d opcache.max_accelerated_files=100000';
     $ini .= ' -d realpath_cache_size=16M -d realpath_cache_ttl=3600';
-    $wrap = static function (string $path, string $flags) use ($php): void {
-        file_put_contents($path, "#!/bin/sh\nexec " . escapeshellarg($php) . $flags . ' "$@"' . "\n");
+    $wrap = static function (string $path, string $flags, ?string $binary = null) use ($php): void {
+        file_put_contents($path, "#!/bin/sh\nexec " . escapeshellarg($binary ?? $php) . $flags . ' "$@"' . "\n");
         chmod($path, 0755);
     };
     // -n: no php.ini, so no pcov; this php.ini loads nothing else.
     $wrap($ws . '/php-fast', ($php_fast ? ' -n' : '') . $ini);
     $wrap($ws . '/php-cov', $ini);
+    // CI mode: one wrapper per PHP binary, coverage and ini a job asks for
+    // (GitHub's setup-php ini-values), named in the job as 'wrapper'.
+    foreach ($jobs as $id => $j) {
+        if ($j['php'] === null && $j['ini'] === '') {
+            continue;
+        }
+        $name = 'php-ci-' . substr(sha1(($j['php'] ?? $php) . '|' . (int) $j['coverage'] . '|' . $j['ini']), 0, 10);
+        if (! is_file($ws . '/' . $name)) {
+            $flags = ($j['coverage'] || ! $php_fast ? '' : ' -n') . $ini;
+            foreach (preg_split('/\s+/', trim($j['ini'])) ?: [] as $kv) {
+                $flags .= $kv === '' ? '' : ' -d ' . escapeshellarg($kv);
+            }
+            $wrap($ws . '/' . $name, $flags, $j['php'] ?? $php);
+        }
+        $jobs[$id]['wrapper'] = $name;
+    }
 }
 
 // --------------------------------------------------------------- run
@@ -1041,11 +1109,14 @@ if ($report_only) {
         $env['WPMCP_TEST_DB_SOCK'] = $sock;
         $env['WPMCP_MARIADB_BIN'] = $bin;
         $env['WPMCP_DB_TEMPLATES'] = $use_templates ? '1' : '0';
-        $env['WPMCP_TEST_PHP'] = $ws . ($job['coverage'] ? '/php-cov' : '/php-fast');
+        $env['WPMCP_TEST_PHP'] = $ws . (isset($job['wrapper']) ? '/' . $job['wrapper'] : ($job['coverage'] ? '/php-cov' : '/php-fast'));
         $env['WPMCP_JUNIT_DIR'] = $jdir;
         $env['WPMCP_CORE_TRASH'] = $state['trash'];
         unset($env['WPMCP_PHPUNIT_CONFIG'], $env['WPMCP_COVERAGE_OUT']);
-        if (! empty($job['files']) || ! empty($job['whole'])) {
+        if (! empty($job['config'])) {
+            // CI mode: the shard configuration GitHub CI runs, unchanged.
+            $env['WPMCP_PHPUNIT_CONFIG'] = $job['config'];
+        } elseif (! empty($job['files']) || ! empty($job['whole'])) {
             $config = $ws . '/configs/' . $id . '.xml';
             write_config($root, $config, empty($job['whole']) ? $job['files'] : null);
             $env['WPMCP_PHPUNIT_CONFIG'] = $config;
@@ -1155,7 +1226,7 @@ $failed   = 0;
 $job_times = [];
 $class_times = [];
 foreach ($legs as $spec) {
-    $key  = leg_key($spec);
+    $key  = $leg_keys[$spec] ?? leg_key($spec);
     $mine = array_filter($jobs, static fn ($j) => $j['leg'] === $spec);
     $row  = ['leg' => $spec, 'key' => $key, 'jobs' => count($mine), 'tests' => 0, 'failures' => 0, 'errors' => 0, 'skipped' => 0,
         'failing' => [], 'bad_jobs' => [], 'cpu' => 0.0, 'first' => INF, 'last' => 0.0];
@@ -1199,12 +1270,12 @@ foreach ($legs as $spec) {
     $row['fixed'] = array_values(array_diff($baseline, $row['failing']));
     $row['baselined'] = count($row['failing']) - count($row['new']);
     $row['ok'] = $row['new'] === [] && $row['bad_jobs'] === [];
-    if (! $report_only && in_array(explode(' ', $spec)[0], ['phpunit', 'multisite'], true) && $file_times !== []) {
+    if (! $report_only && $ci === null && in_array(explode(' ', $spec)[0], ['phpunit', 'multisite'], true) && $file_times !== []) {
         save_timings($cache, $key, $file_times);
     }
     $legs_out[] = $row;
 }
-if (! $report_only) {
+if (! $report_only && $ci === null) {
     $old_jobs = load_timings($cache, 'jobs');
     foreach ($job_times as $k => $v) {
         // A job's first run builds its install: keep the faster of the two.
