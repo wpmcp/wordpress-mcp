@@ -143,9 +143,27 @@ Same safety core, same snapshot engine, scoped to what a WooCommerce store needs
 == Changelog ==
 
 = {{VERSION}} =
-* First release: WooCommerce products and orders, store content, blocks, menus, SEO metadata, and the full snapshot/rollback safety core.
+Fixes from the 2.0.1 test pass: tighter write safety, clearer refusals and admin fixes.
+
+Safety:
+
+* Write tools refuse an argument they do not declare with invalid_args, naming the unknown key and the allowed ones, before anything is written. Before, an unknown key was ignored, so create-redirect with dry_run: true made a real redirect. Check your calls: for example find-broken-links takes post_types (a list), not post_type (#1271).
+* A backup stopped because WPMCP_BACKUP_DIR changed now removes its SQL dump and partial files from the old folder too, instead of leaving them under uploads (#1266).
+* update-post (excerpt) and update-media (caption) report sanitized: true and the removed markup when the save strips it, as content and description writes already did (#1262).
+* The Connection screen offers Revoke on every OAuth client with a live connection, including clients from dynamic registration, and Forget now also ends the client's tokens (#1276).
+
+Refusals:
+
+* Writing into another user's session is refused with session_not_owned and a clear reason, instead of ability_callback_exception (#1267).
+* get-debug-log with source access refuses a missing log with access_log_not_found and a path outside the log folders with access_log_path_not_allowed, and a bad argument with invalid_args (#1269).
+* An operation refused for a missing capability carries the standard refusal details (capability_missing, with who can fix it) (#1277).
+* A refusal because of one post or object the caller may not reach, such as another user's post, now says object_denied instead of a bare permission error (#1278).
+
+Admin:
+
+* Agent Memory: saving an entry with an empty body or a bad target in wp-admin shows the error and keeps what you entered, instead of silently dropping severity and targets (#1275).
 
 == Upgrade Notice ==
 
 = {{VERSION}} =
-First release.
+Write tools now refuse arguments they do not declare (find-broken-links takes post_types, not post_type).

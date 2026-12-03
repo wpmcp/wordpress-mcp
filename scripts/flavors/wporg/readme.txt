@@ -308,13 +308,39 @@ No. Nothing here requires registration. Stock image search with Pexels or Unspla
 == Changelog ==
 
 = {{VERSION}} =
-* First directory release.
-* Snapshot retention is one flat number for every install (20), raisable or lowerable for free through the `wpmcp_snapshot_history_limit` filter.
-* MCP server on the core Abilities API, with a snapshot before each supported write and one-click or whole-session rollback.
-* Six governance layers, an audit log, scoped identities and OAuth 2.1.
-* Block editor composition, Elementor widget inspection, store, custom field, SEO and forms integrations.
+Fixes from the 2.0.1 test pass: tighter write safety, clearer refusals, and integration and admin fixes.
+
+Safety:
+
+* Write tools refuse an argument they do not declare with invalid_args, naming the unknown key and the allowed ones, before anything is written. Before, an unknown key was ignored, so create-redirect with dry_run: true made a real redirect. Check your calls: for example find-broken-links and reindex-search take post_types (a list), not post_type (#1271).
+* A backup stopped because WPMCP_BACKUP_DIR changed now removes its SQL dump and partial files from the old folder too, instead of leaving them under uploads (#1266).
+* update-post (excerpt) and update-media (caption) report sanitized: true and the removed markup when the save strips it, as content and description writes already did (#1262).
+* The Connection screen offers Revoke on every OAuth client with a live connection, including clients from dynamic registration, and Forget now also ends the client's tokens (#1276).
+
+Refusals:
+
+* Writing into another user's session is refused with session_not_owned and a clear reason, instead of ability_callback_exception (#1267).
+* get-debug-log with source access refuses a missing log with access_log_not_found and a path outside the log folders with access_log_path_not_allowed, and a bad argument with invalid_args (#1269).
+* An operation refused for a missing capability carries the standard refusal details (capability_missing, with who can fix it) (#1277).
+* A refusal because of one post or object the caller may not reach, such as another user's post, now says object_denied instead of a bare permission error (#1278).
+
+Integrations:
+
+* Activity Log: four-part plugin versions such as 2.9.2.3 are no longer masked as IP addresses (#1268).
+* Better Search Replace and Search Regex: searchreplace-list-tables says when the 500 table cap cuts the list (truncated, total, next_offset) and takes offset and name_prefix for the rest (#1270).
+* Events Manager: create-event and update-event by an administrator are no longer refused by the front-end privacy consent check (#1272).
+* Popup Maker: set-popup-triggers and create-popup refuse a trigger type or cookie event Popup Maker does not know, naming the known ones (#1273).
+* Modern Events Calendar: get-event returns the real start_time and end_time (HH:MM, empty for an all-day event), and all_day is now true or false (#1279).
+* PublishPress: set-post-status on an undated draft changes only the status and no longer moves the draft to today (#1280).
+* Maintenance: get-site-gate-status reads the headline the maintenance page shows (#1281).
+* Max Mega Menu: a theme that will not compile is refused with the compiler's short error and the setting it points at, not about 150 KB of HTML and SCSS (#1282).
+
+Admin:
+
+* list-skills shows the Events and Memberships skills only while one of their plugins is active (#1274).
+* Agent Memory: saving an entry with an empty body or a bad target in wp-admin shows the error and keeps what you entered, instead of silently dropping severity and targets (#1275).
 
 == Upgrade Notice ==
 
 = {{VERSION}} =
-First directory release.
+Write tools now refuse arguments they do not declare (find-broken-links and reindex-search take post_types, not post_type), and Modern Events Calendar get-event returns all_day as true or false.
