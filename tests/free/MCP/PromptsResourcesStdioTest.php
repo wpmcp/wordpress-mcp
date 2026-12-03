@@ -208,7 +208,8 @@ class PromptsResourcesStdioTest extends \WP_UnitTestCase
 
         $throttled = $this->rpc('prompts/get', [ 'name' => 'test-prompt-skill' ]);
         $this->assertSame(-32603, $throttled['error']['code']);
-        $this->assertStringContainsString('Rate limit', $throttled['error']['message']);
+        $this->assertStringContainsString('Too many calls', $throttled['error']['message']);
+        $this->assertStringContainsString('second(s), then retry', $throttled['error']['message']);
 
         remove_all_filters('wpmcp_rate_limit_window');
     }
