@@ -35,9 +35,23 @@ class Client_Config_Generator
     /** The env var the Claude Desktop entry hands its Authorization value in. */
     public const DESKTOP_AUTH_ENV = 'WPMCP_AUTH_HEADER';
 
+    /**
+     * The Connection screen's page slug (Connection_Page::SLUG reads it
+     * from here). Kept on this light class so code outside wp-admin, such
+     * as the OAuth refusals that link to the screen (issue #1291), can
+     * build the link without loading the admin page and what it imports.
+     */
+    public const CONNECTION_SLUG = 'wpmcp-connection';
+
     public static function endpoint(): string
     {
         return home_url(self::ROUTE);
+    }
+
+    /** The Connection screen of the current site, in its wp-admin. */
+    public static function connection_url(): string
+    {
+        return admin_url('admin.php?page=' . self::CONNECTION_SLUG);
     }
 
     /** Reserved or local-only name suffixes no cloud client can reach (issue #1149). */

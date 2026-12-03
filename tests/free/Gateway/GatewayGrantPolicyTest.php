@@ -308,7 +308,9 @@ class GatewayGrantPolicyTest extends \WP_UnitTestCase
 
     public function test_ordinary_access_tokens_are_unaffected_by_the_gateway_check(): void
     {
-        $token = Token_Store::issue('client_without_a_row', $this->admin(), 'read');
+        // An ordinary client: registered, but not the protected gateway row.
+        $client = Client_Store::create(['Assistant'], ['https://example.com/cb']);
+        $token  = Token_Store::issue($client['client_id'], $this->admin(), 'read');
 
         $this->assertNotNull(Token_Store::validate($token));
     }

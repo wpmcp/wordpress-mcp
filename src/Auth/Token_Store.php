@@ -2,6 +2,8 @@
 
 namespace WPMCP\Auth;
 
+use WPMCP\Connect\Client_Config_Generator;
+
 if (! defined('ABSPATH')) {
     exit;
 }
@@ -147,6 +149,17 @@ class Token_Store
             return null;
         }
 
+        // A revoked or blocked client holds no usable token (issue #1291).
+        // Revoke and Block remove the client's tokens, but a refresh that
+        // passed client authentication just before can still write a fresh
+        // pair afterwards: the token stores are rewritten whole, without a
+        // lock. Asking the client's state at use time closes that race
+        // whatever the timing.
+        $client_id = is_array($record) && is_string($record['client_id'] ?? null) ? $record['client_id'] : '';
+        if (self::client_cut_off($client_id)) {
+            return null;
+        }
+
         return [
             'client_id' => $record['client_id'],
             'user_id'   => $record['user_id'],
@@ -155,6 +168,102 @@ class Token_Store
             // were only ever minted for the MCP endpoint.
             'resource'  => (string) ($record['resource'] ?? Mcp_Resource::canonical()),
         ];
+    }
+
+    /**
+     * Whether a client may no longer use any token it holds (issue #1291):
+     * it was revoked (its registration is gone, or its metadata document
+     * entry was forgotten) or blocked (its entry is denied, or the site
+     * requires approval and it is not approved). The rule the token
+     * endpoint applies when the client authenticates, minus the secret, so
+     * a token is honoured only while its client could still get one.
+     * Switching metadata document clients off is left to the token
+     * endpoint, as before.
+     */
+    public static function client_cut_off(string $client_id): bool
+    {
+        return null !== self::cut_off_reason($client_id);
+    }
+
+    /**
+     * Why a client may no longer use its tokens, or null when it may:
+     * 'revoked' (Revoke or Forget, or a client the site no longer knows),
+     * 'blocked' (Block) or 'pending' (the site requires approval and the
+     * client is not approved yet). cut_off_message() words each for the
+     * person using the AI app.
+     */
+    public static function cut_off_reason(string $client_id): ?string
+    {
+        if ('' === $client_id) {
+            return 'revoked';
+        }
+        if (null !== Client_Store::get($client_id) || (Client_Metadata_Document::looks_like_url($client_id) && Client_Metadata_Document::admits($client_id))) {
+            return null;
+        }
+        if (! Client_Metadata_Document::looks_like_url($client_id)) {
+            return 'revoked';
+        }
+
+        return match (Client_Metadata_Document::status($client_id)) {
+            ''       => 'revoked',
+            'denied' => 'blocked',
+            default  => 'pending',
+        };
+    }
+
+    /**
+     * The cut_off_reason() of the client a presented access token is bound
+     * to, or null when the token is not stored or its client may use it.
+     * Bearer_Auth turns it into an invalid_token answer that says what to do.
+     */
+    public static function refusal_reason(string $token): ?string
+    {
+        $record = self::load()[ self::hash($token) ] ?? null;
+        if (! is_array($record) || ! is_string($record['client_id'] ?? null)) {
+            return null;
+        }
+
+        return self::cut_off_reason($record['client_id']);
+    }
+
+    /**
+     * Where the person fixes a cut-off connection, built from this site
+     * (issue #1291): the Connection screen in this site's wp-admin (the
+     * current site's on a network), and the MCP endpoint address the
+     * Connection screen shows. Both come from Client_Config_Generator, not
+     * from the admin page class, so a refusal never loads wp-admin code.
+     *
+     * @return array{connection_url: string, mcp_url: string}
+     */
+    public static function cut_off_links(): array
+    {
+        return [
+            'connection_url' => Client_Config_Generator::connection_url(),
+            'mcp_url'        => Client_Config_Generator::endpoint(),
+        ];
+    }
+
+    /**
+     * What the person using the AI app reads when its client is cut off
+     * (issue #1291): what happened on which site, and exactly where to fix
+     * it, with the links from cut_off_links().
+     */
+    public static function cut_off_message(string $reason): string
+    {
+        $links = self::cut_off_links();
+        $home  = untrailingslashit(home_url());
+        $name  = trim(wp_specialchars_decode(get_bloginfo('name'), ENT_QUOTES));
+
+        return match ($reason) {
+            'blocked' => sprintf('A site administrator blocked this app on %1$s. They can unblock it here: %2$s.', '' === $name ? $home : $name, $links['connection_url']),
+            'pending' => sprintf('A site administrator has to approve this app first, here: %s.', $links['connection_url']),
+            default   => sprintf(
+                'This connection was removed on %1$s. In your AI app, remove the WPMCP server and add it again with this address: %2$s. A site admin approves it here: %3$s.',
+                '' === $name ? $home : sprintf('%s (%s)', $name, $home),
+                $links['mcp_url'],
+                $links['connection_url']
+            ),
+        };
     }
 
     /**

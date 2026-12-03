@@ -28,6 +28,11 @@ class GetNetworkInfoTest extends \WP_UnitTestCase
             $this->markTestSkipped('Needs a network: runs in the multisite leg (bin/test-local.sh --multisite, issue #530).');
         }
 
+        // Counted before, not assumed: a site another test left behind in
+        // the same run must not make this one fail.
+        wp_update_network_site_counts();
+        $before = (int) get_blog_count();
+
         $this->setExpectedDeprecated('wpmu_new_blog');
         self::factory()->blog->create();
         wp_update_network_site_counts();
@@ -36,6 +41,6 @@ class GetNetworkInfoTest extends \WP_UnitTestCase
 
         $this->assertIsArray($out);
         $this->assertSame(get_main_site_id(), $out['main_site_id']);
-        $this->assertSame(2, $out['site_count']);
+        $this->assertSame($before + 1, $out['site_count']);
     }
 }

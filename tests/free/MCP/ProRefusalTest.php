@@ -18,8 +18,17 @@ use WPMCP\Pro\Gate;
  */
 class ProRefusalTest extends \WP_UnitTestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // 2027-01-15 UTC: outside the dated offer, so the evergreen tests
+        // below do not depend on the real date.
+        Pro_Banner::set_now_for_tests(1_800_000_000);
+    }
+
     protected function tearDown(): void
     {
+        Pro_Banner::set_now_for_tests(null);
         remove_all_filters('wpmcp_pro_banner_offer');
         Gate::set_pro_for_tests(null);
         parent::tearDown();
@@ -123,5 +132,56 @@ class ProRefusalTest extends \WP_UnitTestCase
     public function test_the_url_matches_the_banner_offer_with_the_refusal_medium(): void
     {
         $this->assertStringContainsString(Pro_Banner::offer('tool-refusal')['url'], Pro_Refusal::message('This tool'));
+    }
+
+    public function test_inside_the_december_window_the_refusal_offers_lifetime(): void
+    {
+        Pro_Banner::set_now_for_tests((int) strtotime(Pro_Banner::CAMPAIGN['starts_at']) + DAY_IN_SECONDS);
+        $url = Pro_Banner::current_offer('tool-refusal')['url'];
+
+        $this->assertSame(
+            'This tool is part of WPMCP Pro. Until Dec 31, Pro for unlimited sites is $199 once, for life, with code LIFETIME199: ' . $url,
+            Pro_Refusal::message('This tool')
+        );
+        $this->assertSame(' Until Dec 31, Pro for unlimited sites is $199 once, for life, with code LIFETIME199: ' . $url, Pro_Refusal::upgrade_sentence());
+        $this->assertSame($url, Pro_Refusal::upgrade_url());
+        $this->assertStringContainsString('coupon=LIFETIME199', $url);
+        $this->assertStringContainsString('utm_medium=tool-refusal', $url);
+        $this->assertStringNotContainsString('WPMCP20', Pro_Refusal::message('This tool'));
+    }
+
+    public function test_the_refusal_switches_with_the_banner_at_both_boundaries(): void
+    {
+        $start = (int) strtotime(Pro_Banner::CAMPAIGN['starts_at']);
+        $end   = (int) strtotime(Pro_Banner::CAMPAIGN['ends_at']);
+        $cases = [
+            $start - 1 => 'WPMCP20',
+            $start     => 'LIFETIME199',
+            $end       => 'LIFETIME199',
+            $end + 1   => 'WPMCP20',
+        ];
+
+        foreach ($cases as $now => $coupon) {
+            Pro_Banner::set_now_for_tests($now);
+            $this->assertSame($coupon, Pro_Banner::current_offer()['coupon'], "banner offer at {$now}");
+            $this->assertStringContainsString("code {$coupon}", Pro_Refusal::message('This tool'), "refusal at {$now}");
+            $this->assertStringContainsString("coupon={$coupon}", (string) Pro_Refusal::upgrade_url(), "refusal link at {$now}");
+        }
+
+        Pro_Banner::set_now_for_tests($end + 1);
+        $this->assertStringContainsString('code WPMCP20 takes 20% off', Pro_Refusal::upgrade_sentence());
+    }
+
+    public function test_the_pro_required_refusal_offers_lifetime_in_december(): void
+    {
+        Pro_Banner::set_now_for_tests((int) strtotime(Pro_Banner::CAMPAIGN['starts_at']) + DAY_IN_SECONDS);
+        $this->with_a_declared_pro_tool(function (Registrar $registrar): void {
+            $message = $registrar->pro_required('wpmcp/test-pro-only')->get_error_message();
+
+            $this->assertStringContainsString('$199 once, for life, with code LIFETIME199: https://wpmcp-pro.com/pricing.html?coupon=LIFETIME199', $message);
+            $this->assertStringContainsString('utm_medium=tool-refusal', $message);
+            $this->assertStringNotContainsString(mb_chr(0x2013, 'UTF-8'), $message);
+            $this->assertStringNotContainsString(mb_chr(0x2014, 'UTF-8'), $message);
+        });
     }
 }

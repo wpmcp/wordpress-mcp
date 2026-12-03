@@ -19,6 +19,8 @@ use WPMCP\Auth\Token_Store;
  */
 class OauthGcTest extends \WP_UnitTestCase
 {
+    use Registered_Clients;
+
     private int $clock = 3000000;
 
     protected function setUp(): void
@@ -82,6 +84,7 @@ class OauthGcTest extends \WP_UnitTestCase
 
     public function test_expired_access_tokens_are_swept(): void
     {
+        self::register_clients('client_a');
         $user = self::factory()->user->create();
         Token_Store::issue('client_a', $user, 'read');
 

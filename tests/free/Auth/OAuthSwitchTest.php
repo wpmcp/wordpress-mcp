@@ -17,6 +17,8 @@ use WPMCP\Auth\Token_Store;
  */
 class OAuthSwitchTest extends \WP_UnitTestCase
 {
+    use Registered_Clients;
+
     private $original_request_uri;
 
     protected function setUp(): void
@@ -25,6 +27,7 @@ class OAuthSwitchTest extends \WP_UnitTestCase
         remove_all_filters('wpmcp_oauth_enabled');
         delete_option(OAuth_Config::OPTION);
         delete_option(Token_Store::OPTION);
+        self::register_clients('client_abc');
         unset($_SERVER['HTTP_AUTHORIZATION']);
         $this->original_request_uri = $_SERVER['REQUEST_URI'] ?? null;
     }

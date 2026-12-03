@@ -50,7 +50,7 @@ class UnavailabilityContractTest extends \WP_UnitTestCase
 
     public function test_every_reason_code_builds_the_full_contract(): void
     {
-        $this->assertCount(18, Unavailable::REASONS);
+        $this->assertCount(19, Unavailable::REASONS);
         foreach (Unavailable::REASONS as $reason => $defaults) {
             $out = ( new Unavailable($reason, 'Stopped.', 'Do this.') )->to_array();
 

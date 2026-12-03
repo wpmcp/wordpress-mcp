@@ -14,6 +14,8 @@ use WPMCP\Auth\Token_Store;
  */
 class RefreshTokenStoreTest extends \WP_UnitTestCase
 {
+    use Registered_Clients;
+
     private int $clock = 1000000;
 
     protected function setUp(): void
@@ -21,6 +23,7 @@ class RefreshTokenStoreTest extends \WP_UnitTestCase
         parent::setUp();
         delete_option(Refresh_Token_Store::OPTION);
         delete_option(Token_Store::OPTION);
+        self::register_clients('client_a');
         $this->clock = 1000000;
         Refresh_Token_Store::set_clock_override(fn () => $this->clock);
         Token_Store::set_clock_override(fn () => $this->clock);

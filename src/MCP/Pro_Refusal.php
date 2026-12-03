@@ -12,8 +12,10 @@ if (! defined('ABSPATH')) {
  *
  * The moment a free user asks the agent for something Pro does is the
  * strongest upgrade trigger after the admin banner, so the refusal names
- * the plan and carries the same offer the banner does (Pro_Banner::offer),
- * with utm_medium=tool-refusal so the pricing page can tell the two apart.
+ * the plan and carries the same offer the banner does
+ * (Pro_Banner::current_offer: the dated lifetime offer inside its window,
+ * the evergreen coupon outside it), with utm_medium=tool-refusal so the
+ * pricing page can tell the two apart.
  * The copy is one plain sentence pair an AI client can relay verbatim.
  *
  * The directory flavor strips Pro_Banner (scripts/flavors/wporg/policy.php),
@@ -41,20 +43,13 @@ final class Pro_Refusal
             return sprintf('%s is part of WPMCP Pro and is not available on this install.', $subject);
         }
 
-        return sprintf(
-            '%s is part of WPMCP Pro. Upgrade at %s (code %s takes %d%% off).',
-            $subject,
-            $offer['url'],
-            $offer['coupon'],
-            $offer['percent']
-        );
+        return sprintf('%s is part of WPMCP Pro.', $subject) . self::pitch($offer, 'Upgrade');
     }
 
     /**
      * The upgrade sentence alone, for a refusal that already says what is
-     * missing (Registrar::pro_required): " Or upgrade at <url> (code X
-     * takes N% off)." with a leading space, or '' when this build carries
-     * no offer.
+     * missing (Registrar::pro_required), from pitch(), with a leading
+     * space, or '' when this build carries no offer.
      */
     public static function upgrade_sentence(): string
     {
@@ -63,7 +58,30 @@ final class Pro_Refusal
             return '';
         }
 
-        return sprintf(' Or upgrade at %s (code %s takes %d%% off).', $offer['url'], $offer['coupon'], $offer['percent']);
+        return self::pitch($offer, 'Or upgrade');
+    }
+
+    /**
+     * One sentence with the link, with a leading space: the lifetime offer
+     * ("Until Dec 31, Pro for unlimited sites is $199 once, for life, with
+     * code LIFETIME199: <url>") or the evergreen one ("<lead> at <url> (code
+     * X takes N% off).").
+     *
+     * @param array{kind: string, coupon: string, url: string, percent: int, price: int, ends: int} $offer
+     */
+    private static function pitch(array $offer, string $lead): string
+    {
+        if ('lifetime' === $offer['kind']) {
+            return sprintf(
+                ' Until %s, Pro for unlimited sites is $%d once, for life, with code %s: %s',
+                gmdate('M j', $offer['ends']),
+                $offer['price'],
+                $offer['coupon'],
+                $offer['url']
+            );
+        }
+
+        return sprintf(' %s at %s (code %s takes %d%% off).', $lead, $offer['url'], $offer['coupon'], $offer['percent']);
     }
 
     /** The upgrade link alone, for a refusal's data, or null when this build carries no offer. */
@@ -74,14 +92,14 @@ final class Pro_Refusal
         return null === $offer ? null : $offer['url'];
     }
 
-    /** @return array{coupon: string, percent: int, url: string}|null */
+    /** @return array{kind: string, coupon: string, url: string, percent: int, price: int, ends: int}|null */
     private static function offer(): ?array
     {
         $banner = '\\WPMCP\\Admin\\Pro_Banner';
-        if (! class_exists($banner) || ! method_exists($banner, 'offer')) {
+        if (! class_exists($banner)) {
             return null;
         }
 
-        return $banner::offer(self::MEDIUM);
+        return $banner::current_offer(self::MEDIUM);
     }
 }

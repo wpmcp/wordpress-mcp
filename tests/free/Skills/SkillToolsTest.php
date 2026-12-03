@@ -2,6 +2,7 @@
 
 namespace WPMCP\Tests\Free\Skills;
 
+use WPMCP\Admin\Pro_Banner;
 use WPMCP\Pro\Gate;
 use WPMCP\Skills\Skill_Library;
 use WPMCP\Tools\Skills\Get_Skill;
@@ -29,6 +30,7 @@ class SkillToolsTest extends \WP_UnitTestCase
     protected function tearDown(): void
     {
         Gate::set_pro_for_tests(null);
+        Pro_Banner::set_now_for_tests(null);
         $this->clean_up_skill_fixtures();
         parent::tearDown();
     }
@@ -172,6 +174,8 @@ class SkillToolsTest extends \WP_UnitTestCase
         $this->assertSame('premium-playbook', $listed['slug']);
         $this->assertTrue($listed['locked'], 'A pro skill stays discoverable; only its body is withheld.');
 
+        // Outside the dated offer, so the refusal carries the evergreen code.
+        Pro_Banner::set_now_for_tests(1_800_000_000);
         $error = $this->get->handle(['slug' => 'premium-playbook']);
         $this->assertInstanceOf(\WP_Error::class, $error);
         $this->assertSame('wpmcp_skill_locked', $error->get_error_code());
