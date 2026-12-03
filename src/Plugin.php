@@ -929,6 +929,7 @@ final class Plugin
             // installs on the Dashboard, the Plugins list and WPMCP screens
             // (docs/superpowers/specs/2026-11-01-pro-upgrade-banner.md).
             Pro_Banner::register();
+            \WPMCP\Admin\Upgrade_Page::register(); // WPMCP > Upgrade: Pro plans and prices, in place of the licensing SDK's pricing screen.
             // GitHub star prompt: once, on the History and Connection screens,
             // after the 3rd agent write or the first rollback, never beside
             // the Pro banner and never with a Pro licence.

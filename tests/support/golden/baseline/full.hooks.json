@@ -107,6 +107,11 @@
           1
         ],
         [
+          10,
+          "WPMCP\\Admin\\Upgrade_Page->redirect_sdk_pricing",
+          1
+        ],
+        [
           999999999,
           "Freemius->_redirect_on_clicked_menu_link",
           1
@@ -121,6 +126,11 @@
         [
           10,
           "WPMCP\\Plugin->register_admin_menu",
+          1
+        ],
+        [
+          20,
+          "WPMCP\\Admin\\Upgrade_Page->add_menu",
           1
         ],
         [
@@ -325,6 +335,13 @@
           1
         ]
       ],
+      "fs_is_submenu_visible_wpmcp": [
+        [
+          10,
+          "WPMCP\\Admin\\Upgrade_Page::filter_sdk_submenu",
+          2
+        ]
+      ],
       "fs_plugin_icon_wpmcp": [
         [
           10,
@@ -421,7 +438,7 @@
         ],
         [
           20,
-          "closure@src/Plugin.php:987",
+          "closure@src/Plugin.php:988",
           1
         ]
       ],
@@ -517,6 +534,13 @@
         [
           1,
           "WPMCP\\MCP\\Discovery_Endpoints::maybe_serve",
+          1
+        ]
+      ],
+      "plugin_action_links_<plugin>/wpmcp.php": [
+        [
+          10,
+          "WPMCP\\Admin\\Upgrade_Page::filter_action_links",
           1
         ]
       ],
@@ -1769,6 +1793,13 @@
           1
         ]
       ],
+      "wpmcp_pro_banner_offer": [
+        [
+          20,
+          "WPMCP\\Admin\\Upgrade_Page::filter_banner_offer",
+          1
+        ]
+      ],
       "wpmcp_redirect_providers": [
         [
           10,
@@ -2185,6 +2216,11 @@
           1
         ],
         [
+          10,
+          "WPMCP\\Admin\\Upgrade_Page->redirect_sdk_pricing",
+          1
+        ],
+        [
           999999999,
           "Freemius->_redirect_on_clicked_menu_link",
           1
@@ -2199,6 +2235,11 @@
         [
           10,
           "WPMCP\\Plugin->register_admin_menu",
+          1
+        ],
+        [
+          20,
+          "WPMCP\\Admin\\Upgrade_Page->add_menu",
           1
         ],
         [
@@ -2403,6 +2444,13 @@
           1
         ]
       ],
+      "fs_is_submenu_visible_wpmcp": [
+        [
+          10,
+          "WPMCP\\Admin\\Upgrade_Page::filter_sdk_submenu",
+          2
+        ]
+      ],
       "fs_plugin_icon_wpmcp": [
         [
           10,
@@ -2509,7 +2557,7 @@
         ],
         [
           20,
-          "closure@src/Plugin.php:987",
+          "closure@src/Plugin.php:988",
           1
         ],
         [
@@ -2610,6 +2658,13 @@
         [
           1,
           "WPMCP\\MCP\\Discovery_Endpoints::maybe_serve",
+          1
+        ]
+      ],
+      "plugin_action_links_<plugin>/wpmcp.php": [
+        [
+          10,
+          "WPMCP\\Admin\\Upgrade_Page::filter_action_links",
           1
         ]
       ],
@@ -3872,6 +3927,13 @@
           1
         ]
       ],
+      "wpmcp_pro_banner_offer": [
+        [
+          20,
+          "WPMCP\\Admin\\Upgrade_Page::filter_banner_offer",
+          1
+        ]
+      ],
       "wpmcp_redirect_providers": [
         [
           10,
@@ -4288,6 +4350,11 @@
           1
         ],
         [
+          10,
+          "WPMCP\\Admin\\Upgrade_Page->redirect_sdk_pricing",
+          1
+        ],
+        [
           999999999,
           "Freemius->_redirect_on_clicked_menu_link",
           1
@@ -4302,6 +4369,11 @@
         [
           10,
           "WPMCP\\Plugin->register_admin_menu",
+          1
+        ],
+        [
+          20,
+          "WPMCP\\Admin\\Upgrade_Page->add_menu",
           1
         ]
       ],
@@ -4508,6 +4580,13 @@
           1
         ]
       ],
+      "fs_is_submenu_visible_wpmcp": [
+        [
+          10,
+          "WPMCP\\Admin\\Upgrade_Page::filter_sdk_submenu",
+          2
+        ]
+      ],
       "fs_plugin_icon_wpmcp": [
         [
           10,
@@ -4614,7 +4693,7 @@
         ],
         [
           20,
-          "closure@src/Plugin.php:987",
+          "closure@src/Plugin.php:988",
           1
         ]
       ],
@@ -4710,6 +4789,13 @@
         [
           1,
           "WPMCP\\MCP\\Discovery_Endpoints::maybe_serve",
+          1
+        ]
+      ],
+      "plugin_action_links_<plugin>/wpmcp.php": [
+        [
+          10,
+          "WPMCP\\Admin\\Upgrade_Page::filter_action_links",
           1
         ]
       ],
@@ -5967,6 +6053,13 @@
           1
         ]
       ],
+      "wpmcp_pro_banner_offer": [
+        [
+          20,
+          "WPMCP\\Admin\\Upgrade_Page::filter_banner_offer",
+          1
+        ]
+      ],
       "wpmcp_redirect_providers": [
         [
           10,
@@ -6364,6 +6457,11 @@
           1
         ],
         [
+          10,
+          "WPMCP\\Admin\\Upgrade_Page->redirect_sdk_pricing",
+          1
+        ],
+        [
           999999999,
           "Freemius->_redirect_on_clicked_menu_link",
           1
@@ -6378,6 +6476,11 @@
         [
           10,
           "WPMCP\\Plugin->register_admin_menu",
+          1
+        ],
+        [
+          20,
+          "WPMCP\\Admin\\Upgrade_Page->add_menu",
           1
         ],
         [
@@ -6589,6 +6692,13 @@
           1
         ]
       ],
+      "fs_is_submenu_visible_wpmcp": [
+        [
+          10,
+          "WPMCP\\Admin\\Upgrade_Page::filter_sdk_submenu",
+          2
+        ]
+      ],
       "fs_plugin_icon_wpmcp": [
         [
           10,
@@ -6685,7 +6795,7 @@
         ],
         [
           20,
-          "closure@src/Plugin.php:987",
+          "closure@src/Plugin.php:988",
           1
         ]
       ],
@@ -6781,6 +6891,13 @@
         [
           1,
           "WPMCP\\MCP\\Discovery_Endpoints::maybe_serve",
+          1
+        ]
+      ],
+      "plugin_action_links_<plugin>/wpmcp.php": [
+        [
+          10,
+          "WPMCP\\Admin\\Upgrade_Page::filter_action_links",
           1
         ]
       ],
@@ -8030,6 +8147,13 @@
         [
           10,
           "closure@pro/src/Pro/bootstrap.php:49",
+          1
+        ]
+      ],
+      "wpmcp_pro_banner_offer": [
+        [
+          20,
+          "WPMCP\\Admin\\Upgrade_Page::filter_banner_offer",
           1
         ]
       ],
@@ -8430,6 +8554,11 @@
           1
         ],
         [
+          10,
+          "WPMCP\\Admin\\Upgrade_Page->redirect_sdk_pricing",
+          1
+        ],
+        [
           999999999,
           "Freemius->_redirect_on_clicked_menu_link",
           1
@@ -8444,6 +8573,11 @@
         [
           10,
           "WPMCP\\Plugin->register_admin_menu",
+          1
+        ],
+        [
+          20,
+          "WPMCP\\Admin\\Upgrade_Page->add_menu",
           1
         ],
         [
@@ -8655,6 +8789,13 @@
           1
         ]
       ],
+      "fs_is_submenu_visible_wpmcp": [
+        [
+          10,
+          "WPMCP\\Admin\\Upgrade_Page::filter_sdk_submenu",
+          2
+        ]
+      ],
       "fs_plugin_icon_wpmcp": [
         [
           10,
@@ -8751,7 +8892,7 @@
         ],
         [
           20,
-          "closure@src/Plugin.php:987",
+          "closure@src/Plugin.php:988",
           1
         ]
       ],
@@ -8847,6 +8988,13 @@
         [
           1,
           "WPMCP\\MCP\\Discovery_Endpoints::maybe_serve",
+          1
+        ]
+      ],
+      "plugin_action_links_<plugin>/wpmcp.php": [
+        [
+          10,
+          "WPMCP\\Admin\\Upgrade_Page::filter_action_links",
           1
         ]
       ],
@@ -10096,6 +10244,13 @@
         [
           10,
           "closure@pro/src/Pro/bootstrap.php:49",
+          1
+        ]
+      ],
+      "wpmcp_pro_banner_offer": [
+        [
+          20,
+          "WPMCP\\Admin\\Upgrade_Page::filter_banner_offer",
           1
         ]
       ],
@@ -10496,6 +10651,11 @@
           1
         ],
         [
+          10,
+          "WPMCP\\Admin\\Upgrade_Page->redirect_sdk_pricing",
+          1
+        ],
+        [
           999999999,
           "Freemius->_redirect_on_clicked_menu_link",
           1
@@ -10510,6 +10670,11 @@
         [
           10,
           "WPMCP\\Plugin->register_admin_menu",
+          1
+        ],
+        [
+          20,
+          "WPMCP\\Admin\\Upgrade_Page->add_menu",
           1
         ],
         [
@@ -10721,6 +10886,13 @@
           1
         ]
       ],
+      "fs_is_submenu_visible_wpmcp": [
+        [
+          10,
+          "WPMCP\\Admin\\Upgrade_Page::filter_sdk_submenu",
+          2
+        ]
+      ],
       "fs_plugin_icon_wpmcp": [
         [
           10,
@@ -10817,7 +10989,7 @@
         ],
         [
           20,
-          "closure@src/Plugin.php:987",
+          "closure@src/Plugin.php:988",
           1
         ]
       ],
@@ -10913,6 +11085,13 @@
         [
           1,
           "WPMCP\\MCP\\Discovery_Endpoints::maybe_serve",
+          1
+        ]
+      ],
+      "plugin_action_links_<plugin>/wpmcp.php": [
+        [
+          10,
+          "WPMCP\\Admin\\Upgrade_Page::filter_action_links",
           1
         ]
       ],
@@ -12162,6 +12341,13 @@
         [
           10,
           "closure@pro/src/Pro/bootstrap.php:49",
+          1
+        ]
+      ],
+      "wpmcp_pro_banner_offer": [
+        [
+          20,
+          "WPMCP\\Admin\\Upgrade_Page::filter_banner_offer",
           1
         ]
       ],
