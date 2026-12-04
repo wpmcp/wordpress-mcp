@@ -8,27 +8,48 @@ use WPMCP\Freemius\Bootstrap;
 use WPMCP\Tools\Packages\List_Plugins;
 
 /**
- * Issue #1358: with the free zip and the premium zip both installed, the
- * Plugins screen and list-plugins showed two entries under one name, because
- * scripts/build-release.sh --premium staged the free wpmcp.php header as it
- * is. The premium stage now renames the plugin through
- * scripts/lib/premium-name.sh.
+ * Issue #1358: Pro and free must show different names on the Plugins screen
+ * and in list-plugins, and the free name must not change.
  *
- * These tests install the two builds the way a site has them: the real
- * wpmcp.php and readme.txt of this checkout, once as the free copy and once
- * staged the way the premium build stages them (the shell function the build
- * calls, plus the .wpmcp-pro marker), each in its own folder under
- * WP_PLUGIN_DIR. Then they read the result through get_plugins(), which the
- * Plugins screen lists, and through the list-plugins tool.
+ * Paying sites never install our premium zip as it is. It is the upload to
+ * Freemius, and Freemius makes two packages from it. Every package logged so
+ * far (1.2.2, the 0.0.x throwaway tags, 2.0.0 to 2.0.5; see
+ * handoff/2026-12-04/final-2.0.5/logs/freemius-verify.log) follows one rule:
+ *
+ * - premium package (licensed sites, the SDK updater, customer downloads):
+ *   the upload's Plugin Name with " " . premium_suffix added, which is
+ *   " Pro" (Bootstrap config), the Update URI set to api.freemius.com;
+ * - free package (a Freemius download): the upload's Plugin Name unchanged.
+ *
+ * So the premium upload must carry the free name exactly: then the premium
+ * package says Pro once and the free package keeps the free name. A Pro
+ * name in the upload gives paying sites "Pro" twice and the free package the
+ * Pro name.
+ *
+ * These tests stage the premium copy by running the premium header steps
+ * scripts/build-release.sh runs on its stage, apply the rule above, install
+ * the packages under WP_PLUGIN_DIR the way a site has them, and read them
+ * through get_plugins() (the Plugins screen) and the list-plugins tool.
  */
 final class PremiumPluginNameTest extends \WP_UnitTestCase
 {
     /** The name the free plugin ships under, which must not change. */
-    private const FREE_NAME = 'WPMCP - MCP Server with Snapshot Undo for AI Agents';
+    public const FREE_NAME = 'WPMCP - MCP Server with Snapshot Undo for AI Agents';
 
+    /** The licensing host Freemius writes into the premium package's Update URI. */
+    private const FREEMIUS_UPDATE_URI = 'https://api.freemius.com';
+
+    /** The free zip from GitHub, as installed. */
     private string $free_dir = '';
 
+    /** The premium package Freemius delivers to licensed sites. */
     private string $pro_dir = '';
+
+    /** The free package Freemius generates from the same upload. */
+    private string $fs_free_dir = '';
+
+    /** The premium upload as the build stages it, before Freemius. */
+    private string $upload_dir = '';
 
     /** @var array{0: int, 1: string} the staging call's exit status and output */
     private array $staged = [0, ''];
@@ -41,55 +62,103 @@ final class PremiumPluginNameTest extends \WP_UnitTestCase
         $suffix = bin2hex(random_bytes(4));
         $this->free_dir = 'wpmcp-name-free-' . $suffix;
         $this->pro_dir = 'wpmcp-name-pro-' . $suffix;
+        $this->fs_free_dir = 'wpmcp-name-fsfree-' . $suffix;
+        $this->upload_dir = rtrim(sys_get_temp_dir(), '/') . '/wpmcp-name-upload-' . $suffix;
 
-        foreach ([$this->free_dir, $this->pro_dir] as $dir) {
+        $this->assertTrue(mkdir($this->upload_dir, 0777, true));
+        copy(self::root() . '/wpmcp.php', $this->upload_dir . '/wpmcp.php');
+        copy(self::root() . '/readme.txt', $this->upload_dir . '/readme.txt');
+        file_put_contents($this->upload_dir . '/.wpmcp-pro', "WP MCP premium build\n");
+        $this->staged = self::stage_premium_like_the_build($this->upload_dir);
+
+        foreach ([$this->free_dir, $this->pro_dir, $this->fs_free_dir] as $dir) {
             $this->assertTrue(mkdir(WP_PLUGIN_DIR . '/' . $dir, 0777, true));
-            copy($this->root() . '/wpmcp.php', WP_PLUGIN_DIR . '/' . $dir . '/wpmcp.php');
-            copy($this->root() . '/readme.txt', WP_PLUGIN_DIR . '/' . $dir . '/readme.txt');
         }
+        copy(self::root() . '/wpmcp.php', WP_PLUGIN_DIR . '/' . $this->free_dir . '/wpmcp.php');
+        copy(self::root() . '/readme.txt', WP_PLUGIN_DIR . '/' . $this->free_dir . '/readme.txt');
 
-        // The premium stage, as scripts/build-release.sh --premium builds it.
-        file_put_contents(WP_PLUGIN_DIR . '/' . $this->pro_dir . '/.wpmcp-pro', "WP MCP premium build\n");
-        $this->staged = $this->run_lib(
-            'add_premium_plugin_name',
-            WP_PLUGIN_DIR . '/' . $this->pro_dir . '/wpmcp.php',
-            WP_PLUGIN_DIR . '/' . $this->pro_dir . '/readme.txt'
-        );
+        $upload_main = (string) file_get_contents($this->upload_dir . '/wpmcp.php');
+        file_put_contents(WP_PLUGIN_DIR . '/' . $this->pro_dir . '/wpmcp.php', self::freemius_premium_header($upload_main));
+        copy($this->upload_dir . '/readme.txt', WP_PLUGIN_DIR . '/' . $this->pro_dir . '/readme.txt');
+        copy($this->upload_dir . '/.wpmcp-pro', WP_PLUGIN_DIR . '/' . $this->pro_dir . '/.wpmcp-pro');
+        file_put_contents(WP_PLUGIN_DIR . '/' . $this->fs_free_dir . '/wpmcp.php', $upload_main);
 
         wp_clean_plugins_cache(false);
     }
 
     public function tear_down(): void
     {
-        foreach ([$this->free_dir, $this->pro_dir] as $dir) {
+        foreach ([$this->free_dir, $this->pro_dir, $this->fs_free_dir] as $dir) {
             if ('' !== $dir && is_dir(WP_PLUGIN_DIR . '/' . $dir)) {
                 shell_exec('rm -rf ' . escapeshellarg(WP_PLUGIN_DIR . '/' . $dir));
             }
+        }
+        if ('' !== $this->upload_dir && is_dir($this->upload_dir)) {
+            shell_exec('rm -rf ' . escapeshellarg($this->upload_dir));
         }
         update_option('active_plugins', []);
         wp_clean_plugins_cache(false);
         parent::tear_down();
     }
 
-    private function root(): string
+    public static function root(): string
     {
         return dirname(__DIR__, 3);
     }
 
-    /** @return array{0: int, 1: string} exit status and output of one call */
-    private function run_lib(string $call, string ...$files): array
+    /**
+     * Runs on <dir>/wpmcp.php and <dir>/readme.txt every step the premium
+     * branch of scripts/build-release.sh runs on $STAGE/wpmcp.php or
+     * $STAGE/readme.txt, with the libraries the build sources.
+     *
+     * @return array{0: int, 1: string} exit status and output
+     */
+    public static function stage_premium_like_the_build(string $dir): array
     {
-        $script = sprintf(
-            '. %s && %s %s',
-            escapeshellarg($this->root() . '/scripts/lib/premium-name.sh'),
-            $call,
-            implode(' ', array_map('escapeshellarg', $files))
-        );
+        $build = (string) file_get_contents(self::root() . '/scripts/build-release.sh');
+
+        preg_match_all('#^\. "\$ROOT/(scripts/lib/[a-z0-9-]+\.sh)"$#m', $build, $libs);
+        $block = '';
+        foreach (preg_split('#^if \[ "\$PREMIUM" = 1 \]; then$#m', $build) ?: [] as $i => $part) {
+            if ($i > 0 && preg_match('#^(.*?)^fi$#ms', $part, $m) && str_contains($m[1], '"$STAGE/wpmcp.php"')) {
+                $block = $m[1];
+                break;
+            }
+        }
+        preg_match_all('#^\s*([a-z_]+(?: "\$STAGE/(?:wpmcp\.php|readme\.txt)")+)#m', $block, $calls);
+
+        $script = 'set -e; ROOT=' . escapeshellarg(self::root()) . '; STAGE=' . escapeshellarg($dir) . ';';
+        foreach ($libs[1] as $lib) {
+            $script .= ' . "$ROOT/' . $lib . '";';
+        }
+        foreach ($calls[1] as $call) {
+            $script .= ' ' . $call . ';';
+        }
+
         $out = [];
         $status = 0;
         exec('bash -c ' . escapeshellarg($script) . ' 2>&1', $out, $status);
 
         return [$status, implode("\n", $out)];
+    }
+
+    /** The Plugin Name header of a main file's text, or ''. */
+    public static function plugin_name(string $main): string
+    {
+        return preg_match('/^[ \t]*\*[ \t]*Plugin Name:[ \t]*([^\r\n]+)/mi', $main, $m) ? trim($m[1]) : '';
+    }
+
+    /**
+     * The main file of the premium package Freemius makes from an upload,
+     * per the rule in the class comment: " " . premium_suffix added to the
+     * Plugin Name, the Update URI set to the licensing host.
+     */
+    public static function freemius_premium_header(string $upload_main): string
+    {
+        $suffix = ' ' . trim((string) Bootstrap::config()['premium_suffix']);
+        $main = (string) preg_replace('/^([ \t]*\*[ \t]*Plugin Name:[ \t]*[^\r\n]*?)[ \t]*$/mi', '${1}' . $suffix, $upload_main, 1);
+
+        return (string) preg_replace('/^([ \t]*\*[ \t]*Update URI:[ \t]*)[^\r\n]*$/mi', '${1}' . self::FREEMIUS_UPDATE_URI, $main, 1);
     }
 
     private function free_file(): string
@@ -113,29 +182,30 @@ final class PremiumPluginNameTest extends \WP_UnitTestCase
         return $names;
     }
 
-    /** Acceptance: the Pro entry on the Plugins page says "Pro" in its name. */
-    public function test_the_pro_entry_on_the_plugins_screen_says_pro(): void
+    /** Acceptance: the Pro entry on the Plugins page says "Pro" in its name, once. */
+    public function test_the_pro_entry_on_the_plugins_screen_says_pro_once(): void
     {
+        $this->assertSame(0, $this->staged[0], $this->staged[1]);
         $names = $this->plugins_screen_names();
 
         $this->assertArrayHasKey($this->pro_file(), $names);
-        $this->assertSame(
-            'WPMCP Pro - MCP Server with Snapshot Undo for AI Agents',
-            $names[ $this->pro_file() ],
-            'the premium build is listed under the free name: ' . $this->staged[1]
-        );
-        $this->assertSame(0, $this->staged[0], $this->staged[1]);
+        $this->assertSame(1, preg_match_all('/\bPro\b/', $names[ $this->pro_file() ]), 'Pro must appear exactly once: ' . $names[ $this->pro_file() ]);
+        $this->assertSame(self::FREE_NAME . ' Pro', $names[ $this->pro_file() ]);
     }
 
-    /** Acceptance: the free entry keeps its current name. */
-    public function test_the_free_entry_keeps_its_name(): void
+    /**
+     * Acceptance: the free entry keeps its current name, for the GitHub zip
+     * and for the free package Freemius generates from the premium upload.
+     */
+    public function test_the_free_entries_keep_their_name(): void
     {
         $names = $this->plugins_screen_names();
 
         $this->assertSame(self::FREE_NAME, $names[ $this->free_file() ]);
+        $this->assertSame(self::FREE_NAME, $names[ $this->fs_free_dir . '/wpmcp.php' ], 'the free package Freemius makes from the upload must keep the free name');
         $this->assertSame(
             self::FREE_NAME,
-            get_file_data($this->root() . '/wpmcp.php', ['name' => 'Plugin Name'])['name'],
+            get_file_data(self::root() . '/wpmcp.php', ['name' => 'Plugin Name'])['name'],
             'the source wpmcp.php, which the free zip ships, keeps the free name'
         );
     }
@@ -149,32 +219,68 @@ final class PremiumPluginNameTest extends \WP_UnitTestCase
         }
 
         $this->assertSame(self::FREE_NAME, $rows[ $this->free_file() ] ?? null);
-        $this->assertStringStartsWith('WPMCP Pro - ', (string) ($rows[ $this->pro_file() ] ?? ''));
+        $this->assertSame(self::FREE_NAME . ' Pro', $rows[ $this->pro_file() ] ?? null);
         $this->assertNotSame($rows[ $this->free_file() ], $rows[ $this->pro_file() ]);
     }
 
     /**
-     * The rename touches the Plugin Name line only. Version, Update URI,
-     * Text Domain and the WPMCP Flavor header are what the update path, the
-     * translations and the build guard read; they stay identical.
+     * The premium upload carries the free Plugin Name and readme title
+     * exactly, since Freemius adds the suffix itself and copies the upload's
+     * name into its free package.
      */
-    public function test_only_the_name_differs_between_the_two_headers(): void
+    public function test_the_premium_upload_carries_the_free_name_unchanged(): void
     {
-        $headers = [
-            'Version' => 'Version',
-            'UpdateURI' => 'Update URI',
-            'TextDomain' => 'Text Domain',
-            'Flavor' => 'WPMCP Flavor',
-            'RequiresWP' => 'Requires at least',
-            'RequiresPHP' => 'Requires PHP',
-            'Description' => 'Description',
-            'Author' => 'Author',
-        ];
-        $free = get_file_data(WP_PLUGIN_DIR . '/' . $this->free_file(), $headers);
-        $pro = get_file_data(WP_PLUGIN_DIR . '/' . $this->pro_file(), $headers);
+        $this->assertSame(0, $this->staged[0], $this->staged[1]);
+        $this->assertSame(self::FREE_NAME, self::plugin_name((string) file_get_contents($this->upload_dir . '/wpmcp.php')));
+        $this->assertSame(
+            (string) file_get_contents(self::root() . '/readme.txt'),
+            (string) file_get_contents($this->upload_dir . '/readme.txt'),
+            'the premium stage leaves readme.txt as it is'
+        );
+    }
 
-        $this->assertSame($free, $pro);
-        $this->assertSame('full', $pro['Flavor']);
+    /**
+     * The build's gate passes a premium zip that carries the free name and
+     * fails one with a Pro name in it, whichever form it takes.
+     */
+    public function test_the_build_gate_refuses_a_pro_name_in_the_upload(): void
+    {
+        $dir = $this->upload_dir;
+        $ok = $this->gate($dir . '/wpmcp.php');
+        $this->assertSame(0, $ok[0], $ok[1]);
+
+        foreach (['WPMCP Pro - MCP Server with Snapshot Undo for AI Agents', self::FREE_NAME . ' Pro', 'Something Else'] as $i => $name) {
+            $file = $dir . '/bad-' . $i . '.php';
+            file_put_contents($file, "<?php\n/**\n * Plugin Name: " . $name . "\n */\n");
+            [$status, $out] = $this->gate($file);
+            $this->assertSame(1, $status, 'the gate passed an upload named "' . $name . '": ' . $out);
+        }
+    }
+
+    /** @return array{0: int, 1: string} */
+    private function gate(string $main): array
+    {
+        $script = sprintf(
+            '. %s && assert_premium_upload_name %s %s',
+            escapeshellarg(self::root() . '/scripts/lib/premium-name.sh'),
+            escapeshellarg($main),
+            escapeshellarg(self::root() . '/wpmcp.php')
+        );
+        $out = [];
+        $status = 0;
+        exec('bash -c ' . escapeshellarg($script) . ' 2>&1', $out, $status);
+
+        return [$status, implode("\n", $out)];
+    }
+
+    /** The build runs the gate on the finished premium zip and renames nothing. */
+    public function test_the_build_gates_the_premium_zip_name(): void
+    {
+        $source = (string) file_get_contents(self::root() . '/scripts/build-release.sh');
+
+        $this->assertMatchesRegularExpression('#^\. "\$ROOT/scripts/lib/premium-name\.sh"$#m', $source, 'the build sources the name gate');
+        $this->assertMatchesRegularExpression('#assert_premium_upload_name <\(printf \'%s\\\\n\' "\$ZIP_MAIN"\) "\$ROOT/wpmcp\.php"#', $source, 'the finished premium zip is checked');
+        $this->assertStringNotContainsString('add_premium_plugin_name', $source, 'the build must not rename the premium upload');
     }
 
     /**
@@ -193,7 +299,7 @@ final class PremiumPluginNameTest extends \WP_UnitTestCase
 
         // Free to Pro: Pro takes the request and turns the free copy off.
         update_option('active_plugins', [$this->free_file(), $this->pro_file()]);
-        $this->assertTrue(wpmcp_flavor_should_defer($free, 'full', false), 'free must stand down for the renamed Pro copy');
+        $this->assertTrue(wpmcp_flavor_should_defer($free, 'full', false), 'free must stand down for the Pro copy');
         $this->assertFalse(wpmcp_flavor_should_defer($pro, 'full', false));
         $this->assertSame([$this->free_file()], wpmcp_pro_deactivate_free_copies($pro));
         $this->assertSame([$this->pro_file()], array_values((array) get_option('active_plugins')));
@@ -205,9 +311,9 @@ final class PremiumPluginNameTest extends \WP_UnitTestCase
 
     /**
      * Acceptance: updates and the licence still work. The licensing SDK
-     * identifies the product by id and slug, which the build does not touch,
-     * and the premium copy keeps the Update URI host and version the update
-     * check reads (see test_only_the_name_differs_between_the_two_headers).
+     * identifies the product by id and slug, and its own title strips the
+     * " Pro" suffix (Freemius::set_name), so the delivered name changes
+     * neither.
      */
     public function test_the_licensing_identity_does_not_depend_on_the_name(): void
     {
@@ -216,81 +322,7 @@ final class PremiumPluginNameTest extends \WP_UnitTestCase
         $this->assertSame(WPMCP_FS_ID, $config['id']);
         $this->assertSame('wpmcp', $config['slug']);
         $this->assertSame('wpmcp-premium', $config['premium_slug']);
+        $this->assertSame('Pro', $config['premium_suffix']);
         $this->assertArrayNotHasKey('title', $config, 'the SDK reads the name from the header; config must not pin it');
-    }
-
-    /** Running the step twice, as a rebuilt stage would, adds "Pro" once. */
-    public function test_renaming_twice_changes_nothing(): void
-    {
-        $main = WP_PLUGIN_DIR . '/' . $this->pro_file();
-        $readme = WP_PLUGIN_DIR . '/' . $this->pro_dir . '/readme.txt';
-        $once = [(string) file_get_contents($main), (string) file_get_contents($readme)];
-
-        [$status, $out] = $this->run_lib('add_premium_plugin_name', $main, $readme);
-
-        $this->assertSame(0, $status, $out);
-        $this->assertSame($once, [(string) file_get_contents($main), (string) file_get_contents($readme)]);
-        $this->assertSame(1, substr_count($once[0], 'WPMCP Pro'), 'Pro appears once in the main file');
-    }
-
-    /**
-     * The premium readme title follows the header, so Plugin Check's
-     * mismatched_plugin_name pair holds inside the premium zip too.
-     */
-    public function test_the_premium_readme_title_matches_the_premium_header(): void
-    {
-        $readme = (string) file_get_contents(WP_PLUGIN_DIR . '/' . $this->pro_dir . '/readme.txt');
-
-        $this->assertStringStartsWith('=== WPMCP Pro - MCP Server with Snapshot Undo for AI Agents ===' . "\n", $readme);
-        $source = (string) file_get_contents($this->root() . '/readme.txt');
-        $this->assertSame(
-            substr($source, (int) strpos($source, "\n")),
-            substr($readme, (int) strpos($readme, "\n")),
-            'only the title line changes'
-        );
-    }
-
-    /** The build's check passes for the premium copy and fails for the free one. */
-    public function test_the_check_tells_the_premium_header_from_the_free_one(): void
-    {
-        [$pro] = $this->run_lib('assert_premium_plugin_name', WP_PLUGIN_DIR . '/' . $this->pro_file());
-        [$free] = $this->run_lib('assert_premium_plugin_name', WP_PLUGIN_DIR . '/' . $this->free_file());
-
-        $this->assertSame(0, $pro);
-        $this->assertSame(1, $free);
-    }
-
-    /**
-     * Negative: a header that does not carry the expected free name is
-     * refused, not guessed at, so a later rename of the free plugin breaks
-     * the premium build loudly instead of shipping an unrenamed Pro.
-     */
-    public function test_an_unexpected_name_is_refused_and_left_alone(): void
-    {
-        $main = WP_PLUGIN_DIR . '/' . $this->free_dir . '/other.php';
-        $readme = WP_PLUGIN_DIR . '/' . $this->free_dir . '/other.txt';
-        file_put_contents($main, "<?php\n/**\n * Plugin Name: Something Else\n */\n");
-        file_put_contents($readme, "=== Something Else ===\n");
-
-        [$status] = $this->run_lib('add_premium_plugin_name', $main, $readme);
-
-        $this->assertSame(2, $status);
-        $this->assertStringContainsString('Plugin Name: Something Else', (string) file_get_contents($main));
-        $this->assertSame("=== Something Else ===\n", (string) file_get_contents($readme));
-    }
-
-    /**
-     * The premium build calls the step on its stage and gates the finished
-     * zip on it; the free build never renames and fails if its zip says Pro.
-     */
-    public function test_the_build_renames_the_premium_stage_and_gates_both_zips(): void
-    {
-        $source = (string) file_get_contents($this->root() . '/scripts/build-release.sh');
-
-        $this->assertMatchesRegularExpression('#^\. "\$ROOT/scripts/lib/premium-name\.sh"$#m', $source, 'the build sources the rename step');
-        $this->assertSame(1, preg_match_all('#add_premium_plugin_name "\$STAGE/wpmcp\.php" "\$STAGE/readme\.txt"#', $source), 'the premium stage is renamed exactly once');
-        $this->assertMatchesRegularExpression('#if \[ "\$PREMIUM" = 1 \]; then\n(?:[^\n]*\n)*?[^\n]*add_premium_plugin_name#', $source, 'the rename sits inside a premium-only branch');
-        $this->assertStringContainsString('assert_premium_plugin_name', $source, 'the finished premium zip is checked for the Pro name');
-        $this->assertStringContainsString('the free zip carries the Pro name', $source, 'the free zip is checked not to carry it');
     }
 }

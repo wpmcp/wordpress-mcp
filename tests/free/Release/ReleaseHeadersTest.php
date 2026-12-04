@@ -6,6 +6,7 @@ use WPMCP\Compliance\Profile;
 use WPMCP\Compliance\Rule_Context;
 use WPMCP\Compliance\Rules\Trademark_Rule;
 use WPMCP\Compliance\Severity;
+use WPMCP\Tests\Free\Platform\PremiumPluginNameTest;
 
 /**
  * The compatibility headers that ship are spread over the root readme, the
@@ -410,15 +411,17 @@ class ReleaseHeadersTest extends \WP_UnitTestCase
     }
 
     /**
-     * Issue #1358: the premium zip is staged from the same wpmcp.php and
-     * readme.txt, and scripts/lib/premium-name.sh renames that stage so the
-     * Plugins screen can tell the two builds apart. The name it produces is
-     * held to the same rules as every shipped name: it says Pro, it differs
-     * from the free name, its readme title matches it byte for byte, it
-     * carries no restricted term, and it uses a plain hyphen, never an em or
-     * en dash. The free source keeps its name.
+     * Issue #1358: Pro and free must show different names. The premium zip
+     * is the upload to Freemius, which delivers it to paying sites with
+     * " Pro" added to its Plugin Name and makes the free package from it
+     * with the name unchanged (the rule is written out in
+     * tests/free/Platform/PremiumPluginNameTest.php). So the premium stage
+     * must keep the free name, and the name paying sites see is held here to
+     * the same rules as every shipped name: it says Pro exactly once, it
+     * differs from the free name, it carries no restricted term, and it uses
+     * a plain hyphen, never an em or en dash. The free source keeps its name.
      */
-    public function test_the_premium_build_says_pro_and_the_free_build_keeps_its_name(): void
+    public function test_the_premium_build_as_delivered_says_pro_once_and_the_free_build_keeps_its_name(): void
     {
         $free = $this->loader_header('wpmcp.php', 'Plugin Name');
         $dir = rtrim(sys_get_temp_dir(), '/') . '/premium-name-' . bin2hex(random_bytes(6));
@@ -427,36 +430,31 @@ class ReleaseHeadersTest extends \WP_UnitTestCase
         try {
             copy($this->repository() . '/wpmcp.php', $dir . '/wpmcp.php');
             copy($this->repository() . '/readme.txt', $dir . '/readme.txt');
-            $script = sprintf(
-                '. %s && add_premium_plugin_name %s %s',
-                escapeshellarg($this->repository() . '/scripts/lib/premium-name.sh'),
-                escapeshellarg($dir . '/wpmcp.php'),
-                escapeshellarg($dir . '/readme.txt')
-            );
-            $out = [];
-            exec('bash -c ' . escapeshellarg($script) . ' 2>&1', $out);
-
-            preg_match('/^[ \t]*\*[ \t]*Plugin Name:[ \t]*([^\r\n]+)/mi', (string) file_get_contents($dir . '/wpmcp.php'), $header);
-            $premium = trim($header[1] ?? '');
-            preg_match('/^===\s*(.+?)\s*===\s*$/m', (string) file_get_contents($dir . '/readme.txt'), $title);
+            [$status, $out] = PremiumPluginNameTest::stage_premium_like_the_build($dir);
+            $upload_main = (string) file_get_contents($dir . '/wpmcp.php');
         } finally {
             shell_exec('rm -rf ' . escapeshellarg($dir));
         }
 
+        $this->assertSame(0, $status, $out);
+        $upload = PremiumPluginNameTest::plugin_name($upload_main);
+        $delivered = PremiumPluginNameTest::plugin_name(PremiumPluginNameTest::freemius_premium_header($upload_main));
+
         $this->assertSame('WPMCP - MCP Server with Snapshot Undo for AI Agents', $free, 'the free name must not change');
-        $this->assertNotSame($free, $premium, 'the premium build ships under the free name: ' . implode("\n", $out));
-        $this->assertSame('WPMCP Pro - MCP Server with Snapshot Undo for AI Agents', $premium);
-        $this->assertSame($premium, $title[1] ?? '', 'the premium readme title must match its Plugin Name');
-        $this->assertDoesNotMatchRegularExpression('/[\x{2013}\x{2014}]/u', $premium, 'no em or en dash in the name');
+        $this->assertSame($free, $upload, 'the premium upload must carry the free name; Freemius copies it into its free package');
+        $this->assertNotSame($free, $delivered, 'paying sites get the premium build under the free name');
+        $this->assertSame(1, preg_match_all('/\bPro\b/', $delivered), 'Pro must appear exactly once in "' . $delivered . '"');
+        $this->assertSame($free . ' Pro', $delivered);
+        $this->assertDoesNotMatchRegularExpression('/[\x{2013}\x{2014}]/u', $delivered, 'no em or en dash in the name');
 
         $hard = [];
-        foreach ($this->trademark_findings_for_name($premium) as $finding) {
+        foreach ($this->trademark_findings_for_name($delivered) as $finding) {
             if (Severity::BEST_PRACTICE !== $finding->severity_override()) {
                 $hard[] = $finding->message();
             }
         }
         $this->assertSame([], $hard, 'the premium display name is one Trademark_Rule rejects');
-        $this->assertStringNotContainsStringIgnoringCase('wordpress', $premium);
+        $this->assertStringNotContainsStringIgnoringCase('wordpress', $delivered);
     }
 
     public function test_the_two_wpmcp_slug_artifacts_share_one_display_name(): void
