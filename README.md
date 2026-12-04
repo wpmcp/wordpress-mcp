@@ -224,6 +224,7 @@ Paste-once blueprints in [prompts/](prompts/), each ending with an undo step:
 
 The free plugin is complete on its own: the safety engine and undo, Gutenberg editing, site management and the WooCommerce store tools.
 Pro adds unlimited undo history, Elementor deep editing, the other page builders, WooCommerce Subscriptions, Bookings and Memberships, agent project memory and priority support.
+WPMCP Pro comes in four plans: 1 site, 10 sites, 100 sites and Unlimited sites, each yearly or lifetime.
 Pro comes from the Freemius checkout on the [pricing page](https://wpmcp-pro.com/pricing): after checkout you get the licence key and the Pro download, which also stay in your Freemius account. GitHub releases carry the free plugin only. The detail is in [Free vs Pro](docs/reference/free-vs-pro.md).
 
 ## Developer docs
