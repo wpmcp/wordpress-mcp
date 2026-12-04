@@ -50,6 +50,8 @@ VERSION="$(sed -n "s/^define( 'WPMCP_VERSION', '\([0-9.]*\)' );/\1/p" "$ROOT/wpm
 . "$ROOT/scripts/lib/pro-leak-gate.sh"
 # shellcheck source=scripts/lib/premium-only-tag.sh
 . "$ROOT/scripts/lib/premium-only-tag.sh"
+# shellcheck source=scripts/lib/premium-name.sh
+. "$ROOT/scripts/lib/premium-name.sh"
 MANIFEST="$(pro_manifest_file "$ROOT")"
 [ -r "$MANIFEST" ] || { echo "gate: no Pro manifest at $MANIFEST; the leak gate cannot run without it" >&2; exit 1; }
 pro_manifest_paths "$MANIFEST" > /dev/null || { echo "gate: $MANIFEST is malformed" >&2; exit 1; }
@@ -217,6 +219,14 @@ if [ "$PREMIUM" = 1 ]; then
     grep -qxF " * @fs_premium_only $WPMCP_PREMIUM_ONLY_PATHS" <<<"$ZIP_MAIN" || { echo "gate: $ZIP does not list $WPMCP_PREMIUM_ONLY_PATHS under @fs_premium_only" >&2; exit 1; }
 elif grep -q '@fs_premium_only' <<<"$ZIP_MAIN"; then
     echo "gate: the free zip carries an @fs_premium_only tag" >&2; exit 1
+fi
+
+# Gate: the premium zip carries the free Plugin Name exactly. Freemius adds
+# " Pro" to it for paying sites and copies it into its free package, so a Pro
+# name here would read Pro twice for them and Pro in the free download
+# (issue #1358, scripts/lib/premium-name.sh).
+if [ "$PREMIUM" = 1 ]; then
+    assert_premium_upload_name <(printf '%s\n' "$ZIP_MAIN") "$ROOT/wpmcp.php" || { echo "gate: $ZIP must carry the free plugin name; Freemius adds Pro" >&2; exit 1; }
 fi
 
 echo "built $ZIP"
