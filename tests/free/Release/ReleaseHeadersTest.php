@@ -409,6 +409,56 @@ class ReleaseHeadersTest extends \WP_UnitTestCase
         }
     }
 
+    /**
+     * Issue #1358: the premium zip is staged from the same wpmcp.php and
+     * readme.txt, and scripts/lib/premium-name.sh renames that stage so the
+     * Plugins screen can tell the two builds apart. The name it produces is
+     * held to the same rules as every shipped name: it says Pro, it differs
+     * from the free name, its readme title matches it byte for byte, it
+     * carries no restricted term, and it uses a plain hyphen, never an em or
+     * en dash. The free source keeps its name.
+     */
+    public function test_the_premium_build_says_pro_and_the_free_build_keeps_its_name(): void
+    {
+        $free = $this->loader_header('wpmcp.php', 'Plugin Name');
+        $dir = rtrim(sys_get_temp_dir(), '/') . '/premium-name-' . bin2hex(random_bytes(6));
+        mkdir($dir, 0777, true);
+
+        try {
+            copy($this->repository() . '/wpmcp.php', $dir . '/wpmcp.php');
+            copy($this->repository() . '/readme.txt', $dir . '/readme.txt');
+            $script = sprintf(
+                '. %s && add_premium_plugin_name %s %s',
+                escapeshellarg($this->repository() . '/scripts/lib/premium-name.sh'),
+                escapeshellarg($dir . '/wpmcp.php'),
+                escapeshellarg($dir . '/readme.txt')
+            );
+            $out = [];
+            exec('bash -c ' . escapeshellarg($script) . ' 2>&1', $out);
+
+            preg_match('/^[ \t]*\*[ \t]*Plugin Name:[ \t]*([^\r\n]+)/mi', (string) file_get_contents($dir . '/wpmcp.php'), $header);
+            $premium = trim($header[1] ?? '');
+            preg_match('/^===\s*(.+?)\s*===\s*$/m', (string) file_get_contents($dir . '/readme.txt'), $title);
+        } finally {
+            shell_exec('rm -rf ' . escapeshellarg($dir));
+        }
+
+        $this->assertSame('WPMCP - MCP Server with Snapshot Undo for AI Agents', $free, 'the free name must not change');
+        $this->assertNotSame($free, $premium, 'the premium build ships under the free name: ' . implode("\n", $out));
+        $this->assertSame('WPMCP Pro - MCP Server with Snapshot Undo for AI Agents', $premium);
+        $this->assertSame($premium, $title[1] ?? '', 'the premium readme title must match its Plugin Name');
+        $this->assertDoesNotMatchRegularExpression('/[\x{2013}\x{2014}]/u', $premium, 'no em or en dash in the name');
+
+        $hard = [];
+        foreach ($this->trademark_findings_for_name($premium) as $finding) {
+            if (Severity::BEST_PRACTICE !== $finding->severity_override()) {
+                $hard[] = $finding->message();
+            }
+        }
+        $this->assertSame([], $hard, 'the premium display name is one Trademark_Rule rejects');
+        $this->assertStringNotContainsStringIgnoringCase('wordpress', $premium);
+    }
+
     public function test_the_two_wpmcp_slug_artifacts_share_one_display_name(): void
     {
         $names = [];
