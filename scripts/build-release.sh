@@ -117,10 +117,6 @@ if [ "$PREMIUM" = 1 ]; then
     # download; the header tag keeps pro/ and the marker out of it
     # (scripts/lib/premium-only-tag.sh).
     add_premium_only_tag "$STAGE/wpmcp.php" || { echo "gate: could not mark pro/ and the marker premium-only in the staged wpmcp.php" >&2; exit 1; }
-    # The Plugins screen tells the two builds apart by name (issue #1358):
-    # the premium copy reads "WPMCP Pro - ...", the free one keeps its name
-    # (scripts/lib/premium-name.sh).
-    add_premium_plugin_name "$STAGE/wpmcp.php" "$STAGE/readme.txt" || { echo "gate: could not give the staged wpmcp.php and readme.txt the Pro name" >&2; exit 1; }
 fi
 
 composer install --working-dir="$STAGE" --no-dev --optimize-autoloader --quiet --no-interaction
@@ -225,12 +221,12 @@ elif grep -q '@fs_premium_only' <<<"$ZIP_MAIN"; then
     echo "gate: the free zip carries an @fs_premium_only tag" >&2; exit 1
 fi
 
-# Gate: the premium zip says Pro in its Plugin Name and the free zip does not,
-# or a site with both lists one name twice (issue #1358).
+# Gate: the premium zip carries the free Plugin Name exactly. Freemius adds
+# " Pro" to it for paying sites and copies it into its free package, so a Pro
+# name here would read Pro twice for them and Pro in the free download
+# (issue #1358, scripts/lib/premium-name.sh).
 if [ "$PREMIUM" = 1 ]; then
-    assert_premium_plugin_name <(printf '%s\n' "$ZIP_MAIN") || { echo "gate: $ZIP does not carry the Pro plugin name" >&2; exit 1; }
-elif grep -qF " * Plugin Name: $WPMCP_PREMIUM_NAME_PREFIX" <<<"$ZIP_MAIN"; then
-    echo "gate: the free zip carries the Pro name" >&2; exit 1
+    assert_premium_upload_name <(printf '%s\n' "$ZIP_MAIN") "$ROOT/wpmcp.php" || { echo "gate: $ZIP must carry the free plugin name; Freemius adds Pro" >&2; exit 1; }
 fi
 
 echo "built $ZIP"
