@@ -50,6 +50,8 @@ VERSION="$(sed -n "s/^define( 'WPMCP_VERSION', '\([0-9.]*\)' );/\1/p" "$ROOT/wpm
 . "$ROOT/scripts/lib/pro-leak-gate.sh"
 # shellcheck source=scripts/lib/premium-only-tag.sh
 . "$ROOT/scripts/lib/premium-only-tag.sh"
+# shellcheck source=scripts/lib/premium-name.sh
+. "$ROOT/scripts/lib/premium-name.sh"
 MANIFEST="$(pro_manifest_file "$ROOT")"
 [ -r "$MANIFEST" ] || { echo "gate: no Pro manifest at $MANIFEST; the leak gate cannot run without it" >&2; exit 1; }
 pro_manifest_paths "$MANIFEST" > /dev/null || { echo "gate: $MANIFEST is malformed" >&2; exit 1; }
@@ -115,6 +117,10 @@ if [ "$PREMIUM" = 1 ]; then
     # download; the header tag keeps pro/ and the marker out of it
     # (scripts/lib/premium-only-tag.sh).
     add_premium_only_tag "$STAGE/wpmcp.php" || { echo "gate: could not mark pro/ and the marker premium-only in the staged wpmcp.php" >&2; exit 1; }
+    # The Plugins screen tells the two builds apart by name (issue #1358):
+    # the premium copy reads "WPMCP Pro - ...", the free one keeps its name
+    # (scripts/lib/premium-name.sh).
+    add_premium_plugin_name "$STAGE/wpmcp.php" "$STAGE/readme.txt" || { echo "gate: could not give the staged wpmcp.php and readme.txt the Pro name" >&2; exit 1; }
 fi
 
 composer install --working-dir="$STAGE" --no-dev --optimize-autoloader --quiet --no-interaction
@@ -217,6 +223,14 @@ if [ "$PREMIUM" = 1 ]; then
     grep -qxF " * @fs_premium_only $WPMCP_PREMIUM_ONLY_PATHS" <<<"$ZIP_MAIN" || { echo "gate: $ZIP does not list $WPMCP_PREMIUM_ONLY_PATHS under @fs_premium_only" >&2; exit 1; }
 elif grep -q '@fs_premium_only' <<<"$ZIP_MAIN"; then
     echo "gate: the free zip carries an @fs_premium_only tag" >&2; exit 1
+fi
+
+# Gate: the premium zip says Pro in its Plugin Name and the free zip does not,
+# or a site with both lists one name twice (issue #1358).
+if [ "$PREMIUM" = 1 ]; then
+    assert_premium_plugin_name <(printf '%s\n' "$ZIP_MAIN") || { echo "gate: $ZIP does not carry the Pro plugin name" >&2; exit 1; }
+elif grep -qF " * Plugin Name: $WPMCP_PREMIUM_NAME_PREFIX" <<<"$ZIP_MAIN"; then
+    echo "gate: the free zip carries the Pro name" >&2; exit 1
 fi
 
 echo "built $ZIP"

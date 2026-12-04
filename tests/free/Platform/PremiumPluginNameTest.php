@@ -242,7 +242,12 @@ final class PremiumPluginNameTest extends \WP_UnitTestCase
         $readme = (string) file_get_contents(WP_PLUGIN_DIR . '/' . $this->pro_dir . '/readme.txt');
 
         $this->assertStringStartsWith('=== WPMCP Pro - MCP Server with Snapshot Undo for AI Agents ===' . "\n", $readme);
-        $this->assertSame(1, substr_count($readme, 'WPMCP Pro'), 'only the title line changes');
+        $source = (string) file_get_contents($this->root() . '/readme.txt');
+        $this->assertSame(
+            substr($source, (int) strpos($source, "\n")),
+            substr($readme, (int) strpos($readme, "\n")),
+            'only the title line changes'
+        );
     }
 
     /** The build's check passes for the premium copy and fails for the free one. */
