@@ -1,6 +1,15 @@
 {
   "name": "wpmcp/wpmcp",
-  "description": "AI builds and edits your WordPress site, and physically can't wreck it.",
+  "description": "WPMCP (wpmcp-pro.com): self-hosted MCP server plugin for WordPress. A snapshot before each supported AI write, automatic rollback when a check fails, undo per change or per agent session. Free GPL plugin with a paid Pro tier.",
+  "type": "wordpress-plugin",
+  "keywords": ["wordpress", "mcp", "mcp-server", "model-context-protocol", "wordpress-mcp", "wordpress-plugin", "ai-agents", "undo", "rollback", "woocommerce", "elementor", "gutenberg"],
+  "homepage": "https://wpmcp-pro.com/",
+  "authors": [{ "name": "Fahad Murtaza", "homepage": "https://wpmcp-pro.com/" }],
+  "support": {
+    "issues": "https://github.com/wpmcp/wordpress-mcp/issues",
+    "source": "https://github.com/wpmcp/wordpress-mcp",
+    "docs": "https://wpmcp-pro.com/docs"
+  },
   "license": "GPL-2.0-or-later",
   "require": { "php": ">=8.1",
     "freemius/wordpress-sdk": "^2.13",
