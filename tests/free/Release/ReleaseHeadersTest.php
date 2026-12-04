@@ -445,7 +445,8 @@ class ReleaseHeadersTest extends \WP_UnitTestCase
         $this->assertNotSame($free, $delivered, 'paying sites get the premium build under the free name');
         $this->assertSame(1, preg_match_all('/\bPro\b/', $delivered), 'Pro must appear exactly once in "' . $delivered . '"');
         $this->assertSame($free . ' Pro', $delivered);
-        $this->assertDoesNotMatchRegularExpression('/[\x{2013}\x{2014}]/u', $delivered, 'no em or en dash in the name');
+        $this->assertStringNotContainsString(mb_chr(0x2013, 'UTF-8'), $delivered, 'no en dash in the name');
+        $this->assertStringNotContainsString(mb_chr(0x2014, 'UTF-8'), $delivered, 'no em dash in the name');
 
         $hard = [];
         foreach ($this->trademark_findings_for_name($delivered) as $finding) {
