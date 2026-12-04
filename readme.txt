@@ -4,7 +4,7 @@ Tags: mcp, ai, ai agent, automation, undo
 Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 2.0.4
+Stable tag: 2.0.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -183,6 +183,27 @@ No usage caps or credits: use your own Claude, ChatGPT, Cursor or any MCP client
 Yes. The safety core and the MCP server are free and GPL. Pro adds convenience and depth (Elementor deep editing, builders, cloud sync), not safety. Snapshot retention is not part of that: it is the same flat, filterable number on every install.
 
 == Changelog ==
+
+= 2.0.5 =
+Fixes from testing: plugin activation next to old autoloaders, sign-in from desktop and terminal apps, clear messages after a connection is removed, an exact safety speed limit, and the Elementor editing skill in WPMCP Pro.
+
+Fixes:
+
+* Activating a plugin that bundles an old Composer autoloader (for example Modern Events Calendar Lite 5.21.2) no longer takes the site and the MCP connection down (#1348).
+* The safety speed limit (120 actions a minute per user by default) now holds exactly when an AI app sends several calls at once (#1350).
+* The Memberships skill and the Paid Memberships Pro tools are no longer offered after Paid Memberships Pro is deactivated (#1274).
+* The activity log list keeps links intact (`wp-admin` no longer reads `wp-a***`) while still masking the login where it names the user (#1352).
+* Amelia: creating a customer asks for a last name, which Amelia 2.4.16 requires, and names the missing field instead of Amelia's "Invalid customer data" (#1361).
+* The Set Term Meta tool's value argument reaches MCP clients as a valid schema on sites with the MCP Adapter plugin 0.7 or later (#1362).
+
+Connections and sign-in:
+
+* OAuth sign-in from desktop and terminal apps that listen on a local port of their own (Claude Code and others) is no longer refused: an app registered for localhost, 127.0.0.1 or [::1] may return on any port of that address (#1351).
+* After Revoke, Block or Forget on the Connection screen, the app's next request and token refresh say what happened and name your Connection page and MCP address (#1349).
+
+WPMCP Pro:
+
+* The Elementor editing skill is now served to AI apps (it was never registered).
 
 = 2.0.4 =
 Clearer rate limit refusals and wording, and purchases started in wp-admin are credited to the right source.
@@ -1289,6 +1310,9 @@ Admin and tooling:
 * Freemius licensing shows its stock, default-off opt-in screen on activation rather than deciding consent for you. Sites that ran a pre-release build under anonymous mode see that connect screen once after upgrading; Skip dismisses it and the plugin keeps working unchanged. The WordPress.org build ships no licensing SDK at all.
 
 == Upgrade Notice ==
+
+= 2.0.5 =
+Fixes: activating a plugin with an old Composer autoloader no longer takes the site down, and desktop and terminal apps such as Claude Code can sign in on their own local port. WPMCP Pro serves its Elementor editing skill.
 
 = 2.0.4 =
 Clearer rate limit refusals: they say how long to wait and how an administrator raises the safety speed limit (120 actions a minute by default). Purchases started from the WPMCP > Upgrade page are credited correctly.

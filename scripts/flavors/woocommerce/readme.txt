@@ -143,6 +143,20 @@ Same safety core, same snapshot engine, scoped to what a WooCommerce store needs
 == Changelog ==
 
 = {{VERSION}} =
+Fixes from testing: plugin activation next to old autoloaders, sign-in from desktop and terminal apps, clear messages after a connection is removed, and an exact safety speed limit.
+
+Fixes:
+
+* Activating a plugin that bundles an old Composer autoloader (for example Modern Events Calendar Lite 5.21.2) no longer takes the site and the MCP connection down (#1348).
+* The safety speed limit (120 actions a minute per user by default) now holds exactly when an AI app sends several calls at once (#1350).
+* The Set Term Meta tool's value argument reaches MCP clients as a valid schema on sites with the MCP Adapter plugin 0.7 or later (#1362).
+
+Connections and sign-in:
+
+* OAuth sign-in from desktop and terminal apps that listen on a local port of their own (Claude Code and others) is no longer refused: an app registered for localhost, 127.0.0.1 or [::1] may return on any port of that address (#1351).
+* After Revoke, Block or Forget on the Connection screen, the app's next request and token refresh say what happened and name your Connection page and MCP address (#1349).
+
+= 2.0.4 =
 Clearer rate limit refusals.
 
 Refusals:
@@ -184,6 +198,9 @@ Admin:
 == Upgrade Notice ==
 
 = {{VERSION}} =
+Fixes: activating a plugin with an old Composer autoloader no longer takes the site down, and desktop and terminal apps such as Claude Code can sign in on their own local port.
+
+= 2.0.4 =
 Clearer rate limit refusals: they say how long to wait and how an administrator raises the safety speed limit (120 actions a minute by default).
 
 = 2.0.3 =
