@@ -15,7 +15,7 @@
 
 **Did WPMCP save you a rollback? [Star it on GitHub](https://github.com/wpmcp/wordpress-mcp) so other WordPress builders can find it.** It is a small project, and every star helps.
 
-[Docs](https://wpmcp-pro.com/docs) · [Integrations](https://wpmcp-pro.com/integrations) · [Changelog](https://wpmcp-pro.com/changelog) · [Pricing](https://wpmcp-pro.com/pricing) · [WooCommerce edition](https://github.com/wpmcp/wordpress-mcp-for-woocommerce)
+[Docs](https://wpmcp-pro.com/docs) · [Abilities](https://wpmcp-pro.com/abilities) · [Integrations](https://wpmcp-pro.com/integrations) · [Changelog](https://wpmcp-pro.com/changelog) · [Pricing](https://wpmcp-pro.com/pricing) · [WooCommerce edition](https://github.com/wpmcp/wordpress-mcp-for-woocommerce)
 
 [![Latest release](https://img.shields.io/github/v/release/wpmcp/wordpress-mcp?label=release)](https://github.com/wpmcp/wordpress-mcp/releases/latest)
 [![GitHub stars](https://img.shields.io/github/stars/wpmcp/wordpress-mcp?style=social)](https://github.com/wpmcp/wordpress-mcp/stargazers)
@@ -169,21 +169,28 @@ Then refresh the MCP servers list in Windsurf.
 
 </details>
 
-ChatGPT, VS Code and other clients: see [Connect your AI client](#connect-your-ai-client-claude-code-claude-desktop-chatgpt-cursor) below.
+ChatGPT, Codex, VS Code and other clients: see [Supported AI apps](#supported-ai-apps-claude-code-codex-cursor-chatgpt-claude-desktop) below.
 
 > **WPMCP Pro, 10% off for GitHub users:** use code `WPMCPGIT` at [wpmcp-pro.com/pricing](https://wpmcp-pro.com/pricing?coupon=WPMCPGIT&utm_source=github&utm_medium=referral&utm_content=readme)
 
-## What the WordPress MCP server does
+## What you can do
 
-**A WordPress AI agent with undo.** Each supported write is snapshotted before it runs, checked after, and rolled back on its own if the check fails. Undo one change or a whole agent session from the AI, or any single change with one click on the History screen in wp-admin. The free plugin keeps your last 20 undo points; Pro keeps unlimited history while the licence is active. The few things that cannot be undone are [listed](docs/reference/safety-model.md#what-cannot-be-undone), and each says so in its response.
+WPMCP gives your AI assistant named abilities (MCP tools) for each job below. 274 are free and Pro adds 133, for 407 in all. Integrations register only while their plugin is active, so your AI sees tools for what your site actually runs. The full list, with free and Pro marked, is at [wpmcp-pro.com/abilities](https://wpmcp-pro.com/abilities).
 
-**Build pages in Gutenberg, Elementor and other builders.** The free plugin reads and edits Gutenberg blocks, inserts patterns and converts HTML to blocks, verifying the markup after every edit. Pro adds Elementor MCP editing of the full element tree, plus Bricks, Divi, Beaver Builder, Breakdance, Oxygen, WPBakery, Avada and other builders. [Builder details](docs/reference/page-builders.md).
+- **Pages and page builders.** Free: posts, pages, media and menus, and Gutenberg blocks: read, add, update, move, duplicate and remove blocks, insert patterns and convert HTML to blocks, with the block markup checked after each edit (`add-block`, `update-block`, `insert-pattern`, `convert-html-to-blocks`). Pro: deep Elementor editing (widgets, containers, global colors and typography, theme builder templates, popups, dynamic tags and Elementor 4 atomic elements), and read and edit for Bricks, Divi, Beaver Builder, Breakdance, Oxygen, Oxygen Classic, WPBakery, Avada, Thrive Architect, Cornerstone, BeTheme (BeBuilder), Flatsome (UX Builder), Brizy, SiteOrigin Page Builder, Kirki and Visual Composer (`detect-builder`, `get-builder-content`, `update-builder-content`). Pro also covers the block plugins Kadence Blocks, GenerateBlocks, Spectra, Otter Blocks, Blocksy, Stackable, Ultimate Blocks, GreenShift, Essential Blocks and CoBlocks. Builder guides: [Elementor](https://wpmcp-pro.com/elementor-mcp), [Gutenberg](https://wpmcp-pro.com/gutenberg-mcp), [Kadence](https://wpmcp-pro.com/kadence-mcp), [GenerateBlocks](https://wpmcp-pro.com/generateblocks-mcp), [BeTheme](https://wpmcp-pro.com/betheme-mcp). Per builder detail: [page builders](docs/reference/page-builders.md).
+- **WooCommerce.** Free: products and variations, bulk price changes, stock and low stock lists, orders with their status and notes, coupons, tax rates, a sales report and product import (`create-product`, `bulk-update-products`, `update-order-status`, `create-coupon`, `get-sales-report`). Pro adds WooCommerce Subscriptions, Bookings and Memberships. [WooCommerce guide](https://wpmcp-pro.com/mcp-for-woocommerce). A store only build is the [WooCommerce edition](https://github.com/wpmcp/wordpress-mcp-for-woocommerce).
+- **Forms.** Read forms and their entries. Free: Contact Form 7, Forminator, SureForms and MetForm. Pro: Gravity Forms, WPForms, Ninja Forms, Fluent Forms and Formidable Forms.
+- **SEO.** Free: titles, descriptions, canonical and noindex through Yoast SEO, Rank Math, SEOPress, All in One SEO, The SEO Framework, SureRank or Slim SEO (`get-seo-meta`, `update-seo-meta`), redirects, robots.txt rules, a generated llms.txt and sitemap lists (`update-crawler-files`), broken link checks, internal link suggestions and Search Console queries. Pro adds SEO analysis, schema markup, social images and term SEO. [SEO guide](https://wpmcp-pro.com/mcp-for-seo).
+- **Custom fields.** Free: ACF fields and field groups (`get-fields`, `update-fields`, `list-field-groups`), Meta Box, JetEngine and Pods, plus post and term meta. Field value writes stay off until you opt in.
+- **Users.** Free: list and read users, create non-admin users (the new user gets an email to set a password) and edit non-admin profiles. Admin accounts are refused, and edits never change a role or password.
+- **Plugins and themes.** Free: search, install, activate, deactivate, update and delete plugins; search, install, switch, update and delete themes (`install-plugin`, `activate-plugin`, `switch-theme`, `manage-updates`). Updating and deleting plugins and themes stay off until you opt in.
+- **Backups.** Free: full, database, files, uploads, content or static backups, now or on a schedule (`trigger-backup`), with status and manifest reads, and a restore that runs as a dry run unless you say otherwise (`restore-site-backup`).
+- **Security.** Free: a scan for malware, core file integrity, hardening gaps, outdated software and known vulnerabilities, with a 0 to 100 score and ranked fixes (`scan-security`), and incident steps: revoke application passwords, end login sessions, rotate salts and reinstall core files (`incident-response`).
+- **Undo.** Free: a snapshot before each supported write and an automatic rollback when the check after it fails. Undo one change (`rollback-operation`) or a whole AI session (`rollback-session`), or restore one change with a click on the History screen. Free keeps the last 20 undo points; Pro keeps unlimited history while the licence is active. The few things that cannot be undone are [listed](docs/reference/safety-model.md#what-cannot-be-undone), and each says so in its response.
 
-**Run the site.** Posts, pages, media, menus, users, settings, plugins and themes, plus cache clearing, performance and security scans and backups. Risky tools (raw database writes, file edits, package updates, code execution) ship switched off until you opt in.
+**Free vs Pro in one line:** the free plugin covers undo, Gutenberg, site management, WooCommerce stores, SEO, custom fields, backups and security; Pro adds Elementor and the other builders, the Pro form plugins, WooCommerce Subscriptions, Bookings and Memberships, unlimited undo history and agent memory. [Pricing](https://wpmcp-pro.com/pricing).
 
-**Run your store as a WooCommerce MCP server.** Products and variations, bulk price changes, orders, coupons and stock, with undo for each supported write. Pro adds WooCommerce Subscriptions, Bookings and Memberships. Prefer a store-only build? See the [WooCommerce edition](https://github.com/wpmcp/wordpress-mcp-for-woocommerce).
-
-**Works with your plugins.** Integrations for ACF, Yoast SEO and Rank Math, form, LMS, membership and other plugins register only while that plugin is active, so your AI client sees tools for what your site actually runs. Built on the WordPress Abilities API and the official WordPress MCP Adapter. [All integrations](https://wpmcp-pro.com/integrations).
+Risky tools (raw database writes, file edits, package updates, code execution) ship switched off until you opt in. WPMCP is built on the WordPress Abilities API and the official WordPress MCP Adapter. [All integrations](https://wpmcp-pro.com/integrations).
 
 <p align="center">
   <img src="assets/readme/history.png" width="900" alt="WPMCP History screen in wp-admin listing WordPress MCP agent operations, each with a one-click Restore button">
@@ -203,13 +210,20 @@ Snapshots are taken at the WordPress data layer (post content, meta, terms, opti
 Each write returns an operation id: `rollback-operation` undoes one, `rollback-session` unwinds a whole agent run, and the History screen restores any single operation with one click.
 Free keeps the last 20 operations; Pro keeps every one while the licence is active. Read the full list of [what cannot be undone](docs/reference/safety-model.md#what-cannot-be-undone).
 
-## Connect your AI client: Claude Code, Claude Desktop, ChatGPT, Cursor, Antigravity
+## Supported AI apps: Claude Code, Codex, Cursor, ChatGPT, Claude Desktop
 
-Open **wpmcp > Connection** in wp-admin and follow four steps: pick your app, create the connection, add it with the config filled in and ready to paste (Claude Desktop gets a one-click `wpmcp.mcpb` bundle), and check that it signed in. The endpoint is `https://your-site.com/wp-json/mcp/wpmcp-server`.
+WPMCP is a remote MCP server at `https://your-site.com/wp-json/mcp/wpmcp-server` (streamable HTTP), so it works with any MCP client over HTTP. In wp-admin, **wpmcp > Connection** walks you through four steps: pick your app, create the connection, add it with the config filled in and ready to paste, and check that it signed in.
 
-Step-by-step guides: [Claude Desktop and claude.ai](https://wpmcp-pro.com/wordpress-mcp-claude) · [Claude Code](https://wpmcp-pro.com/wordpress-mcp-claude-code) · [ChatGPT](https://wpmcp-pro.com/wordpress-mcp-chatgpt) · [Cursor](https://wpmcp-pro.com/wordpress-mcp-cursor) · [All clients](https://wpmcp-pro.com/docs/connecting-clients)
+- **Claude Code:** pick Claude Code and run the `claude mcp add --transport http` command it gives you, or paste the `.mcp.json` block. [Guide](https://wpmcp-pro.com/wordpress-mcp-claude-code).
+- **Claude Desktop:** pick Claude Desktop and double-click the `wpmcp.mcpb` bundle, or use the `claude_desktop_config.json` entry (needs Node.js), or the custom connector, which signs in with OAuth. [Guide](https://wpmcp-pro.com/wordpress-mcp-claude).
+- **claude.ai:** add a custom connector with the address; it signs in with OAuth. [Guide](https://wpmcp-pro.com/wordpress-mcp-claude).
+- **ChatGPT:** pick ChatGPT and add a connector with the address; it signs in with OAuth and needs ChatGPT's Developer mode, on the plans that offer it. [Guide](https://wpmcp-pro.com/wordpress-mcp-chatgpt).
+- **Cursor:** pick Cursor and paste the block into `.cursor/mcp.json`. [Guide](https://wpmcp-pro.com/wordpress-mcp-cursor).
+- **Antigravity:** pick Antigravity and paste the block into its `mcp_config.json`.
+- **VS Code:** pick Other, then VS Code, and paste the block into `.vscode/mcp.json`.
+- **Codex and any other MCP client:** the Connection screen has no Codex preset yet. Pick Other, then Any MCP client, and give your client the address and the `Authorization` header it shows (or the common `mcp.json` shape). The same works for any client that speaks MCP over HTTP.
 
-Stuck? Each guide ends with the common snags, and [Verifying the connection](https://wpmcp-pro.com/docs/connecting-clients#verifying-the-connection) shows how to check it end to end. OAuth sign-in (custom connectors, ChatGPT) is off by default; the [client reference](docs/reference/connecting-clients.md) covers it.
+OAuth sign-in (ChatGPT and the Claude custom connector) is off by default; turn it on in step 2 of the Connection screen. All guides: [connecting clients](https://wpmcp-pro.com/docs/connecting-clients). Stuck? Each guide ends with the common snags, and [Verifying the connection](https://wpmcp-pro.com/docs/connecting-clients#verifying-the-connection) shows how to check it end to end. The [client reference](docs/reference/connecting-clients.md) has the protocol detail.
 
 ## Sample prompts
 
