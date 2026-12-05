@@ -242,6 +242,10 @@ class Bootstrap
         // not happen. Returning a path short-circuits that whole branch.
         wpmcp_fs()->add_filter('plugin_icon', static fn () => WPMCP_DIR . 'assets/wpmcp-icon.svg');
 
+        // The SDK's Contact Us link doubles wp-admin in its parent_url; see
+        // Contact_Link_Fix for the cause and the scoped correction.
+        Contact_Link_Fix::register();
+
         // Guard: only wire uninstall cleanup if our uninstaller exists.
         if (class_exists(\WPMCP\Uninstaller::class) && method_exists(\WPMCP\Uninstaller::class, 'uninstall')) {
             wpmcp_fs()->add_action('after_uninstall', [\WPMCP\Uninstaller::class, 'uninstall']);
