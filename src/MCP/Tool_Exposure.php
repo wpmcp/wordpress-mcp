@@ -20,7 +20,7 @@ if (! defined('ABSPATH')) {
  * Compact mode is EXPOSURE-ONLY, by design:
  *
  *  - Registration never changes. Every ability registers in every mode, so
- *    the ability-manifest drift guard (tests/support/ability-manifest.php)
+ *    the ability-manifest drift guard (tools/registry/ability-manifest.php)
  *    pins one stable surface regardless of exposure mode, and a hidden tool
  *    called directly by a client that remembers its name still works.
  *  - Hiding is NOT a permission boundary. A tool absent from tools/list

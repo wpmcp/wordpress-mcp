@@ -16,17 +16,23 @@ concurrency:
 permissions:
   contents: read
 
+# pro/ (the private submodule that holds pro/pro-manifest.txt) is not checked
+# out here, so the release builds skip the manifest half of the Pro leak gate
+# with a warning instead of refusing to build. Local release builds and the
+# pre-push flavor check run it in full.
+env:
+  WPMCP_PRO_MANIFEST_OPTIONAL: '1'
+
 jobs:
-  # The static gates. PHPUnit, sharded, and the free live legs run in the
-  # PHPUnit workflow (phpunit.yml); licensed live legs run on the owner's Mac
-  # only.
+  # The static gates. The test suite lives in the private wpmcp/wpmcp-tests
+  # repo (mounted at tests/): it runs in the local pre-push gate and nightly in
+  # that repo's own CI, never here.
   #
   # Static registration drift guard (issue #86) and the lint ratchet. Both are
   # WordPress-free and take seconds, so they stay here as the backstop for a
   # push made with --no-verify.
   #
-  # It also runs the licensed guard first (seconds, no PHP setup), and runs on
-  # PHP 8.1, the "Requires PHP" floor, with a syntax check of every shipped
+  # It runs on PHP 8.1, the "Requires PHP" floor, with a syntax check of every shipped
   # PHP file, so a construct newer than 8.1 fails here in about a minute,
   # before the PHP 8.1 suite shards finish.
   static:
@@ -34,8 +40,6 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
-      - name: Licensed guard (nothing licensed referenced from CI)
-        run: bash .github/ci/licensed-guard.sh
       - name: Public-tree guard (no plans, specs or wip notes in this public repo)
         run: bash bin/check-public-tree.sh
       - uses: shivammathur/setup-php@v2

@@ -117,7 +117,7 @@ fi
 # Admin\Announcements (issue #1140, decision D4): the announcements feed was
 # the cloud client's only caller here, so both leave together.
 # The Pro leak gate (scripts/lib/pro-leak-gate.sh), before the strip and
-# again on the zip: nothing listed in pro-manifest.txt at its public
+# again on the zip: nothing listed in pro/pro-manifest.txt at its public
 # location, no pro/, no premium marker.
 # shellcheck source=scripts/lib/pro-leak-gate.sh
 . "$ROOT/scripts/lib/pro-leak-gate.sh"
@@ -198,7 +198,7 @@ fi
 # stage by the same script build-wporg-release.sh runs (registrar names no
 # tier, every Ability literally 'free', no licence-gating prose, no withheld
 # registration method referenced, no orphaned register_* method). No ability
-# manifest is passed: tests/support/ability-manifest.php pins the full
+# manifest is passed: tools/registry/ability-manifest.php pins the full
 # surface, and this flavor drops whole groups by design, so its "no free
 # ability went missing" half does not apply here.
 php "$ROOT/scripts/flavors/wporg/assert-free-tier.php" "$STAGE" \
@@ -351,7 +351,9 @@ case "$zip_status" in
 esac
 
 # The Pro leak gate over the zip listing.
-assert_no_pro_paths "$ZIP" "$SLUG" "$MANIFEST" || { echo "ERROR: $ZIP carries Pro-only paths" >&2; exit 1; }
+if [ "$manifest_status" = 0 ]; then
+  assert_no_pro_paths "$ZIP" "$SLUG" "$MANIFEST" || { echo "ERROR: $ZIP carries Pro-only paths" >&2; exit 1; }
+fi
 
 echo "built $ZIP"
 unzip -l "$ZIP" | tail -2

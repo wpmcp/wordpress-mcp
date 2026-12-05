@@ -28,38 +28,13 @@ The local merge gate is: `composer standard`, `composer lint`, `composer
 check:flavors`, and the targeted tests for what changed. GitHub Actions is not
 part of it.
 
-## Running GitHub CI locally
+## Tests
 
-`bin/ci-local.sh` (`composer ci`) runs what GitHub CI runs, free only (no
-`pro/`, as CI checks out), on a throwaway worktree of the commit, with the
-workflow's own `.github/ci` scripts, so a CI-only failure shows before the push:
-
-```
-composer ci                      # --impact on a branch, --full on main
-bin/ci-local.sh --impact         # what a pull request runs: the impact-selected tests, about 3 minutes
-bin/ci-local.sh --full           # what main runs: all 12 shards, coverage floor, free live legs
-bin/ci-local.sh --quick          # local loop: impact tests on WP 7.1, last failures first, stop at the first
-bin/ci-local.sh --dirty          # the working tree instead of the last commit
-bin/ci-local.sh --with-pro       # also the private Pro suite (CI never sees it)
-bin/ci-local.sh --ci-run=<id>    # the exact shard files of a CI run, to reproduce a shard-order failure
-bin/ci-local.sh --plugin-check   # also Plugin Check on the whole directory build (on by default in --full)
-bin/plugin-check-local.sh        # only that: the ci.yml plugin-check job as a push to main runs it
-```
-
-A pull request's Plugin Check on CI scans only the files it changes; a push to
-main scans the whole build in one process, under the memory cap in
-`.github/ci/plugin-check.wp-env.override.json`. `bin/plugin-check-local.sh`
-(Docker and wp-env) runs that full scan with the same cap and prints the peak
-memory, so a break that only main would see shows before the merge.
-`bin/plugin-check-local.sh --prune` destroys its site.
-
-Use `--impact` before pushing a branch, `--full` before merging anything that
-touches the harness, `.github/` or core files (CI runs full for those too), and
-`--quick` while fixing. `bin/test-local.sh` stays the full local gate with Pro
-and the licensed legs. Logs are in `~/.cache/wpmcp-tests/ci-local/runs`, pruned
-on exit; `bin/ci-local.sh --prune` prunes now. See the script's header for how it
-differs from CI.
-
+The test suite and its harness live in a private repository, mounted at
+`tests/` as a submodule (like `pro/`). Maintainers run them locally; the
+pre-push hook runs the full local gate before every push, and the private
+repo's CI runs the suite nightly. Public CI runs the static gates only: the
+public-tree guard, lint, the drift check, compliance and Plugin Check.
 
 ## Release flavors: shared code must not name integration or Pro classes
 
@@ -87,8 +62,6 @@ Check it before you push. It takes seconds and does no zipping or Plugin Check:
 composer check:flavors
 ```
 
-The same check runs as `tests/free/Release/FlavorClassGuardTest.php` (so
-`bin/test-local.sh -- --filter FlavorClassGuard` and the full gate cover it) and
-as a step of the pre-push hook, which runs even when `WPMCP_SKIP_LOCAL_TESTS=1`
+The same check runs in the private test suite and as a step of the pre-push hook, which runs even when `WPMCP_SKIP_LOCAL_TESTS=1`
 is set. It calls the build scripts' own `--check-only` path, so it cannot
 disagree with CI.

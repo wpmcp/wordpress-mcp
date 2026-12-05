@@ -29,7 +29,7 @@
 #                                        release asset (scripts/release-assets.sh
 #                                        refuses it).
 #
-# pro-manifest.txt lists the Pro-only paths at their original public
+# pro/pro-manifest.txt lists the Pro-only paths at their original public
 # locations; scripts/lib/pro-leak-gate.sh fails any zip that is not the
 # premium build if one of them, pro/ or the marker is inside it.
 # WPMCP_PRO_MANIFEST points the gate at another manifest file.

@@ -5,7 +5,7 @@
  * the public tree into pro/, the private submodule, and verifies that what
  * stays public names no Pro class.
  *
- *   php bin/pro-split.php check  [--root=DIR] [--strict]   verify pro-manifest.txt against the code
+ *   php bin/pro-split.php check  [--root=DIR] [--strict]   verify pro/pro-manifest.txt against the code
  *   php bin/pro-split.php plan   [--root=DIR]              print every move and write, change nothing
  *   php bin/pro-split.php move   [--root=DIR] [--dry-run]  apply the split (idempotent)
  *   php bin/pro-split.php suggest --seeds=FILE [--root=DIR] print a manifest computed from seed paths
@@ -120,7 +120,9 @@ function fail(string $message, int $code = 1): never
 /** @return array{include: list<string>, exclude: list<string>} */
 function load_manifest(string $root): array
 {
-    $file = $root . '/' . MANIFEST;
+    // pro/pro-manifest.txt since the manifest moved to the private repo
+    // (2026-12-05); the root copy is the fallback for older trees.
+    $file = is_file($root . '/' . PRO_DIR . '/' . MANIFEST) ? $root . '/' . PRO_DIR . '/' . MANIFEST : $root . '/' . MANIFEST;
     if (! is_file($file)) {
         fail(MANIFEST . ' not found under ' . $root);
     }

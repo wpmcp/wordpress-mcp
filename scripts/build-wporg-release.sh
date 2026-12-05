@@ -66,7 +66,7 @@ sed "s/{{VERSION}}/$VERSION/g" "$FLAVOR/$SLUG.php" > "$STAGE/$SLUG.php"
 sed "s/{{VERSION}}/$VERSION/g" "$FLAVOR/readme.txt" > "$STAGE/readme.txt"
 
 # The Pro leak gate (scripts/lib/pro-leak-gate.sh): nothing listed in
-# pro-manifest.txt may be staged at its public location, and the stage never
+# pro/pro-manifest.txt may be staged at its public location, and the stage never
 # carries pro/ or the premium marker. Checked before the strip, so a Pro path
 # the strip happens to remove still fails, and again on the zip below.
 # shellcheck source=scripts/lib/pro-leak-gate.sh
@@ -278,7 +278,7 @@ if [ -d "$STAGE/vendor/freemius" ]; then fail "the licensing SDK is still vendor
 #     survive under any name, and no free one may go missing because an edit
 #     took out more than it meant to. The manifest is read from the checkout,
 #     never from the stage, and tests/ is not in the zip.
-php "$FLAVOR/assert-free-tier.php" "$STAGE" "$ROOT/tests/support/ability-manifest.php" \
+php "$FLAVOR/assert-free-tier.php" "$STAGE" "$ROOT/tools/registry/ability-manifest.php" \
   || fail "the $SLUG build fails the free-tier invariants"
 
 if grep -q 'freemius' "$STAGE/composer.json"; then fail "composer.json still requires the licensing SDK"; fi
@@ -306,7 +306,7 @@ assert_pruned "$STAGE" "$SLUG stage"
 
 # 3g. No ability the manifest tiers 'pro' may be REGISTERED in this build.
 #     Derived, not hardcoded: the forbidden set is every 'pro' entry in
-#     tests/support/ability-manifest.php, so pruning the next paid ability
+#     tools/registry/ability-manifest.php, so pruning the next paid ability
 #     needs no new gate here. Registration is the invariant, not string
 #     mentions: a comment or an opt-in guard may still name an ability that is
 #     not in this build (Governance/Opt_In_Gates.php deliberately does), but
@@ -328,7 +328,7 @@ foreach ($it as $f) {
 if (!$bad) { exit(0); }
 fwrite(STDERR, implode("\n", array_unique($bad)) . "\n");
 exit(1);
-' "$STAGE" "$ROOT/tests/support/ability-manifest.php" \
+' "$STAGE" "$ROOT/tools/registry/ability-manifest.php" \
   || fail "a pro-tier ability is still registered in the $SLUG build"
 
 # 3h. Every ability named in a document this build SHIPS must be an ability
@@ -416,7 +416,7 @@ staged_stable="$(sed -n 's/^Stable tag:[[:space:]]*//p' "$STAGE/readme.txt" | he
 #     it never ran. Under --strict a missing manifest is a hard failure, so a
 #     path typo here fails loudly rather than degrading.
 php "$ROOT/bin/check-ability-drift.php" --strict \
-  --manifest "$ROOT/tests/support/ability-manifest.php" "$STAGE" \
+  --manifest "$ROOT/tools/registry/ability-manifest.php" "$STAGE" \
   || fail "registration drift in the $SLUG build"
 
 #    scripts. File_Type_Check errors on all three, and ".sh" is on its
@@ -488,7 +488,9 @@ esac
 
 # 6c. The Pro leak gate over the zip listing: no manifest path, no pro/, no
 #     premium marker.
-assert_no_pro_paths "$ZIP" "$SLUG" "$MANIFEST" || fail "$ZIP carries Pro-only paths"
+if [ "$manifest_status" = 0 ]; then
+  assert_no_pro_paths "$ZIP" "$SLUG" "$MANIFEST" || fail "$ZIP carries Pro-only paths"
+fi
 
 # 7. The compliance engine, in the profile that models the directory, run
 #    against the extracted zip rather than the checkout. This is the check
@@ -506,7 +508,7 @@ php "$ROOT/tools/compliance/bin/compliance.php" \
   || fail "the compliance engine found blockers in $ZIP"
 
 # 7. The build works in a throwaway stage and must never write to the
-#    checkout: the ability counts pinned by tests/support/ability-manifest.php
+#    checkout: the ability counts pinned by tools/registry/ability-manifest.php
 #    (and asserted every CI run by AbilityManifestTest, which reads the
 #    checkout) are only trustworthy if this script left src/ alone. Comparing
 #    a before/after snapshot rather than testing for a clean tree is

@@ -11,7 +11,7 @@ namespace WPMCP\Registry;
  * $locks_root is set (tests). $check compares locks and writes nothing.
  * $auto skips quietly when no module exists (the post-autoload-dump hook).
  * $manifest is the ability manifest the Pro tool names come from (default:
- * tests/support/ability-manifest.php under $repo_root).
+ * tools/registry/ability-manifest.php under $repo_root).
  */
 final class Build_Options
 {

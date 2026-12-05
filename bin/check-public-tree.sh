@@ -33,6 +33,26 @@ if [ -n "$paths" ]; then
 	fail=1
 fi
 
+# The test suite and its harness live in the private wpmcp/wpmcp-tests repo,
+# mounted at tests/ as a submodule; the Pro manifest lives in pro/. Here
+# tests may only be that gitlink, and no harness file may be tracked
+# (tests/harness/sync.sh copies them in and lists them in .git/info/exclude).
+private=$(
+	{
+		git ls-tree "$ref" -- tests 2>/dev/null | awk '$2 != "commit" { print $4 }'
+		git ls-tree -r --name-only "$ref" -- phpunit.xml.dist phpunit-fast.xml.dist pro-manifest.txt pro-manifest.seeds \
+			.github/workflows/phpunit.yml .github/ci/licensed-guard.sh .github/ci/licensed-patterns.txt .github/ci/shard.php \
+			bin/test-local.sh bin/ci-local.sh bin/parallel-gate.php bin/install-wp-tests.sh bin/install-test-plugins.sh \
+			bin/legs.tsv bin/bench tools/bench 2>/dev/null
+	} || true
+)
+if [ -n "$private" ]; then
+	echo "public-tree: private test, harness or manifest files are tracked in this public repo:" >&2
+	echo "$private" | sed 's/^/  /' >&2
+	echo "public-tree: they belong in wpmcp/wpmcp-tests (tests/harness/) or pro/." >&2
+	fail=1
+fi
+
 denylist=${WPMCP_PUBLIC_DENYLIST:-pro/internal-docs/public-tree-denylist.txt}
 if [ -f "$denylist" ]; then
 	pattern=$(grep -vE '^[[:space:]]*(#|$)' "$denylist" | paste -sd'|' - || true)
