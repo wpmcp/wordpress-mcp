@@ -80,13 +80,13 @@ class Chunked_Archive_Build
 
         $target  = $this->builder->archive_path($dir, $scope);
         $partial = $target . Site_Archive_Builder::PARTIAL_SUFFIX;
-        $token   = wp_generate_password(12, false);
+        $token   = bin2hex(random_bytes(16));
         $with_db = in_array($scope, ['all', 'database'], true);
 
         $uploads = wp_upload_dir();
         $root    = 'uploads' === $scope
             ? (string) $uploads['basedir']
-            : (defined('WP_CONTENT_DIR') ? WP_CONTENT_DIR : ABSPATH . 'wp-content');
+            : WP_CONTENT_DIR;
         $root    = rtrim($root, '/\\');
 
         return [

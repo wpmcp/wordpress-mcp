@@ -414,7 +414,8 @@ class Filesystem_Guard
             @file_put_contents($dir . '/.htaccess', "Require all denied\n");
             @file_put_contents($dir . '/index.html', '');
         }
-        return self::backup_to_dir($abs, $dir, ABSPATH, gmdate('Ymd-His'));
+        // The time, then a long random part, so the name cannot be guessed.
+        return self::backup_to_dir($abs, $dir, ABSPATH, gmdate('Ymd-His') . '-' . bin2hex(random_bytes(16)));
     }
 
     /**

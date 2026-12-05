@@ -124,11 +124,12 @@ class Legacy_Backup_Migration
     /** Pure-ish: a free, non-executable name for $entry inside $dir. */
     private static function safe_name(string $entry, string $dir): string
     {
+        // A long random part keeps the name unguessable on top of the deny
+        // rule; the old => new map in RENAMES_OPTION is how it is found.
         $base = str_replace('.', '_', $entry);
-        $name = $base . '.bak';
-        for ($i = 2; file_exists($dir . '/' . $name); $i++) {
-            $name = $base . '-' . $i . '.bak';
-        }
+        do {
+            $name = $base . '-' . bin2hex(random_bytes(16)) . '.bak';
+        } while (file_exists($dir . '/' . $name));
         return $name;
     }
 

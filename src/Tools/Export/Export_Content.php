@@ -115,7 +115,7 @@ class Export_Content
         $dir = Export_Dir::path();
         Export_Dir::protect($dir);
 
-        $filename = 'wpmcp-export-' . gmdate('Y-m-d-His') . '-' . substr(wp_generate_uuid4(), 0, 8) . '.xml';
+        $filename = 'wpmcp-export-' . gmdate('Y-m-d-His') . '-' . bin2hex(random_bytes(16)) . '.xml';
         $path     = trailingslashit($dir) . $filename;
 
         if (false === file_put_contents($path, $xml)) {
