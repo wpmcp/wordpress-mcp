@@ -1,0 +1,42 @@
+name: Integration request
+description: Ask for support for a plugin, theme or page builder WPMCP does not cover yet
+title: "[Integration]: "
+labels: ["integration-request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for asking. Requests with real use cases decide what we build next. Check https://wpmcp-pro.com/integrations first in case it is already covered.
+  - type: input
+    id: plugin
+    attributes:
+      label: Plugin, theme or builder
+      description: Name, wordpress.org or vendor link, and the version you use.
+      placeholder: "Example: Breakdance 2.3"
+    validations:
+      required: true
+  - type: textarea
+    id: tasks
+    attributes:
+      label: What should your AI agent be able to do with it
+      description: Two or three concrete tasks, in your own words.
+    validations:
+      required: true
+  - type: dropdown
+    id: sites
+    attributes:
+      label: How many sites would use this
+      options:
+        - "1"
+        - "2 to 10"
+        - "11 to 50"
+        - "More than 50"
+    validations:
+      required: false
+  - type: input
+    id: client
+    attributes:
+      label: AI client you use
+      placeholder: "Claude, ChatGPT, Cursor, Codex, ..."
+    validations:
+      required: false
