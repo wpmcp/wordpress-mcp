@@ -36,6 +36,8 @@ jobs:
       - uses: actions/checkout@v5
       - name: Licensed guard (nothing licensed referenced from CI)
         run: bash .github/ci/licensed-guard.sh
+      - name: Public-tree guard (no plans, specs or wip notes in this public repo)
+        run: bash bin/check-public-tree.sh
       - uses: shivammathur/setup-php@v2
         with: { php-version: '8.1', coverage: none }
       - name: Composer cache dir
@@ -72,7 +74,7 @@ jobs:
   # Scoped to the plugin_updater check on purpose. The full default check
   # set reports over 200 pre-existing errors on this tree (escaping of
   # exception messages, unprepared SQL, i18n, readme headers), all of them
-  # already catalogued in COMPLIANCE.md and owed to the missing WordPressCS
+  # already catalogued in the private compliance report and owed to the missing WordPressCS
   # ruleset (ENG-1). Those are separate work; letting them fail this job
   # would hide the one answer it is here to give. Widen the scope once
   # ENG-1 lands.

@@ -1,7 +1,7 @@
 # Release checklist
 
 Run through this list for every release, including readme-only releases
-(those still get a patch version bump, see WPORG-SUBMISSION.md section 7,
+(those still get a patch version bump, see section 7 of the private submission notes,
 which defers to this file for the sequence).
 
 ## Every release at a glance
@@ -24,7 +24,7 @@ Plugin repository, wpmcp/wordpress-mcp (free):
 | `languages/wpmcp.pot` | `wp i18n make-pot src languages/wpmcp.pot --domain=wpmcp --package-name=WPMCP` | when user-facing strings changed |
 | `tests/support/ability-manifest.php` | `composer manifest:regenerate` (normally in the feature PR) | when abilities were added, removed or re-tiered |
 | `readme.txt` ("N abilities in the free plugin"), `docs/reference/overview.md`, `docs/reference/free-vs-pro.md`, `docs/reference/governance.md` | the counts in the manifest | when the manifest counts move |
-| `Tested up to` in `readme.txt` and both `scripts/flavors/*/readme.txt`, `TESTED_UP_TO_FLOOR` in `tests/free/Release/ReleaseHeadersTest.php`, `WP_VERSIONS` in `bin/test-local.sh`, `WPORG-SUBMISSION.md`, the B-23 row of `COMPLIANCE.md`, the smoke log below | the new WordPress version | after a WordPress major, with a smoke pass |
+| `Tested up to` in `readme.txt` and both `scripts/flavors/*/readme.txt`, `TESTED_UP_TO_FLOOR` in `tests/free/Release/ReleaseHeadersTest.php`, `WP_VERSIONS` in `bin/test-local.sh`, `pro/internal-docs/WPORG-SUBMISSION.md`, the B-23 row of `pro/internal-docs/COMPLIANCE.md`, the smoke log below | the new WordPress version | after a WordPress major, with a smoke pass |
 | `Requires at least` / `Requires PHP` in the three readmes and three loaders | the new floor | when the floor moves |
 | `scripts/flavors/*/readme.txt` changelog | a real entry; today the `{{VERSION}}` entry says "First release" | once that edition is listed (the WooCommerce mirror already shows it) |
 
@@ -134,7 +134,7 @@ gate rather than substitute for one:
       the pin and the release the headers declare. The "tested" half of the
       header stays machine-backed like the string.
 - [ ] Update the prose that hardcodes a version: the "Version headers"
-      paragraph in `WPORG-SUBMISSION.md` and the B-23 row in `COMPLIANCE.md`.
+      paragraph in `pro/internal-docs/WPORG-SUBMISSION.md` and the B-23 row in `pro/internal-docs/COMPLIANCE.md`.
 - [ ] Confirm `Requires at least` and `Requires PHP` still reflect reality.
       `ReleaseHeadersTest` holds the three readmes and the three loaders to
       one value for each; this item is about whether that value is still true,

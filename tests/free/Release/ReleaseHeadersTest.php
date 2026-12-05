@@ -96,8 +96,21 @@ class ReleaseHeadersTest extends \WP_UnitTestCase
     /** The readme the wp.org submission build stages as the listing. */
     private const WPORG_LISTING_README = 'scripts/flavors/wporg/readme.txt';
 
-    /** The document that pins the listing's tag list. */
-    private const SUBMISSION_DOC = 'WPORG-SUBMISSION.md';
+    /**
+     * The document that pins the listing's name and tag list. It is internal
+     * and lives in the private pro/ submodule (wpmcp-pro internal-docs/), so a
+     * free tree without pro/ skips the two tests that read it.
+     */
+    private const SUBMISSION_DOC = 'pro/internal-docs/WPORG-SUBMISSION.md';
+
+    private function submission_doc(): string
+    {
+        if (! is_file($this->repository() . '/' . self::SUBMISSION_DOC)) {
+            $this->markTestSkipped(self::SUBMISSION_DOC . ' is in the private pro/ submodule, which is not checked out');
+        }
+
+        return $this->contents(self::SUBMISSION_DOC);
+    }
 
     private function repository(): string
     {
@@ -480,7 +493,7 @@ class ReleaseHeadersTest extends \WP_UnitTestCase
      */
     public function test_the_documented_submission_name_is_the_name_that_ships(): void
     {
-        $doc = $this->contents(self::SUBMISSION_DOC);
+        $doc = $this->submission_doc();
 
         preg_match('/^\*\*Plugin name\*\*[^\n]*(?:\n[^\n`]*)*\n```[^\n]*\n(.+?)\n```/m', $doc, $matches);
         $this->assertNotEmpty($matches, self::SUBMISSION_DOC . ' no longer has a fenced name block under **Plugin name**');
@@ -525,7 +538,7 @@ class ReleaseHeadersTest extends \WP_UnitTestCase
      */
     public function test_the_wporg_listing_readme_carries_the_documented_tag_list(): void
     {
-        $doc = $this->contents(self::SUBMISSION_DOC);
+        $doc = $this->submission_doc();
 
         preg_match('/^\*\*Tags\*\*[^\n]*\n+```[^\n]*\n(.+?)\n```/ms', $doc, $matches);
         $this->assertNotEmpty($matches, self::SUBMISSION_DOC . ' no longer has a fenced tag block under **Tags**');
