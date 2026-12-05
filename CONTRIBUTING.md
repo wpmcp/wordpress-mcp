@@ -11,7 +11,7 @@ strategy folder. Tools that write planning files into `docs/superpowers/` or
 `bin/check-public-tree.sh` (`composer check:public-tree`) enforces it: it runs
 in the pre-push hook (even with `WPMCP_SKIP_LOCAL_TESTS=1`) and in CI, and
 fails when `docs/superpowers/`, `docs/wip/`, `docs/plans/`, `docs/specs/` or
-`internal-docs/` is tracked, or when a tracked file matches the private term
+`internal-docs/` or `docs/release-checklist.md` is tracked, or when a tracked file matches the private term
 denylist (read from the `pro/` submodule when it is checked out).
 
 ## Coding standard and the local merge gate
