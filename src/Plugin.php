@@ -927,7 +927,7 @@ final class Plugin
             New_Tools_Notice::register();
             // In-admin Pro banner: a dismissible pricing-page link for free
             // installs on the Dashboard, the Plugins list and WPMCP screens
-            // (docs/superpowers/specs/2026-11-01-pro-upgrade-banner.md).
+            // (wpmcp-pro internal-docs/docs/superpowers/specs/2026-11-01-pro-upgrade-banner.md).
             Pro_Banner::register();
             \WPMCP\Admin\Upgrade_Page::register(); // WPMCP > Upgrade: Pro plans and prices, in place of the licensing SDK's pricing screen.
             // GitHub star prompt: once, on the History and Connection screens,

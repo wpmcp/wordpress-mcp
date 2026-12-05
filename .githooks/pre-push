@@ -8,11 +8,13 @@
 #
 # Skip it for one push with WPMCP_SKIP_LOCAL_TESTS=1 git push, or git push --no-verify.
 #
-# Two checks are exceptions and run even when WPMCP_SKIP_LOCAL_TESTS=1 is set,
-# since each takes seconds: the release-flavor class guard (bin/check-flavors.sh,
+# Three checks are exceptions and run even when WPMCP_SKIP_LOCAL_TESTS=1 is set,
+# since each takes seconds: the public-tree guard (bin/check-public-tree.sh,
+# `composer check:public-tree`: no plans, specs, wip notes or denylisted terms
+# in this public repo), the release-flavor class guard (bin/check-flavors.sh,
 # `composer check:flavors`; bypass with WPMCP_SKIP_FLAVOR_CHECK=1) and the
 # coding standard on changed lines (bin/standard.sh --diff, `composer
-# standard:diff`; only --no-verify bypasses it).
+# standard:diff`; only --no-verify bypasses them).
 
 set -euo pipefail
 
@@ -24,6 +26,14 @@ while read -r _local_ref local_sha _remote_ref _remote_sha; do
 	esac
 done
 [ "$sends_commits" = true ] || exit 0
+
+if [ -x bin/check-public-tree.sh ]; then
+	echo "[pre-push] public-tree guard (composer check:public-tree)..." >&2
+	if ! bash bin/check-public-tree.sh </dev/null; then
+		echo "[pre-push] push blocked: internal material is tracked in this public repo (see above)." >&2
+		exit 1
+	fi
+fi
 
 if [ "${WPMCP_SKIP_FLAVOR_CHECK:-}" != 1 ] && [ -x bin/check-flavors.sh ]; then
 	echo "[pre-push] release-flavor class guard (composer check:flavors)..." >&2

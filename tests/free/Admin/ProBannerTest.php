@@ -11,7 +11,7 @@ use WPMCP\Plugin;
 use WPMCP\Pro\Gate;
 
 /**
- * The in-admin Pro banner (docs/superpowers/specs/2026-11-01-pro-upgrade-banner.md).
+ * The in-admin Pro banner (wpmcp-pro internal-docs/docs/superpowers/specs/2026-11-01-pro-upgrade-banner.md).
  *
  * A dismissible notice for manage_options users on free installs, shown on
  * the Dashboard, the Plugins list and the plugin's own screens, that links

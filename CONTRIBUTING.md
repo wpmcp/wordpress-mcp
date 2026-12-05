@@ -1,5 +1,19 @@
 # Contributing
 
+## This repo is public: no internal documents
+
+Plans, specs, research, work-in-progress notes, business or pricing notes and
+release-process paperwork never go into this repository. Maintainers keep them
+in the private repo (`wpmcp/wpmcp-pro`, under `internal-docs/`) or a local
+strategy folder. Tools that write planning files into `docs/superpowers/` or
+`docs/wip/` by default must be pointed elsewhere.
+
+`bin/check-public-tree.sh` (`composer check:public-tree`) enforces it: it runs
+in the pre-push hook (even with `WPMCP_SKIP_LOCAL_TESTS=1`) and in CI, and
+fails when `docs/superpowers/`, `docs/wip/`, `docs/plans/`, `docs/specs/` or
+`internal-docs/` is tracked, or when a tracked file matches the private term
+denylist (read from the `pro/` submodule when it is checked out).
+
 ## Coding standard and the local merge gate
 
 All new and changed PHP follows [docs/CODING-STANDARD.md](docs/CODING-STANDARD.md).

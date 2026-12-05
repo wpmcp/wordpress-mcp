@@ -21,7 +21,7 @@ if (! defined('ABSPATH')) {
  * gated at the point of execution, not only at the point of writing: with the
  * wpmcp_enable_widget_compiler opt-in off, or without PRO,
  * Compiled_Widget_Manifest::load_enabled() returns nothing and every generated
- * file is inert. The AI still never authors PHP. See docs/wip/issue-72.md.
+ * file is inert. The AI still never authors PHP. See wpmcp-pro internal-docs/docs/wip/issue-72.md.
  */
 class Widget_Registry
 {

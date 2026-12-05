@@ -10,7 +10,7 @@ if (! defined('ABSPATH')) {
 }
 
 /**
- * The in-admin Pro banner (docs/superpowers/specs/2026-11-01-pro-upgrade-banner.md).
+ * The in-admin Pro banner (wpmcp-pro internal-docs/docs/superpowers/specs/2026-11-01-pro-upgrade-banner.md).
  *
  * A free install has no path from wp-admin to the pricing page except the
  * licensing SDK's submenu. This notice is that path: it names what Pro keeps

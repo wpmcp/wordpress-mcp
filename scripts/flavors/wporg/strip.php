@@ -1164,7 +1164,7 @@ $plugin_edits[] = ['            // In-admin AI chat (issue #73, PRO). The conver
 // The PHP snippet store (issue #85) ships here; ACTIVATING a stored snippet
 // does not. Agent-facing ability descriptions and the readme must not point
 // at an ability this zip lacks, so those strings are rewritten. Docblocks may
-// still name stripped classes and abilities (COMPLIANCE.md, "What the strip
+// still name stripped classes and abilities (the private compliance report, "What the strip
 // rewrites"); the one docblock edited below is edited only because it
 // describes a pro tier, which the build's prose gate rejects. Deactivation itself
 // stays and is not a no-op: a site that ran the full plugin and then swapped
@@ -1209,7 +1209,7 @@ $plugin_edits[] = [
 $plugin_edits[] = [
     "            // In-admin Pro banner: a dismissible pricing-page link for free\n"
         . "            // installs on the Dashboard, the Plugins list and WPMCP screens\n"
-        . "            // (docs/superpowers/specs/2026-11-01-pro-upgrade-banner.md).\n"
+        . "            // (wpmcp-pro internal-docs/docs/superpowers/specs/2026-11-01-pro-upgrade-banner.md).\n"
         . "            Pro_Banner::register();\n",
     '',
     1,
