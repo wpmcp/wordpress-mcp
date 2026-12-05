@@ -43,9 +43,14 @@ class Client_Config_Generator
      */
     public const CONNECTION_SLUG = 'wpmcp-connection';
 
+    /**
+     * The endpoint under the site's REST prefix (rest_get_url_prefix(), so a
+     * filtered prefix is honored), the same address Mcp_Resource names as
+     * the OAuth resource. ROUTE is that address with the default prefix.
+     */
     public static function endpoint(): string
     {
-        return home_url(self::ROUTE);
+        return \WPMCP\Auth\Mcp_Resource::canonical();
     }
 
     /** The Connection screen of the current site, in its wp-admin. */

@@ -60,7 +60,7 @@ class Authorization_Server_Metadata
 
     private static function base(string $issuer): string
     {
-        return rtrim($issuer, '/') . '/wp-json/wpmcp/v1/oauth';
+        return rtrim($issuer, '/') . '/' . trim(rest_get_url_prefix(), '/') . '/' . Endpoints::NAMESPACE . '/oauth';
     }
 
     /**

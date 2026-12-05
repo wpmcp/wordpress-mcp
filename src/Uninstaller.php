@@ -118,7 +118,9 @@ class Uninstaller
             }
         }
 
-        $content = self::$content_dir_for_tests ?? (defined('WP_CONTENT_DIR') ? WP_CONTENT_DIR : ABSPATH . 'wp-content');
+        // WP_CONTENT_DIR is always defined once WordPress has loaded
+        // (wp_initial_constants()), and uninstall runs inside WordPress.
+        $content = self::$content_dir_for_tests ?? WP_CONTENT_DIR;
         foreach (Data_Registry::CONTENT_DIRS as $dir) {
             self::delete_owned_dir($content, $dir);
         }
