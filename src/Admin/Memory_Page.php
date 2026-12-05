@@ -219,9 +219,8 @@ class Memory_Page
         if (self::$demoting || (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE)) {
             return;
         }
-        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified on the next line.
-        $posted = $_POST;
-        if (! isset($posted[ self::NONCE ]) || ! wp_verify_nonce(sanitize_key($posted[ self::NONCE ]), self::NONCE)) {
+        $nonce = isset($_POST[ self::NONCE ]) && is_string($_POST[ self::NONCE ]) ? sanitize_text_field(wp_unslash($_POST[ self::NONCE ])) : '';
+        if ('' === $nonce || false === wp_verify_nonce($nonce, self::NONCE)) {
             return;
         }
         if (! current_user_can(Management_Access::CAPABILITY)) {
@@ -233,9 +232,9 @@ class Memory_Page
 
         $post   = get_post($post_id);
         $fields = [
-            'kind'     => isset($posted['wpmcp_memory_kind']) ? sanitize_text_field($posted['wpmcp_memory_kind']) : 'fact',
-            'severity' => isset($posted['wpmcp_memory_severity']) ? sanitize_text_field($posted['wpmcp_memory_severity']) : 'note',
-            'targets'  => self::parse_targets(isset($posted['wpmcp_memory_targets']) ? (string) $posted['wpmcp_memory_targets'] : ''),
+            'kind'     => isset($_POST['wpmcp_memory_kind']) && is_string($_POST['wpmcp_memory_kind']) ? sanitize_text_field(wp_unslash($_POST['wpmcp_memory_kind'])) : 'fact',
+            'severity' => isset($_POST['wpmcp_memory_severity']) && is_string($_POST['wpmcp_memory_severity']) ? sanitize_text_field(wp_unslash($_POST['wpmcp_memory_severity'])) : 'note',
+            'targets'  => self::parse_targets(isset($_POST['wpmcp_memory_targets']) && is_string($_POST['wpmcp_memory_targets']) ? sanitize_textarea_field(wp_unslash($_POST['wpmcp_memory_targets'])) : ''),
         ];
 
         $saved = Memory_Store::update_fields($post_id, [

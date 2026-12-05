@@ -56,7 +56,7 @@ class Opt_In_Settings_Page
      */
     public function handle_request(array $post, string $scope = 'site'): ?array
     {
-        if ('toggle' !== self::str($post['wpmcp_opt_in_action'] ?? '')) {
+        if ('toggle' !== sanitize_key(self::str($post['wpmcp_opt_in_action'] ?? ''))) {
             return null;
         }
 
@@ -71,12 +71,12 @@ class Opt_In_Settings_Page
             return [ 'error' => __('You are not allowed to change opt-in operations here.', 'wpmcp') ];
         }
 
-        if (! wp_verify_nonce(self::str($post['_wpnonce'] ?? ''), self::NONCE_ACTION)) {
+        if (false === wp_verify_nonce(sanitize_text_field(self::str($post['_wpnonce'] ?? '')), self::NONCE_ACTION)) {
             return [ 'error' => __('Security check failed. Reload the page and try again.', 'wpmcp') ];
         }
 
         $filter  = sanitize_key(self::str($post['filter'] ?? ''));
-        $enabled = '1' === self::str($post['enabled'] ?? '');
+        $enabled = '1' === sanitize_key(self::str($post['enabled'] ?? ''));
         if (! isset(Opt_In_Settings::groups()[ $filter ])) {
             return [ 'error' => __('Unknown opt-in group.', 'wpmcp') ];
         }
@@ -146,8 +146,7 @@ class Opt_In_Settings_Page
 
     private function render_scope(string $scope): void
     {
-        // phpcs:ignore -- nonce + capability are verified inside handle_request().
-        $result  = $this->handle_request(wp_unslash($_POST), $scope);
+        $result  = $this->handle_request(self::posted(), $scope);
         $nonce   = wp_create_nonce(self::NONCE_ACTION);
         $network = 'network' === $scope;
         ?>
@@ -241,6 +240,29 @@ class Opt_In_Settings_Page
             </table>
         </div>
         <?php
+    }
+
+    /**
+     * The fields a toggle posts, each sanitized as it is read. The nonce and
+     * the capability are verified in handle_request() before any is acted on.
+     *
+     * @return array<string, string>
+     */
+    private static function posted(): array
+    {
+        // phpcs:disable WordPress.Security.NonceVerification.Missing -- verified in handle_request() before anything is acted on.
+        $posted = [];
+        foreach ([ 'wpmcp_opt_in_action', 'filter', 'enabled' ] as $key) {
+            if (isset($_POST[ $key ]) && is_string($_POST[ $key ])) {
+                $posted[ $key ] = sanitize_key(wp_unslash($_POST[ $key ]));
+            }
+        }
+        if (isset($_POST['_wpnonce']) && is_string($_POST['_wpnonce'])) {
+            $posted['_wpnonce'] = sanitize_text_field(wp_unslash($_POST['_wpnonce']));
+        }
+        // phpcs:enable WordPress.Security.NonceVerification.Missing
+
+        return $posted;
     }
 
     /**

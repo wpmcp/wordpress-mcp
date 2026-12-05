@@ -94,7 +94,7 @@ class Ability_Grid_Page
      */
     public function handle_request(array $post): ?array
     {
-        $action = self::str($post['wpmcp_grid_action'] ?? '');
+        $action = sanitize_key(self::str($post['wpmcp_grid_action'] ?? ''));
         if ('' === $action) {
             return null;
         }
@@ -103,7 +103,7 @@ class Ability_Grid_Page
             return ['error' => __('You are not allowed to manage MCP abilities on this site.', 'wpmcp')];
         }
 
-        if (! wp_verify_nonce(self::str($post['_wpnonce'] ?? ''), self::NONCE_ACTION)) {
+        if (false === wp_verify_nonce(sanitize_text_field(self::str($post['_wpnonce'] ?? '')), self::NONCE_ACTION)) {
             return ['error' => __('Security check failed. Reload the page and try again.', 'wpmcp')];
         }
 
@@ -415,10 +415,30 @@ class Ability_Grid_Page
         return is_string($value) ? $value : '';
     }
 
+    /**
+     * The fields a grid form posts, each sanitized as it is read. The nonce
+     * and the capability are verified in handle_request() before any is
+     * acted on.
+     *
+     * @return array<string, string>
+     */
+    private static function posted(): array
+    {
+        // phpcs:disable WordPress.Security.NonceVerification.Missing -- verified in handle_request() before anything is acted on.
+        $posted = [];
+        foreach ([ 'wpmcp_grid_action', '_wpnonce', 'ability', 'domain', 'enabled' ] as $key) {
+            if (isset($_POST[ $key ]) && is_string($_POST[ $key ])) {
+                $posted[ $key ] = sanitize_text_field(wp_unslash($_POST[ $key ]));
+            }
+        }
+        // phpcs:enable WordPress.Security.NonceVerification.Missing
+
+        return $posted;
+    }
+
     public function render(): void
     {
-        // phpcs:ignore -- nonce + capability are verified inside handle_request().
-        $result = $this->handle_request(wp_unslash($_POST));
+        $result = $this->handle_request(self::posted());
         $nonce  = wp_create_nonce(self::NONCE_ACTION);
         ?>
         <div class="wrap">
