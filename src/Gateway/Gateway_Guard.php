@@ -8,6 +8,7 @@ use WPMCP\Governance\Governance_Audit_Log;
 use WPMCP\Identity\Identity_Context;
 use WPMCP\Identity\Identity_Store;
 use WPMCP\Identity\Ip_Allowlist;
+use WPMCP\Kernel\Request_Context;
 use WPMCP\MCP\Transport_Guard;
 
 if (! defined('ABSPATH')) {
@@ -195,18 +196,21 @@ class Gateway_Guard
      */
     private static function early_rest_route(): ?string
     {
-        // Deliberately NOT run through sanitize_text_field(): it strips
+        // Validated, not rewritten: sanitize_text_field() strips
         // percent-encoded octets, and a mutated path could be matched as the
         // MCP route while WordPress dispatches the original. These values
         // are only compared against fixed route prefixes, never echoed,
-        // stored or used in a query, so the exact bytes are what is judged.
+        // stored or used in a query, so the exact bytes are what is judged,
+        // and a value outside Request_Context::PRINTABLE is no route at all,
+        // which keeps a gateway credential off the request.
         if (isset($_GET['rest_route'])) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-            $route = (string) wp_unslash($_GET['rest_route']); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-            return '/' . ltrim($route, '/');
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- routing only, nothing is acted on.
+            $route = filter_var(wp_unslash($_GET['rest_route']), FILTER_VALIDATE_REGEXP, ['options' => ['regexp' => Request_Context::PRINTABLE]]);
+            return is_string($route) ? '/' . ltrim($route, '/') : null;
         }
 
-        $uri = isset($_SERVER['REQUEST_URI']) ? (string) wp_unslash($_SERVER['REQUEST_URI']) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-        if ('' === $uri) {
+        $uri = isset($_SERVER['REQUEST_URI']) ? filter_var(wp_unslash($_SERVER['REQUEST_URI']), FILTER_VALIDATE_REGEXP, ['options' => ['regexp' => Request_Context::PRINTABLE]]) : false;
+        if (! is_string($uri) || '' === $uri) {
             return null;
         }
 
