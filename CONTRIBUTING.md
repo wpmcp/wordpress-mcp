@@ -33,8 +33,15 @@ part of it.
 The test suite and its harness live in a private repository, mounted at
 `tests/` as a submodule (like `pro/`). Maintainers run them locally; the
 pre-push hook runs the full local gate before every push, and the private
-repo's CI runs the suite nightly. Public CI runs the static gates only: the
+repo's CI runs the suite on its pull requests, on push and nightly, always
+against this repo's `main`. Public CI runs the static gates only: the
 public-tree guard, lint, the drift check, compliance and Plugin Check.
+
+A change that needs both a plugin change and a test change lands in this
+order: the plugin pull request first (with its `tests` pointer at the test
+branch, so the local gate tests the pair), then the test pull request once its
+CI run against the new `main` is green. A test change merged ahead of its
+plugin change fails the suite on `main`.
 
 ## Release flavors: shared code must not name integration or Pro classes
 
