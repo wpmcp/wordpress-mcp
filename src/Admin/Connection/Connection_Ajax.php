@@ -53,7 +53,7 @@ final class Connection_Ajax
     {
         nocache_headers();
         $post = $this->post();
-        if (false === wp_verify_nonce($post['_wpnonce'] ?? '', Connection_Page::NONCE_ACTION)) {
+        if (false === wp_verify_nonce(sanitize_text_field($post['_wpnonce'] ?? ''), Connection_Page::NONCE_ACTION)) {
             wp_send_json_error([ 'message' => __('Security check failed. Reload the page and try again.', 'wpmcp') ], 403);
         }
 
@@ -80,21 +80,14 @@ final class Connection_Ajax
     }
 
     /**
-     * The posted strings, unslashed. Anything that is not a plain string,
-     * such as ?client[]=x, is left out.
+     * The posted fields, sanitized as they are read (Connection_Page::posted()).
+     * Each action verifies the screen's nonce before acting: create inside
+     * Connection_Page::handle_request(), check above.
      *
      * @return array<string, string>
      */
     private function post(): array
     {
-        $post = [];
-        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- each action verifies the screen's nonce: create inside Connection_Page::handle_request(), check above.
-        foreach (wp_unslash($_POST) as $key => $value) {
-            if (is_string($key) && is_string($value)) {
-                $post[ $key ] = $value;
-            }
-        }
-
-        return $post;
+        return array_filter(Connection_Page::posted(), 'is_string');
     }
 }

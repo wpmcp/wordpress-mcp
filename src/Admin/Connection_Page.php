@@ -92,6 +92,8 @@ class Connection_Page
      */
     public function handle_request(array $post): ?array
     {
+        $post = self::clean($post);
+
         $action = self::str($post['wpmcp_connection_action'] ?? '');
         if ('' === $action) {
             return null;
@@ -101,7 +103,7 @@ class Connection_Page
             return ['error' => __('You are not allowed to manage MCP connections on this site.', 'wpmcp')];
         }
 
-        if (! wp_verify_nonce(self::str($post['_wpnonce'] ?? ''), self::NONCE_ACTION)) {
+        if (false === wp_verify_nonce(sanitize_text_field(self::str($post['_wpnonce'] ?? '')), self::NONCE_ACTION)) {
             return ['error' => __('Security check failed. Reload the page and try again.', 'wpmcp')];
         }
 
@@ -700,8 +702,7 @@ class Connection_Page
 
     public function render(): void
     {
-        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce + capability are verified inside handle_request().
-        $post     = wp_unslash($_POST);
+        $post     = self::posted();
         $result   = $this->handle_request($post);
         $endpoint = Client_Config_Generator::endpoint();
         $nonce    = wp_create_nonce(self::NONCE_ACTION);
@@ -750,6 +751,77 @@ class Connection_Page
             </div><!-- /wpmcp-tab-settings -->
         </div>
         <?php
+    }
+
+    /** The fields this screen's forms and its AJAX actions post. */
+    private const POST_FIELDS = [
+        'wpmcp_connection_action', '_wpnonce', 'enabled', 'require', 'client_id', 'user_id', 'client',
+        'request_id', 'name', 'access', 'delete', 'management_mode', 'management_version', 'uuid',
+        'route', 'variant', 'selftest',
+    ];
+
+    /**
+     * The posted fields this screen reads, each sanitized as it is read.
+     * Anything that is not a single value (management_ids: a list) is left
+     * out. The nonce and the capability are verified in
+     * handle_request(), and by Connection_Ajax::check(), before any field is
+     * acted on.
+     *
+     * @return array<string, string|list<string>>
+     */
+    public static function posted(): array
+    {
+        // phpcs:disable WordPress.Security.NonceVerification.Missing -- verified before any field is acted on, see above.
+        $post = [];
+        foreach (self::POST_FIELDS as $key) {
+            if (isset($_POST[ $key ]) && is_scalar($_POST[ $key ])) {
+                $post[ $key ] = sanitize_text_field(wp_unslash((string) $_POST[ $key ]));
+            }
+        }
+        if (isset($_POST['management_ids']) && is_array($_POST['management_ids'])) {
+            $post['management_ids'] = self::clean_ids(map_deep(wp_unslash($_POST['management_ids']), 'sanitize_text_field'));
+        }
+        // phpcs:enable WordPress.Security.NonceVerification.Missing
+
+        return $post;
+    }
+
+    /**
+     * The management ids posted with a request, each sanitized as text.
+     *
+     * @param array<mixed> $ids
+     * @return list<string>
+     */
+    private static function clean_ids(array $ids): array
+    {
+        $clean = [];
+        foreach ($ids as $id) {
+            if (is_scalar($id)) {
+                $clean[] = sanitize_text_field((string) $id);
+            }
+        }
+
+        return $clean;
+    }
+
+    /**
+     * The same sanitizing for a payload handed in directly (tests, and the
+     * AJAX create action), so every field handle_request() reads is clean.
+     *
+     * @param array<mixed> $post
+     * @return array<mixed>
+     */
+    private static function clean(array $post): array
+    {
+        foreach ($post as $key => $value) {
+            if ('management_ids' === $key) {
+                $post[ $key ] = is_array($value) ? self::clean_ids($value) : [];
+            } elseif (is_string($value)) {
+                $post[ $key ] = sanitize_text_field($value);
+            }
+        }
+
+        return $post;
     }
 
     /**
