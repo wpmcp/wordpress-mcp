@@ -9,7 +9,7 @@ You are editing my WordPress site through the WPMCP server. Use one session_id f
 2. Propose a new hero for this audience: <describe your audience and offer>. Keep the existing structure (heading, short paragraph, one button). Show me the new text before writing anything.
 3. When I say "go", change only the hero blocks. Do not touch any other section. Keep the button link unless I gave you a new one.
 4. Read the page back and confirm the block markup still parses. Give me the page URL so I can look at it.
-5. Tell me the operation_id of the change and how to undo it: rollback-operation with that id, or the Restore button on wpmcp > History in wp-admin.
+5. Tell me the operation_id of the change and how to undo it: rollback-operation with that id, or the Restore button on WPMCP > History in wp-admin.
 
 If I reply "undo", call rollback-operation (or rollback-session with the session_id) and read the page back to prove the old hero is back.
 ```
