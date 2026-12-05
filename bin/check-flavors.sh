@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # composer check:flavors
 #
-# Runs the Pro leak gate, the strip and the class-reference guard for BOTH
-# release flavors (the wp.org build and the WooCommerce vertical) without
+# Runs the Pro leak gate, the strip and the class-reference guard for every
+# release flavor (the wp.org build, the WooCommerce vertical and its
+# store-agent edition) without
 # zipping or running Plugin Check. The leak gate is skipped with a warning
 # when pro/pro-manifest.txt does not exist. It calls the build scripts' own --check-only path, so it can never
 # disagree with the CI "compliance" and "plugin-check" jobs. Takes seconds.
@@ -18,6 +19,10 @@ for script in build-wporg-release.sh build-woo-release.sh; do
     status=1
   fi
 done
+# The WordPress.org store-agent edition of the WooCommerce build.
+if ! bash "$ROOT/scripts/build-woo-release.sh" --check-only --edition=store-agent; then
+  status=1
+fi
 
 if [ "$status" -ne 0 ]; then
   cat >&2 <<'MSG'

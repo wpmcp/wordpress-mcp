@@ -36,7 +36,13 @@ if ('' === $root || ! is_dir($root . '/src')) {
 }
 
 /** @var array{abilities: array<string,string>, classes: string[], paths: string[], methods: string[], actions: array<string,array<string,string>>} $narrowed */
-$narrowed  = require __DIR__ . '/narrowed.php';
+// An edition may pass its own list (scripts/flavors/store-agent/narrowed.php).
+$narrowed_path = $argv[2] ?? __DIR__ . '/narrowed.php';
+if (! is_file($narrowed_path)) {
+    fwrite(STDERR, "narrowed list not found: $narrowed_path\n");
+    exit(2);
+}
+$narrowed  = require $narrowed_path;
 $abilities = $narrowed['abilities'];
 $classes   = array_fill_keys(array_map(static fn (string $c): string => ltrim($c, '\\'), $narrowed['classes']), true);
 $methods   = array_fill_keys($narrowed['methods'], true);
@@ -214,7 +220,7 @@ foreach (
 }
 
 if ([] !== $findings) {
-    fwrite(STDERR, "the WooCommerce wp.org build ships something the narrowing strips (scripts/flavors/woocommerce/narrowed.php):\n  " . implode("\n  ", array_unique($findings)) . "\n");
+    fwrite(STDERR, "the WooCommerce wp.org build ships something the narrowing strips (" . $narrowed_path . "):\n  " . implode("\n  ", array_unique($findings)) . "\n");
     exit(1);
 }
 
