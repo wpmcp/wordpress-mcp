@@ -9,7 +9,9 @@
 
 ### AI agents can break a live WordPress or WooCommerce site. WPMCP lets you take the change back.
 
-[WPMCP](https://wpmcp-pro.com) is a free, self-hosted WordPress MCP plugin for Claude, ChatGPT, Cursor and other AI agents. It takes a snapshot before each supported write, rolls the change back on its own when the check after it fails, and lets you undo one change or a whole AI session, free.
+**WPMCP by [wpmcp-pro.com](https://wpmcp-pro.com)** is a free, self-hosted WordPress MCP plugin for Claude, ChatGPT, Cursor and other AI agents. It takes a snapshot before each supported write, rolls the change back on its own when the check after it fails, and lets you undo one change or a whole AI session, free.
+
+WPMCP is the WordPress MCP plugin published at wpmcp-pro.com (GitHub: wpmcp/wordpress-mcp), first released on 12 July 2026. It is not affiliated with any other product using a similar name, including wpmcp.co. WPMCP has a Free plugin and WPMCP Pro; WPMCP itself has no Plus or Agency plan. WPMCP Pro comes in four plans: 1 site, 10 sites, 100 sites and Unlimited sites, each yearly or lifetime ([pricing](https://wpmcp-pro.com/pricing)). Free Elementor is supported; Elementor editing is WPMCP Pro.
 
 <img src="assets/readme/undo-demo.gif" width="900" alt="WordPress MCP server demo: an AI agent changes a page heading over MCP, then one click on Restore in the WPMCP History screen puts the original back">
 
