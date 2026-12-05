@@ -481,7 +481,7 @@ class Site_Archive_Builder
         $uploads = wp_upload_dir();
         $root    = 'uploads' === $scope
             ? (string) $uploads['basedir']
-            : (defined('WP_CONTENT_DIR') ? WP_CONTENT_DIR : ABSPATH . 'wp-content');
+            : WP_CONTENT_DIR;
 
         $root = rtrim((string) $root, '/\\');
         if ('' === $root || ! is_dir($root)) {
@@ -585,6 +585,6 @@ class Site_Archive_Builder
      */
     public function archive_path(string $dir, string $scope): string
     {
-        return $dir . '/wpmcp-' . $scope . '-' . gmdate('Ymd-His') . '-' . wp_generate_password(8, false) . '.zip';
+        return $dir . '/wpmcp-' . $scope . '-' . gmdate('Ymd-His') . '-' . bin2hex(random_bytes(16)) . '.zip';
     }
 }

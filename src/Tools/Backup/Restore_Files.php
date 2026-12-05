@@ -46,7 +46,7 @@ class Restore_Files
 
     public function __construct(?string $content_dir = null)
     {
-        $dir = null !== $content_dir ? $content_dir : (defined('WP_CONTENT_DIR') ? WP_CONTENT_DIR : ABSPATH . 'wp-content');
+        $dir = null !== $content_dir ? $content_dir : WP_CONTENT_DIR;
         $this->content_dir = rtrim($dir, '/\\');
     }
 
@@ -137,7 +137,7 @@ class Restore_Files
     public function swap(string $staged_root): array
     {
         $fs       = self::filesystem();
-        $previous = $this->work_dir() . '/previous-' . gmdate('Ymd-His') . '-' . wp_generate_password(8, false);
+        $previous = $this->work_dir() . '/previous-' . gmdate('Ymd-His') . '-' . bin2hex(random_bytes(16));
         $parked   = dirname($staged_root) . '/replaced';
         $journal  = [];
         $swapped  = [];
