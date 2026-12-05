@@ -60,7 +60,14 @@ class OAuth_Consent_Page
     /** The consent screen URL for an authorization request. */
     public static function url(array $params): string
     {
-        $args = ['action' => self::ACTION] + self::pick($params);
+        // The request goes on as the client sent it; the screen checks each
+        // value when it reads it (pick()).
+        $args = ['action' => self::ACTION];
+        foreach (self::PARAMS as $key) {
+            if (isset($params[ $key ]) && is_string($params[ $key ])) {
+                $args[ $key ] = $params[ $key ];
+            }
+        }
 
         return add_query_arg(array_map('rawurlencode', $args), admin_url('admin-post.php'));
     }
@@ -98,6 +105,12 @@ class OAuth_Consent_Page
             foreach (array_merge(self::PARAMS, ['decision', 'access']) as $key) {
                 if (isset($_POST[ $key ]) && is_string($_POST[ $key ])) {
                     $posted[ $key ] = sanitize_text_field(wp_unslash($_POST[ $key ]));
+                    // A registered value the sanitizer changed is dropped (see
+                    // clean()). The superglobals are slashed, so the sanitized
+                    // value is slashed to compare it with what was sent.
+                    if (in_array($key, self::EXACT, true) && wp_slash($posted[ $key ]) !== $_POST[ $key ]) {
+                        $posted[ $key ] = '';
+                    }
                 }
             }
 
@@ -120,6 +133,10 @@ class OAuth_Consent_Page
             if (isset($_GET[ $key ]) && is_string($_GET[ $key ])) {
                 // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only display of the authorization request.
                 $params[ $key ] = sanitize_text_field(wp_unslash($_GET[ $key ]));
+                // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only display of the authorization request.
+                if (in_array($key, self::EXACT, true) && wp_slash($params[ $key ]) !== $_GET[ $key ]) {
+                    $params[ $key ] = '';
+                }
             }
         }
 
@@ -257,9 +274,10 @@ class OAuth_Consent_Page
     /**
      * The request parameters the screen carries, as sanitized strings.
      * Anything else is dropped, and a non-string value is dropped rather
-     * than coerced. A value the sanitizer changes no longer matches what the
-     * client registered or sent, so the request fails validation instead of
-     * reaching the client altered.
+     * than coerced. A value that is matched against what the client
+     * registered and that the sanitizer would change is dropped (clean()),
+     * so the request fails validation instead of being trimmed into one
+     * that passes.
      *
      * @return array<string, string>
      */
@@ -268,11 +286,27 @@ class OAuth_Consent_Page
         $out = [];
         foreach (self::PARAMS as $key) {
             if (isset($params[ $key ]) && is_string($params[ $key ])) {
-                $out[ $key ] = sanitize_text_field($params[ $key ]);
+                $out[ $key ] = self::clean($key, $params[ $key ]);
             }
         }
 
         return $out;
+    }
+
+    /** Parameters compared with what the client registered or sent before. */
+    private const EXACT = ['client_id', 'redirect_uri', 'resource', 'code_challenge'];
+
+    /**
+     * $value through sanitize_text_field(). For a parameter in EXACT, a
+     * value the sanitizer would change becomes '' instead: a redirect_uri
+     * with a stray space, tab, newline or NUL is refused as unregistered
+     * rather than trimmed into the address the client registered.
+     */
+    private static function clean(string $key, string $value): string
+    {
+        $clean = sanitize_text_field($value);
+
+        return (! in_array($key, self::EXACT, true) || $clean === $value) ? $clean : '';
     }
 
     private static function str($value): string
