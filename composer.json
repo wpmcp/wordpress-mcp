@@ -41,8 +41,7 @@
       "WPMCP\\PHPStan\\": "tools/phpstan/src/",
       "WPMCP\\Tests\\Kernel\\": "tests/kernel/",
       "WPMCP\\Tests\\Modules\\": "tests/modules/"
-    },
-    "classmap": ["tests/kernel/Fixture/"]
+    }
   },
   "scripts": {
     "test": "phpunit",
@@ -70,7 +69,10 @@
     "make:module": "@php bin/make-module.php",
     "test:kernel": "phpunit -c phpunit-fast.xml.dist --testsuite kernel,modules",
     "test:module": "@php bin/test-module.php",
-    "post-autoload-dump": "[ ! -f bin/build-registry.php ] || php bin/build-registry.php --auto --quiet"
+    "post-autoload-dump": [
+      "[ ! -f tests/harness/sync.sh ] || bash tests/harness/sync.sh",
+      "[ ! -f bin/build-registry.php ] || php bin/build-registry.php --auto --quiet"
+    ]
   },
   "config": {
     "allow-plugins": { "*": true },

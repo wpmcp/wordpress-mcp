@@ -5,8 +5,9 @@
 # and by scripts/release-assets.sh. Source it; it defines variables and
 # functions only.
 #
-# The Pro code lives in the private submodule at pro/. pro-manifest.txt at the
-# repository root lists every Pro-only path at its ORIGINAL public location,
+# The Pro code lives in the private submodule at pro/. pro/pro-manifest.txt
+# (in the private repo since 2026-12-05; a root pro-manifest.txt is still
+# read as a fallback) lists every Pro-only path at its ORIGINAL public location,
 # one repo-relative path per line (a directory ends in "/"); blank lines and
 # lines starting with "#" are ignored. After the move each listed path lives
 # at pro/<path>, so none of them may appear at its public location in any
@@ -29,10 +30,17 @@ WPMCP_PREMIUM_MARKER_TEXT='WP MCP premium build'
 WPMCP_FREE_ROOT='wpmcp'
 WPMCP_PREMIUM_ROOT='wpmcp-pro'
 
-# pro_manifest_file <repo-root>: the manifest path. WPMCP_PRO_MANIFEST
-# overrides it (used by the gate's own tests to point at a fixture).
+# pro_manifest_file <repo-root>: the manifest path: pro/pro-manifest.txt, or
+# the old root pro-manifest.txt when only that exists. WPMCP_PRO_MANIFEST
+# overrides both (used by the gate's own tests to point at a fixture).
 pro_manifest_file() {
-	echo "${WPMCP_PRO_MANIFEST:-$1/pro-manifest.txt}"
+	if [ -n "${WPMCP_PRO_MANIFEST:-}" ]; then
+		echo "$WPMCP_PRO_MANIFEST"
+	elif [ -f "$1/pro/pro-manifest.txt" ] || [ ! -f "$1/pro-manifest.txt" ]; then
+		echo "$1/pro/pro-manifest.txt"
+	else
+		echo "$1/pro-manifest.txt"
+	fi
 }
 
 # pro_manifest_ready <manifest> <strict>: 0 when the manifest is readable.
@@ -40,13 +48,23 @@ pro_manifest_file() {
 # builds), strict 0 prints a warning and returns 1 so the caller can skip the
 # manifest half of the gate (the --check-only modes, so `composer
 # check:flavors` keeps working on a branch that predates the manifest).
+#
+# WPMCP_PRO_MANIFEST_OPTIONAL=1 (set by the public CI workflow, which has no
+# access to the private pro/ submodule) turns a missing manifest into the
+# warning even in strict mode, so the public builds still run every other
+# gate. Local release builds never set it: there pro/ is checked out and a
+# missing manifest stays an error.
 pro_manifest_ready() {
 	if [ -r "$1" ]; then
 		# Before the split runs (bin/pro-split.php move), the Pro code still
 		# sits at its public paths and Plugin.php carries no edition slot
 		# calls; the manifest describes a tree that does not exist yet.
-		local plugin
-		plugin="$(dirname "$1")/src/Plugin.php"
+		local plugin dir
+		dir="$(dirname "$1")"
+		if [ "$(basename "$dir")" = pro ] && [ -f "$(dirname "$dir")/wpmcp.php" ]; then
+			dir="$(dirname "$dir")"
+		fi
+		plugin="$dir/src/Plugin.php"
 		if [ -z "${WPMCP_PRO_MANIFEST:-}" ] && [ -f "$plugin" ] && ! grep -q 'edition()->run(' "$plugin"; then
 			if [ "${2:-1}" = 1 ]; then
 				echo "pro leak gate: the tree is not split yet (run php bin/pro-split.php move); refusing to build" >&2
@@ -57,7 +75,7 @@ pro_manifest_ready() {
 		fi
 		return 0
 	fi
-	if [ "${2:-1}" = 1 ]; then
+	if [ "${2:-1}" = 1 ] && [ "${WPMCP_PRO_MANIFEST_OPTIONAL:-}" != 1 ]; then
 		echo "pro leak gate: no Pro manifest at $1; the gate cannot run without it" >&2
 		return 2
 	fi

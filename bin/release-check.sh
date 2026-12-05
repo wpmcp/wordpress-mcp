@@ -20,7 +20,7 @@
 #   wpmcp.php Version header and WPMCP_VERSION, readme.txt Stable tag and the
 #   Changelog and Upgrade Notice entries, no em or en dash in readme.txt, the
 #   flavor templates still on {{VERSION}}, the hand-written ability counts in
-#   readme.txt and docs/reference against tests/support/ability-manifest.php,
+#   readme.txt and docs/reference against tools/registry/ability-manifest.php,
 #   and pro/ (no version literal, gitlink equal to the checked-out commit).
 #
 # Optional checkouts (checked when present, skipped with a note otherwise):
@@ -142,9 +142,9 @@ fi
 
 # Ability counts are copied by hand into the readme and docs; the manifest is
 # the truth. They move only when abilities are added, removed or re-tiered.
-section "Ability counts (tests/support/ability-manifest.php)"
-if command -v php >/dev/null 2>&1 && [ -f tests/support/ability-manifest.php ]; then
-	read -r m_total m_free m_pro < <(php -r '$m = include "tests/support/ability-manifest.php"; echo $m["total"], " ", $m["free"], " ", $m["pro"], "\n";')
+section "Ability counts (tools/registry/ability-manifest.php)"
+if command -v php >/dev/null 2>&1 && [ -f tools/registry/ability-manifest.php ]; then
+	read -r m_total m_free m_pro < <(php -r '$m = include "tools/registry/ability-manifest.php"; echo $m["total"], " ", $m["free"], " ", $m["pro"], "\n";')
 	count_check() { # <file> <perl regex with one capture> <expected> <label>
 		local got
 		got=$(perl -ne "if (/$2/) { print \$1; exit }" "$1" 2>/dev/null || true)

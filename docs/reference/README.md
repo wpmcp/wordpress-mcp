@@ -14,6 +14,6 @@ The full reference that used to live in the repository README. The user document
 | [Memory and skills](memory-and-skills.md) | Agent project memory, agent skills, MCP prompts and resources |
 | [Free vs Pro](free-vs-pro.md) | What each tier has, snapshot history depth, the licensing SDK and the wordpress.org build |
 | [Roadmap and limitations](roadmap-and-limitations.md) | What is planned and the known limitations |
-| [Development](development.md) | The local test gate and how to run it |
+| [Development](development.md) | Local setup and the static gates |
 
 Other pages in [docs/](..): [mcp-clients.md](../mcp-clients.md), [connect-chatgpt.md](../connect-chatgpt.md).

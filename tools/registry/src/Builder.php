@@ -274,7 +274,7 @@ final class Builder
      */
     private function pro_tools(Flavor $flavor): array
     {
-        $file = $this->options->manifest ?? $this->options->repo_root . '/tests/support/ability-manifest.php';
+        $file = $this->options->manifest ?? $this->options->repo_root . '/tools/registry/ability-manifest.php';
         if (Ships::All !== $flavor->ships || $this->options->addon || ! is_file($file)) {
             return [];
         }

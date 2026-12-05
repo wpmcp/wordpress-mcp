@@ -21,7 +21,7 @@
  *      site in the importing file is not an edge: a tool dropped from the
  *      registrar but left with a stale `use` line is the drift, not the alibi.
  *   3. Ability drift: the ability name/tier literals in `new Ability(...)`
- *      calls, diffed against tests/support/ability-manifest.php. Catches an
+ *      calls, diffed against tools/registry/ability-manifest.php. Catches an
  *      ability renamed or silently re-tiered without regenerating the manifest.
  *
  * References are matched on PHP tokens with comments discarded, so a class
@@ -95,7 +95,7 @@ $knownUnreachable = [
 ] + $allowUnreachable;
 
 /**
- * Abilities registered only on multisite. tests/support/ability-manifest.php
+ * Abilities registered only on multisite. tools/registry/ability-manifest.php
  * pins the canonical single-site environment, so these names are statically
  * present but legitimately absent from the manifest.
  *
@@ -304,11 +304,12 @@ foreach (['pro/src/Pro/bootstrap.php', 'src/Pro/bootstrap.php'] as $proEntry) {
         $entryFiles[] = $root . '/' . $proEntry;
     }
 }
-// Pro-only paths (pro-manifest.txt): in a tree without pro/ a public file may
+// Pro-only paths (pro/pro-manifest.txt, or the old root copy): in a tree without pro/ a public file may
 // still name one of their classes behind a runtime check; that class lives in
 // the private tree, not nowhere.
 $proManifest = [];
-foreach (is_file($root . '/pro-manifest.txt') ? (array) file($root . '/pro-manifest.txt', FILE_IGNORE_NEW_LINES) : [] as $line) {
+$proManifestFile = is_file($root . '/pro/pro-manifest.txt') ? $root . '/pro/pro-manifest.txt' : $root . '/pro-manifest.txt';
+foreach (is_file($proManifestFile) ? (array) file($proManifestFile, FILE_IGNORE_NEW_LINES) : [] as $line) {
     $line = trim((string) $line);
     if ('' !== $line && '#' !== $line[0]) {
         $proManifest[$line] = true;
@@ -491,7 +492,7 @@ foreach ($sources as $path => $code) {
         }
     }
 }
-$manifestFile = $manifestArg ?? ($root . '/tests/support/ability-manifest.php');
+$manifestFile = $manifestArg ?? ($root . '/tools/registry/ability-manifest.php');
 $unknown      = 0;
 $retiered     = 0;
 if ($noManifest) {

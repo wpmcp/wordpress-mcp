@@ -13,7 +13,7 @@
  *
  *   php scripts/flavors/wporg/assert-free-tier.php <staged-plugin-dir> [manifest]
  *
- * The optional manifest is tests/support/ability-manifest.php: given it, the
+ * The optional manifest is tools/registry/ability-manifest.php: given it, the
  * ability SET is checked as well as the ability tiers, which is the half gate
  * 3c cannot do on its own (it proves nothing paid survived, not that nothing
  * free went missing).

@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 #
 # Runs the test gate (bin/test-local.sh) before every push that sends commits.
-# PHPUnit does not run on GitHub Actions, so this is where a red suite is caught.
+# The suite and its harness live in the private wpmcp/wpmcp-tests repo, mounted
+# at tests/ (git submodule update --init tests); tests/harness/sync.sh copies
+# the harness (bin/test-local.sh and friends, the PHPUnit configurations) to
+# its old paths at the root, listed in .git/info/exclude so it is never
+# committed. This hook runs the sync first. PHPUnit runs nightly in the private
+# repo's CI; this local run is the gate where a red suite is caught.
 # A plain run covers the default WordPress with the coverage floor, the
 # `Requires at least` WordPress (issue #488) and the default WordPress as a
 # multisite network (issue #530); any failing leg blocks the push.
@@ -26,6 +31,11 @@ while read -r _local_ref local_sha _remote_ref _remote_sha; do
 	esac
 done
 [ "$sends_commits" = true ] || exit 0
+
+# Bring the private harness copies up to date before anything uses them.
+if [ -f tests/harness/sync.sh ]; then
+	bash tests/harness/sync.sh </dev/null || { echo "[pre-push] push blocked: tests/harness/sync.sh failed." >&2; exit 1; }
+fi
 
 if [ -x bin/check-public-tree.sh ]; then
 	echo "[pre-push] public-tree guard (composer check:public-tree)..." >&2
@@ -59,9 +69,11 @@ if [ "${WPMCP_SKIP_LOCAL_TESTS:-}" = 1 ]; then
 	exit 0
 fi
 
-if [ ! -x bin/test-local.sh ]; then
-	echo "[pre-push] bin/test-local.sh is missing on this branch; merge main to get the local test gate." >&2
-	exit 0
+if [ ! -f tests/harness/sync.sh ] || [ ! -x bin/test-local.sh ]; then
+	echo "[pre-push] push blocked: the private test suite is not checked out at tests/." >&2
+	echo "[pre-push] Run: git submodule update --init tests   (needs access to wpmcp/wpmcp-tests)" >&2
+	echo "[pre-push] or skip the suite for this push: WPMCP_SKIP_LOCAL_TESTS=1 git push" >&2
+	exit 1
 fi
 
 exec bin/test-local.sh </dev/null
