@@ -227,7 +227,7 @@ final class Check_View
                     __('Check that the file is valid JSON and saved as %s.', 'wpmcp'),
                     '<code>.cursor/mcp.json</code>'
                 ),
-                __('Make sure wpmcp is turned on in Cursor\'s MCP settings.', 'wpmcp'),
+                __('Make sure wpmcp is turned on under Customize in Cursor\'s sidebar.', 'wpmcp'),
             ],
             Client_App::Antigravity => [
                 __('Quit and reopen Antigravity: it keeps its old settings until it restarts.', 'wpmcp'),

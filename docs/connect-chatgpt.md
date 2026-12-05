@@ -26,11 +26,11 @@ Turning the switch off stops new sign-ins and refuses every OAuth token issued e
 
 ## 2. Add WPMCP to ChatGPT
 
-Custom MCP connectors need ChatGPT's Developer mode, on the plans that offer it. In a workspace, an admin may have to allow it. ChatGPT renames its menus from time to time; if a step does not match, look for Developer mode under Settings.
+You do not need to turn on Developer mode first ([OpenAI help](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta)). Custom MCP servers work on ChatGPT on the web. Write actions, such as editing a page, need a Business, Enterprise or Edu plan; on Pro, OpenAI documents read and fetch access only, and it does not say what other plans get. In a workspace, an admin may have to allow custom MCP servers. ChatGPT accepts OAuth or no authentication, not an API key or a static header ([OpenAI developer mode guide](https://developers.openai.com/api/docs/guides/developer-mode)), which is why WPMCP uses OAuth here. ChatGPT renames its menus from time to time; if a step does not match, look under Plugins.
 
-1. On chatgpt.com, open Settings, then Apps & Connectors, open Advanced settings and turn on Developer mode.
-2. Back in Apps & Connectors, choose Create and name the connector, for example "WPMCP". Enter the server URL, `https://your-site.com/wp-json/mcp/wpmcp-server` (step 3 of the Connection screen shows the exact one, with a Copy button), and choose OAuth as the authentication. Leave any client ID and secret empty: ChatGPT registers itself through dynamic client registration.
-3. Confirm that you trust the connector and click Create, then sign in to WordPress in the window that opens and approve the access. The consent page offers full, read-only or identity-only access (#454). In a chat, open the + menu, choose Developer mode and turn on WPMCP for that chat. The desktop app uses the connectors added on the web.
+1. On chatgpt.com, open Plugins, click the + button and choose "Add custom MCP server".
+2. Name it, for example "WPMCP". Enter the server URL, `https://your-site.com/wp-json/mcp/wpmcp-server` (step 3 of the Connection screen shows the exact one, with a Copy button), and choose OAuth as the authentication. Leave any client ID and secret empty: ChatGPT registers itself through dynamic client registration.
+3. Tick "I understand and want to continue" and click "Create as a plugin", then sign in to WordPress in the window that opens and approve the access. The consent page offers full, read-only or identity-only access (#454). You manage the plugin later under Settings, then Plugins ([Connectors in ChatGPT](https://help.openai.com/en/articles/11487775-connectors-in-chatgpt)).
 
 Step 4, **Check connection**, then shows when ChatGPT registered, who approved it and when its token was issued. The `get-connection-info` tool returns the same steps under `clients.chatgpt`, with `oauth_enabled` showing the current state, so an agent can walk a user through it.
 
@@ -43,5 +43,7 @@ ChatGPT follows the MCP authorization flow: it reads the `WWW-Authenticate` head
 The OAuth issuer and resource are built from `home_url()`. If the public address differs from it, fix the WordPress address settings first; a separate "public site address" setting is not part of this change.
 
 ## Not yet verified
+
+The steps above were matched to OpenAI's help pages on 2026-12-06 (#1374); a run through them with a real ChatGPT account is still to be done.
 
 The round trip against the live ChatGPT client (discovery, registration, consent, refresh) and ChatGPT's acceptance of every tool's input schema still need a manual test with screenshots. Record any schema shape ChatGPT rejects here.

@@ -42,7 +42,7 @@ final class App_Labels
         return match ($app) {
             Client_App::ClaudeDesktop => __('Mac and Windows app. Install a one-click bundle.', 'wpmcp'),
             Client_App::ClaudeCode => __('Works in your terminal. Paste one command.', 'wpmcp'),
-            Client_App::Chatgpt => __('Web and desktop app. Signs in through your browser.', 'wpmcp'),
+            Client_App::Chatgpt => __('On chatgpt.com. Signs in through your browser.', 'wpmcp'),
             Client_App::Cursor => __('Code editor. Paste one JSON block.', 'wpmcp'),
             Client_App::Antigravity => __('Google\'s editor, with Gemini. Paste one JSON block.', 'wpmcp'),
             Client_App::Other => __('VS Code, or any app that takes a URL and a header.', 'wpmcp'),
