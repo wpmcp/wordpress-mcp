@@ -63,7 +63,7 @@ final class Handshake_Timing
         if (
             ! $response instanceof \WP_HTTP_Response
             || ! $request instanceof \WP_REST_Request
-            || '/' . Server::NAMESPACE . '/' . Server::SERVER_ID !== $request->get_route()
+            || '/' . Server::REST_NAMESPACE . '/' . Server::SERVER_ID !== $request->get_route()
         ) {
             return $response;
         }

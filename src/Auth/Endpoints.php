@@ -67,7 +67,7 @@ if (! defined('ABSPATH')) {
  */
 class Endpoints
 {
-    public const NAMESPACE = 'wpmcp/v1';
+    public const REST_NAMESPACE = 'wpmcp/v1';
 
     public function register(): void
     {
@@ -79,7 +79,7 @@ class Endpoints
             // The address now says OAuth is off and how to switch it on.
             // It serves no OAuth at all: no client registration, no code,
             // no token, and the discovery documents stay absent.
-            register_rest_route(self::NAMESPACE, '/oauth/authorize', [
+            register_rest_route(self::REST_NAMESPACE, '/oauth/authorize', [
                 'methods'             => [ 'GET', 'POST' ],
                 'permission_callback' => '__return_true',
                 'callback'            => [$this, 'oauth_off'],
@@ -87,7 +87,7 @@ class Endpoints
             return;
         }
 
-        register_rest_route(self::NAMESPACE, '/oauth/register', [
+        register_rest_route(self::REST_NAMESPACE, '/oauth/register', [
             'methods'             => 'POST',
             'permission_callback' => '__return_true',
             'callback'            => [$this, 'register_client'],
@@ -97,13 +97,13 @@ class Endpoints
         // one place an authorization code is issued, after the signed-in
         // user's nonce-checked Allow (OAuth_Consent_Page::decide()). The
         // route itself issues nothing, so it is open to any caller.
-        register_rest_route(self::NAMESPACE, '/oauth/authorize', [
+        register_rest_route(self::REST_NAMESPACE, '/oauth/authorize', [
             'methods'             => [ 'GET', 'POST' ],
             'permission_callback' => '__return_true',
             'callback'            => [$this, 'authorize_redirect'],
         ]);
 
-        register_rest_route(self::NAMESPACE, '/oauth/token', [
+        register_rest_route(self::REST_NAMESPACE, '/oauth/token', [
             'methods'             => 'POST',
             'permission_callback' => '__return_true',
             'callback'            => [$this, 'token'],

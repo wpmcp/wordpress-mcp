@@ -31,7 +31,7 @@ if (! defined('ABSPATH')) {
  */
 final class Activity_Hook
 {
-    private const ROUTE = '/' . Server::NAMESPACE . '/' . Server::SERVER_ID;
+    private const ROUTE = '/' . Server::REST_NAMESPACE . '/' . Server::SERVER_ID;
 
     /**
      * rest_post_dispatch, the composition root of the recording.
