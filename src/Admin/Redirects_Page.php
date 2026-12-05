@@ -34,8 +34,9 @@ class Redirects_Page
         $this->render_redirects();
         $this->render_suggestions();
 
+        // The Create and Dismiss buttons are wired by src/Admin/assets/redirects.js,
+        // which Screen_Assets loads on this screen only.
         echo '</div>';
-        $this->render_script();
     }
 
     private function render_redirects(): void
@@ -129,30 +130,5 @@ class Redirects_Page
         }
 
         echo '</tbody></table>';
-    }
-
-    private function render_script(): void
-    {
-        ?>
-        <script>
-        document.addEventListener('click', function (e) {
-            var btn = e.target.closest('.wpmcp-suggestion');
-            if (! btn) {
-                return;
-            }
-            e.preventDefault();
-            var body = new URLSearchParams();
-            body.set('action', '<?php echo esc_js(Redirect_Suggestion_Controller::ACTION); ?>');
-            body.set('op', btn.dataset.op);
-            body.set('source', btn.dataset.source);
-            body.set('nonce', btn.dataset.nonce);
-            if (btn.dataset.post) {
-                body.set('target_post_id', btn.dataset.post);
-            }
-            fetch(ajaxurl, { method: 'POST', credentials: 'same-origin', body: body })
-                .then(function () { window.location.reload(); });
-        });
-        </script>
-        <?php
     }
 }

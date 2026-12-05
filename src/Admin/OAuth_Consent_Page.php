@@ -81,10 +81,27 @@ class OAuth_Consent_Page
             wp_die(esc_html__('OAuth is not enabled on this site.', 'wpmcp'), '', ['response' => 404]);
         }
 
-        $method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper(sanitize_text_field(wp_unslash($_SERVER['REQUEST_METHOD']))) : 'GET';
+        // The approval is scoped to this account, so it needs an account
+        // that belongs to this site.
+        if (! current_user_can('read')) {
+            wp_die(esc_html__('Your account cannot approve connections on this site.', 'wpmcp'), '', ['response' => 403]);
+        }
+
+        $method = isset($_SERVER['REQUEST_METHOD']) && is_string($_SERVER['REQUEST_METHOD']) ? strtoupper(sanitize_text_field(wp_unslash($_SERVER['REQUEST_METHOD']))) : 'GET';
         if ('POST' === $method) {
-            // The nonce is verified inside decide().
-            $location = $this->decide(wp_unslash($_POST)); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+            $nonce = isset($_POST['_wpnonce']) && is_string($_POST['_wpnonce']) ? sanitize_text_field(wp_unslash($_POST['_wpnonce'])) : '';
+            if (false === wp_verify_nonce($nonce, self::NONCE_ACTION)) {
+                wp_die(esc_html__('Security check failed. Go back to the application and connect again.', 'wpmcp'), esc_html__('Authorization failed', 'wpmcp'), ['response' => 403]);
+            }
+
+            $posted = ['_wpnonce' => $nonce];
+            foreach (array_merge(self::PARAMS, ['decision', 'access']) as $key) {
+                if (isset($_POST[ $key ]) && is_string($_POST[ $key ])) {
+                    $posted[ $key ] = sanitize_text_field(wp_unslash($_POST[ $key ]));
+                }
+            }
+
+            $location = $this->decide($posted);
             if (is_wp_error($location)) {
                 wp_die(esc_html($location->get_error_message()), esc_html__('Authorization failed', 'wpmcp'), ['response' => 400]);
             }
@@ -95,7 +112,18 @@ class OAuth_Consent_Page
             exit;
         }
 
-        echo $this->render(wp_unslash($_GET)); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.EscapeOutput.OutputNotEscaped -- render() escapes every value.
+        // Showing the screen changes nothing; the decision it posts is
+        // nonce-checked above.
+        $params = [];
+        foreach (self::PARAMS as $key) {
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only display of the authorization request.
+            if (isset($_GET[ $key ]) && is_string($_GET[ $key ])) {
+                // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only display of the authorization request.
+                $params[ $key ] = sanitize_text_field(wp_unslash($_GET[ $key ]));
+            }
+        }
+
+        echo $this->render($params); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- render() escapes every value.
         exit;
     }
 
@@ -107,7 +135,7 @@ class OAuth_Consent_Page
      */
     public function decide(array $post): string|\WP_Error
     {
-        if (! wp_verify_nonce(self::str($post['_wpnonce'] ?? ''), self::NONCE_ACTION)) {
+        if (false === wp_verify_nonce(sanitize_text_field(self::str($post['_wpnonce'] ?? '')), self::NONCE_ACTION)) {
             return new \WP_Error('invalid_nonce', __('Security check failed. Go back to the application and connect again.', 'wpmcp'));
         }
 
@@ -117,12 +145,12 @@ class OAuth_Consent_Page
             return $request;
         }
 
-        $back = ['state' => self::str($post['state'] ?? '')];
-        if ('allow' !== self::str($post['decision'] ?? '')) {
+        $back = ['state' => $params['state'] ?? ''];
+        if ('allow' !== sanitize_key(self::str($post['decision'] ?? ''))) {
             return self::back($request['redirect_uri'], ['error' => 'access_denied'] + $back);
         }
 
-        $grant = Authorization_Grant::authorize($params + ['access' => self::str($post['access'] ?? '')]);
+        $grant = Authorization_Grant::authorize($params + ['access' => sanitize_text_field(self::str($post['access'] ?? ''))]);
         if (is_wp_error($grant)) {
             return $grant;
         }
@@ -227,8 +255,11 @@ class OAuth_Consent_Page
     }
 
     /**
-     * The request parameters the screen carries, as strings. Anything else
-     * is dropped, and a non-string value is dropped rather than coerced.
+     * The request parameters the screen carries, as sanitized strings.
+     * Anything else is dropped, and a non-string value is dropped rather
+     * than coerced. A value the sanitizer changes no longer matches what the
+     * client registered or sent, so the request fails validation instead of
+     * reaching the client altered.
      *
      * @return array<string, string>
      */
@@ -237,7 +268,7 @@ class OAuth_Consent_Page
         $out = [];
         foreach (self::PARAMS as $key) {
             if (isset($params[ $key ]) && is_string($params[ $key ])) {
-                $out[ $key ] = $params[ $key ];
+                $out[ $key ] = sanitize_text_field($params[ $key ]);
             }
         }
 
@@ -249,18 +280,33 @@ class OAuth_Consent_Page
         return is_string($value) ? $value : '';
     }
 
+    /** Style handle of the screen's stylesheet, src/Admin/assets/oauth-consent.css. */
+    public const STYLE_HANDLE = 'wpmcp-oauth-consent';
+
+    /**
+     * The screen is a document of its own, not a wp-admin page, so its
+     * stylesheet is registered here and printed in its head through
+     * WP_Styles, as wp-login.php prints its own.
+     */
+    private static function styles(): string
+    {
+        if (! wp_style_is(self::STYLE_HANDLE, 'registered')) {
+            wp_register_style(self::STYLE_HANDLE, Screen_Assets::url('oauth-consent.css'), [], Screen_Assets::version());
+        }
+
+        ob_start();
+        wp_styles()->do_item(self::STYLE_HANDLE);
+
+        return (string) ob_get_clean();
+    }
+
     private static function document(string $title, string $body): string
     {
         return '<!DOCTYPE html><html ' . get_language_attributes() . '><head><meta charset="' . esc_attr(get_bloginfo('charset')) . '">'
             . '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">'
             . '<title>' . esc_html($title) . '</title>'
-            . '<style>body{font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f0f0f1;color:#1d2327;margin:0;padding:24px 16px}'
-            . 'main{max-width:520px;margin:40px auto;background:#fff;border:1px solid #dcdcde;border-radius:4px;padding:24px}'
-            . 'h1{font-size:20px;margin:0 0 12px}fieldset{border:0;padding:0;margin:16px 0}legend{font-weight:600;margin-bottom:8px}'
-            . '.choice{display:flex;gap:8px;align-items:flex-start;padding:10px;border:1px solid #dcdcde;border-radius:4px;margin-bottom:8px;cursor:pointer}'
-            . '.help,.note{color:#50575e;font-size:13px}.limit{background:#fcf9e8;border-left:4px solid #dba617;padding:8px 12px}.actions{display:flex;gap:8px}'
-            . 'button{font:inherit;padding:8px 16px;border-radius:3px;border:1px solid #2271b1;background:#fff;color:#2271b1;cursor:pointer}'
-            . 'button.primary{background:#2271b1;color:#fff}</style></head><body><main>'
+            . self::styles()
+            . '</head><body><main>'
             . $body
             . '</main></body></html>';
     }

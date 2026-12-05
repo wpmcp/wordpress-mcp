@@ -57,23 +57,7 @@ class History_Page
             echo '</td></tr>';
         }
         echo '</tbody></table></div>';
-        // Inline JS: POST operation_id+nonce to ajaxurl action=wpmcp_restore, reload on success.
-        ?>
-        <script>
-        document.addEventListener('click', function (e) {
-            var btn = e.target.closest('.wpmcp-restore');
-            if (! btn) {
-                return;
-            }
-            e.preventDefault();
-            var body = new URLSearchParams();
-            body.set('action', 'wpmcp_restore');
-            body.set('operation_id', btn.dataset.op);
-            body.set('nonce', btn.dataset.nonce);
-            fetch(ajaxurl, { method: 'POST', credentials: 'same-origin', body: body })
-                .then(function () { window.location.reload(); });
-        });
-        </script>
-        <?php
+        // The Restore buttons are wired by src/Admin/assets/history.js, which
+        // Screen_Assets loads on this screen only.
     }
 }
