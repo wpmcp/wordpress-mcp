@@ -27,8 +27,10 @@ The difference: **a snapshot before each supported write.** A wrong bulk price u
 
 = What agents can do =
 
-* Products: create, update, list, categories, stock and pricing
-* Orders: list, read, add order notes
+* Products: create, update, delete, list, bulk update, categories, stock and pricing, variations, low-stock reports, and bulk product imports (planned first, then applied)
+* Orders: list, read, update status, add order notes, sales reports
+* Coupons: create, update, delete, list, read and validate
+* Tax rates: list, create, update, delete
 * Store content: pages, posts, Gutenberg blocks, menus, media
 * SEO metadata through Yoast SEO, Rank Math, or SEOPress
 * Site context, diagnostics, exports, and scheduled maintenance
