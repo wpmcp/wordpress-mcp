@@ -25,7 +25,22 @@ set -euo pipefail
 # throwaway stage and exit, with no composer install, zip or Plugin Check.
 # `composer check:flavors` calls this.
 CHECK_ONLY=0
-[ "${1:-}" = "--check-only" ] && CHECK_ONLY=1
+# --edition=store-agent: the store-agent edition, named in
+# scripts/flavors/store-agent/edition.sh. Same runtime flavor and the same
+# strip as the default edition, plus scripts/flavors/store-agent/manifest.php,
+# which removes every remote administrative ability (plugins and themes,
+# users, site settings and options, cron, backups, diagnostics, security
+# scans, the gateway credential) and its code. The default edition is the
+# GitHub WooCommerce download and keeps its full tool set.
+EDITION="woocommerce"
+for arg in "$@"; do
+  case "$arg" in
+    --check-only) CHECK_ONLY=1 ;;
+    --edition=woocommerce) EDITION="woocommerce" ;;
+    --edition=store-agent) EDITION="store-agent" ;;
+    *) echo "usage: build-woo-release.sh [--check-only] [--edition=woocommerce|store-agent]" >&2; exit 2 ;;
+  esac
+done
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 VERSION="$(sed -n "s/^define( 'WPMCP_VERSION', '\([0-9.]*\)' );/\1/p" "$ROOT/wpmcp.php")"
@@ -40,7 +55,37 @@ VERSION="$(sed -n "s/^define( 'WPMCP_VERSION', '\([0-9.]*\)' );/\1/p" "$ROOT/wpm
 # wpmcp*.php, so a full or directory build never reads this one; that is
 # harmless, because a higher-ranked build never defers to this flavor.
 SLUG="safe-mcp-for-woocommerce"
+EDITION_DIR="$ROOT/scripts/flavors/woocommerce"
+STRIP_MANIFEST="$EDITION_DIR/manifest.php"
+NARROWED_LIST="$EDITION_DIR/narrowed.php"
+MAIN_SOURCE=""
+EDITION_NAME=""
+if [ "$EDITION" = "store-agent" ]; then
+  EDITION_DIR="$ROOT/scripts/flavors/store-agent"
+  STRIP_MANIFEST="$EDITION_DIR/manifest.php"
+  NARROWED_LIST="$EDITION_DIR/narrowed.php"
+  # The edition's name and slug live only in edition.sh; plugin.php and
+  # readme.txt carry {{EDITION_NAME}} and {{EDITION_SLUG}} in their place.
+  # shellcheck source=/dev/null
+  . "$EDITION_DIR/edition.sh"
+  [ -n "$EDITION_NAME" ] && [ -n "$EDITION_SLUG" ] || { echo "ERROR: edition.sh must set EDITION_NAME and EDITION_SLUG" >&2; exit 1; }
+  case "$EDITION_SLUG" in
+    *[!a-z0-9-]*) echo "ERROR: EDITION_SLUG must be lowercase letters, digits and hyphens" >&2; exit 1 ;;
+  esac
+  case "$EDITION_NAME" in
+    *[\/\&\|]*) echo "ERROR: EDITION_NAME must not contain / \\ & or |" >&2; exit 1 ;;
+  esac
+  SLUG="$EDITION_SLUG"
+  MAIN_SOURCE="$EDITION_DIR/plugin.php"
+fi
 MAIN="$SLUG.php"
+[ -n "$MAIN_SOURCE" ] || MAIN_SOURCE="$EDITION_DIR/$MAIN"
+# Fills the version and, for an edition with edition.sh, its name and slug.
+fill() {
+  sed -e "s|{{VERSION}}|$VERSION|g" -e "s|{{EDITION_NAME}}|$EDITION_NAME|g" -e "s|{{EDITION_SLUG}}|$SLUG|g" "$1"
+}
+CLASS_REF_ALLOW="$EDITION_DIR/class-ref-allow.php"
+[ -f "$CLASS_REF_ALLOW" ] || CLASS_REF_ALLOW="$ROOT/scripts/flavors/woocommerce/class-ref-allow.php"
 STAGE_PARENT="$(mktemp -d)"
 STAGE="$STAGE_PARENT/$SLUG"
 trap 'rm -rf "$STAGE_PARENT"' EXIT
@@ -56,8 +101,8 @@ cp -R "$ROOT/src" "$STAGE/src"
 # Ship the translation directory the Domain Path header points at (issue #184).
 mkdir -p "$STAGE/languages"
 find "$ROOT/languages" -maxdepth 1 \( -name '*.po' -o -name '*.mo' -o -name '*.l10n.php' \) -exec cp {} "$STAGE/languages/" \;
-sed "s/{{VERSION}}/$VERSION/g" "$ROOT/scripts/flavors/woocommerce/$MAIN" > "$STAGE/$MAIN"
-sed "s/{{VERSION}}/$VERSION/g" "$ROOT/scripts/flavors/woocommerce/readme.txt" > "$STAGE/readme.txt"
+fill "$MAIN_SOURCE" > "$STAGE/$MAIN"
+fill "$EDITION_DIR/readme.txt" > "$STAGE/readme.txt"
 
 # Name gate. This build stages its own header/readme pair out of
 # scripts/flavors/woocommerce/, so neither the source-tree compliance run
@@ -133,7 +178,13 @@ case "$manifest_status" in
   *) exit 1 ;;
 esac
 
-php "$ROOT/scripts/flavors/wporg/strip.php" "$STAGE" "$ROOT/scripts/flavors/woocommerce/manifest.php"
+php "$ROOT/scripts/flavors/wporg/strip.php" "$STAGE" "$STRIP_MANIFEST"
+# Every name and slug placeholder is filled by now (fill() above).
+if grep -rlF '{{EDITION_' "$STAGE" >/dev/null 2>&1; then
+  echo "ERROR: unfilled {{EDITION_...}} placeholders in the $SLUG stage:" >&2
+  grep -rlF '{{EDITION_' "$STAGE" >&2
+  exit 1
+fi
 
 # The compiled module registry for this flavor, shipped as build/registry
 # (D11); modules the flavor does not ship leave with their own folder.
@@ -157,7 +208,7 @@ lint_stage "after the strip"
 # creation, site migration, rotate-salts and the cloud client must not ship,
 # re-derived from the stage against scripts/flavors/woocommerce/narrowed.php
 # rather than trusted to the manifest. It runs again over the extracted zip.
-php "$ROOT/scripts/flavors/woocommerce/assert-narrowed.php" "$STAGE" \
+php "$ROOT/scripts/flavors/woocommerce/assert-narrowed.php" "$STAGE" "$NARROWED_LIST" \
   || { echo "ERROR: the $SLUG build ships something the wp.org narrowing strips" >&2; exit 1; }
 
 # The class-reference gates, defined once so the full build and --check-only
@@ -177,7 +228,7 @@ class_ref_gates() {
   # to the hook scan below, whose references sit in branches gated on ability
   # groups this flavor never enables; the allowlist names the few files that
   # reach a pruned class only behind a runtime check.
-  php "$ROOT/scripts/lib/class-ref-gate.php" "$STAGE" src --exclude=src/Plugin.php --allow="$ROOT/scripts/flavors/woocommerce/class-ref-allow.php" \
+  php "$ROOT/scripts/lib/class-ref-gate.php" "$STAGE" src --exclude=src/Plugin.php --allow="$CLASS_REF_ALLOW" \
     || { echo "ERROR: a file in the $SLUG build names a class the build does not ship" >&2; exit 1; }
   # Every hook callback in the whole tree, Plugin.php included, must name a
   # shipped class unless the branch it sits in cannot run in this flavor.
@@ -209,6 +260,22 @@ php "$ROOT/scripts/flavors/wporg/assert-free-tier.php" "$STAGE" \
 # it, so the pruned manifest ships, as it does in the directory cut; the lock
 # file does not (it is a development artifact).
 composer install --working-dir="$STAGE" --no-dev --optimize-autoloader --quiet --no-interaction
+# The store-agent edition does not bundle the MCP Adapter library: it
+# requires the canonical MCP Adapter plugin from WordPress.org instead
+# (Requires Plugins header), which is how the adapter asks to be used since
+# 0.7.0 (a bundled 0.7 copy raises a deprecation notice on every request).
+# WPMCP already runs on the canonical plugin whenever it is active
+# (src/adapter-guard.php), and bin/test-local.sh has a leg for exactly that.
+# Requiring the plugin instead of bundling the library means the site always
+# runs the current adapter release from WordPress.org.
+if [ "$EDITION" = "store-agent" ]; then
+  composer remove wordpress/mcp-adapter --working-dir="$STAGE" --update-no-dev --quiet --no-interaction
+  if [ -d "$STAGE/vendor/wordpress/mcp-adapter" ] || [ -d "$STAGE/vendor/wordpress/php-mcp-schema" ]; then
+    echo "ERROR: the $SLUG build still bundles the MCP Adapter library" >&2; exit 1
+  fi
+  grep -q "^ \* Requires Plugins: .*mcp-adapter" "$STAGE/$MAIN" \
+    || { echo "ERROR: $MAIN does not require the MCP Adapter plugin" >&2; exit 1; }
+fi
 composer remove freemius/wordpress-sdk --working-dir="$STAGE" --update-no-dev --quiet --no-interaction
 composer dump-autoload --working-dir="$STAGE" --optimize --quiet --no-interaction
 rm -f "$STAGE/composer.lock"
@@ -253,9 +320,21 @@ grep -q 'flavor-guard.php' "$STAGE/$MAIN" || {
 # The guard is the one file every build must ship unchanged: it is the code
 # that decides which build boots, and the text-domain rewrite above once
 # inverted that decision. Content, not presence.
-cmp -s "$ROOT/src/flavor-guard.php" "$STAGE/src/flavor-guard.php" || {
+# The store-agent edition drops exactly one block, the premium zip's
+# wpmcp_pro_deactivate_free_copies(), which can never run without the
+# premium marker; the expected copy is the source minus that block.
+EXPECTED_GUARD="$ROOT/src/flavor-guard.php"
+if [ "$EDITION" = "store-agent" ]; then
+  EXPECTED_GUARD="$STAGE_PARENT/flavor-guard.expected.php"
+  php -r '$s = (string) file_get_contents($argv[1]); $a = strpos($s, "if (! function_exists(\x27wpmcp_pro_deactivate_free_copies\x27)) {"); $b = strpos($s, "if (! function_exists(\x27wpmcp_other_build_installed\x27)) {"); if (false === $a || false === $b || $b < $a) { exit(1); } file_put_contents($argv[2], substr($s, 0, $a) . substr($s, $b));' "$ROOT/src/flavor-guard.php" "$EXPECTED_GUARD" \
+    || { echo "ERROR: could not derive the expected flavor guard for $SLUG" >&2; exit 1; }
+  if grep -q "deactivate_plugins" "$STAGE/src/flavor-guard.php"; then
+    echo "ERROR: the $SLUG flavor guard can still deactivate plugins" >&2; exit 1
+  fi
+fi
+cmp -s "$EXPECTED_GUARD" "$STAGE/src/flavor-guard.php" || {
   echo "ERROR: src/flavor-guard.php in the $SLUG build differs from the source tree:" >&2
-  diff "$ROOT/src/flavor-guard.php" "$STAGE/src/flavor-guard.php" >&2 || true
+  diff "$EXPECTED_GUARD" "$STAGE/src/flavor-guard.php" >&2 || true
   exit 1
 }
 # Excluding the guard from the rewrite is only sound while it has no i18n
@@ -319,7 +398,7 @@ rm -f "$ZIP"
 # without it nothing ever checked the woocommerce artifact. It is what catches
 # a missing or unrecognised ABSPATH guard (issue #170) in the shipped bytes.
 # Every pack runs, the same as for the directory cut (issue #257).
-BUILD_DIR="$ROOT/build/woocommerce"
+BUILD_DIR="$ROOT/build/$EDITION"
 rm -rf "$BUILD_DIR"
 mkdir -p "$BUILD_DIR"
 unzip -q "$ZIP" -d "$BUILD_DIR"
@@ -327,7 +406,7 @@ php "$ROOT/tools/compliance/bin/compliance.php" \
   --profile=wporg-free --artifact --path="$BUILD_DIR/$SLUG" \
   || { echo "ERROR: the compliance engine found blockers in $ZIP" >&2; exit 1; }
 # The narrowing guard again, over the shipped bytes rather than the stage.
-php "$ROOT/scripts/flavors/woocommerce/assert-narrowed.php" "$BUILD_DIR/$SLUG" \
+php "$ROOT/scripts/flavors/woocommerce/assert-narrowed.php" "$BUILD_DIR/$SLUG" "$NARROWED_LIST" \
   || { echo "ERROR: $ZIP ships something the wp.org narrowing strips" >&2; exit 1; }
 # The execution files themselves are absent from the artifact, checked on the
 # zip listing rather than on the staging directory: the rm list, the staging

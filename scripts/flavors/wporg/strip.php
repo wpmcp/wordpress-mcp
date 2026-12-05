@@ -117,6 +117,8 @@ if ([] !== $manifest_errors) {
     fwrite(STDERR, $manifest['label'] . " strip failed: malformed flavor manifest " . $manifest_path . ":\n  " . implode("\n  ", $manifest_errors) . "\n");
     exit(2);
 }
+require __DIR__ . '/strip-extras.php'; // central-list-ok: the optional keys live in strip-extras.php, not as entries here
+$manifest = strip_extras_normalize($manifest, $manifest_path); // central-list-ok: defaults every optional key, a no-op for manifests that set none
 define('STRIP_LABEL', $manifest['label']);
 
 /**
@@ -2367,6 +2369,8 @@ foreach ($manifest['added_files'] as $relative => $source) {
     $applied++;
 }
 
+$applied += strip_extras_replace_files($manifest, $manifest_path, $stage, $failures); // central-list-ok: replaced_files, before the edits
+
 /** Apply the exact-string edits. */
 foreach ($edits as $relative => $file_edits) {
     $path = $stage . '/' . $relative;
@@ -2441,6 +2445,8 @@ foreach (array_merge(REMOVED_METHODS, $manifest['removed_methods']) as $method) 
     $applied++;
 }
 
+$applied += strip_extras_remove_file_methods($manifest, $stage, $failures); // central-list-ok: removed_file_methods
+
 /** Remove the paths that carry the paid tier and the execution constructs. */
 foreach ($removed_paths as $relative) {
     $path = $stage . '/' . $relative;
@@ -2502,6 +2508,8 @@ foreach ($manifest['removed_abilities'] as $ability_name) {
  * Remove the single pro-tier Ability registered inline rather than in a
  * group method, then prove no pro-tier registration survived anywhere.
  */
+$applied += true === $manifest['prune_orphan_handlers'] ? prune_orphan_handlers($plugin_php) : 0; // central-list-ok: prune_orphan_handlers, after the named removals
+
 $removed_inline = remove_pro_abilities($plugin_php);
 $applied += $removed_inline;
 
