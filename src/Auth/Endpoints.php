@@ -45,18 +45,19 @@ if (! defined('ABSPATH')) {
  * not on rest_api_init: that action only fires when something builds the
  * REST server, which a plain GET for /.well-known/... never does.
  *  - POST /wp-json/wpmcp/v1/oauth/register            (RFC 7591 DCR) via register_rest_route
- *  - POST /wp-json/wpmcp/v1/oauth/authorize             (authorization_code, PKCE;
- *    a client_id that is an https URL is a Client ID Metadata Document, #388)
+ *  - GET|POST /wp-json/wpmcp/v1/oauth/authorize         (sends the browser to the
+ *    consent screen, which issues the authorization_code with PKCE; a
+ *    client_id that is an https URL is a Client ID Metadata Document, #388)
  *  - POST /wp-json/wpmcp/v1/oauth/token                  (authorization_code exchange)
  *
  * permission_callback is '__return_true' on every REST route: each handler
  * does its own request-shaped authorization (DCR is open registration by
- * design, per RFC 7591; authorize requires a logged-in WP user, checked
- * inside Authorization_Grant; token exchange is validated entirely by the
+ * design, per RFC 7591; authorize only redirects to the consent screen,
+ * which requires a signed-in WP user and a nonce-checked decision; token exchange is validated entirely by the
  * presented code/verifier, checked inside Token_Grant).
  *
- * A GET to the authorization endpoint is a browser sent by a client: it is
- * redirected to the consent screen (OAuth_Consent_Page, issue #454), where
+ * A GET or POST to the authorization endpoint is a browser sent by a
+ * client: it is redirected to the consent screen (OAuth_Consent_Page, issue #454), where
  * the signed-in user allows or denies the client and picks its access
  * level. Scopes (`mcp`, `mcp:read`) are enforced by Client_Access.
  *
@@ -92,17 +93,14 @@ class Endpoints
             'callback'            => [$this, 'register_client'],
         ]);
 
+        // GET and POST both send the browser on to the consent screen, the
+        // one place an authorization code is issued, after the signed-in
+        // user's nonce-checked Allow (OAuth_Consent_Page::decide()). The
+        // route itself issues nothing, so it is open to any caller.
         register_rest_route(self::NAMESPACE, '/oauth/authorize', [
-            [
-                'methods'             => 'POST',
-                'permission_callback' => '__return_true',
-                'callback'            => [$this, 'authorize'],
-            ],
-            [
-                'methods'             => 'GET',
-                'permission_callback' => '__return_true',
-                'callback'            => [$this, 'authorize_redirect'],
-            ],
+            'methods'             => [ 'GET', 'POST' ],
+            'permission_callback' => '__return_true',
+            'callback'            => [$this, 'authorize_redirect'],
         ]);
 
         register_rest_route(self::NAMESPACE, '/oauth/token', [
@@ -279,32 +277,28 @@ class Endpoints
         return new \WP_REST_Response($result, 201);
     }
 
-    public function authorize(\WP_REST_Request $request): \WP_REST_Response
-    {
-        $result = Authorization_Grant::authorize($request->get_params());
-
-        if (is_wp_error($result)) {
-            $status = match ($result->get_error_code()) {
-                'login_required' => 401,
-                'access_denied'  => 403,
-                default          => 400,
-            };
-            return self::error_response($result, $status);
-        }
-
-        return new \WP_REST_Response($result, 200);
-    }
-
     /**
      * A browser arriving at the authorization endpoint (RFC 6749 4.1.1) is
      * sent on to the consent screen in wp-admin, which handles signing in
      * and asks the user. Nothing is validated or issued here; the consent
-     * screen vets the request before it shows or redirects anywhere.
+     * screen vets the request before it shows or redirects anywhere, and is
+     * the only place a code is issued.
+     *
+     * RFC 6749 lets a client use POST here as well; the parameters then come
+     * in the form body, and the answer is a 303 so the browser follows it
+     * with a GET to the consent screen.
      */
     public function authorize_redirect(\WP_REST_Request $request): \WP_REST_Response
     {
-        $response = new \WP_REST_Response(null, 302);
-        $response->header('Location', \WPMCP\Admin\OAuth_Consent_Page::url($request->get_query_params()));
+        $params = $request->get_query_params();
+        $status = 302;
+        if ('POST' === $request->get_method()) {
+            $params = $request->get_body_params() + $params;
+            $status = 303;
+        }
+
+        $response = new \WP_REST_Response(null, $status);
+        $response->header('Location', \WPMCP\Admin\OAuth_Consent_Page::url($params));
 
         return $response;
     }
