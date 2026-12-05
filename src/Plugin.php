@@ -738,6 +738,7 @@ final class Plugin
             // Management_Access::add_handler(), which refuses before they run.
             Management_Access::register();
             add_action('admin_menu', [$this, 'register_admin_menu']);
+            add_action('admin_enqueue_scripts', [\WPMCP\Admin\Screen_Assets::class, 'enqueue']);
             Management_Access::add_handler('wp_ajax_wpmcp_restore', [new Restore_Controller(), 'handle']);
             // The Audit Log's Undo session button (issue #1150).
             Management_Access::add_handler('wp_ajax_' . Restore_Controller::SESSION_ACTION, [new Restore_Controller(), 'handle_session']);

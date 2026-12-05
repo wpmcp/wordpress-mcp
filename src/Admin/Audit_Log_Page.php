@@ -142,9 +142,10 @@ class Audit_Log_Page
             return;
         }
 
+        // Restore and Undo session are wired by src/Admin/assets/audit-log.js,
+        // which Screen_Assets loads on this screen only.
         $this->render_mutations();
         echo '</div>';
-        $this->render_restore_script();
     }
 
     private function current_tab(): string
@@ -476,8 +477,7 @@ class Audit_Log_Page
     private function render_page_button(string $class, string $label, string $glyph, ?int $target, string $base): void
     {
         if (null === $target) {
-            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $glyph is one of the literal HTML entities passed above.
-            printf('<span class="tablenav-pages-navspan button disabled" aria-hidden="true">%s</span> ', $glyph);
+            printf('<span class="tablenav-pages-navspan button disabled" aria-hidden="true">%s</span> ', esc_html($glyph));
             return;
         }
         printf(
@@ -485,8 +485,7 @@ class Audit_Log_Page
             esc_attr($class),
             esc_url(add_query_arg('paged', $target, $base)),
             esc_html($label),
-            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $glyph is one of the literal HTML entities passed above.
-            $glyph
+            esc_html($glyph)
         );
     }
 
@@ -700,9 +699,16 @@ class Audit_Log_Page
         return $out;
     }
 
-    private function render_restore_script(): void
+    /**
+     * The strings src/Admin/assets/audit-log.js shows: the confirmations and
+     * the outcome of Restore and Undo session. Screen_Assets prints them
+     * before the script.
+     *
+     * @return array<string, string>
+     */
+    public static function script_strings(): array
     {
-        $undo_text = [
+        return [
             /* translators: 1: number of writes, 2: session id. */
             'ask'    => __('Undo %1$s writes from session %2$s, newest first? Each object goes back to how it was before the session. If any write cannot be undone, nothing is changed.', 'wpmcp'),
             /* translators: %s: number of writes undone. */
@@ -712,100 +718,5 @@ class Audit_Log_Page
             'restore'       => __('Restore %s to how it was before this change? Anything changed on it since is overwritten.', 'wpmcp'),
             'restoreFailed' => __('The change could not be restored.', 'wpmcp'),
         ];
-        ?>
-        <script>
-        document.addEventListener('click', function (e) {
-            var btn = e.target.closest('.wpmcp-restore');
-            if (! btn) {
-                return;
-            }
-            e.preventDefault();
-            // Issue #1126: confirm naming the object, then show the refusal
-            // instead of reloading as if it had worked.
-            if (! window.confirm(wpmcpUndoText.restore.replace('%s', btn.dataset.label || btn.dataset.op))) {
-                return;
-            }
-            btn.disabled = true;
-            var body = new URLSearchParams();
-            body.set('action', 'wpmcp_restore');
-            body.set('operation_id', btn.dataset.op);
-            body.set('nonce', btn.dataset.nonce);
-            fetch(ajaxurl, { method: 'POST', credentials: 'same-origin', body: body })
-                .then(function (r) { return r.json(); })
-                .then(function (res) {
-                    if (res && res.success) {
-                        window.location.reload();
-                        return;
-                    }
-                    btn.disabled = false;
-                    wpmcpUndoNotice(false, (res && res.data && res.data.message) ? res.data.message : wpmcpUndoText.restoreFailed);
-                })
-                .catch(function () {
-                    btn.disabled = false;
-                    wpmcpUndoNotice(false, wpmcpUndoText.restoreFailed);
-                });
-        });
-
-        // Undo session (issue #1150): confirm with the number of writes,
-        // run rollback-session, then show what it did or the refusal.
-        var wpmcpUndoKey = 'wpmcpUndoSessionResult';
-        var wpmcpUndoText = <?php echo wp_json_encode($undo_text); ?>;
-        var wpmcpUndoNotice = function (ok, text) {
-            var wrap = document.querySelector('.wrap h1');
-            if (! wrap) {
-                return;
-            }
-            var div = document.createElement('div');
-            div.className = 'notice is-dismissible ' + (ok ? 'notice-success' : 'notice-error');
-            var p = document.createElement('p');
-            p.textContent = text;
-            div.appendChild(p);
-            wrap.insertAdjacentElement('afterend', div);
-        };
-        try {
-            var wpmcpSaved = window.sessionStorage.getItem(wpmcpUndoKey);
-            if (wpmcpSaved) {
-                window.sessionStorage.removeItem(wpmcpUndoKey);
-                var wpmcpParsed = JSON.parse(wpmcpSaved);
-                wpmcpUndoNotice(!! wpmcpParsed.ok, String(wpmcpParsed.text));
-            }
-        } catch (err) {}
-        document.addEventListener('click', function (e) {
-            var btn = e.target.closest('.wpmcp-undo-session');
-            if (! btn) {
-                return;
-            }
-            e.preventDefault();
-            var count = parseInt(btn.dataset.count, 10) || 0;
-            if (! window.confirm(wpmcpUndoText.ask.replace('%1$s', count).replace('%2$s', btn.dataset.session))) {
-                return;
-            }
-            btn.disabled = true;
-            var body = new URLSearchParams();
-            body.set('action', '<?php echo esc_js(Restore_Controller::SESSION_ACTION); ?>');
-            body.set('session_id', btn.dataset.session);
-            body.set('nonce', btn.dataset.nonce);
-            fetch(ajaxurl, { method: 'POST', credentials: 'same-origin', body: body })
-                .then(function (r) { return r.json(); })
-                .then(function (res) {
-                    if (res && res.success) {
-                        var done = wpmcpUndoText.done.replace('%s', res.data.restored_count);
-                        var warnings = (res.data.warnings || []).join(' ');
-                        try {
-                            window.sessionStorage.setItem(wpmcpUndoKey, JSON.stringify({ ok: true, text: warnings ? done + ' ' + warnings : done }));
-                        } catch (err) {}
-                        window.location.reload();
-                        return;
-                    }
-                    btn.disabled = false;
-                    wpmcpUndoNotice(false, (res && res.data && res.data.message) ? res.data.message : wpmcpUndoText.failed);
-                })
-                .catch(function () {
-                    btn.disabled = false;
-                    wpmcpUndoNotice(false, wpmcpUndoText.failed);
-                });
-        });
-        </script>
-        <?php
     }
 }
