@@ -3,7 +3,8 @@
 # shellcheck disable=SC2016
 #
 # Release check: lists every known place that still carries the old version
-# or lacks the new one. The list of places is docs/release-checklist.md,
+# or lacks the new one. The list of places is the release checklist (private,
+# pro/internal-docs/docs/release-checklist.md),
 # section "Every release at a glance"; keep the two in step.
 #
 #   bin/release-check.sh <new-version> [--old=<version>] [--published]

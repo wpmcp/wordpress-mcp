@@ -8,7 +8,8 @@
 #
 #  1. Paths: nothing under docs/superpowers/, docs/wip/, docs/plans/,
 #     docs/specs/ or internal-docs/ (the superpowers skills write plans and
-#     specs to docs/superpowers/ by default).
+#     specs to docs/superpowers/ by default), and no docs/release-checklist.md
+#     (internal release process, private since 2026-12-05).
 #  2. Terms: no line matches the private denylist,
 #     pro/internal-docs/public-tree-denylist.txt (or $WPMCP_PUBLIC_DENYLIST).
 #     The list lives in the private submodule so this public file names no
@@ -24,7 +25,7 @@ cd "$root"
 ref=${1:-HEAD}
 fail=0
 
-paths=$(git ls-tree -r --name-only "$ref" -- docs/superpowers docs/wip docs/plans docs/specs internal-docs 2>/dev/null || true)
+paths=$(git ls-tree -r --name-only "$ref" -- docs/superpowers docs/wip docs/plans docs/specs internal-docs docs/release-checklist.md 2>/dev/null || true)
 if [ -n "$paths" ]; then
 	echo "public-tree: internal paths are tracked in this public repo:" >&2
 	echo "$paths" | sed 's/^/  /' >&2

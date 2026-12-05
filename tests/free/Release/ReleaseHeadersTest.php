@@ -20,7 +20,7 @@ use WPMCP\Tests\Free\Platform\PremiumPluginNameTest;
  * gate and the checklist documents them.
  *
  * TESTED_UP_TO_FLOOR is the pin. Raise it when a WordPress major ships and the
- * smoke pass against it is recorded in docs/release-checklist.md; the run goes
+ * smoke pass against it is recorded in the private release checklist; the run goes
  * red until every shipped header follows. The pin is tied in both directions:
  * every header must equal it (not merely reach it), and the local test
  * gate must install both the pin and the release the headers declare, so a
@@ -556,10 +556,14 @@ class ReleaseHeadersTest extends \WP_UnitTestCase
         );
     }
 
-    /** The checklist that documents this gate has to keep naming every file it covers. */
+    /** The checklist that documents this gate (private, in pro/) has to keep naming every file it covers. */
     public function test_the_release_checklist_names_every_gated_file(): void
     {
-        $checklist = $this->contents('docs/release-checklist.md');
+        $relative = 'pro/internal-docs/docs/release-checklist.md';
+        if (! is_file($this->repository() . '/' . $relative)) {
+            $this->markTestSkipped($relative . ' is in the private pro/ submodule, which is not checked out');
+        }
+        $checklist = $this->contents($relative);
 
         foreach (array_merge(self::SHIPPED_READMES, self::REQUIRES_LOADERS) as $file) {
             // Backtick-delimited, as the checklist writes paths: a bare
@@ -567,7 +571,7 @@ class ReleaseHeadersTest extends \WP_UnitTestCase
             $this->assertStringContainsString(
                 '`' . $file . '`',
                 $checklist,
-                'docs/release-checklist.md never mentions `' . $file . '`'
+                $relative . ' never mentions `' . $file . '`'
             );
         }
     }
