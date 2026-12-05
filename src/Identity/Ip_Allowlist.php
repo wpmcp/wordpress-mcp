@@ -144,9 +144,10 @@ final class Ip_Allowlist
             return self::$client;
         }
 
-        // Compared as exact bytes, never echoed unescaped; sanitize_text_field
-        // would not make an address any more valid than the check below.
-        $remote = isset($_SERVER['REMOTE_ADDR']) ? trim((string) wp_unslash($_SERVER['REMOTE_ADDR'])) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+        // Validated as an IP address at read time; anything else is no
+        // address, and the request is then not matched by any allowed_ips.
+        $remote = isset($_SERVER['REMOTE_ADDR']) ? filter_var(wp_unslash($_SERVER['REMOTE_ADDR']), FILTER_VALIDATE_IP) : false;
+        $remote = is_string($remote) ? $remote : '';
         if (null === self::pack($remote)) {
             return self::$client = null;
         }
@@ -165,12 +166,22 @@ final class Ip_Allowlist
             return self::$client = $remote;
         }
 
-        $header = isset($_SERVER['HTTP_X_FORWARDED_FOR']) ? (string) wp_unslash($_SERVER['HTTP_X_FORWARDED_FOR']) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+        // A comma-separated list of addresses. Validated, not rewritten: a
+        // header that is not printable ASCII is refused outright, since
+        // stripping parts of it could change which hop is believed, and then
+        // each hop is validated as an IP address before it is believed.
+        $header = '';
+        if (isset($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+            $header = filter_var(wp_unslash($_SERVER['HTTP_X_FORWARDED_FOR']), FILTER_VALIDATE_REGEXP, ['options' => ['regexp' => '/^[\x20-\x7E]+\z/']]);
+            if (! is_string($header)) {
+                return self::$client = null;
+            }
+        }
         $client = $remote;
         $hops   = '' === trim($header) ? [] : array_reverse(explode(',', $header));
         foreach ($hops as $hop) {
-            $hop = trim($hop);
-            if (null === self::pack($hop)) {
+            $hop = filter_var(trim($hop), FILTER_VALIDATE_IP);
+            if (! is_string($hop) || null === self::pack($hop)) {
                 return self::$client = null;
             }
             $client = $hop;

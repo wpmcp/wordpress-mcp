@@ -115,9 +115,9 @@ class Redirect_Handler
     /** Hooked to template_redirect. Records the hit, then redirects and exits. */
     public function maybe_redirect(): void
     {
-        $uri = isset($_SERVER['REQUEST_URI'])
-            ? (string) wp_unslash($_SERVER['REQUEST_URI']) // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
-            : '';
+        // A relative path keeps its percent-encoding through esc_url_raw(),
+        // so a managed source still matches the path it was saved for.
+        $uri = isset($_SERVER['REQUEST_URI']) && is_string($_SERVER['REQUEST_URI']) ? esc_url_raw(wp_unslash($_SERVER['REQUEST_URI'])) : '';
 
         $decision = $this->resolve($uri);
         if (null === $decision) {

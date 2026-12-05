@@ -20,6 +20,13 @@ final class Request_Context
 {
     public const MCP_ROUTE = '/mcp/wpmcp-server';
 
+    /**
+     * What a request path or route read for routing may contain: printable
+     * ASCII, no spaces or control characters. A URI arrives percent-encoded,
+     * so a well-formed one always passes; anything else is not matched.
+     */
+    public const PRINTABLE = '/^[\x21-\x7E]+\z/';
+
     private readonly Context $context;
 
     /**
@@ -48,11 +55,17 @@ final class Request_Context
      */
     public static function from_globals(?array $post_body = null): self
     {
-        $uri = isset($_SERVER['REQUEST_URI']) ? (string) wp_unslash($_SERVER['REQUEST_URI']) : '/'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- only matched against fixed routes, never output or stored.
+        // Routing only: both values are matched against fixed routes, never
+        // output or stored. They are validated rather than rewritten, so a
+        // value is either kept byte for byte or dropped: a rewritten path
+        // could be judged as a route WordPress does not then dispatch.
+        $uri = isset($_SERVER['REQUEST_URI']) ? filter_var(wp_unslash($_SERVER['REQUEST_URI']), FILTER_VALIDATE_REGEXP, ['options' => ['regexp' => self::PRINTABLE]]) : false;
+        $uri = is_string($uri) ? $uri : '/';
         $home = function_exists('home_url') ? (string) wp_parse_url(home_url('/'), PHP_URL_PATH) : '';
         $prefix = function_exists('rest_get_url_prefix') ? rest_get_url_prefix() : 'wp-json';
         // WordPress takes rest_route from the query string, else from a form POST body.
-        $rest_route = isset($_GET['rest_route']) ? wp_unslash($_GET['rest_route']) : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- routing only: matched against a fixed route, never stored or output.
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- routing only, nothing is acted on.
+        $rest_route = isset($_GET['rest_route']) ? filter_var(wp_unslash($_GET['rest_route']), FILTER_VALIDATE_REGEXP, ['options' => ['regexp' => self::PRINTABLE]]) : null;
         if (null === $rest_route) {
             $post_body ??= self::form_body(filter_input_array(INPUT_POST, ['rest_route' => ['filter' => FILTER_UNSAFE_RAW, 'flags' => FILTER_REQUIRE_SCALAR]]));
             $rest_route = $post_body['rest_route'] ?? null;
