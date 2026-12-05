@@ -104,12 +104,12 @@ class OAuth_Consent_Page
             $posted = ['_wpnonce' => $nonce];
             foreach (array_merge(self::PARAMS, ['decision', 'access']) as $key) {
                 if (isset($_POST[ $key ]) && is_string($_POST[ $key ])) {
-                    $posted[ $key ] = sanitize_text_field(wp_unslash($_POST[ $key ]));
-                    // A registered value the sanitizer changed is dropped (see
-                    // clean()). The superglobals are slashed, so the sanitized
-                    // value is slashed to compare it with what was sent.
-                    if (in_array($key, self::EXACT, true) && wp_slash($posted[ $key ]) !== $_POST[ $key ]) {
-                        $posted[ $key ] = '';
+                    if (in_array($key, self::EXACT, true)) {
+                        // A registered value is kept only as sent (see clean()).
+                        $value          = filter_var(wp_unslash($_POST[ $key ]), FILTER_VALIDATE_REGEXP, ['options' => ['regexp' => self::EXACT_PATTERN]]);
+                        $posted[ $key ] = is_string($value) ? self::clean($key, $value) : '';
+                    } else {
+                        $posted[ $key ] = sanitize_text_field(wp_unslash($_POST[ $key ]));
                     }
                 }
             }
@@ -131,11 +131,13 @@ class OAuth_Consent_Page
         foreach (self::PARAMS as $key) {
             // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only display of the authorization request.
             if (isset($_GET[ $key ]) && is_string($_GET[ $key ])) {
-                // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only display of the authorization request.
-                $params[ $key ] = sanitize_text_field(wp_unslash($_GET[ $key ]));
-                // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only display of the authorization request.
-                if (in_array($key, self::EXACT, true) && wp_slash($params[ $key ]) !== $_GET[ $key ]) {
-                    $params[ $key ] = '';
+                if (in_array($key, self::EXACT, true)) {
+                    // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only display of the authorization request.
+                    $value          = filter_var(wp_unslash($_GET[ $key ]), FILTER_VALIDATE_REGEXP, ['options' => ['regexp' => self::EXACT_PATTERN]]);
+                    $params[ $key ] = is_string($value) ? self::clean($key, $value) : '';
+                } else {
+                    // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only display of the authorization request.
+                    $params[ $key ] = sanitize_text_field(wp_unslash($_GET[ $key ]));
                 }
             }
         }
@@ -295,6 +297,13 @@ class OAuth_Consent_Page
 
     /** Parameters compared with what the client registered or sent before. */
     private const EXACT = ['client_id', 'redirect_uri', 'resource', 'code_challenge'];
+
+    /**
+     * What a request read of an EXACT parameter accepts: printable ASCII
+     * with no space, tab, newline or NUL anywhere. Anything else is
+     * refused, never trimmed.
+     */
+    private const EXACT_PATTERN = '/\A[\x21-\x7E]+\z/';
 
     /**
      * $value through sanitize_text_field(). For a parameter in EXACT, a
