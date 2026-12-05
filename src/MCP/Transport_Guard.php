@@ -250,17 +250,19 @@ class Transport_Guard
      */
     public static function mismatch_error(string $home_host): \WP_Error
     {
+        $endpoint = rest_url(ltrim(\WPMCP\Auth\Mcp_Resource::route(), '/'));
+
         return new \WP_Error(
             self::MISMATCH_CODE,
             sprintf(
                 /* translators: %s: the current MCP endpoint URL. */
                 __('Site URL mismatch: this connector is pointed at a host this site no longer answers to. Reconnect using %s.', 'wpmcp'),
-                home_url('/wp-json/mcp/wpmcp-server')
+                $endpoint
             ),
             [
                 'status'        => 421,
                 'expected_host' => $home_host,
-                'endpoint'      => home_url('/wp-json/mcp/wpmcp-server'),
+                'endpoint'      => $endpoint,
             ]
         );
     }

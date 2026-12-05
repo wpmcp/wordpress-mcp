@@ -110,7 +110,7 @@ final class Check_View
             wp_kses(sprintf(
                 /* translators: %s: the endpoint path */
                 __('Check that the address in its settings ends in %s.', 'wpmcp'),
-                '<code>/wp-json/mcp/wpmcp-server</code>'
+                '<code>' . esc_html(\WPMCP\Auth\Mcp_Resource::relative_path()) . '</code>'
             ), [ 'code' => [] ]),
             esc_html__('Some apps connect only when you start a new chat or conversation.', 'wpmcp')
         );
@@ -238,7 +238,7 @@ final class Check_View
                 sprintf(
                     /* translators: %s: the endpoint path */
                     __('Check that the address ends in %s and that the app sends the Authorization header.', 'wpmcp'),
-                    '<code>/wp-json/mcp/wpmcp-server</code>'
+                    '<code>' . esc_html(\WPMCP\Auth\Mcp_Resource::relative_path()) . '</code>'
                 ),
             ],
         };

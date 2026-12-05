@@ -232,6 +232,6 @@ class Server
     /** The absolute endpoint, for anything that needs to show it to a user. */
     public static function endpoint(): string
     {
-        return home_url(Client_Config_Generator::ROUTE);
+        return Client_Config_Generator::endpoint();
     }
 }
