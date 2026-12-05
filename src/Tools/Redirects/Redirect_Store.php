@@ -67,7 +67,6 @@ class Redirect_Store
     {
         global $wpdb;
         require_once ABSPATH . 'wp-admin/includes/upgrade.php';
-        update_option(self::DB_VERSION_OPTION, self::DB_VERSION, false);
         $table   = self::table_name();
         $charset = $wpdb->get_charset_collate();
         dbDelta("CREATE TABLE {$table} (
@@ -91,6 +90,11 @@ class Redirect_Store
         // after dbDelta(): bumped earlier, a concurrent request could cache
         // an empty map under the new stamp while the table is still missing.
         self::invalidate_cache();
+        // The version is recorded only once the table is there, so a failed
+        // CREATE is retried by maybe_install() instead of being marked done.
+        if (\WPMCP\Site_Tables::table_exists('wpmcp_redirects')) {
+            update_option(self::DB_VERSION_OPTION, self::DB_VERSION, false);
+        }
     }
 
     /**

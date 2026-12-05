@@ -74,7 +74,11 @@ class Search_Index_Store
             KEY object (object_type, object_id),
             KEY source (source)
         ) {$charset};");
-        update_option(self::SCHEMA_OPTION, self::SCHEMA_VERSION);
+        // Recorded only once the table is there, so a failed CREATE is
+        // retried by ensure_installed().
+        if (self::table_exists()) {
+            update_option(self::SCHEMA_OPTION, self::SCHEMA_VERSION);
+        }
     }
 
     /**
