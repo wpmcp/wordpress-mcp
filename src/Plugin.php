@@ -5643,11 +5643,12 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-widget-schema',
             'free',
-            'The settings schema for one Elementor widget type: curated typed params (defaults, enums, responsive hints, required plugin) for cataloged widgets, or with full:true (and for non-cataloged widgets) the full introspected control stack',
+            'Settings schema of one Elementor widget: curated typed params when cataloged; else (or with mode) a compact live summary of any installed widget (types, options, responsive, groups); full:true: flat control list',
             [
                 'type'       => 'object',
                 'properties' => [
                     'widget_name' => [ 'type' => 'string' ],
+                    'mode'        => [ 'type' => 'string', 'enum' => [ 'summary' ] ],
                     'full'        => [ 'type' => 'boolean' ],
                 ],
                 'required'   => [ 'widget_name' ],
