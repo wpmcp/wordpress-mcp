@@ -88,7 +88,7 @@ class Rollback_Service
      * legacy objects and whether each came back exactly as its undo point
      * holds it (verify_legacy()).
      *
-     * @var array{session_id: string, operations: array<string, string>, legacy?: array<int, string>, labels?: array<string, string>, verified?: bool, unverified?: array<string, array<int, string>>, via?: string}|null
+     * @var array{session_id: string, operations: array<string, string>, legacy?: array<int, string>, labels?: array<string, string>, verified?: bool, verified_count?: int, unverified?: array<string, array<int, string>>, via?: string}|null
      */
     private static ?array $recovery = null;
 
@@ -101,13 +101,16 @@ class Rollback_Service
      */
     private static array $legacy_targets = [];
 
+    /** Why the most recent forced undo failed, and what it left: for the error the caller gets. */
+    private static string $failure_note = '';
+
     /** How the most recent forced undo was authorized: approval or capability. */
     private static string $force_via = '';
 
     /**
      * Return and clear the recovery session of the most recent forced undo.
      *
-     * @return array{session_id: string, operations: array<string, string>, legacy?: array<int, string>, labels?: array<string, string>, verified?: bool, unverified?: array<string, array<int, string>>, via?: string}|null
+     * @return array{session_id: string, operations: array<string, string>, legacy?: array<int, string>, labels?: array<string, string>, verified?: bool, verified_count?: int, unverified?: array<string, array<int, string>>, via?: string}|null
      */
     public static function take_recovery(): ?array
     {
@@ -160,9 +163,22 @@ class Rollback_Service
         if (null === self::$recovery) {
             return $restored;
         }
+        // Sealed whatever happened: the recovery rows record the state the
+        // undo left (restored, or partly written before it failed), so the
+        // recovery session can be undone, conflict-checked. The undone
+        // undo points themselves never get a fingerprint here.
+        Rollback_Conflicts::seal_recovery(self::$recovery);
+        $changed = [];
         if ($restored) {
-            Rollback_Conflicts::seal_recovery(self::$recovery);
             self::verify_legacy();
+        } else {
+            $changed = self::changed_since_recovery();
+            self::$failure_note = sprintf(
+                'The forced restore failed and is not complete. %s Its state before the restore is kept as recovery session %s. The undo points keep their classification: a retry needs a new approval.',
+                [] === $changed ? 'Nothing it covers reads back as changed.' : 'It may already have changed: ' . implode(', ', array_map(static fn (string $k): string => str_replace(':', ' ', $k), $changed)) . '.',
+                self::$recovery['session_id']
+            );
+            self::warn(self::$failure_note);
         }
         // An unverifiable restore that did not read back as its undo point
         // is incomplete, never a plain success: restored is false, and the
@@ -187,9 +203,59 @@ class Rollback_Service
                 $details['status'] = 'incomplete';
             }
         }
+        if (! $restored) {
+            $details['status'] = [] === $changed ? 'failed-unchanged' : 'failed-partial';
+        }
         Rollback_Audit::record($incomplete ? 'incomplete' : ($restored ? 'forced' : 'force-failed'), $details);
         self::$legacy_targets = [];
         return $restored && ! $incomplete;
+    }
+
+    /**
+     * The objects of the current forced undo that no longer read as their
+     * recovery snapshot holds them (the state before the undo): what a
+     * failed restore may already have written.
+     *
+     * @return array<int, string> Object keys.
+     */
+    private static function changed_since_recovery(): array
+    {
+        $changed = [];
+        foreach (self::$recovery['operations'] ?? [] as $key => $operation_id) {
+            $stored = Snapshot_Store::get_by_operation($operation_id);
+            [ $type, $id ] = array_pad(explode(':', (string) $key, 2), 2, '');
+            if (! is_array($stored) || ! is_array($stored['snapshot'] ?? null) || [] !== Conflict_State::differences($stored['snapshot'], $type, 'post' === $type ? (int) $id : $id)) {
+                $changed[] = (string) $key;
+            }
+        }
+        return $changed;
+    }
+
+    /** Return and clear the note of the most recent failed forced undo. */
+    private static function take_failure_note(): string
+    {
+        $note               = self::$failure_note;
+        self::$failure_note = '';
+        return $note;
+    }
+
+    /**
+     * The other half of a theme switch undo point (issue #869), in any
+     * state, or null.
+     *
+     * @param array<array-key, mixed> $row
+     * @return array<array-key, mixed>|null
+     */
+    private static function theme_partner_row(array $row): ?array
+    {
+        $snapshot = is_array($row['snapshot'] ?? null) ? $row['snapshot'] : [];
+        if (! Theme_Switch_Snapshot::is_theme_option($snapshot)) {
+            return null;
+        }
+        $partner_id = Theme_Switch_Snapshot::partner_id($snapshot);
+        $partner    = '' === $partner_id ? null : Snapshot_Store::get_by_operation($partner_id);
+
+        return is_array($partner) ? $partner : null;
     }
 
     /**
@@ -231,8 +297,13 @@ class Rollback_Service
         usort($ordered, static fn (array $a, array $b): int => self::int_of($a['id'] ?? 0) <=> self::int_of($b['id'] ?? 0));
         foreach ($ordered as $row) {
             $key = Rollback_Conflicts::row_key($row);
-            if (null !== $key && in_array($key, $keys, true) && ! isset(self::$legacy_targets[ $key ]) && is_array($row['snapshot'] ?? null)) {
-                self::$legacy_targets[ $key ] = $row['snapshot'];
+            if (null === $key || ! in_array($key, $keys, true) || isset(self::$legacy_targets[ $key ])) {
+                continue;
+            }
+            // Session rows carry the stored blob, not the decoded snapshot.
+            $snapshot = is_array($row['snapshot'] ?? null) ? $row['snapshot'] : (Snapshot_Store::get_by_operation(self::str_of($row['operation_id'] ?? ''))['snapshot'] ?? null);
+            if (is_array($snapshot)) {
+                self::$legacy_targets[ $key ] = $snapshot;
             }
         }
         self::warn(sprintf(
@@ -257,6 +328,13 @@ class Rollback_Service
             return;
         }
         $unverified = [];
+        // Every unverifiable object must have a target to verify against:
+        // a missing one is never read as verified.
+        foreach (self::$recovery['legacy'] as $key) {
+            if (! isset(self::$legacy_targets[ $key ])) {
+                $unverified[ $key ] = [ 'no verification target' ];
+            }
+        }
         foreach (self::$legacy_targets as $key => $snapshot) {
             [ $type, $id ] = array_pad(explode(':', $key, 2), 2, '');
             $left          = Conflict_State::differences($snapshot, $type, 'post' === $type ? (int) $id : $id);
@@ -264,7 +342,8 @@ class Rollback_Service
                 $unverified[ $key ] = $left;
             }
         }
-        self::$recovery['verified']   = [] === $unverified;
+        self::$recovery['verified']   = [] === $unverified && [] !== self::$legacy_targets;
+        self::$recovery['verified_count'] = count(self::$recovery['legacy']) - count($unverified);
         self::$recovery['unverified'] = $unverified;
         $session                      = self::$recovery['session_id'];
         foreach ($unverified as $key => $left) {
@@ -311,6 +390,8 @@ class Rollback_Service
         $out['legacy_objects']              = array_values($legacy);
         $out['labels']                      = $labels;
         $out['verified']                    = true === ($recovery['verified'] ?? false);
+        $out['restorations_expected']       = count($legacy);
+        $out['restorations_verified']       = is_int($recovery['verified_count'] ?? null) ? $recovery['verified_count'] : 0;
         // Restored only when every object read back as its undo point holds
         // it; otherwise incomplete, with the differences left.
         $out['status'] = $out['verified'] ? 'restored' : 'incomplete';
@@ -625,15 +706,23 @@ class Rollback_Service
         // The object's mutation lock is held while the undo rechecks
         // conflicts and restores, so a WPMCP write of it waits instead of
         // landing between the check and the restore (wpmcp-pro#225).
-        $row = Snapshot_Store::get_by_operation($operation_id);
+        // A theme switch is one compound undo (issue #869, wpmcp-pro#293):
+        // both option locks are taken, in Object_Lock's deterministic order.
+        $row     = Snapshot_Store::get_by_operation($operation_id);
+        $partner = is_array($row) ? self::theme_partner_row($row) : null;
+        $locked  = is_array($row) ? array_values(array_filter([ $row, $partner ])) : [];
 
         return Object_Lock::hold(
-            Object_Lock::objects_of_rows(is_array($row) ? [ $row ] : []),
+            Object_Lock::objects_of_rows($locked),
             static function () use ($operation_id, $mode, $approval_id): bool {
                 try {
                     $restored = self::restore_operation_locked($operation_id, $mode, $approval_id);
                 } catch (\Throwable $e) {
-                    self::finish_force('operation', $operation_id, false);
+                    $note = self::finish_force('operation', $operation_id, false) ? '' : self::take_failure_note();
+                    if ('' !== $note) {
+                        // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- plain text for the MCP response.
+                        throw new Mutation_Failed($e->getMessage() . ' ' . $note, 0, $e);
+                    }
                     throw $e;
                 }
                 return self::finish_force('operation', $operation_id, $restored);
@@ -651,6 +740,7 @@ class Rollback_Service
         self::$recovery  = null;
         self::$force_via = '';
         self::$legacy_targets = [];
+        self::$failure_note   = '';
         self::ensure_ledger_schema();
         $row = Snapshot_Store::get_by_operation($operation_id);
         if (! $row) {
@@ -717,8 +807,34 @@ class Rollback_Service
             self::warn(sprintf('operation %s refused: %s', $operation_id, $refused));
             return false;
         }
+        // One theme switch is one undo (issue #869): either half puts both
+        // the template and the stylesheet back, and no undo may leave them
+        // as a broken pair. The pair is one compound unit from here on
+        // (wpmcp-pro#293): both live undo points are re-read under both
+        // locks, both are conflict-checked, a force is approved for both,
+        // and both are claimed, restored and verified together.
+        $partner = null;
+        if (Theme_Switch_Snapshot::is_theme_option((array) $row['snapshot'])) {
+            $partner_row = self::theme_partner_row($row);
+            if ($partner_row && null === Snapshot_Store::rolled_back_at($partner_row)) {
+                $partner = $partner_row;
+                // The pair is undone together, so the caller must be
+                // allowed to undo both halves.
+                $refused = self::operation_refusal($partner, (array) $partner['snapshot']);
+                if (null !== $refused) {
+                    self::refuse($refused[0], sprintf('operation %s refused: its paired theme switch operation %s cannot be undone by you: %s Nothing was changed.', $operation_id, self::str_of($partner['operation_id'] ?? ''), $refused[1]), [ 'operation_id' => $operation_id ]);
+                    return false;
+                }
+            }
+            $refused = Theme_Switch_Snapshot::refusal(array_filter([ $row['snapshot'], $partner ? $partner['snapshot'] : null ]));
+            if (null !== $refused) {
+                self::warn(sprintf('operation %s refused: %s Nothing was changed.', $operation_id, $refused));
+                return false;
+            }
+        }
+        $rows = $partner ? [ $row, $partner ] : [ $row ];
         // Another user is editing the post this would restore (issue #452).
-        $locked = Edit_Lock::restore_refusal([$row]);
+        $locked = Edit_Lock::restore_refusal($rows);
         if (null !== $locked) {
             self::warn(sprintf('operation %s refused: %s', $operation_id, $locked->get_error_message()));
             return false;
@@ -726,7 +842,8 @@ class Rollback_Service
         // Something changed the object since this operation (a person, a
         // plugin, a later operation): undoing it would overwrite that, so
         // the undo is refused and nothing changes (wpmcp-pro#225, #31).
-        $entries = Rollback_Conflicts::check([$row]);
+        // A theme switch pair is checked as a whole.
+        $entries = Rollback_Conflicts::check($rows);
         // The parts of the object the undo restores, kept before a force
         // clears the entries.
         $restore_keys = Rollback_Conflicts::restore_keys($entries);
@@ -751,7 +868,7 @@ class Rollback_Service
             return false;
         }
         if (([] !== Rollback_Conflicts::conflicts($entries) || [] !== Rollback_Conflicts::unverifiable($entries)) && Rollback_Conflicts::FORCE === $mode) {
-            $refused = self::begin_force('operation', $operation_id, [ $row ], $entries, $approval_id, sprintf('operation %s', $operation_id), sprintf('Undoing operation %s', $operation_id));
+            $refused = self::begin_force('operation', $operation_id, $rows, $entries, $approval_id, sprintf('operation %s', $operation_id), sprintf('Undoing operation %s', $operation_id));
             if (null !== $refused) {
                 self::warn($refused->get_error_message());
                 self::$refusal = $refused;
@@ -760,9 +877,10 @@ class Rollback_Service
             $entries = [];
         }
         if (([] !== Rollback_Conflicts::conflicts($entries) || [] !== Rollback_Conflicts::unverifiable($entries)) && Rollback_Conflicts::NON_CONFLICTING === $mode) {
-            // Its one object conflicts, or has no fingerprint, so a
-            // partial restore restores nothing; the undo point stays live
-            // (wpmcp-pro#225, #293).
+            // Its object (or either half of its theme switch pair)
+            // conflicts, or has no fingerprint, so a partial restore
+            // restores nothing; the undo points stay live (wpmcp-pro#225,
+            // #293).
             self::$skipped = array_merge(Rollback_Conflicts::conflicts($entries), Rollback_Conflicts::unverifiable($entries));
             if ([] !== Rollback_Conflicts::conflicts($entries)) {
                 self::warn(Rollback_Conflicts::skipped_note(sprintf('operation %s', $operation_id), $entries));
@@ -780,29 +898,6 @@ class Rollback_Service
         }
         foreach (Rollback_Conflicts::take_back_notes($operation_id, $entries) as $note) {
             self::warn($note);
-        }
-        // One theme switch is one undo (issue #869): either half puts both
-        // the template and the stylesheet back, and no undo may leave them
-        // as a broken pair.
-        $partner = null;
-        if (Theme_Switch_Snapshot::is_theme_option((array) $row['snapshot'])) {
-            $partner_id  = Theme_Switch_Snapshot::partner_id((array) $row['snapshot']);
-            $partner_row = '' === $partner_id ? null : Snapshot_Store::get_by_operation($partner_id);
-            if ($partner_row && null === Snapshot_Store::rolled_back_at($partner_row)) {
-                $partner = $partner_row;
-                // The pair is undone together, so the caller must be
-                // allowed to undo both halves.
-                $refused = self::operation_refusal($partner, (array) $partner['snapshot']);
-                if (null !== $refused) {
-                    self::refuse($refused[0], sprintf('operation %s refused: its paired theme switch operation %s cannot be undone by you: %s Nothing was changed.', $operation_id, self::str_of($partner['operation_id'] ?? ''), $refused[1]), [ 'operation_id' => $operation_id ]);
-                    return false;
-                }
-            }
-            $refused = Theme_Switch_Snapshot::refusal(array_filter([ $row['snapshot'], $partner ? $partner['snapshot'] : null ]));
-            if (null !== $refused) {
-                self::warn(sprintf('operation %s refused: %s Nothing was changed.', $operation_id, $refused));
-                return false;
-            }
         }
         // Claimed before it is applied, atomically, so two undos racing for
         // the same operation cannot both apply it. Released again when the
@@ -850,11 +945,17 @@ class Rollback_Service
             self::apply_for_caller(self::scoped(self::map_of($row['snapshot']), $restore_keys));
         } catch (\Throwable $e) {
             Snapshot_Store::release_rollback($operation_id);
-            // The failed restore is this plugin's own write: the state it
-            // left becomes the after-state, so a retry is not refused as a
-            // conflict with itself.
-            $failed = self::map_of($row['snapshot']);
-            Conflict_State::record_after($operation_id, self::str_of($failed['object_type'] ?? ''), $failed['object_id'] ?? '');
+            // The failed restore of an ordinary undo is this plugin's own
+            // write: the state it left becomes the after-state, so a retry
+            // is not refused as a conflict with itself. A forced restore
+            // (over a conflict, or of an undo point without a fingerprint)
+            // never gets one this way: its undo point keeps its
+            // classification, and a retry needs a fresh approval
+            // (wpmcp-pro#293).
+            if (null === self::$recovery) {
+                $failed = self::map_of($row['snapshot']);
+                Conflict_State::record_after($operation_id, self::str_of($failed['object_type'] ?? ''), $failed['object_id'] ?? '');
+            }
             throw $e;
         }
         if (self::restore_failed($row['snapshot'])) {
@@ -1658,7 +1759,11 @@ class Rollback_Service
                 try {
                     $count = self::restore_session_locked($session_id, $mode, $approval_id);
                 } catch (\Throwable $e) {
-                    self::finish_force('session', $session_id, false);
+                    $note = self::finish_force('session', $session_id, false) ? '' : self::take_failure_note();
+                    if ('' !== $note) {
+                        // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- plain text for the MCP response.
+                        throw new Mutation_Failed($e->getMessage() . ' ' . $note, 0, $e);
+                    }
                     throw $e;
                 }
                 self::finish_force('session', $session_id, true);
@@ -1673,6 +1778,7 @@ class Rollback_Service
         self::$recovery  = null;
         self::$force_via = '';
         self::$legacy_targets = [];
+        self::$failure_note   = '';
         self::$warnings = [];
         self::$trashed  = [];
         self::$refusal  = null;
@@ -1754,7 +1860,14 @@ class Rollback_Service
         // object's whole chain with them, and listed (#293).
         if ([] !== Rollback_Conflicts::conflicts($entries) || [] !== Rollback_Conflicts::unverifiable($entries)) {
             self::$skipped = array_merge(Rollback_Conflicts::conflicts($entries), Rollback_Conflicts::unverifiable($entries));
-            $rows          = Rollback_Conflicts::without_conflicts($rows, Rollback_Conflicts::skip_keys($entries));
+            $skip          = Rollback_Conflicts::skip_keys($entries);
+            // A theme switch is one unit (issue #869): skipping either half
+            // skips both.
+            if (isset($skip['option:template']) || isset($skip['option:stylesheet'])) {
+                $skip['option:template']   = true;
+                $skip['option:stylesheet'] = true;
+            }
+            $rows          = Rollback_Conflicts::without_conflicts($rows, $skip);
             $live          = array_values(array_filter($rows, static fn (array $r): bool => null === Snapshot_Store::rolled_back_at($r)));
             $undone_count  = count($rows) - count($live);
             if ([] !== Rollback_Conflicts::conflicts($entries)) {

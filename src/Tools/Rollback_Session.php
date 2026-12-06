@@ -35,6 +35,10 @@ class Rollback_Session
         // rows that changed, vanished, or were reclaimed since an operation).
         $out = [
             'restored_count' => $count,
+            // Undo points applied; a forced restore of undo points without a
+            // fingerprint reports what read back verified separately
+            // (restorations_verified, wpmcp-pro#293).
+            'rows_applied'   => $count,
             'warnings'       => Rollback_Service::take_warnings(),
         ];
         // mode non_conflicting skipped the objects that changed since: a
