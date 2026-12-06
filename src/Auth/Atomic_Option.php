@@ -126,4 +126,50 @@ class Atomic_Option
 
         return $on_exhausted;
     }
+
+    /**
+     * Append $row to a capped list option without losing a row a concurrent
+     * request appends (wpmcp-pro#229). The plain load, append, update_option
+     * cycle the option-backed logs used keeps only the last writer's list, so
+     * two requests finishing together drop one row. Only the newest $cap rows
+     * are kept.
+     *
+     * A row whose value is not a serialized list (blanked or corrupted by hand)
+     * can never match the compare half, so when every attempt is lost and the
+     * stored value is not an array, the list is restarted with $row instead of
+     * leaving the log unable to record anything.
+     *
+     * @param array<string, mixed> $row
+     * @return bool Whether the row was stored.
+     */
+    public static function append(string $option, array $row, int $cap, ?bool $autoload = false): bool
+    {
+        $cap    = max(1, $cap);
+        $stored = self::mutate(
+            $option,
+            static function (array $rows) use ($row, $cap): array {
+                $rows   = array_values($rows);
+                $rows[] = $row;
+                if (count($rows) > $cap) {
+                    $rows = array_slice($rows, -$cap);
+                }
+                return [ $rows, true ];
+            },
+            false
+        );
+
+        if (true === $stored) {
+            return true;
+        }
+
+        // Contention, or a value that is not a list? Read past the cache so the
+        // answer reflects the row as it is now.
+        wp_cache_delete($option, 'options');
+        wp_cache_delete('alloptions', 'options');
+        if (! is_array(get_option($option, []))) {
+            return update_option($option, [ $row ], $autoload);
+        }
+
+        return false;
+    }
 }
