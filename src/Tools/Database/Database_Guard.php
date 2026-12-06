@@ -1890,6 +1890,8 @@ class Database_Guard
      * rotated credential is no longer recognizable by value. Rollback never
      * reads this log (it restores from the snapshot ledger, which keeps the
      * exact copy), so masking here does not change what an undo restores.
+     *
+     * @param array<int, mixed> $before
      */
     public static function audit(string $operation, string $table, int $affected, array $before = []): void
     {

@@ -139,6 +139,7 @@ class Atomic_Option
      * stored value is not an array, the list is restarted with $row instead of
      * leaving the log unable to record anything.
      *
+     * @param array<string, mixed> $row
      * @return bool Whether the row was stored.
      */
     public static function append(string $option, array $row, int $cap, ?bool $autoload = false): bool
@@ -161,10 +162,11 @@ class Atomic_Option
             return true;
         }
 
-        global $wpdb;
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the stored row itself, to tell contention from a value that is not a list.
-        $raw = $wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name = %s LIMIT 1", $option));
-        if (null !== $raw && ! is_array(maybe_unserialize($raw))) {
+        // Contention, or a value that is not a list? Read past the cache so the
+        // answer reflects the row as it is now.
+        wp_cache_delete($option, 'options');
+        wp_cache_delete('alloptions', 'options');
+        if (! is_array(get_option($option, []))) {
             return update_option($option, [ $row ], $autoload);
         }
 
