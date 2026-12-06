@@ -192,9 +192,18 @@ class Client_Registration
         return (int) apply_filters('wpmcp_oauth_registration_rate_limit', self::DEFAULT_LIMIT);
     }
 
+    /**
+     * The registration window in seconds: 1 to Transients::MAX_TTL (7 days).
+     * The count lives in a transient set with this window as its lifetime,
+     * which Transients caps at 7 days (wpmcp-pro#292); a longer filtered
+     * window is therefore treated as 7 days, so the bucket and the count's
+     * lifetime always agree and a window is never cut short partway through.
+     */
     private static function window(): int
     {
-        return (int) apply_filters('wpmcp_oauth_registration_rate_limit_window', self::DEFAULT_WINDOW);
+        $window = apply_filters('wpmcp_oauth_registration_rate_limit_window', self::DEFAULT_WINDOW);
+
+        return max(1, min(\WPMCP\Transients::MAX_TTL, is_numeric($window) ? (int) $window : self::DEFAULT_WINDOW));
     }
 
     /** True iff $client_key is still within its registration budget for the current window. */
