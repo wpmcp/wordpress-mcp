@@ -4,7 +4,7 @@ Tags: mcp, ai, ai agent, automation, undo
 Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 2.0.5
+Stable tag: 2.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -183,6 +183,41 @@ No usage caps or credits: use your own Claude, ChatGPT, Cursor or any MCP client
 Yes. The safety core and the MCP server are free and GPL. Pro adds convenience and depth (Elementor deep editing, builders, cloud sync), not safety. Snapshot retention is not part of that: it is the same flat, filterable number on every install.
 
 == Changelog ==
+
+= 2.1.0 =
+Fixes the custom Elementor widget crash, and makes Elementor writes and undo safer: every Elementor tree write needs the page's current hash, widget settings are checked against the widget's own controls, and undo checks for later changes before it restores.
+
+Undo history from earlier versions:
+
+* Undo points recorded by 2.0.5 and earlier carry no fingerprint for the new conflict check. They can still be undone, but the result reports them as "unchecked": a later change to the same object is not detected and is overwritten by the restore. Undo points recorded after the upgrade are conflict-checked. Use preview: true first when an old undo point might cover something edited since.
+
+Fixes:
+
+* WPMCP Pro: a published custom Elementor widget no longer breaks Elementor pages and the widget tools (list-widgets, add-widget) for every widget type on the site. The bug was present since 0.8.0. An updated custom widget spec's new controls now reach validation at once (#1429).
+
+Undo checks for later changes:
+
+* Before restoring, rollback-operation and rollback-session compare what they would restore with what the operation left, limited to the parts the write changed. A change made since by a person, another plugin or a later operation is a conflict; changes outside those parts are kept. Caches a plugin rebuilds on its own are dropped and rebuilt, never restored backward (#1421, #1432, #1434).
+* mode: strict (the default) refuses the whole undo on any conflict with rollback_conflict, and nothing changes. preview: true restores nothing and lists each object with its conflicts. mode: non_conflicting restores only the objects without a conflict and reports partial: true with skipped_conflicts (#1421, #1425).
+* An undo holds the mutation locks of every object it restores and is refused while another user holds the WordPress edit lock on a post it would restore (#1427).
+* mode: force restores over conflicts only after a WPMCP site manager approves it in wp-admin; the approval is single use, expires after 10 minutes, and what it overwrites is saved first as a recovery session that can itself be undone (#1430).
+* TablePress undo is scoped to the tables the write touched, so a table added beside it is kept. Envira Gallery and Kadence Forms undo were rechecked under the strict conflict check (#1434).
+
+Elementor (WPMCP Pro):
+
+* Every Elementor element tree write (add, update, move, remove, duplicate, batch, generate, templates and page settings) now requires expected_hash: the data_hash from get-elementor-data or from the previous write's response. Without it the write is refused with expected_hash_required, naming the read tool; with a stale one it is refused with stale_expected_hash and nothing is written. AI apps that wrote without a hash must read the page first (#1412, #1418).
+* Protected write path: the tree is saved through Elementor's own document save, read back and compared with the intended tree. On a mismatch it is restored and the call fails with mutation_failed; if the restore cannot be confirmed, the call fails with rollback_failed and the operation id, never a false "rolled back". Whole-number values no longer make a correct write look mismatched, and generated element ids are unique (#1406, #1412).
+* When the stored Elementor data cannot be parsed, every write refuses with elementor_data_corrupt instead of replacing it, and points to the undo, revisions or a backup (#1412).
+* Partial updates keep what they do not name: settings merge into the element, __globals__, __dynamic__ and map values (sliders, dimensions, links) merge per key, and null removes one key (#1416).
+* get-widget-schema describes any registered widget, in summary or detailed mode. Widget settings are checked against that schema before anything is written: bad option values, units or ranges and unknown new keys are refused with invalid_settings and a suggestion for a close typo. Unknown keys the element already stores are kept, with a warning; allow_unknown: true stores new keys the schema does not describe (#1420, #1422, #1423, #1426).
+* Elementor 4.x: the atomic elements switch is checked before atomic work; load markers Elementor 4.x writes when it merely opens a page no longer count as conflicts; enum values follow the installed Elementor, so the span heading tag added in Elementor 4.4.2 is accepted, and an unreadable schema refuses the write (#1408, #1432, #1433). Elementor 3.x sites get clear refusals for atomic-only tools (#1424).
+* Elementor Pro documents: snippet locations, popup display settings and display conditions are written correctly, and the conditions cache is rebuilt after a restore (#1409).
+* build-page accepts widget settings keys given on the node, as its schema documents (#1429).
+
+Connections and sign-in:
+
+* OAuth and MCP client compatibility: dynamic client registration returns the full client information response, tokens are read on CGI and FastCGI hosts, reconnects no longer count against the registration limit, and token writes are safe under parallel requests (#1405). The consent screen refuses a registered value the sanitizer would change (#1384, #1392).
+* MCP transport hardening: Origin validation, the OpenID jwks_uri, the PKCE verifier format, the redirect scheme policy, token revocation, and call-tool on a read-only connection (#1417).
 
 = 2.0.5 =
 Fixes from testing: plugin activation next to old autoloaders, sign-in from desktop and terminal apps, clear messages after a connection is removed, an exact safety speed limit, and the Elementor editing skill in WPMCP Pro.
@@ -1310,6 +1345,9 @@ Admin and tooling:
 * Freemius licensing shows its stock, default-off opt-in screen on activation rather than deciding consent for you. Sites that ran a pre-release build under anonymous mode see that connect screen once after upgrading; Skip dismisses it and the plugin keeps working unchanged. The WordPress.org build ships no licensing SDK at all.
 
 == Upgrade Notice ==
+
+= 2.1.0 =
+Fixes the custom Elementor widget crash. Elementor writes now need the page's current hash, and undo checks for later changes first. Undo points from 2.0.5 and earlier still restore but are reported as unchecked: a later change to the same object is overwritten.
 
 = 2.0.5 =
 Fixes: activating a plugin with an old Composer autoloader no longer takes the site down, and desktop and terminal apps such as Claude Code can sign in on their own local port. WPMCP Pro serves its Elementor editing skill.
