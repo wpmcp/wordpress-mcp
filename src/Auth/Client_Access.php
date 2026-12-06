@@ -54,6 +54,9 @@ if (! defined('ABSPATH')) {
  */
 class Client_Access
 {
+    /** The compact-surface dispatcher, see denial(). */
+    private const DISPATCH_ABILITY = 'wpmcp/call-tool';
+
     public const OPTION = 'wpmcp_oauth_client_access';
 
     public const SCOPE_FULL = 'mcp';
@@ -300,6 +303,19 @@ class Client_Access
     public static function denial(Ability $a): ?\WP_Error
     {
         if ('read' === $a->operation) {
+            return null;
+        }
+
+        // wpmcp/call-tool is an update because it can dispatch writes, but it
+        // dispatches only this plugin's own tools and only through their
+        // registered abilities, whose permission check runs this same
+        // denial for the dispatched tool. So a read-only connection may use
+        // it to run read tools (compact mode offers nothing else) and is
+        // still refused every write; call-tool stays annotated as a write
+        // tool, so no client auto-approves it (wpmcp-pro#230).
+        // execute-site-ability gets no such pass: other plugins' abilities
+        // do not run this check.
+        if (self::DISPATCH_ABILITY === $a->name) {
             return null;
         }
 

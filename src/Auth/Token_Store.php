@@ -370,6 +370,29 @@ class Token_Store
     }
 
     /**
+     * Revoke one access token, only when it is bound to $client_id (RFC 7009
+     * revocation by the client it was issued to, wpmcp-pro#230).
+     *
+     * @return bool Whether a token was removed.
+     */
+    public static function revoke_token(string $token, string $client_id): bool
+    {
+        $key = self::hash($token);
+
+        return true === self::mutate(
+            static function (array $stored) use ($key, $client_id): array {
+                $record = $stored[ $key ] ?? null;
+                if (! is_array($record) || ($record['client_id'] ?? null) !== $client_id) {
+                    return [null, false];
+                }
+                unset($stored[ $key ]);
+                return [$stored, true];
+            },
+            false
+        );
+    }
+
+    /**
      * Revoke every access token bound to a client. Returns the number
      * removed. The ones that still worked are then noted in Cut_Off_Tokens
      * (issue #1349), so the app's next call can be told what happened;

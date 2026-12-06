@@ -63,7 +63,9 @@ if (! defined('ABSPATH')) {
  *
  * See .superpowers/sdd/issue-43-report.md for the original architecture
  * writeup. Refresh tokens (#133), the consent screen and scope enforcement
- * (#454) came later; there is still no revocation endpoint.
+ * (#454) came later, then RFC 7009 revocation at
+ * POST /wp-json/wpmcp/v1/oauth/revoke and the OpenID jwks_uri at
+ * GET /wp-json/wpmcp/v1/oauth/jwks (wpmcp-pro#230).
  */
 class Endpoints
 {
@@ -107,6 +109,22 @@ class Endpoints
             'methods'             => 'POST',
             'permission_callback' => '__return_true',
             'callback'            => [$this, 'token'],
+        ]);
+
+        // RFC 7009 revocation (wpmcp-pro#230): the client authenticates in
+        // the handler, as at the token endpoint.
+        register_rest_route(self::REST_NAMESPACE, '/oauth/revoke', [
+            'methods'             => 'POST',
+            'permission_callback' => '__return_true',
+            'callback'            => [$this, 'revoke'],
+        ]);
+
+        // The jwks_uri of the OpenID discovery document: an empty key set,
+        // since no ID token is ever signed (wpmcp-pro#230).
+        register_rest_route(self::REST_NAMESPACE, '/oauth/jwks', [
+            'methods'             => 'GET',
+            'permission_callback' => '__return_true',
+            'callback'            => static fn (): \WP_REST_Response => new \WP_REST_Response(['keys' => []], 200),
         ]);
     }
 
@@ -369,6 +387,23 @@ class Endpoints
         }
 
         return new \WP_REST_Response($result, 200);
+    }
+
+    /**
+     * RFC 7009 token revocation (Token_Revocation): 200 with an empty body
+     * for every token, the caller's own (revoked) and any other (untouched)
+     * alike; invalid_client (401) when client authentication fails;
+     * invalid_request (400) without a token.
+     */
+    public function revoke(\WP_REST_Request $request): \WP_REST_Response
+    {
+        $result = Token_Revocation::revoke($request->get_params());
+
+        if (is_wp_error($result)) {
+            return self::error_response($result, 'invalid_client' === $result->get_error_code() ? 401 : 400);
+        }
+
+        return new \WP_REST_Response(null, 200);
     }
 
     private static function error_response(\WP_Error $error, int $status): \WP_REST_Response

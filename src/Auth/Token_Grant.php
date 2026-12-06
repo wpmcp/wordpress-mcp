@@ -125,6 +125,33 @@ class Token_Grant
     }
 
     /**
+     * Authenticate the client of a token-endpoint-shaped request (client_id
+     * with client_secret, a public metadata document client, or a client
+     * assertion), exactly as exchange() does. Used by the revocation
+     * endpoint (wpmcp-pro#230), which RFC 7009 has authenticate clients the
+     * way the token endpoint does.
+     *
+     * @param array<mixed> $params
+     * @return string|\WP_Error The authenticated client_id, or invalid_client.
+     */
+    public static function authenticate_client(array $params): string|\WP_Error
+    {
+        $client_id     = is_string($params['client_id'] ?? null) ? $params['client_id'] : '';
+        $client_secret = is_string($params['client_secret'] ?? null) ? $params['client_secret'] : '';
+        $assertion     = self::assertion($params);
+        if ('' === $client_id && is_string($assertion)) {
+            $client_id = (string) Client_Assertion::unverified_issuer($assertion);
+        }
+        if ('' === $client_id) {
+            return new \WP_Error('invalid_client', 'Client authentication failed.');
+        }
+
+        $authenticated = self::authenticate($client_id, $client_secret, $assertion);
+
+        return is_wp_error($authenticated) ? $authenticated : $client_id;
+    }
+
+    /**
      * How a client proves itself (issues #388, #1098). A DCR row always
      * wins and needs its secret, so a URL-shaped id can never borrow a CIMD
      * path to skip a secret it was issued. A Client ID Metadata Document
