@@ -83,7 +83,9 @@ false`, carries the `legacy_undo_unchecked` or
 `recovery_session_id`. It reports `status: "restored"` only when every
 object read back as its undo point holds it; otherwise `status:
 "incomplete"`, `restored: false`, `verified: false` and the `differences`
-left: tell the user, and offer the recovery session. Never describe such a
+left: tell the user, and offer the recovery session. If a forced restore fails partway, the error says what may
+already have changed and names the recovery session; a retry needs a new
+approval. Never describe such a
 restore as conflict-checked. `rollback_fingerprint_invalid` means the undo
 point cannot be read at all; it is refused in every mode.
 
