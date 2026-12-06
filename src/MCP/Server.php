@@ -38,7 +38,7 @@ class Server
 {
     /** Must match Client_Config_Generator::ROUTE, asserted by the test suite. */
     public const SERVER_ID = 'wpmcp-server';
-    public const NAMESPACE = 'mcp';
+    public const REST_NAMESPACE = 'mcp';
 
     /**
      * The server_name the adapter reports as serverInfo.name on the
@@ -119,7 +119,7 @@ class Server
 
         $result = $adapter->create_server(
             self::SERVER_ID,
-            self::NAMESPACE,
+            self::REST_NAMESPACE,
             self::SERVER_ID,
             self::SERVER_NAME,
             __('AI builds and edits your WordPress site, with a snapshot before each supported write.', 'wpmcp'),

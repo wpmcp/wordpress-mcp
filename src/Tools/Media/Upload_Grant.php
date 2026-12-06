@@ -50,9 +50,9 @@ if (! defined('ABSPATH')) {
  */
 class Upload_Grant
 {
-    public const NAMESPACE     = 'wpmcp/v1';
-    public const ROUTE         = '/media-upload/(?P<token>[a-f0-9]{48})';
-    public const OPTION_PREFIX = 'wpmcp_upload_grant_';
+    public const REST_NAMESPACE = 'wpmcp/v1';
+    public const ROUTE          = '/media-upload/(?P<token>[a-f0-9]{48})';
+    public const OPTION_PREFIX  = 'wpmcp_upload_grant_';
 
     private const ABILITY     = 'wpmcp/upload-media';
     private const DEFAULT_TTL = 300;
@@ -112,7 +112,7 @@ class Upload_Grant
 
         Governance_Audit_Log::record_quietly(self::ABILITY, true, 'upload-grant:issued');
 
-        $url = rest_url(self::NAMESPACE . '/media-upload/' . $token);
+        $url = rest_url(self::REST_NAMESPACE . '/media-upload/' . $token);
 
         return [
             'upload_url' => $url,
@@ -126,7 +126,7 @@ class Upload_Grant
 
     public static function register_routes(): void
     {
-        register_rest_route(self::NAMESPACE, self::ROUTE, [
+        register_rest_route(self::REST_NAMESPACE, self::ROUTE, [
             'methods'             => ['PUT', 'POST'],
             // The token in the URL is the credential; handle_request()
             // checks it, the bound user and their capability.

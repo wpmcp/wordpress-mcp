@@ -20,7 +20,7 @@ if (! defined('ABSPATH')) {
  * target it, keeps a leaked MCP token scoped to MCP.
  *
  * The route is derived from the constants the MCP server is mounted with
- * (Server::NAMESPACE, Server::SERVER_ID) and the site's REST prefix, so
+ * (Server::REST_NAMESPACE, Server::SERVER_ID) and the site's REST prefix, so
  * there is nothing here to keep in sync by hand.
  */
 class Mcp_Resource
@@ -37,7 +37,7 @@ class Mcp_Resource
     /** The REST route the MCP server is mounted on, e.g. /mcp/wpmcp-server. */
     public static function route(): string
     {
-        return '/' . Server::NAMESPACE . '/' . Server::SERVER_ID;
+        return '/' . Server::REST_NAMESPACE . '/' . Server::SERVER_ID;
     }
 
     /** The MCP endpoint's path relative to the site home, e.g. /wp-json/mcp/wpmcp-server. */

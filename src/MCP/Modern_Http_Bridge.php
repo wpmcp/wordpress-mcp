@@ -66,7 +66,7 @@ final class Modern_Http_Bridge
         if (
             null !== $result
             || ! $request instanceof \WP_REST_Request
-            || '/' . Server::NAMESPACE . '/' . Server::SERVER_ID !== $route
+            || '/' . Server::REST_NAMESPACE . '/' . Server::SERVER_ID !== $route
             || 'POST' !== $request->get_method()
         ) {
             return $result;
