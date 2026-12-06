@@ -2,6 +2,7 @@
 
 namespace WPMCP\Tools;
 
+use WPMCP\Safety\Rollback_Conflict;
 use WPMCP\Safety\Rollback_Service;
 
 if (! defined('ABSPATH')) {
@@ -10,9 +11,24 @@ if (! defined('ABSPATH')) {
 
 class Rollback_Session
 {
-    public function handle(array $args): array
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>|\WP_Error
+     */
+    public function handle(array $args): array|\WP_Error
     {
-        $count = Rollback_Service::restore_session((string) ($args['session_id'] ?? ''));
+        $session_id = is_scalar($args['session_id'] ?? null) ? (string) $args['session_id'] : '';
+        // A preview restores nothing (wpmcp-pro#225).
+        if (true === ($args['preview'] ?? false)) {
+            return Rollback_Service::preview_session($session_id);
+        }
+        try {
+            $count = Rollback_Service::restore_session($session_id);
+        } catch (Rollback_Conflict $e) {
+            // An object changed since: refused before anything changed.
+            Rollback_Service::take_warnings();
+            return $e->error();
+        }
 
         // Non-fatal conflict findings (currently only from db_rows restores:
         // rows that changed, vanished, or were reclaimed since an operation).
