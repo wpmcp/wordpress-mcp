@@ -198,14 +198,26 @@ class Atomic_Props
      * @param string $element_type e-heading, e-flexbox, ... (a widgetType or elType).
      * @param array  $settings     Raw settings as supplied by the caller.
      *
-     * @return array{settings: array, coerced: array<int,string>, warnings: array<int,string>}
+     * `errors` lists values the installed Elementor declares invalid (an
+     * enum value it does not allow); `schema_failure` is set when the
+     * element's schema could not be read at all. Either one means the caller
+     * must refuse the write (see refusal()), never store it unvalidated.
+     *
+     * @return array{settings: array<string, mixed>, coerced: array<int,string>, warnings: array<int,string>, errors: array<int,string>, schema_failure: ?string}
      */
     public static function map(string $element_type, array $settings): array
     {
         $out      = [];
         $coerced  = [];
         $warnings = [];
-        $known    = Atomic_Prop_Schema::known($element_type);
+        $errors   = [];
+        $failure  = Atomic_Prop_Schema::failure($element_type);
+
+        if (null !== $failure) {
+            return ['settings' => [], 'coerced' => [], 'warnings' => [], 'errors' => [$failure], 'schema_failure' => $failure];
+        }
+
+        $known = Atomic_Prop_Schema::known($element_type);
 
         foreach ($settings as $raw_name => $value) {
             $name = (string) $raw_name;
@@ -237,6 +249,10 @@ class Atomic_Props
             $kind   = $known ? Atomic_Prop_Schema::kind($element_type, $prop) : null;
             $result = self::typed_value($element_type, $prop, $value, $kind);
 
+            if (null !== ($result['error'] ?? null)) {
+                $errors[] = $result['error'];
+                continue;
+            }
             if (null !== $result['warning']) {
                 $warnings[] = $result['warning'];
             }
@@ -248,14 +264,39 @@ class Atomic_Props
             }
         }
 
-        return ['settings' => $out, 'coerced' => $coerced, 'warnings' => $warnings];
+        return ['settings' => $out, 'coerced' => $coerced, 'warnings' => $warnings, 'errors' => $errors, 'schema_failure' => null];
+    }
+
+    /**
+     * The error a write tool returns, before touching anything, when map()
+     * found a value the installed Elementor rejects or could not read the
+     * element's schema. Null when the mapped settings are safe to store.
+     *
+     * @param array{errors?: array<int,string>, schema_failure?: ?string} $mapped Result of map().
+     */
+    public static function refusal(array $mapped): ?\WP_Error
+    {
+        if (null !== ($mapped['schema_failure'] ?? null)) {
+            return new \WP_Error('atomic_schema_unavailable', $mapped['schema_failure']);
+        }
+
+        $errors = array_values($mapped['errors'] ?? []);
+        if ([] === $errors) {
+            return null;
+        }
+
+        return new \WP_Error(
+            'invalid_atomic_prop_value',
+            'Nothing was written. ' . implode(' ', $errors),
+            ['errors' => $errors]
+        );
     }
 
     /**
      * Decide what actually gets stored for one prop.
      *
      * @param mixed $value
-     * @return array{value: mixed, note: ?string, warning: ?string, drop: bool}
+     * @return array{value: mixed, note: ?string, warning: ?string, drop: bool, error?: ?string}
      */
     private static function typed_value(string $element_type, string $prop, $value, ?string $kind): array
     {
@@ -306,7 +347,7 @@ class Atomic_Props
      * the target type can express it; drop it when it cannot, because storing
      * the wrong type is what breaks the editor.
      *
-     * @return array{value: mixed, note: ?string, warning: ?string, drop: bool}
+     * @return array{value: mixed, note: ?string, warning: ?string, drop: bool, error?: ?string}
      */
     private static function retype(string $element_type, string $prop, array $value, ?string $kind): array
     {
@@ -344,13 +385,16 @@ class Atomic_Props
     }
 
     /**
-     * Elementor declares the allowed values for enum props (heading tag h1..h6,
-     * paragraph tag p|span). A case-only mismatch is repaired; anything else is
-     * reported and left alone, since the element still renders and the caller
-     * may know about a value the local Elementor build does not.
+     * Elementor declares the allowed values for enum props (heading tag,
+     * paragraph tag, flexbox tag). The list is always the one the INSTALLED
+     * Elementor declares, read live from its prop schema, so a value a newer
+     * release adds (span on the 4.4 heading) is accepted there and refused on
+     * a release that does not have it (issue #257). A case-only mismatch is
+     * repaired; any other value is refused with the allowed list and, when
+     * one value is clearly meant, a suggestion.
      *
      * @param mixed $value
-     * @return array{value: mixed, note: ?string, warning: ?string, drop: bool}
+     * @return array{value: mixed, note: ?string, warning: ?string, drop: bool, error?: ?string}
      */
     private static function enforce_enum(string $element_type, string $prop, $value, ?string $note): array
     {
@@ -378,18 +422,52 @@ class Atomic_Props
             }
         }
 
+        $suggestion = self::suggest($given, $enum);
+
         return [
-            'value'   => $value,
-            'note'    => $note,
-            'drop'    => false,
-            'warning' => sprintf(
-                'Kept "%s" = "%s", which is outside the values %s declares (%s); Elementor may ignore it.',
+            'value'   => null,
+            'note'    => null,
+            'drop'    => true,
+            'warning' => null,
+            'error'   => sprintf(
+                'Refused "%s" = "%s": the installed Elementor allows only %s for %s.%s%s',
                 $prop,
                 $given,
+                implode(', ', $enum),
                 $element_type,
-                implode(', ', $enum)
+                $prop,
+                null !== $suggestion ? sprintf(' Did you mean "%s"?', $suggestion) : ''
             ),
         ];
+    }
+
+    /**
+     * The one allowed value a typo most likely meant: the unique closest
+     * match within two edits. Null when nothing is close or several values
+     * are equally close (h9 is as near to h1 as to h6), since a guess there
+     * would mislead more than the plain list helps.
+     *
+     * @param array<int,string> $enum
+     */
+    private static function suggest(string $given, array $enum): ?string
+    {
+        $given = strtolower($given);
+        $best  = null;
+        $score = PHP_INT_MAX;
+        $tied  = false;
+
+        foreach ($enum as $allowed) {
+            $distance = levenshtein($given, strtolower($allowed));
+            if ($distance < $score) {
+                $best  = $allowed;
+                $score = $distance;
+                $tied  = false;
+            } elseif ($distance === $score) {
+                $tied = true;
+            }
+        }
+
+        return null !== $best && ! $tied && $score <= 2 ? $best : null;
     }
 
     /**
