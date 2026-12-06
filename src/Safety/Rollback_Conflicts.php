@@ -22,9 +22,9 @@ if (! defined('ABSPATH')) {
  *   the undo restores; the undo loses nothing;
  * - conflict: it changed since (a person, another plugin, or a later WPMCP
  *   operation, listed in later_operations); the undo would overwrite that;
- * - unchecked: no fingerprint for its type, or a row recorded by this build
- *   whose write did not record one. Restored as before, and reported as
- *   unchecked, never as conflict-free;
+ * - unchecked: no fingerprint exists for its type (anything but posts and
+ *   options). Restored as before, and reported as unchecked, never as
+ *   conflict-free;
  * - legacy: an undo point recorded by released 2.0.x (before conflict
  *   fingerprints, at or below Snapshot_Store's legacy floor) of a type that
  *   has one now (wpmcp-pro#293). Historical conflict detection is
@@ -37,6 +37,13 @@ if (! defined('ABSPATH')) {
  *   snapshot, and the result and the audit log say conflict detection was
  *   unavailable (historical_conflict_checked: false, warning code
  *   LEGACY_WARNING);
+ * - missing_fingerprint: the same for an undo point of a type that has a
+ *   fingerprint, above the legacy floor, that recorded none (its write did
+ *   not complete the record, or the floor is unknown). Handled exactly as
+ *   legacy (refused by strict, skipped by non_conflicting, restored only
+ *   by an approved or capability force), warning code MISSING_WARNING. The
+ *   floor only chooses between the two labels; a missing fingerprint never
+ *   allows an ordinary restore, wherever the row sits against the floor;
  * - invalid: an undo point whose fingerprint is malformed or of a format
  *   version this build does not know. Never read as legacy or as
  *   unchecked: every mode, force included, refuses with REFUSED_INVALID.
@@ -75,6 +82,18 @@ final class Rollback_Conflicts
 
     /** The entry status of an undo point with a malformed or unknown fingerprint. */
     public const INVALID = 'invalid';
+
+    /** A supported type's undo point above the legacy floor with no fingerprint. */
+    public const MISSING = 'missing_fingerprint';
+
+    /** The refusal of an ordinary undo of MISSING entries (and no LEGACY ones). */
+    public const REFUSED_MISSING = 'rollback_missing_fingerprint_approval_required';
+
+    /** The warning code results, previews and the audit log carry for MISSING entries. */
+    public const MISSING_WARNING = 'missing_fingerprint_unchecked';
+
+    /** The marker MISSING entries carry. */
+    public const MISSING_MARKER = 'conflict detection unavailable: no fingerprint was recorded';
 
     /** The refusal code of an undo holding an invalid entry, in every mode. */
     public const REFUSED_INVALID = 'rollback_fingerprint_invalid';
@@ -176,6 +195,13 @@ final class Rollback_Conflicts
                 $entry['status'] = self::INVALID;
                 $entry['reason'] = sprintf('undo point %s %s, so it cannot be checked; it is never restored by this build', self::str($r['operation_id'] ?? ''), $invalid);
                 return $entry;
+            }
+        }
+        // Any live undo point of the object with no fingerprint at all: no
+        // ordinary undo applies the chain, whatever else it holds.
+        foreach ($rows as $r) {
+            if (null === Conflict_State::scope(is_array($r['snapshot'] ?? null) ? $r['snapshot'] : []) && null === Snapshot_Store::after_hash($r)) {
+                return self::unverifiable_entry($entry, $rows, $type, $id);
             }
         }
 
@@ -280,12 +306,8 @@ final class Rollback_Conflicts
     private static function legacy_entry(array $entry, array $row, array $oldest, string $type, int|string $id): array
     {
         $expected = Snapshot_Store::after_hash($row);
-        if (null === $expected && Snapshot_Store::predates_legacy_floor($row)) {
-            return self::historical_entry($entry, $row, $type, $id);
-        }
         if (null === $expected) {
-            $entry['reason'] = 'the operation recorded no after-state, so no later change can be detected';
-            return $entry;
+            return self::unverifiable_entry($entry, [ $row ], $type, $id);
         }
         $current                = (string) Conflict_State::legacy_fingerprint($type, $id);
         $entry['expected_hash'] = $expected;
@@ -322,26 +344,42 @@ final class Rollback_Conflicts
     }
 
     /**
-     * An entry for a released 2.0.x undo point: no historical fingerprint
-     * exists, so none is compared and expected_hash stays null.
-     * current_hash is the object's state now, recorded only so an approval
-     * can be bound to it (binding()); differences lists what the restore
-     * would change now.
+     * An entry for undo points with no fingerprint: none is compared, none
+     * is made up, and expected_hash stays null. Labelled LEGACY when one of
+     * them predates the legacy floor (recorded by released 2.0.x), MISSING
+     * otherwise, and MISSING when the floor cannot be read; the label never
+     * changes how the entry is handled. current_hash is the object's state
+     * now, recorded only so an approval can be bound to it (binding());
+     * differences lists what the restore would change now, against the
+     * oldest undo point (the state the restore lands on).
      *
-     * @param array<string, mixed>    $entry
-     * @param array<array-key, mixed> $row
+     * @param array<string, mixed>                $entry
+     * @param array<int, array<array-key, mixed>> $rows Newest first.
      * @return array<string, mixed>
      */
-    private static function historical_entry(array $entry, array $row, string $type, int|string $id): array
+    private static function unverifiable_entry(array $entry, array $rows, string $type, int|string $id): array
     {
-        $snapshot                    = is_array($row['snapshot'] ?? null) ? $row['snapshot'] : [];
-        $entry['status']             = self::LEGACY;
+        $legacy = false;
+        foreach ($rows as $r) {
+            if (null === Snapshot_Store::after_hash($r) && true === Snapshot_Store::predates_legacy_floor($r)) {
+                $legacy = true;
+                break;
+            }
+        }
+        $oldest                      = $rows[ count($rows) - 1 ];
+        $snapshot                    = is_array($oldest['snapshot'] ?? null) ? $oldest['snapshot'] : [];
+        $entry['status']             = $legacy ? self::LEGACY : self::MISSING;
         $entry['conflict_detection'] = 'unavailable';
         $entry['historical_conflict_checked'] = false;
-        $entry['marker']             = self::LEGACY_MARKER;
+        $entry['marker']             = $legacy ? self::LEGACY_MARKER : self::MISSING_MARKER;
         $entry['current_hash']       = Conflict_State::fingerprint($type, $id);
         $entry['differences']        = Conflict_State::differences($snapshot, $type, $id);
-        $entry['reason']             = 'this undo point was recorded by WPMCP 2.0.x, before conflict fingerprints, so whether anything changed the object since cannot be checked; restoring it needs a person\'s approval (mode force), and differences lists what it would change now';
+        $entry['reason']             = $legacy
+            ? 'this undo point was recorded by WPMCP 2.0.x, before conflict fingerprints, so whether anything changed the object since cannot be checked; restoring it needs a person\'s approval (mode force), and differences lists what it would change now'
+            : 'an undo point of this object recorded no conflict fingerprint (its write did not complete the record), so whether anything changed the object since cannot be checked; restoring it needs a person\'s approval (mode force), and differences lists what it would change now';
+        if (null === Snapshot_Store::predates_legacy_floor($oldest)) {
+            $entry['legacy_floor'] = 'unknown';
+        }
 
         return $entry;
     }
@@ -414,60 +452,95 @@ final class Rollback_Conflicts
     public static function skip_keys(array $entries): array
     {
         $keys = self::conflict_keys($entries);
-        foreach (self::legacy($entries) as $entry) {
+        foreach (self::unverifiable($entries) as $entry) {
             $keys[ self::str($entry['object_type']) . ':' . self::str($entry['object_id']) ] = true;
         }
         return $keys;
     }
 
     /**
-     * The warning of a non_conflicting undo that skipped legacy entries.
+     * The warning of a non_conflicting undo that skipped unverifiable
+     * entries.
      *
      * @param array<int, array<string, mixed>> $entries
      */
     public static function legacy_skipped_note(string $what, array $entries): string
     {
-        $legacy = self::legacy($entries);
+        $unverifiable = self::unverifiable($entries);
         return sprintf(
-            '%s: %s: %d object(s) have undo points recorded by WPMCP 2.0.x (%s), %s, so they were skipped and their undo points stay live. Restoring them needs mode "force" and a person\'s approval.',
-            self::LEGACY_WARNING,
+            '%s: %s: %d object(s) have undo points without a conflict fingerprint (%s): conflict detection unavailable, so they were skipped and their undo points stay live. Restoring them needs mode "force" and a person\'s approval.',
+            implode(', ', self::warning_codes($unverifiable)),
             $what,
-            count($legacy),
-            implode(', ', array_map(static fn (array $e): string => self::str($e['object_type']) . ' ' . self::str($e['object_id']), $legacy)),
-            self::LEGACY_MARKER
+            count($unverifiable),
+            self::labelled($unverifiable)
         );
     }
 
     /**
-     * The legacy entries (released 2.0.x undo points).
+     * The unverifiable entries: LEGACY (released 2.0.x) and MISSING (no
+     * fingerprint recorded), handled alike.
      *
      * @param array<int, array<string, mixed>> $entries
      * @return array<int, array<string, mixed>>
      */
-    public static function legacy(array $entries): array
+    public static function unverifiable(array $entries): array
     {
-        return array_values(array_filter($entries, static fn (array $e): bool => self::LEGACY === $e['status']));
+        return array_values(array_filter($entries, static fn (array $e): bool => in_array($e['status'], [ self::LEGACY, self::MISSING ], true)));
     }
 
     /**
-     * The refusal of an ordinary (strict or non_conflicting) undo that
-     * holds legacy entries: nothing is restored.
+     * The warning codes for entries or statuses: LEGACY_WARNING for legacy,
+     * MISSING_WARNING for missing_fingerprint.
+     *
+     * @param array<array-key, mixed> $items Entries, or statuses.
+     * @return array<int, string>
+     */
+    public static function warning_codes(array $items): array
+    {
+        $codes = [];
+        foreach ($items as $item) {
+            $status = is_array($item) ? ($item['status'] ?? '') : $item;
+            if (self::LEGACY === $status) {
+                $codes[ self::LEGACY_WARNING ] = true;
+            } elseif (self::MISSING === $status) {
+                $codes[ self::MISSING_WARNING ] = true;
+            }
+        }
+        return array_keys($codes);
+    }
+
+    /**
+     * "post 12 (legacy), option x (missing_fingerprint)".
+     *
+     * @param array<int, array<string, mixed>> $entries
+     */
+    private static function labelled(array $entries): string
+    {
+        return implode(', ', array_map(static fn (array $e): string => self::str($e['object_type']) . ' ' . self::str($e['object_id']) . ' (' . self::str($e['status']) . ')', $entries));
+    }
+
+    /**
+     * The refusal of an ordinary (strict) undo that holds unverifiable
+     * entries: nothing is restored. REFUSED_LEGACY when any is legacy,
+     * REFUSED_MISSING otherwise.
      *
      * @param array<int, array<string, mixed>> $entries
      */
     public static function legacy_refusal(string $what, array $entries): \WP_Error
     {
-        $legacy = self::legacy($entries);
+        $unverifiable = self::unverifiable($entries);
+        $legacy       = [] !== array_filter($unverifiable, static fn (array $e): bool => self::LEGACY === $e['status']);
 
         return new \WP_Error(
-            self::REFUSED_LEGACY,
+            $legacy ? self::REFUSED_LEGACY : self::REFUSED_MISSING,
             sprintf(
-                '%s refused: %d object(s) (%s) have undo points recorded by WPMCP 2.0.x, before conflict fingerprints, so historical conflict detection is unavailable: whether anything changed them since cannot be checked, and an ordinary rollback never restores them. Nothing was changed. To proceed: preview: true lists them and what a restore would change now; mode "non_conflicting" restores everything else and skips them; to restore them, if the user wants it, repeat with mode "force" to ask a site manager to approve it in wp-admin, and once approved repeat with the approval_id. The current state is saved first as a recovery session.',
+                '%s refused: %d object(s) (%s) have undo points without a conflict fingerprint (%s), so historical conflict detection is unavailable: whether anything changed them since cannot be checked, and an ordinary rollback never restores them. Nothing was changed. To proceed: preview: true lists them and what a restore would change now; mode "non_conflicting" restores everything else and skips them; to restore them, if the user wants it, repeat with mode "force" to ask a site manager to approve it in wp-admin, and once approved repeat with the approval_id. The current state is saved first as a recovery session.',
                 $what,
-                count($legacy),
-                implode(', ', array_map(static fn (array $e): string => self::str($e['object_type']) . ' ' . self::str($e['object_id']), $legacy))
+                count($unverifiable),
+                self::labelled($unverifiable),
+                $legacy ? 'recorded by WPMCP 2.0.x, before conflict fingerprints' : 'their write did not complete the record'
             ),
-            [ 'status' => 409, 'legacy' => $legacy, 'conflicts' => self::conflicts($entries), 'summary' => self::summary($entries), 'conflict_detection' => 'unavailable', 'historical_conflict_checked' => false, 'warning_codes' => [ self::LEGACY_WARNING ] ]
+            [ 'status' => 409, 'legacy' => $unverifiable, 'conflicts' => self::conflicts($entries), 'summary' => self::summary($entries), 'conflict_detection' => 'unavailable', 'historical_conflict_checked' => false, 'warning_codes' => self::warning_codes($unverifiable) ]
         );
     }
 
@@ -655,7 +728,7 @@ final class Rollback_Conflicts
      * The summary the rollback tools return beside the entries.
      *
      * @param array<int, array<string, mixed>> $entries
-     * @return array{checked: int, unchanged: int, conflicts: int, unchecked: int, legacy: int, invalid: int}
+     * @return array{checked: int, unchanged: int, conflicts: int, unchecked: int, legacy: int, missing_fingerprint: int, invalid: int}
      */
     public static function summary(array $entries): array
     {
@@ -666,6 +739,7 @@ final class Rollback_Conflicts
             'conflicts' => $count('conflict'),
             'unchecked' => $count('unchecked'),
             'legacy'    => $count(self::LEGACY),
+            'missing_fingerprint' => $count(self::MISSING),
             'invalid'   => $count(self::INVALID),
         ];
     }
@@ -773,10 +847,11 @@ final class Rollback_Conflicts
         ksort($targets, SORT_STRING);
         $binding = [ 'objects' => $objects, 'targets' => $targets ];
         $legacy  = [];
-        foreach (self::legacy($entries) as $entry) {
+        foreach (self::unverifiable($entries) as $entry) {
             $differences = is_array($entry['differences'] ?? null) ? array_values(array_map(static fn (mixed $k): string => self::str($k), $entry['differences'])) : [];
             sort($differences, SORT_STRING);
             $legacy[ self::str($entry['object_type'] ?? '') . ':' . self::str($entry['object_id'] ?? '') ] = [
+                'status'       => self::str($entry['status'] ?? ''),
                 'current_hash' => self::str($entry['current_hash'] ?? ''),
                 'differences'  => $differences,
             ];
@@ -804,7 +879,7 @@ final class Rollback_Conflicts
     {
         $session    = wp_generate_uuid4();
         $operations = [];
-        foreach (array_merge(self::conflicts($entries), self::legacy($entries)) as $entry) {
+        foreach (array_merge(self::conflicts($entries), self::unverifiable($entries)) as $entry) {
             $type         = self::str($entry['object_type'] ?? '');
             $id           = $entry['object_id'] ?? '';
             $id           = is_int($id) ? $id : self::str($id);

@@ -2,6 +2,7 @@
 
 namespace WPMCP\Tools\Packages;
 
+use WPMCP\Safety\Conflict_State;
 use WPMCP\Safety\Operation_Context;
 use WPMCP\Safety\Snapshot;
 use WPMCP\Safety\Snapshot_Store;
@@ -116,6 +117,13 @@ class Switch_Theme
         Snapshot_Store::prune();
 
         switch_theme($stylesheet);
+
+        // What the switch left, so undoing it is conflict-checked: an undo
+        // point of an option with no fingerprint is never restored by an
+        // ordinary rollback (wpmcp-pro#293).
+        foreach ($ids as $option_name => $operation_id) {
+            Conflict_State::record_after($operation_id, 'option', $option_name);
+        }
 
         return $operation_ids;
     }

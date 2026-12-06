@@ -29,7 +29,7 @@ final class Rollback_Audit
         if (is_array($details['binding'] ?? null) && isset($details['binding']['legacy'])) {
             $details['conflict_detection']          = 'unavailable';
             $details['historical_conflict_checked'] = false;
-            $details['warning']                     = Rollback_Conflicts::LEGACY_WARNING;
+            $details['warning']                     = implode(',', Rollback_Conflicts::warning_codes(array_map(static fn (mixed $i): mixed => is_array($i) ? ($i['status'] ?? '') : '', $details['binding']['legacy'])));
         }
         if (is_string($details['via'] ?? null)) {
             $reason .= ' via=' . $details['via'];
@@ -52,6 +52,9 @@ final class Rollback_Audit
         if (is_string($details['verified'] ?? null)) {
             $reason .= ' verified=' . $details['verified'];
         }
+        if (is_string($details['status'] ?? null)) {
+            $reason .= ' status=' . $details['status'];
+        }
         if (is_string($details['code'] ?? null)) {
             $reason .= ' code=' . $details['code'];
         }
@@ -59,7 +62,8 @@ final class Rollback_Audit
 
         /**
          * Fires for every forced-rollback event: requested, approved,
-         * denied, refused, forced.
+         * denied, refused, forced, incomplete (an unverifiable restore that
+         * did not read back as its undo point), force-failed.
          *
          * @param string               $event
          * @param array<string, mixed> $details

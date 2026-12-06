@@ -279,18 +279,20 @@ final class Rollback_Approval
         Rollback_Audit::record('requested', $record);
         $id     = is_string($record['id']) ? $record['id'] : '';
 
-        // A restore of 2.0.x undo points (Rollback_Conflicts::LEGACY): the
-        // same approval, refused under its own code and saying why.
-        if (isset($binding['legacy'])) {
+        // A restore of undo points without a fingerprint (legacy or
+        // missing_fingerprint, Rollback_Conflicts): the same approval,
+        // refused under its own code and saying why.
+        if (isset($binding['legacy']) && is_array($binding['legacy'])) {
+            $statuses = array_map(static fn (mixed $i): mixed => is_array($i) ? ($i['status'] ?? '') : '', $binding['legacy']);
             return new \WP_Error(
-                Rollback_Conflicts::REFUSED_LEGACY,
+                in_array(Rollback_Conflicts::LEGACY, $statuses, true) ? Rollback_Conflicts::REFUSED_LEGACY : Rollback_Conflicts::REFUSED_MISSING,
                 sprintf(
-                    '%s restores undo points recorded by WPMCP 2.0.x, before conflict fingerprints: historical conflict detection is unavailable, so changes made since cannot be ruled out and a person must approve the restore. Nothing was restored. A request was recorded: ask a site manager to approve it under WPMCP in wp-admin, then repeat this call with mode "force" and approval_id "%s" within %d minutes of approval. If the objects change before then, the approval is refused.',
+                    '%s restores undo points without a conflict fingerprint (recorded by WPMCP 2.0.x, or by a write that did not complete the record): historical conflict detection is unavailable, so changes made since cannot be ruled out and a person must approve the restore. Nothing was restored. A request was recorded: ask a site manager to approve it under WPMCP in wp-admin, then repeat this call with mode "force" and approval_id "%s" within %d minutes of approval. If the objects change before then, the approval is refused.',
                     $what,
                     $id,
                     intdiv(self::APPROVED_TTL, 60)
                 ),
-                [ 'status' => 409, 'approval_id' => $record['id'], 'approve_in' => admin_url(), 'conflict_detection' => 'unavailable', 'historical_conflict_checked' => false, 'warning_codes' => [ Rollback_Conflicts::LEGACY_WARNING ] ]
+                [ 'status' => 409, 'approval_id' => $record['id'], 'approve_in' => admin_url(), 'conflict_detection' => 'unavailable', 'historical_conflict_checked' => false, 'warning_codes' => Rollback_Conflicts::warning_codes($statuses) ]
             );
         }
 

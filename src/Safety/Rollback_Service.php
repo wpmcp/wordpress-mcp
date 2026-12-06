@@ -107,7 +107,7 @@ class Rollback_Service
     /**
      * Return and clear the recovery session of the most recent forced undo.
      *
-     * @return array{session_id: string, operations: array<string, string>, legacy?: array<int, string>, verified?: bool, unverified?: array<string, array<int, string>>, via?: string}|null
+     * @return array{session_id: string, operations: array<string, string>, legacy?: array<int, string>, labels?: array<string, string>, verified?: bool, unverified?: array<string, array<int, string>>, via?: string}|null
      */
     public static function take_recovery(): ?array
     {
@@ -164,6 +164,10 @@ class Rollback_Service
             Rollback_Conflicts::seal_recovery(self::$recovery);
             self::verify_legacy();
         }
+        // An unverifiable restore that did not read back as its undo point
+        // is incomplete, never a plain success: restored is false, and the
+        // recovery session (kept, as always) holds the state before it.
+        $incomplete = $restored && [] !== (self::$recovery['legacy'] ?? []) && true !== (self::$recovery['verified'] ?? false);
         $details = [
             'action'           => $action,
             'target'           => $target,
@@ -174,15 +178,18 @@ class Rollback_Service
             $details['conflict_detection']          = 'unavailable';
             $details['historical_conflict_checked'] = false;
             $details['authorization']               = self::authorization(self::$force_via);
-            $details['warning']                     = Rollback_Conflicts::LEGACY_WARNING;
+            $details['warning']                     = implode(',', Rollback_Conflicts::warning_codes(self::$recovery['labels'] ?? []));
             $details['legacy']                      = self::$recovery['legacy'];
             if ($restored) {
-                $details['verified'] = true === (self::$recovery['verified'] ?? false) ? 'yes' : 'no';
+                $details['verified'] = $incomplete ? 'no' : 'yes';
+            }
+            if ($incomplete) {
+                $details['status'] = 'incomplete';
             }
         }
-        Rollback_Audit::record($restored ? 'forced' : 'force-failed', $details);
+        Rollback_Audit::record($incomplete ? 'incomplete' : ($restored ? 'forced' : 'force-failed'), $details);
         self::$legacy_targets = [];
-        return $restored;
+        return $restored && ! $incomplete;
     }
 
     /**
@@ -206,12 +213,17 @@ class Rollback_Service
         if ([] !== Rollback_Conflicts::conflicts($entries)) {
             self::warn(self::forced_note($what, $entries));
         }
-        $legacy = Rollback_Conflicts::legacy($entries);
+        $legacy = Rollback_Conflicts::unverifiable($entries);
         if ([] === $legacy) {
             return null;
         }
-        $keys = array_map(static fn (array $e): string => self::str_of($e['object_type'] ?? '') . ':' . self::str_of($e['object_id'] ?? ''), $legacy);
+        $keys   = array_map(static fn (array $e): string => self::str_of($e['object_type'] ?? '') . ':' . self::str_of($e['object_id'] ?? ''), $legacy);
+        $labels = [];
+        foreach ($legacy as $i => $e) {
+            $labels[ $keys[ $i ] ] = self::str_of($e['status'] ?? '');
+        }
         $recovery['legacy'] = $keys;
+        $recovery['labels'] = $labels;
         self::$recovery     = $recovery;
         // The state each legacy object must land on: the before-image of
         // its oldest undo point in the set (a session unwinds to it).
@@ -224,11 +236,10 @@ class Rollback_Service
             }
         }
         self::warn(sprintf(
-            '%s: %s restored undo points recorded by WPMCP 2.0.x (%s): %s, so changes made to them since were not detected and are overwritten. Their state before this restore was saved first as recovery session %s; undo that session to bring it back.',
-            Rollback_Conflicts::LEGACY_WARNING,
+            '%s: %s restored undo points without a conflict fingerprint (%s): conflict detection unavailable, so changes made to them since were not detected and are overwritten. Their state before this restore was saved first as recovery session %s; undo that session to bring it back.',
+            implode(', ', Rollback_Conflicts::warning_codes($legacy)),
             $what,
-            implode(', ', array_map(static fn (string $k): string => str_replace(':', ' ', $k), $keys)),
-            Rollback_Conflicts::LEGACY_MARKER,
+            implode(', ', array_map(static fn (string $k): string => str_replace(':', ' ', $k) . ' (' . $labels[ $k ] . ')', $keys)),
             $recovery['session_id']
         ));
         return null;
@@ -256,7 +267,7 @@ class Rollback_Service
         self::$recovery['verified']   = [] === $unverified;
         self::$recovery['unverified'] = $unverified;
         foreach ($unverified as $key => $left) {
-            self::warn(sprintf('%s was restored, but reads back different from its undo point in: %s. Check it; the recovery session can bring back its state before the restore.', str_replace(':', ' ', $key), implode(', ', $left)));
+            self::warn(sprintf('Incomplete: %s was written, but reads back different from its undo point in: %s, so the restore is not reported as done. Check it; recovery session %s holds its state before the restore.', str_replace(':', ' ', $key), implode(', ', $left), self::$recovery['session_id']));
         }
     }
 
@@ -293,12 +304,20 @@ class Rollback_Service
         $out['historical_conflict_checked'] = false;
         $out['authorization']               = self::authorization(is_string($recovery['via'] ?? null) ? $recovery['via'] : '');
         $out['recovery_session_id']         = $recovery['session_id'] ?? '';
-        $out['warning_codes']               = [ Rollback_Conflicts::LEGACY_WARNING ];
-        $out['marker']                      = Rollback_Conflicts::LEGACY_MARKER;
+        $labels                             = is_array($recovery['labels'] ?? null) ? $recovery['labels'] : [];
+        $out['warning_codes']               = Rollback_Conflicts::warning_codes($labels);
+        $out['marker']                      = in_array(Rollback_Conflicts::LEGACY, $labels, true) ? Rollback_Conflicts::LEGACY_MARKER : Rollback_Conflicts::MISSING_MARKER;
         $out['legacy_objects']              = array_values($legacy);
-        $out['verified']           = true === ($recovery['verified'] ?? false);
-        if ([] !== ($recovery['unverified'] ?? [])) {
-            $out['unverified'] = $recovery['unverified'];
+        $out['labels']                      = $labels;
+        $out['verified']                    = true === ($recovery['verified'] ?? false);
+        // Restored only when every object read back as its undo point holds
+        // it; otherwise incomplete, with the differences left.
+        $out['status'] = $out['verified'] ? 'restored' : 'incomplete';
+        if (! $out['verified']) {
+            if (array_key_exists('restored', $out)) {
+                $out['restored'] = false;
+            }
+            $out['differences'] = is_array($recovery['unverified'] ?? null) ? $recovery['unverified'] : [];
         }
         return $out;
     }
@@ -315,11 +334,11 @@ class Rollback_Service
     public static function skipped_result(array $out, array $skipped): array
     {
         $out['skipped_conflicts'] = Rollback_Conflicts::conflicts($skipped);
-        $legacy                   = Rollback_Conflicts::legacy($skipped);
+        $legacy                   = Rollback_Conflicts::unverifiable($skipped);
         if ([] !== $legacy) {
             $out['skipped_legacy']              = $legacy;
             $out['historical_conflict_checked'] = false;
-            $out['warning_codes']               = [ Rollback_Conflicts::LEGACY_WARNING ];
+            $out['warning_codes']               = Rollback_Conflicts::warning_codes($legacy);
         }
         return $out;
     }
@@ -539,7 +558,7 @@ class Rollback_Service
             'preview'        => true,
             'operation_id'   => $operation_id,
             'already_undone' => null !== $undone,
-            'would_restore'  => null === $undone && [] === Rollback_Conflicts::conflicts($entries) && [] === Rollback_Conflicts::legacy($entries) && [] === Rollback_Conflicts::invalid($entries),
+            'would_restore'  => null === $undone && [] === Rollback_Conflicts::conflicts($entries) && [] === Rollback_Conflicts::unverifiable($entries) && [] === Rollback_Conflicts::invalid($entries),
             'summary'        => Rollback_Conflicts::summary($entries),
             'objects'        => $entries,
         ], $entries);
@@ -566,7 +585,7 @@ class Rollback_Service
             'session_id'     => $session_id,
             'operations'     => count($live),
             'already_undone' => count($rows) - count($live),
-            'would_restore'  => [] !== $live && [] === Rollback_Conflicts::conflicts($entries) && [] === Rollback_Conflicts::legacy($entries) && [] === Rollback_Conflicts::invalid($entries),
+            'would_restore'  => [] !== $live && [] === Rollback_Conflicts::conflicts($entries) && [] === Rollback_Conflicts::unverifiable($entries) && [] === Rollback_Conflicts::invalid($entries),
             'summary'        => Rollback_Conflicts::summary($entries),
             'objects'        => $entries,
         ], $entries);
@@ -583,17 +602,17 @@ class Rollback_Service
      */
     private static function legacy_preview(array $preview, array $entries): array
     {
-        $legacy = Rollback_Conflicts::legacy($entries);
+        $legacy = Rollback_Conflicts::unverifiable($entries);
         if ([] === $legacy) {
             return $preview;
         }
         $preview['conflict_detection']          = 'unavailable';
         $preview['historical_conflict_checked'] = false;
         $preview['approval_required']           = true;
-        $preview['warning_codes']               = [ Rollback_Conflicts::LEGACY_WARNING ];
+        $preview['warning_codes']               = Rollback_Conflicts::warning_codes($legacy);
         $preview['note']               = sprintf(
-            '%s: %d object(s) have undo points recorded by WPMCP 2.0.x: %s. Each lists the differences a restore would make now. A strict rollback refuses them and non_conflicting skips them; mode "force" asks a site manager to approve the restore in wp-admin, and the approval is refused if they change after it.',
-            Rollback_Conflicts::LEGACY_WARNING,
+            '%s: %d object(s) have undo points without a conflict fingerprint (legacy: recorded by WPMCP 2.0.x; missing_fingerprint: the write did not complete the record): %s. Each lists the differences a restore would make now. A strict rollback refuses them and non_conflicting skips them; mode "force" asks a site manager to approve the restore in wp-admin, and the approval is refused if they change after it.',
+            implode(', ', $preview['warning_codes']),
             count($legacy),
             Rollback_Conflicts::LEGACY_MARKER
         );
@@ -713,9 +732,10 @@ class Rollback_Service
         // force: only with a person's approval (or the explicit capability),
         // and only after the state it overwrites is saved as a verified
         // recovery snapshot (wpmcp-pro#225, Rollback_Approval).
-        // An undo point recorded by released 2.0.x has no fingerprint, so
-        // historical conflict detection is unavailable: an ordinary undo
-        // never restores it; force does, with the same approval.
+        // An undo point with no fingerprint (legacy: released 2.0.x;
+        // missing_fingerprint: its write did not complete the record) cannot
+        // be conflict-checked: an ordinary undo never restores it; force
+        // does, with the same approval.
         // A fingerprint this build cannot read refuses in every mode.
         if ([] !== Rollback_Conflicts::invalid($entries)) {
             $error = Rollback_Conflicts::invalid_refusal(sprintf('operation %s', $operation_id), $entries);
@@ -723,13 +743,13 @@ class Rollback_Service
             self::$refusal = $error;
             return false;
         }
-        if ([] !== Rollback_Conflicts::legacy($entries) && Rollback_Conflicts::STRICT === $mode) {
+        if ([] !== Rollback_Conflicts::unverifiable($entries) && Rollback_Conflicts::STRICT === $mode) {
             $error = Rollback_Conflicts::legacy_refusal(sprintf('operation %s', $operation_id), $entries);
             self::warn($error->get_error_message());
             self::$refusal = $error;
             return false;
         }
-        if (([] !== Rollback_Conflicts::conflicts($entries) || [] !== Rollback_Conflicts::legacy($entries)) && Rollback_Conflicts::FORCE === $mode) {
+        if (([] !== Rollback_Conflicts::conflicts($entries) || [] !== Rollback_Conflicts::unverifiable($entries)) && Rollback_Conflicts::FORCE === $mode) {
             $refused = self::begin_force('operation', $operation_id, [ $row ], $entries, $approval_id, sprintf('operation %s', $operation_id), sprintf('Undoing operation %s', $operation_id));
             if (null !== $refused) {
                 self::warn($refused->get_error_message());
@@ -738,15 +758,15 @@ class Rollback_Service
             }
             $entries = [];
         }
-        if (([] !== Rollback_Conflicts::conflicts($entries) || [] !== Rollback_Conflicts::legacy($entries)) && Rollback_Conflicts::NON_CONFLICTING === $mode) {
-            // Its one object conflicts, or is a 2.0.x undo point, so a
+        if (([] !== Rollback_Conflicts::conflicts($entries) || [] !== Rollback_Conflicts::unverifiable($entries)) && Rollback_Conflicts::NON_CONFLICTING === $mode) {
+            // Its one object conflicts, or has no fingerprint, so a
             // partial restore restores nothing; the undo point stays live
             // (wpmcp-pro#225, #293).
-            self::$skipped = array_merge(Rollback_Conflicts::conflicts($entries), Rollback_Conflicts::legacy($entries));
+            self::$skipped = array_merge(Rollback_Conflicts::conflicts($entries), Rollback_Conflicts::unverifiable($entries));
             if ([] !== Rollback_Conflicts::conflicts($entries)) {
                 self::warn(Rollback_Conflicts::skipped_note(sprintf('operation %s', $operation_id), $entries));
             }
-            if ([] !== Rollback_Conflicts::legacy($entries)) {
+            if ([] !== Rollback_Conflicts::unverifiable($entries)) {
                 self::warn(Rollback_Conflicts::legacy_skipped_note(sprintf('operation %s', $operation_id), $entries));
             }
             return false;
@@ -1705,16 +1725,17 @@ class Rollback_Service
         // force: approval (or the explicit capability) first, then a
         // verified recovery snapshot of every object it overwrites
         // (wpmcp-pro#225, Rollback_Approval).
-        // 2.0.x undo points: refused unless forced with approval, as above.
+        // Undo points without a fingerprint: refused unless forced with
+        // approval, as above.
         if ([] !== Rollback_Conflicts::invalid($entries)) {
             // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Post_Write_Refused escapes the message it is given.
             throw new Rollback_Conflict(Rollback_Conflicts::invalid_refusal(sprintf('Session "%s"', $session_id), $entries));
         }
-        if ([] !== Rollback_Conflicts::legacy($entries) && Rollback_Conflicts::STRICT === $mode) {
+        if ([] !== Rollback_Conflicts::unverifiable($entries) && Rollback_Conflicts::STRICT === $mode) {
             // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Post_Write_Refused escapes the message it is given.
             throw new Rollback_Conflict(Rollback_Conflicts::legacy_refusal(sprintf('Session "%s"', $session_id), $entries));
         }
-        if (([] !== Rollback_Conflicts::conflicts($entries) || [] !== Rollback_Conflicts::legacy($entries)) && Rollback_Conflicts::FORCE === $mode) {
+        if (([] !== Rollback_Conflicts::conflicts($entries) || [] !== Rollback_Conflicts::unverifiable($entries)) && Rollback_Conflicts::FORCE === $mode) {
             $refused = self::begin_force('session', $session_id, $rows, $entries, $approval_id, sprintf('Session "%s"', $session_id), sprintf('Undoing session "%s"', $session_id));
             if (null !== $refused) {
                 // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Post_Write_Refused escapes the message it is given.
@@ -1728,16 +1749,17 @@ class Rollback_Service
         }
         // non_conflicting: the conflicting objects' rows leave the unwind and
         // stay live; everything else is undone as usual (wpmcp-pro#225).
-        // 2.0.x undo points are skipped the same way, and listed (#293).
-        if ([] !== Rollback_Conflicts::conflicts($entries) || [] !== Rollback_Conflicts::legacy($entries)) {
-            self::$skipped = array_merge(Rollback_Conflicts::conflicts($entries), Rollback_Conflicts::legacy($entries));
+        // Undo points without a fingerprint are skipped the same way, the
+        // object's whole chain with them, and listed (#293).
+        if ([] !== Rollback_Conflicts::conflicts($entries) || [] !== Rollback_Conflicts::unverifiable($entries)) {
+            self::$skipped = array_merge(Rollback_Conflicts::conflicts($entries), Rollback_Conflicts::unverifiable($entries));
             $rows          = Rollback_Conflicts::without_conflicts($rows, Rollback_Conflicts::skip_keys($entries));
             $live          = array_values(array_filter($rows, static fn (array $r): bool => null === Snapshot_Store::rolled_back_at($r)));
             $undone_count  = count($rows) - count($live);
             if ([] !== Rollback_Conflicts::conflicts($entries)) {
                 self::warn(Rollback_Conflicts::skipped_note(sprintf('Session "%s"', $session_id), $entries));
             }
-            if ([] !== Rollback_Conflicts::legacy($entries)) {
+            if ([] !== Rollback_Conflicts::unverifiable($entries)) {
                 self::warn(Rollback_Conflicts::legacy_skipped_note(sprintf('Session "%s"', $session_id), $entries));
             }
             if ([] === $live) {

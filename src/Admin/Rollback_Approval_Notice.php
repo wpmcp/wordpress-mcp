@@ -91,9 +91,10 @@ final class Rollback_Approval_Notice
         foreach ($legacy as $key => $item) {
             $differences = is_array($item) && is_array($item['differences'] ?? null) ? array_map(static fn (mixed $v): string => is_scalar($v) ? (string) $v : '', $item['differences']) : [];
             $parts[]     = sprintf(
-                /* translators: 1: object, 2: the parts a restore would change. */
-                __('%1$s (would change: %2$s)', 'wpmcp'),
+                /* translators: 1: object, 2: why it has no fingerprint, 3: the parts a restore would change. */
+                __('%1$s, %2$s (would change: %3$s)', 'wpmcp'),
                 str_replace(':', ' ', (string) $key),
+                is_array($item) && 'legacy' === ($item['status'] ?? '') ? __('recorded by WPMCP 2.0.x', 'wpmcp') : __('its write did not record a fingerprint', 'wpmcp'),
                 [] === $differences ? __('nothing', 'wpmcp') : implode(', ', $differences)
             );
         }
@@ -101,7 +102,7 @@ final class Rollback_Approval_Notice
             '<p>%s</p>',
             esc_html(sprintf(
                 /* translators: 1: user login, 2: MCP client id, 3: operation or session, 4: its id, 5: object list. */
-                __('%1$s (client %2$s) asks to restore %3$s %4$s from undo points recorded by WPMCP 2.0.x. Historical conflict detection unavailable: changes made since to these objects cannot be ruled out and would be overwritten: %5$s.', 'wpmcp'),
+                __('%1$s (client %2$s) asks to restore %3$s %4$s from undo points without a conflict fingerprint. Historical conflict detection unavailable: changes made since to these objects cannot be ruled out and would be overwritten: %5$s.', 'wpmcp'),
                 $user instanceof \WP_User ? $user->user_login : '?',
                 is_string($record['client_id'] ?? null) && '' !== $record['client_id'] ? $record['client_id'] : '-',
                 is_string($record['action'] ?? null) ? $record['action'] : '',
