@@ -88,15 +88,40 @@ final class Conflict_State
     ];
 
     /**
-     * Volatile keys that are bookkeeping, not caches: a post undo leaves
-     * them as they are. Every other volatile key is a cache or a marker
-     * derived from the content, and a post undo drops it, so its owner
-     * rebuilds it from the restored content (Elementor re-runs its prop type
-     * migrations when `_elementor_migrations_state_*` is missing; keeping the
-     * current marker would let it skip migrating an older layout the undo
-     * brought back). A key the filter adds is treated as a cache.
+     * The volatile keys a post undo deletes, an explicit list (never a
+     * filter, never a prefix family): caches and markers of the restored
+     * document itself that their owner rebuilds from the restored content.
+     * Deleting one is a write, so only keys whose owner is known to
+     * regenerate them on the next load are here. Every other volatile key
+     * (bookkeeping such as the edit lock, a key the filter adds, an
+     * unrecognized key a volatile prefix matches) keeps what it holds now.
+     * Only the restored post's own meta is ever touched: no option and no
+     * other post's meta.
      */
-    private const KEPT_ON_UNDO = [ '_edit_lock', '_edit_last', '_encloseme', '_pingme', '_thumbnail_id_preview' ];
+    private const DROPPED_ON_UNDO = [
+        '_elementor_css', '_elementor_element_cache', '_elementor_page_assets', '_elementor_inline_svg',
+        '_elementor_screenshot', '_elementor_screenshot_failed',
+        // Elementor 4.x global classes: the per-document usage index flags
+        // (Global_Classes_Relations rebuilds them on the next read).
+        '_elementor_global_class_usage_indexed', '_elementor_global_class_usage_indexed_preview',
+        '_themeisle_gutenberg_block_stylesheet', '_themeisle_gutenberg_block_styles', '_eb_reusable_block_ids',
+        '_uag_page_assets', '_uag_css_file_name', '_uag_js_file_name', 'stackable_optimized_css', 'stackable_optimized_css_raw',
+    ];
+
+    /**
+     * The meta keys Elementor 4.x runs prop type migrations on, per
+     * document (Migrations_Orchestrator::migrate() callers). Each has a
+     * per-document marker, `_elementor_migrations_state_` plus the first 4
+     * hex digits of md5(key) (Migrations_Cache::get_cache_meta_key()); a
+     * post undo deletes exactly these markers, so Elementor migrates the
+     * restored data again on its next load instead of trusting a marker
+     * written for the data the undo replaced. Elementor's site-wide
+     * migration state (options) and every other document's markers are
+     * never touched.
+     */
+    private const ELEMENTOR_MIGRATED_META = [
+        '_elementor_data', '_elementor_default_style_data', '_elementor_global_class_data', '_elementor_global_class_data_preview',
+    ];
 
     /** The format-1 volatile list, frozen: legacy_fingerprint() must hash exactly as format 1 did. */
     private const LEGACY_VOLATILE_META = [
@@ -520,8 +545,9 @@ final class Conflict_State
      * point without a scope always did) gets the snapshot's values, or is
      * removed when the snapshot has none. A key outside it keeps what it
      * holds now, and one deleted since stays deleted. Volatile keys are never
-     * written back: caches and load markers are removed so their owners
-     * rebuild them, bookkeeping (KEPT_ON_UNDO) keeps what it holds now.
+     * written back: the caches and load markers of DROPPED_ON_UNDO and
+     * ELEMENTOR_MIGRATED_META are removed so their owners rebuild them; any
+     * other volatile key keeps what it holds now (dropped_on_undo()).
      *
      * @param array<array-key, mixed>  $snapshotted Meta in the snapshot.
      * @param array<array-key, mixed>  $current     Meta now.
@@ -535,7 +561,7 @@ final class Conflict_State
         foreach ($names as $name) {
             $now = array_key_exists($name, $current);
             if (self::is_volatile($name)) {
-                if ($now && self::matches($name, self::KEPT_ON_UNDO)) {
+                if ($now && ! self::dropped_on_undo($name)) {
                     $restore[ $name ] = $current[ $name ];
                 }
                 continue;
@@ -583,6 +609,26 @@ final class Conflict_State
     public static function covers_terms(?array $keys, string $taxonomy): bool
     {
         return null === $keys || in_array('terms:' . $taxonomy, $keys, true);
+    }
+
+    /**
+     * Whether a post undo deletes this volatile meta key of the restored
+     * post: one of DROPPED_ON_UNDO, an Elementor migration marker of
+     * ELEMENTOR_MIGRATED_META, or WordPress's own oEmbed cache of the post
+     * (`_oembed_<md5>`, `_oembed_time_<md5>`).
+     */
+    public static function dropped_on_undo(string $key): bool
+    {
+        if (in_array($key, self::DROPPED_ON_UNDO, true)) {
+            return true;
+        }
+        foreach (self::ELEMENTOR_MIGRATED_META as $migrated) {
+            if ('_elementor_migrations_state_' . substr(md5($migrated), 0, 4) === $key) {
+                return true;
+            }
+        }
+
+        return 1 === preg_match('/^_oembed_(time_)?[0-9a-f]{32}$/', $key);
     }
 
     public static function is_volatile(string $key): bool
