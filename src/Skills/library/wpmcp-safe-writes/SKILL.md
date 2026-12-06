@@ -49,6 +49,19 @@ you undo somebody else's work.
 Both are themselves ordinary tools: they are permission checked and audited
 like any other call.
 
+Neither silently overwrites a later change. If an object changed after the
+operation (a person, a plugin, a later write), the default `mode: "strict"`
+refuses with `rollback_conflict` and lists the conflicts; `preview: true`
+shows them without restoring. `mode: "non_conflicting"` restores only the
+untouched objects and reports `partial: true`. `mode: "force"` overwrites
+those later changes only after a person approves it in wp-admin: the first
+call returns `rollback_force_approval_required` with an `approval_id`. Tell
+the user, wait for them to approve, then repeat the call with that
+`approval_id`. The approval works once, expires after 10 minutes, and is
+refused if anything changed again in the meantime. What force overwrote is
+saved first as a `recovery_session`, which can itself be undone. Never ask
+for force on your own initiative.
+
 ## Things that are NOT rolled back
 
 Be explicit with the user about these instead of implying total reversibility:

@@ -34,7 +34,10 @@ if (! defined('ABSPATH')) {
  * nothing changes. non_conflicting restores only the unchanged and
  * unchecked objects; the conflicting ones are skipped and reported, their
  * undo points stay live, and the result is never reported as a full
- * restore. A preview (preview: true) returns the entries without restoring
+ * restore. force restores the conflicting objects too, only with a person's
+ * approval or the explicit wpmcp_force_rollback capability
+ * (Rollback_Approval), and only after a verified recovery snapshot of the
+ * state it overwrites (save_recovery). A preview (preview: true) returns the entries without restoring
  * anything.
  */
 final class Rollback_Conflicts
@@ -48,7 +51,13 @@ final class Rollback_Conflicts
     /** Mode: restore only the objects without a conflict; skip and report the rest. */
     public const NON_CONFLICTING = 'non_conflicting';
 
-    public const MODES = [ self::STRICT, self::NON_CONFLICTING ];
+    /** Mode: restore over conflicts, with approval and a recovery snapshot first. */
+    public const FORCE = 'force';
+
+    public const MODES = [ self::STRICT, self::NON_CONFLICTING, self::FORCE ];
+
+    /** The tool name recovery snapshots of a forced undo are saved under. */
+    public const RECOVERY_TOOL = 'rollback-force-recovery';
 
     /** Later operations listed per conflicting object, at most. */
     private const LATER_LIMIT = 20;
@@ -386,5 +395,84 @@ final class Rollback_Conflicts
     private static function int(mixed $value): int
     {
         return is_numeric($value) ? (int) $value : 0;
+    }
+
+    /**
+     * What a forced undo is bound to: every conflicting object with its
+     * fingerprint now, and every live undo point it would apply with a hash
+     * of its before-image. An approval given for one binding is refused for
+     * any other (Rollback_Approval::consume()).
+     *
+     * @param array<array-key, mixed>          $rows
+     * @param array<int, array<string, mixed>> $entries
+     * @return array{objects: array<string, string>, targets: array<string, string>}
+     */
+    public static function binding(array $rows, array $entries): array
+    {
+        $objects = [];
+        foreach (self::conflicts($entries) as $entry) {
+            $objects[ self::str($entry['object_type'] ?? '') . ':' . self::str($entry['object_id'] ?? '') ] = self::str($entry['current_hash'] ?? '');
+        }
+        ksort($objects, SORT_STRING);
+        $targets = [];
+        foreach ($rows as $row) {
+            if (! is_array($row) || null !== Snapshot_Store::rolled_back_at($row)) {
+                continue;
+            }
+            $targets[ self::str($row['operation_id'] ?? '') ] = hash('sha256', is_array($row['snapshot'] ?? null) ? Snapshot::serialize($row['snapshot']) : '');
+        }
+        ksort($targets, SORT_STRING);
+
+        return [ 'objects' => $objects, 'targets' => $targets ];
+    }
+
+    /**
+     * Before a forced undo overwrites conflicting objects, save the state
+     * being overwritten as undo points of their own (one recovery session)
+     * and read each back to prove it is stored. Kept whatever happens next,
+     * so a forced undo can itself be undone.
+     *
+     * @param array<int, array<string, mixed>> $entries
+     * @return array{session_id: string, operations: array<string, string>} Recovery session, object key => operation_id.
+     * @throws Mutation_Failed When a recovery snapshot could not be saved or verified; nothing was restored.
+     */
+    public static function save_recovery(array $entries): array
+    {
+        $session    = wp_generate_uuid4();
+        $operations = [];
+        foreach (self::conflicts($entries) as $entry) {
+            $type         = self::str($entry['object_type'] ?? '');
+            $id           = $entry['object_id'] ?? '';
+            $id           = is_int($id) ? $id : self::str($id);
+            $operation_id = wp_generate_uuid4();
+            $snapshot     = Snapshot::capture($type, $id);
+            Snapshot_Store::save($operation_id, $session, $snapshot, self::RECOVERY_TOOL, hash('sha256', (string) wp_json_encode($entry['operation_ids'] ?? [])));
+            $stored = Snapshot_Store::get_by_operation($operation_id);
+            if (null === $stored || ! is_array($stored['snapshot'] ?? null) || Snapshot::serialize($stored['snapshot']) !== Snapshot::serialize($snapshot)) {
+                throw new Mutation_Failed(sprintf(
+                    'The forced undo was not started: the recovery snapshot of %s %s could not be verified. Nothing was restored.',
+                    esc_html($type),
+                    esc_html((string) $id)
+                ));
+            }
+            $operations[ $type . ':' . (string) $id ] = $operation_id;
+        }
+
+        return [ 'session_id' => $session, 'operations' => $operations ];
+    }
+
+    /**
+     * After the forced undo, record on each recovery row the state the undo
+     * left, so undoing the recovery (bringing the overwritten edits back) is
+     * conflict-checked like any other undo.
+     *
+     * @param array{session_id: string, operations: array<string, string>} $recovery
+     */
+    public static function seal_recovery(array $recovery): void
+    {
+        foreach ($recovery['operations'] as $key => $operation_id) {
+            [ $type, $id ] = array_pad(explode(':', $key, 2), 2, '');
+            Conflict_State::record_after($operation_id, $type, 'post' === $type ? (int) $id : $id);
+        }
     }
 }
