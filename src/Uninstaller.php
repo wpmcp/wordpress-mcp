@@ -22,8 +22,8 @@ if (! defined('ABSPATH')) {
  *    own uninstall hook still runs, and that build's licensing bootstrap
  *    attaches uninstall() to the SDK's after_uninstall action.
  *
- * So this class may only use WordPress core, Cron_Registry, Data_Registry and
- * src/flavor-guard.php (which both entry points load).
+ * So this class may only use WordPress core, Cron_Registry, Data_Registry,
+ * Transient_Index and src/flavor-guard.php (which both entry points load).
  *
  * Data is kept by default. With Data_Registry::delete_on_uninstall() on, the
  * stores Data_Registry lists are removed on every site of a network:
@@ -32,6 +32,13 @@ if (! defined('ABSPATH')) {
  * directories. Directory removal is confined to the registered names
  * directly under the resolved uploads or wp-content directory and never
  * follows a symlink: a link is removed as a link, its target is left alone.
+ *
+ * Transients are found by their rows, and with a persistent object cache
+ * also by the names Transient_Index recorded, which are deleted through the
+ * transient API so they leave the cache too (wpmcp-pro#292). Uninstall never
+ * flushes the object cache or a cache group: other plugins share it. The
+ * rate limiter's counters, kept straight in the cache, are not recorded;
+ * each lives one rate limit window at most.
  */
 class Uninstaller
 {
@@ -57,6 +64,11 @@ class Uninstaller
         Cron_Registry::for_each_site(true, [ Cron_Registry::class, 'clear_all' ]);
 
         if ($delete) {
+            // First: on a single site the index of site transients is an
+            // option, which delete_site_data() removes.
+            foreach (Transient_Index::names(true) as $transient) {
+                delete_site_transient($transient);
+            }
             Cron_Registry::for_each_site(true, [ self::class, 'delete_site_data' ]);
             self::delete_shared_data();
         }
@@ -68,6 +80,11 @@ class Uninstaller
         global $wpdb;
 
         self::revoke_application_passwords();
+
+        // Before the options go: the index is one of them.
+        foreach (Transient_Index::names(false) as $transient) {
+            delete_transient($transient);
+        }
 
         foreach (Data_Registry::tables() as $table) {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Uninstall with "delete all data" on: drops WPMCP's own tables, named in Data_Registry and bound with %i.
