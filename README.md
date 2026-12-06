@@ -111,7 +111,29 @@ Keep `Authorization:${WPMCP_AUTH_HEADER}` without a space; the value with its sp
 <details>
 <summary><strong>Cursor</strong></summary>
 
-Paste into `.cursor/mcp.json` (project) or `~/.cursor/mcp.json` (global):
+Paste into `.cursor/mcp.json` (project) or `~/.cursor/mcp.json` (global). Cursor takes `url` and `headers` for a remote server, with no `type` key:
+
+```json
+{
+  "mcpServers": {
+    "wpmcp": {
+      "url": "https://your-site.com/wp-json/mcp/wpmcp-server",
+      "headers": {
+        "Authorization": "Basic BASE64_OF_username:application-password"
+      }
+    }
+  }
+}
+```
+
+Then open **Customize** in Cursor's sidebar and make sure `wpmcp` is turned on. Cursor's MCP guide: [docs.grok.com/build/agents-window/mcp](https://docs.grok.com/build/agents-window/mcp).
+
+</details>
+
+<details>
+<summary><strong>Antigravity</strong></summary>
+
+In Antigravity, open **Customizations > Installed**, scroll to **MCP Servers** and click **Copy Config File Path**. Paste this into that file (`mcp_config.json`) and save, then quit and reopen Antigravity and start a new conversation so the tools load:
 
 ```json
 {
@@ -130,16 +152,44 @@ Paste into `.cursor/mcp.json` (project) or `~/.cursor/mcp.json` (global):
 </details>
 
 <details>
-<summary><strong>Antigravity</strong></summary>
+<summary><strong>Gemini CLI and Antigravity CLI</strong></summary>
 
-In Antigravity, open **Customizations > Installed**, scroll to **MCP Servers** and click **Copy Config File Path**. Paste this into that file (`mcp_config.json`) and save, then quit and reopen Antigravity and start a new conversation so the tools load:
+Gemini CLI now needs a Gemini Code Assist Standard or Enterprise license, a paid Gemini API key (`GEMINI_API_KEY`) or Vertex AI. Free accounts and Google AI Pro or Ultra (Google One) plans moved to Antigravity CLI on 18 June 2026 ([Gemini CLI authentication](https://geminicli.com/docs/get-started/authentication/)). The Connection screen has no preset for either: pick Other, then Any MCP client, for the address and the `Authorization` header.
+
+Gemini CLI, with a paid key or license: run
+
+```bash
+gemini mcp add --transport http --header "Authorization: Basic BASE64_OF_username:application-password" wpmcp https://your-site.com/wp-json/mcp/wpmcp-server
+```
+
+or add this to `settings.json` (`~/.gemini/settings.json`, or `.gemini/settings.json` in a project). `httpUrl` is streamable HTTP; `url` would mean SSE ([Gemini CLI MCP servers](https://geminicli.com/docs/tools/mcp-server/)):
 
 ```json
 {
   "mcpServers": {
     "wpmcp": {
-      "type": "http",
-      "url": "https://your-site.com/wp-json/mcp/wpmcp-server",
+      "httpUrl": "https://your-site.com/wp-json/mcp/wpmcp-server",
+      "headers": {
+        "Authorization": "Basic BASE64_OF_username:application-password"
+      }
+    }
+  }
+}
+```
+
+Antigravity CLI, for free and Google AI Pro or Ultra accounts: run
+
+```bash
+agy mcp add --type http -H "Authorization: Basic BASE64_OF_username:application-password" wpmcp https://your-site.com/wp-json/mcp/wpmcp-server
+```
+
+or add this to `~/.gemini/config/mcp_config.json` (all projects) or `.agents/mcp_config.json` (one workspace). Antigravity takes `serverUrl` (or `url`) and does not support `httpUrl` or `sseUrl` ([Antigravity MCP](https://antigravity.google/docs/mcp/)):
+
+```json
+{
+  "mcpServers": {
+    "wpmcp": {
+      "serverUrl": "https://your-site.com/wp-json/mcp/wpmcp-server",
       "headers": {
         "Authorization": "Basic BASE64_OF_username:application-password"
       }
@@ -219,9 +269,10 @@ WPMCP is a remote MCP server at `https://your-site.com/wp-json/mcp/wpmcp-server`
 - **Claude Code:** pick Claude Code and run the `claude mcp add --transport http` command it gives you, or paste the `.mcp.json` block. [Guide](https://wpmcp-pro.com/wordpress-mcp-claude-code).
 - **Claude Desktop:** pick Claude Desktop and double-click the `wpmcp.mcpb` bundle, or use the `claude_desktop_config.json` entry (needs Node.js), or the custom connector, which signs in with OAuth. [Guide](https://wpmcp-pro.com/wordpress-mcp-claude).
 - **claude.ai:** add a custom connector with the address; it signs in with OAuth. [Guide](https://wpmcp-pro.com/wordpress-mcp-claude).
-- **ChatGPT:** pick ChatGPT and add a connector with the address; it signs in with OAuth and needs ChatGPT's Developer mode, on the plans that offer it. [Guide](https://wpmcp-pro.com/wordpress-mcp-chatgpt).
-- **Cursor:** pick Cursor and paste the block into `.cursor/mcp.json`. [Guide](https://wpmcp-pro.com/wordpress-mcp-cursor).
+- **ChatGPT:** pick ChatGPT, then on chatgpt.com open Plugins, click + and choose "Add custom MCP server" with the address; it signs in with OAuth (no Developer mode needed). Write actions need a Business, Enterprise or Edu plan; on Pro, OpenAI documents read and fetch only ([OpenAI help](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta)). [Guide](https://wpmcp-pro.com/wordpress-mcp-chatgpt).
+- **Cursor:** pick Cursor, paste the block into `.cursor/mcp.json`, then turn `wpmcp` on under Customize in Cursor's sidebar. [Guide](https://wpmcp-pro.com/wordpress-mcp-cursor).
 - **Antigravity:** pick Antigravity and paste the block into its `mcp_config.json`.
+- **Gemini CLI and Antigravity CLI:** Gemini CLI needs a Code Assist license, a paid Gemini API key or Vertex AI; free and Google AI Pro or Ultra accounts use Antigravity CLI. See the Gemini CLI and Antigravity CLI block above.
 - **VS Code:** pick Other, then VS Code, and paste the block into `.vscode/mcp.json`.
 - **Codex and any other MCP client:** the Connection screen has no Codex preset yet. Pick Other, then Any MCP client, and give your client the address and the `Authorization` header it shows (or the common `mcp.json` shape). The same works for any client that speaks MCP over HTTP.
 

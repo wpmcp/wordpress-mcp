@@ -62,7 +62,7 @@ class Get_Connection_Info
                     'label'       => 'Cursor',
                     'config_file' => '.cursor/mcp.json',
                     'snippet'     => $this->json_snippet($endpoint, $auth_header_value, false),
-                    'note'        => 'Cursor reads the same "mcpServers" shape; the "type" field is optional for HTTP servers.',
+                    'note'        => 'Cursor reads the "mcpServers" shape with "url" and "headers" for a remote server (no "type" key). Paste into .cursor/mcp.json (project) or ~/.cursor/mcp.json (global), then turn wpmcp on under Customize in Cursor\'s sidebar. Docs: https://docs.grok.com/build/agents-window/mcp',
                 ],
                 'claude-desktop' => [
                     'label'       => 'Claude Desktop',

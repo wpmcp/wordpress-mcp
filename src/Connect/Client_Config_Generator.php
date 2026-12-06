@@ -142,8 +142,8 @@ class Client_Config_Generator
             'cursor'         => [
                 'label'       => 'Cursor',
                 'config_file' => '.cursor/mcp.json',
-                'snippet'     => $this->mcp_servers_snippet($endpoint, $auth),
-                'note'        => __('Paste into .cursor/mcp.json (project) or ~/.cursor/mcp.json (global).', 'wpmcp'),
+                'snippet'     => $this->mcp_servers_snippet($endpoint, $auth, false),
+                'note'        => __('Paste into .cursor/mcp.json (project) or ~/.cursor/mcp.json (global), then turn wpmcp on under Customize in Cursor\'s sidebar.', 'wpmcp'),
             ],
             'antigravity'    => [
                 'label'       => 'Antigravity',
@@ -281,12 +281,15 @@ class Client_Config_Generator
     }
 
     /**
-     * ChatGPT (issue #842). ChatGPT adds a remote MCP server by URL in
-     * Developer mode and signs in only with OAuth (dynamic client
-     * registration and PKCE, redirecting to chatgpt.com), so like the
-     * custom connector it needs OAuth on. Menu names follow the ChatGPT
-     * web UI at the time of writing; the note says where to look if they
-     * have moved.
+     * ChatGPT (issues #842 and #1374). ChatGPT adds a remote MCP server by
+     * URL from Plugins, "Add custom MCP server" (Developer mode is not needed),
+     * and signs in only with OAuth or no
+     * authentication: no API key or static header. WPMCP needs a signed-in
+     * user, so ChatGPT uses OAuth (dynamic client registration and PKCE,
+     * redirecting to chatgpt.com), and like the custom connector it needs
+     * OAuth on. Steps follow OpenAI's help article "Developer mode, apps
+     * and full MCP connectors in ChatGPT", read 2026-12-06; the note says
+     * where to look if the menus have moved.
      *
      * @param bool $on_connection_screen True when rendered on the Connection screen (#751).
      *
@@ -298,7 +301,7 @@ class Client_Config_Generator
         $endpoint = self::endpoint();
 
         return [
-            'label'         => __('ChatGPT (web and desktop app): custom MCP connector', 'wpmcp'),
+            'label'         => __('ChatGPT (on chatgpt.com): custom MCP server', 'wpmcp'),
             'url'           => $endpoint,
             // Issue #1149: null on a public HTTPS site.
             'public_address_warning' => self::public_address_warning($endpoint),
@@ -306,24 +309,26 @@ class Client_Config_Generator
             'note'          => ($enabled
                 ? __('OAuth is on for this site, so ChatGPT can sign in: add it with the steps below and approve the sign-in when the WordPress window opens.', 'wpmcp')
                 : __('OAuth is off for this site (the default). ChatGPT signs in only with OAuth, so it cannot connect until OAuth is on.', 'wpmcp') . ' ' . self::oauth_switch_on($on_connection_screen))
-                . ' ' . self::chatgpt_developer_mode_note(),
+                . ' ' . self::chatgpt_plan_note(),
             'enable_oauth'  => self::enable_oauth_steps(),
             'steps'         => [
-                __('On chatgpt.com, open Settings, then Apps & Connectors, open Advanced settings and turn on Developer mode.', 'wpmcp'),
+                __('On chatgpt.com, open Plugins, click the + button and choose "Add custom MCP server".', 'wpmcp'),
                 /* translators: %s: the MCP endpoint URL */
-                sprintf(__('Back in Apps & Connectors, choose Create and name the connector, for example "WPMCP". Enter %s as the MCP server URL and choose OAuth as the authentication. Leave any client ID and secret empty: ChatGPT registers itself.', 'wpmcp'), $endpoint),
-                __('Confirm that you trust the connector and click Create, then sign in to WordPress in the window that opens and approve the access. In a chat, open the + menu, choose Developer mode and turn on WPMCP for that chat. The desktop app uses the connectors you added on the web.', 'wpmcp'),
+                sprintf(__('Name it, for example "WPMCP", and enter %s as the server URL. Choose OAuth as the authentication and leave any client ID and secret empty: ChatGPT registers itself.', 'wpmcp'), $endpoint),
+                __('Tick "I understand and want to continue" and click "Create as a plugin", then sign in to WordPress in the window that opens and approve the access. You manage it later under Settings, then Plugins.', 'wpmcp'),
             ],
         ];
     }
 
     /**
-     * ChatGPT's Developer mode requirement, said the same way on the
-     * Connection screen and in get-connection-info.
+     * Which ChatGPT plans can use WPMCP, said the same way on the
+     * Connection screen and in get-connection-info (issue #1374). Only what
+     * OpenAI documents: full MCP with write actions on Business and
+     * Enterprise or Edu, read and fetch only on Pro, web only.
      */
-    public static function chatgpt_developer_mode_note(): string
+    public static function chatgpt_plan_note(): string
     {
-        return __('Custom MCP connectors need ChatGPT\'s Developer mode, on the plans that offer it; in a workspace, an admin may have to allow it. ChatGPT\'s menu names change from time to time: if a step does not match, look for Developer mode under Settings.', 'wpmcp');
+        return __('Custom MCP servers work on ChatGPT on the web. Write actions, such as editing a page, need a Business, Enterprise or Edu plan; on Pro, OpenAI documents read and fetch access only. In a workspace, an admin may have to allow custom MCP servers. ChatGPT renames its menus from time to time: if a step does not match, look under Plugins.', 'wpmcp');
     }
 
     /**
@@ -366,13 +371,19 @@ class Client_Config_Generator
         );
     }
 
-    private function mcp_servers_snippet(string $endpoint, string $auth): string
+    /**
+     * The common "mcpServers" block. Cursor documents remote servers as
+     * "url" plus "headers" and "type" only for stdio (issue #1375), so its
+     * block leaves "type" out; Claude Code's .mcp.json needs it.
+     */
+    private function mcp_servers_snippet(string $endpoint, string $auth, bool $with_type = true): string
     {
+        $server = $with_type ? [ 'type' => 'http' ] : [];
+
         return (string) wp_json_encode(
             [
                 'mcpServers' => [
-                    'wpmcp' => [
-                        'type'    => 'http',
+                    'wpmcp' => $server + [
                         'url'     => $endpoint,
                         'headers' => ['Authorization' => $auth],
                     ],

@@ -30,6 +30,14 @@ echo -n "your-username:xxxx xxxx xxxx xxxx xxxx xxxx" | base64
 
 The same endpoint works with Cursor, Antigravity and any MCP-compatible client that connects over HTTP. The WPMCP, Connection screen in wp-admin walks four steps: pick your app, create the connection (the application password, shown once), add it to your app with that app's snippet filled in, and check that the app signed in. The `get-connection-info` tool returns the same snippets with a placeholder.
 
+### Cursor
+
+Paste the block from the Connection screen into `.cursor/mcp.json` (project) or `~/.cursor/mcp.json` (global). Cursor documents a remote server as `url` plus `headers`, with `type` only for stdio servers, so the block has no `type` key. Then open **Customize** in Cursor's sidebar and make sure `wpmcp` is turned on. Cursor's MCP guide is at https://docs.grok.com/build/agents-window/mcp (cursor.com/docs/context/mcp redirects there).
+
+### Gemini CLI and Antigravity CLI
+
+Gemini CLI needs a Gemini Code Assist Standard or Enterprise license, a paid Gemini API key (`GEMINI_API_KEY`) or Vertex AI: free accounts and Google AI Pro or Ultra plans moved to Antigravity CLI on 18 June 2026 (https://geminicli.com/docs/get-started/authentication/). The Connection screen has no preset for either; the address and header from Other, Any MCP client work in both. The commands and config blocks are in the README's "Gemini CLI and Antigravity CLI" section: Gemini CLI uses `httpUrl` and `headers` in `settings.json` or `gemini mcp add --transport http --header ...` (https://geminicli.com/docs/tools/mcp-server/); Antigravity CLI uses `serverUrl` and `headers` in `~/.gemini/config/mcp_config.json` or `agy mcp add --type http -H ...` (https://antigravity.google/docs/mcp/).
+
 ### Check the connection
 
 Step 4 of the Connection screen, **Check connection**, reads what WordPress recorded and claims no more: the application password's first use and address (core records the first use at once, later uses at most once a day), the MCP requests WPMCP answered for that password with the name and version the app reports, and its first tool call. Any answered request counts, so an app on MCP 2026-07-28, which sends no `initialize`, shows Connected after its first `tools/list` just as an older app does after `initialize`. The Connections tab shows the same name and the time of the app's newest request. For ChatGPT and the custom connector it reads the registered OAuth client, the approval and the token. After the app's steps appear it checks every 5 seconds for 2 minutes. When nothing shows up it runs the server self-test (a request from the site to its own endpoint), which cannot tell whether your computer reaches the site or whether the app loaded its settings.
@@ -77,7 +85,7 @@ add_filter('wpmcp_oauth_enabled', '__return_true');
 
 Then add the connector: Settings -> Connectors (under Customize in current versions) -> "Add custom connector", enter `https://your-site.com/wp-json/mcp/wpmcp-server`, leave the OAuth Client ID and secret empty, click Connect, and approve the sign-in in the browser. The WPMCP, Connection screen and the `get-connection-info` tool (`clients.custom-connector`) show whether OAuth is on and repeat these steps.
 
-ChatGPT signs in the same way: switch OAuth on, then add the endpoint as a custom MCP connector in ChatGPT's Developer mode. See [docs/connect-chatgpt.md](../connect-chatgpt.md); `get-connection-info` returns the steps under `clients.chatgpt`.
+ChatGPT signs in the same way: switch OAuth on, then on chatgpt.com open Plugins, click + and choose "Add custom MCP server" with the endpoint and OAuth as the authentication (Developer mode is not needed; write actions need a Business, Enterprise or Edu plan). See [docs/connect-chatgpt.md](../connect-chatgpt.md); `get-connection-info` returns the steps under `clients.chatgpt`.
 
 ### Protocol revisions and the MCP adapter
 
