@@ -250,6 +250,12 @@ class Elementor_Page_Data
         return $count;
     }
 
+    /**
+     * Merge $settings into the settings of the element with id $id. Keys the
+     * patch does not name survive; `__globals__`, `__dynamic__` and
+     * independent map controls merge key by key; null removes a key (see
+     * Settings_Merge).
+     */
     public static function update_settings(array &$elements, string $id, array $settings): bool
     {
         foreach ($elements as &$item) {
@@ -257,7 +263,13 @@ class Elementor_Page_Data
                 if (! isset($item['settings']) || ! is_array($item['settings'])) {
                     $item['settings'] = [];
                 }
-                $item['settings'] = array_merge($item['settings'], Classic_Dimensions::normalize($settings));
+                // Bindings and independent map fields merge key by key,
+                // and null removes a key (Settings_Merge).
+                $item['settings'] = Settings_Merge::apply(
+                    $item['settings'],
+                    Classic_Dimensions::normalize($settings),
+                    Settings_Merge::element_control_types(is_array($item) ? $item : [])
+                );
                 return true;
             }
 
