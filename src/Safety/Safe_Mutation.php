@@ -159,8 +159,8 @@ class Safe_Mutation
                 $stored = Snapshot_Store::get_by_operation($op_id);
                 if (is_array($stored) && is_array($stored['snapshot'] ?? null) && null !== Conflict_State::scope($stored['snapshot'])) {
                     $stored_data                    = is_array($stored['snapshot']['data'] ?? null) ? $stored['snapshot']['data'] : [];
-                    $data                           = is_array($snapshot['data'] ?? null) ? $snapshot['data'] : [];
-                    $data[ Conflict_State::SCOPE_KEY ] = $stored_data[ Conflict_State::SCOPE_KEY ] ?? null;
+                    $data                           = is_array($snapshot['data']) ? $snapshot['data'] : [];
+                    $data[ Conflict_State::SCOPE_KEY ] = $stored_data[ Conflict_State::SCOPE_KEY ];
                     $snapshot['data']               = $data;
                 }
                 Snapshot_Store::update_snapshot($operation_id, $snapshot, (string) ($context['object_ref'] ?? ''));

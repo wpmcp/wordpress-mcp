@@ -116,8 +116,8 @@ final class Rollback_Conflicts
     }
 
     /**
-     * @param array<int, array<string, mixed>> $rows   The object's live rows, newest first.
-     * @param array<string, mixed>             $oldest The object's oldest row in the set.
+     * @param array<int, array<array-key, mixed>> $rows   The object's live rows, newest first.
+     * @param array<array-key, mixed>             $oldest The object's oldest row in the set.
      * @return array<string, mixed>
      */
     private static function entry(array $rows, array $oldest, string $type, int|string $id): array
@@ -155,10 +155,10 @@ final class Rollback_Conflicts
      * An entry checked by scope: each key the undo points cover must still
      * hold what the newest of them that covers it left.
      *
-     * @param array<string, mixed>              $entry
-     * @param array<int, array<string, mixed>>  $rows   Newest first.
+     * @param array<string, mixed>                   $entry
+     * @param array<int, array<array-key, mixed>>    $rows   Newest first.
      * @param array<int, array<string, string>|null> $scopes Per row.
-     * @param array<string, mixed>              $oldest
+     * @param array<array-key, mixed>                $oldest
      * @return array<string, mixed>
      */
     private static function scoped_entry(array $entry, array $rows, array $scopes, array $oldest, string $type, int|string $id): array
@@ -173,7 +173,7 @@ final class Rollback_Conflicts
         $entry['restore_keys']  = $keys;
         $entry['expected_hash'] = Conflict_State::digest($expected);
         $entry['current_hash']  = Conflict_State::digest($current);
-        if ($current == $expected) { // phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual -- two key => hash maps; key order may differ.
+        if (self::same($current, $expected)) {
             $entry['status'] = 'unchanged';
             return $entry;
         }
@@ -197,7 +197,7 @@ final class Rollback_Conflicts
                 $taken = array_merge($taken, $scope);
             }
             $taken_keys = array_map('strval', array_keys($taken));
-            if ($fine && Conflict_State::current($type, $id, $taken_keys) == $taken) { // phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual -- key => hash maps.
+            if ($fine && self::same(Conflict_State::current($type, $id, $taken_keys), $taken)) {
                 $entry['status']          = 'unchanged';
                 $entry['restore_keys']    = $taken_keys;
                 $entry['expected_hash']   = Conflict_State::digest($taken);
@@ -209,7 +209,7 @@ final class Rollback_Conflicts
         // Already back at the state the oldest undo point found: the undo
         // loses nothing, whatever happened in between.
         $before = Conflict_State::before(is_array($oldest['snapshot'] ?? null) ? $oldest['snapshot'] : [], $keys);
-        if ($current == $before) { // phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual -- key => hash maps.
+        if (self::same($current, $before)) {
             $entry['status'] = 'unchanged';
             $entry['reason'] = 'it is already at the state the undo restores';
             return $entry;
@@ -230,9 +230,9 @@ final class Rollback_Conflicts
      * whole-object fingerprint (or none): compared, and restored, as format
      * 1 did.
      *
-     * @param array<string, mixed> $entry
-     * @param array<string, mixed> $row
-     * @param array<string, mixed> $oldest
+     * @param array<string, mixed>    $entry
+     * @param array<array-key, mixed> $row
+     * @param array<array-key, mixed> $oldest
      * @return array<string, mixed>
      */
     private static function legacy_entry(array $entry, array $row, array $oldest, string $type, int|string $id): array
@@ -324,7 +324,7 @@ final class Rollback_Conflicts
         $out = [];
         foreach ($entries as $entry) {
             $keys = $entry['restore_keys'] ?? null;
-            $out[ self::str($entry['object_type'] ?? '') . ':' . self::str($entry['object_id'] ?? '') ] = is_array($keys) ? array_values(array_map('strval', $keys)) : null;
+            $out[ self::str($entry['object_type'] ?? '') . ':' . self::str($entry['object_id'] ?? '') ] = is_array($keys) ? array_values(array_map(static fn (mixed $k): string => self::str($k), $keys)) : null;
         }
 
         return $out;
@@ -520,6 +520,19 @@ final class Rollback_Conflicts
         }
 
         return $notes;
+    }
+
+    /**
+     * Whether two key => hash maps hold the same pairs, in any order.
+     *
+     * @param array<string, string> $a
+     * @param array<string, string> $b
+     */
+    private static function same(array $a, array $b): bool
+    {
+        ksort($a, SORT_STRING);
+        ksort($b, SORT_STRING);
+        return $a === $b;
     }
 
     private static function str(mixed $value): string

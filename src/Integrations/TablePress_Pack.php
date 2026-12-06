@@ -914,7 +914,7 @@ final class TablePress_Pack
             $snapshot['data'][ self::MAP_LAST_ID ] = (int) (self::model()->_debug_get_tables()['last_id'] ?? 0);
             Snapshot_Store::update_snapshot((string) $out['operation_id'], $snapshot);
             // Its conflict scope is those entries now (wpmcp-pro#286).
-            Conflict_State::record_after((string) $out['operation_id'], 'option', self::TABLES_OPTION);
+            Conflict_State::record_after(is_scalar($out['operation_id'] ?? null) ? (string) $out['operation_id'] : '', 'option', self::TABLES_OPTION);
         }
         return [ (string) $out['operation_id'], $out['result'] ];
     }
@@ -1208,7 +1208,7 @@ final class TablePress_Pack
         if (self::TABLES_OPTION !== $name || ! is_array($data) || ! is_array($data[ self::MAP_ENTRIES ] ?? null)) {
             return $entries;
         }
-        return array_values(array_filter(array_map('strval', $data[ self::MAP_ENTRIES ]), static fn (string $id): bool => '' !== $id));
+        return array_values(array_filter(array_map(static fn (mixed $v): string => is_scalar($v) ? (string) $v : '', $data[ self::MAP_ENTRIES ]), static fn (string $id): bool => '' !== $id));
     }
 
     /**

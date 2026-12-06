@@ -166,7 +166,7 @@ final class Conflict_State
         foreach (get_object_taxonomies(self::text($row['post_type'] ?? '')) as $taxonomy) {
             $ids = wp_get_object_terms($post_id, $taxonomy, [ 'fields' => 'ids', 'update_term_meta_cache' => false ]);
             if (is_array($ids)) {
-                $terms[ (string) $taxonomy ] = $ids;
+                $terms[ $taxonomy ] = $ids;
             }
         }
 
@@ -214,7 +214,7 @@ final class Conflict_State
 
         $terms = [];
         foreach ($stored_terms as $taxonomy => $ids) {
-            $ids = array_map('intval', is_array($ids) ? $ids : []);
+            $ids = array_map(static fn (mixed $v): int => is_numeric($v) ? (int) $v : 0, is_array($ids) ? $ids : []);
             if ([] === $ids) {
                 continue;
             }
@@ -403,7 +403,7 @@ final class Conflict_State
             }
         } elseif ('option' === $type) {
             $name = self::text($data['name'] ?? $snapshot['object_id'] ?? '');
-            $raw  = empty($data['existed']) ? null : self::text($data['value'] ?? '');
+            $raw  = true === (bool) ($data['existed'] ?? false) ? self::text($data['value'] ?? '') : null;
             foreach ($keys as $key) {
                 $out[ $key ] = self::option_key_hash($name, $key, $raw);
             }
@@ -467,7 +467,7 @@ final class Conflict_State
         }
         $data = self::map($snapshot['data'] ?? []);
         if ('post' === $object_type) {
-            $keys = self::post_footprint(self::snapshot_post_state($data), self::post_state((int) $object_id));
+            $keys = self::post_footprint(self::snapshot_post_state($data), self::post_state(is_numeric($object_id) ? (int) $object_id : 0));
         } else {
             $entries = self::option_entries(self::text($object_id), $data);
             $keys    = null === $entries ? [ 'option' ] : array_map(static fn (string $e): string => 'entry:' . $e, $entries);
@@ -575,7 +575,11 @@ final class Conflict_State
         return $snapshotted;
     }
 
-    /** Whether a scoped post restore covers this taxonomy. @param array<int, string>|null $keys */
+    /**
+     * Whether a scoped post restore covers this taxonomy.
+     *
+     * @param array<int, string>|null $keys
+     */
     public static function covers_terms(?array $keys, string $taxonomy): bool
     {
         return null === $keys || in_array('terms:' . $taxonomy, $keys, true);

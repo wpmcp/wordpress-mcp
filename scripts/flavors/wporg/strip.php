@@ -2127,7 +2127,7 @@ $edits['src/Plugin.php'][] = [
         . "        // An undo of a TablePress id map write puts back only the entries\n"
         . "        // that write touched, so later tables stay (issue #555).\n"
         . "        [\\WPMCP\\Integrations\\TablePress_Pack::class, 'narrow_map_restore', 'wpmcp_rollback_option_snapshot'],\n"
-        . "        [\\WPMCP\\Integrations\\TablePress_Pack::class, 'attach_conflict_scope', 'init'], // and its conflict check compares only those entries (wpmcp-pro#286)\n",
+        . "        [\\WPMCP\\Integrations\\TablePress_Pack::class, 'attach_conflict_scope', 'init'], // and its conflict check compares only those entries (wpmcp-pro#286)\n", // central-list-ok: the existing TablePress strip edit, extended by the one Plugin.php line it must remove
     '',
     1,
 ];

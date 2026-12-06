@@ -233,7 +233,7 @@ class Rollback_Service
     private static function restore_keys_of(array $snapshot): ?array
     {
         $keys = self::map_of($snapshot['data'] ?? [])[ Conflict_State::RESTORE_KEYS ] ?? null;
-        return is_array($keys) ? array_values(array_map('strval', $keys)) : null;
+        return is_array($keys) ? array_values(array_map(static fn (mixed $k): string => self::str_of($k), $keys)) : null;
     }
 
     /**
@@ -3287,8 +3287,10 @@ class Rollback_Service
         // The meta as the undo found it: keys outside the footprint keep
         // these values, whatever the column write below makes save hooks do.
         $meta_before_restore = get_post_meta($object_id);
-        if (null !== $restore_keys && is_array($snapshot['data']['post'] ?? null) && is_array($current_row)) {
-            $snapshot['data']['post'] = Conflict_State::scoped_columns($snapshot['data']['post'], $current_row, $restore_keys);
+        $snapshot_data = self::map_of($snapshot['data'] ?? []);
+        if (null !== $restore_keys && is_array($snapshot_data['post'] ?? null) && is_array($current_row)) {
+            $snapshot_data['post'] = Conflict_State::scoped_columns($snapshot_data['post'], $current_row, $restore_keys);
+            $snapshot['data']      = $snapshot_data;
         }
 
         // Revisions saved while the row goes back (issue #872): a builder
