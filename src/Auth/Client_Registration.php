@@ -17,6 +17,10 @@ if (! defined('ABSPATH')) {
  * 'oauth/register' (never the secret; only the allow/deny outcome and
  * identity key are ever written).
  *
+ * Only registrations that add a client row are charged to the rate limit;
+ * a repeat registration that Client_Store::create() folds onto the caller's
+ * existing row is not (see register()).
+ *
  * The registration rate limit is a self-contained fixed-window transient
  * counter, deliberately NOT WPMCP\RateLimit\Rate_Limiter: that class's
  * check() has no way to use a different limit/window than the shared
@@ -52,14 +56,11 @@ class Client_Registration
      *                       'redirect_uris' (string[]).
      * @param string $client_key Caller identity to key the registration rate
      *                            limit on (e.g. 'ip:1.2.3.4').
-     * @return array{client_id: string, client_secret: string}|\WP_Error
+     * @return array<string, mixed>|\WP_Error The RFC 7591 section 3.2.1
+     *               client information response; see response().
      */
     public static function register(array $params, string $client_key): array|\WP_Error
     {
-        if (! self::rate_limit_check($client_key)) {
-            return self::deny('registration_rate_limited', 'Too many client registration attempts. Try again later.');
-        }
-
         $raw_redirect_uris = $params['redirect_uris'] ?? [];
         if (! is_array($raw_redirect_uris)) {
             return self::deny('invalid_redirect_uri', 'redirect_uris must be an array of strings.');
@@ -80,7 +81,16 @@ class Client_Registration
             }
         }
 
-        $client_name = (string) ($params['client_name'] ?? '');
+        $client_name = is_scalar($params['client_name'] ?? null) ? (string) $params['client_name'] : '';
+
+        // Only a registration that adds a row is charged to the rate limit.
+        // MCP clients re-run registration on every connect, and a repeat
+        // that create() folds onto the caller's own existing row adds
+        // nothing to the store, so counting it would refuse a client that
+        // merely reconnected a few times in an hour.
+        if (null === Client_Store::reusable_client_id($client_name, $redirect_uris, $client_key) && ! self::rate_limit_check($client_key)) {
+            return self::deny('registration_rate_limited', 'Too many client registration attempts. Try again later.');
+        }
 
         // Opportunistic, throttled housekeeping (issue #133): DCR is the
         // one endpoint whose whole job is to add rows, so it is the right
@@ -98,7 +108,68 @@ class Client_Registration
 
         self::audit(true);
 
-        return $created;
+        return self::response($created, $params);
+    }
+
+    /**
+     * The RFC 7591 section 3.2.1 client information response: the issued
+     * credentials plus the client metadata as registered. Clients validate
+     * this reply against the metadata they sent (the MCP TypeScript SDK
+     * parses it with a schema that requires redirect_uris), so returning
+     * only client_id and client_secret makes them abandon the connection.
+     *
+     * The values are what the server holds, not an echo of the request: the
+     * stored redirect URIs and name, the grant and response types the
+     * server supports, and client_secret_post, the one way the token
+     * endpoint accepts a secret. scope is the requested scope reduced to the
+     * values this server knows, and is left out when none was asked for.
+     * client_secret_expires_at 0 means the secret does not expire.
+     *
+     * @param array{client_id: string, client_secret: string} $created
+     * @param array<mixed> $params The decoded registration request.
+     * @return array<string, mixed>
+     */
+    private static function response(array $created, array $params): array
+    {
+        $record = Client_Store::get($created['client_id']) ?? [];
+        $issued = $record['created_at'] ?? null;
+        $uris   = is_array($record['redirect_uris'] ?? null) ? $record['redirect_uris'] : [];
+
+        $response = [
+            'client_id'                  => $created['client_id'],
+            'client_secret'              => $created['client_secret'],
+            'client_id_issued_at'        => is_int($issued) ? $issued : time(),
+            'client_secret_expires_at'   => 0,
+            'redirect_uris'              => array_values(array_filter($uris, 'is_string')),
+            'grant_types'                => ['authorization_code', 'refresh_token'],
+            'response_types'             => ['code'],
+            'token_endpoint_auth_method' => 'client_secret_post',
+        ];
+
+        $name = is_string($record['client_name'] ?? null) ? $record['client_name'] : '';
+        if ('' !== $name) {
+            $response['client_name'] = $name;
+        }
+
+        $scope = self::registered_scope($params['scope'] ?? null);
+        if ('' !== $scope) {
+            $response['scope'] = $scope;
+        }
+
+        return $response;
+    }
+
+    /** The requested scope string reduced to the scope values this server supports. */
+    private static function registered_scope(mixed $requested): string
+    {
+        if (! is_string($requested)) {
+            return '';
+        }
+
+        $tokens = preg_split('/\s+/', trim($requested));
+        $known  = array_values(array_unique(array_intersect(is_array($tokens) ? $tokens : [], Mcp_Resource::SCOPES_SUPPORTED)));
+
+        return implode(' ', $known);
     }
 
     private static function deny(string $code, string $message, array $data = []): \WP_Error

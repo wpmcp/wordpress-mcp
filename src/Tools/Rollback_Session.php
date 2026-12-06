@@ -2,6 +2,8 @@
 
 namespace WPMCP\Tools;
 
+use WPMCP\Safety\Rollback_Conflict;
+use WPMCP\Safety\Rollback_Conflicts;
 use WPMCP\Safety\Rollback_Service;
 
 if (! defined('ABSPATH')) {
@@ -10,9 +12,24 @@ if (! defined('ABSPATH')) {
 
 class Rollback_Session
 {
-    public function handle(array $args): array
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>|\WP_Error
+     */
+    public function handle(array $args): array|\WP_Error
     {
-        $count = Rollback_Service::restore_session((string) ($args['session_id'] ?? ''));
+        $session_id = is_scalar($args['session_id'] ?? null) ? (string) $args['session_id'] : '';
+        // A preview restores nothing (wpmcp-pro#225).
+        if (true === ($args['preview'] ?? false)) {
+            return Rollback_Service::preview_session($session_id);
+        }
+        try {
+            $count = Rollback_Service::restore_session($session_id, Rollback_Conflicts::mode($args['mode'] ?? null), is_string($args['approval_id'] ?? null) ? $args['approval_id'] : '');
+        } catch (Rollback_Conflict $e) {
+            // An object changed since: refused before anything changed.
+            Rollback_Service::take_warnings();
+            return $e->error();
+        }
 
         // Non-fatal conflict findings (currently only from db_rows restores:
         // rows that changed, vanished, or were reclaimed since an operation).
@@ -20,11 +37,23 @@ class Rollback_Session
             'restored_count' => $count,
             'warnings'       => Rollback_Service::take_warnings(),
         ];
+        // mode non_conflicting skipped the objects that changed since: a
+        // partial restore, never reported as a full one (wpmcp-pro#225).
+        $skipped = Rollback_Service::take_skipped();
+        if ([] !== $skipped) {
+            $out['partial']           = true;
+            $out['skipped_conflicts'] = $skipped;
+        }
         // A created post the undo moved to the trash is named (issue #822):
         // restore-post brings it back.
         $trashed = Rollback_Service::take_trashed();
         if ([] !== $trashed) {
             $out['moved_to_trash'] = $trashed;
+        }
+        $recovery = Rollback_Service::take_recovery();
+        if (null !== $recovery) {
+            $out['forced']           = true;
+            $out['recovery_session'] = $recovery['session_id'];
         }
         return $out;
     }

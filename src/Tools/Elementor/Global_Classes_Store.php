@@ -38,12 +38,14 @@ class Global_Classes_Store
 
     /**
      * Whether this install can author global classes: Elementor 4.0+ with the
-     * global classes repository AND the v4 style schema every write is
-     * validated against. Without both, the write tools do not register.
+     * global classes repository, the v4 style schema every write is validated
+     * against, AND atomic elements turned on. Elementor only boots its global
+     * classes module (the post type, the CSS output, the editor panel) when
+     * atomic elements are on, so a class written without them never renders.
      */
     public static function is_supported(): bool
     {
-        return class_exists(self::REPOSITORY) && Global_Class_Schema::is_supported();
+        return class_exists(self::REPOSITORY) && Global_Class_Schema::is_supported() && Atomic_Support::is_active();
     }
 
     /**
@@ -83,7 +85,9 @@ class Global_Classes_Store
             try {
                 $repo  = call_user_func([self::REPOSITORY, 'make']);
                 $items = self::normalize_items(self::unwrap_items($repo->all()));
-                $order = self::normalize_order((array) $repo->get_order(), $items);
+                // get_order() is Elementor 4 only: 3.x ships the repository
+                // without it (wpmcp-pro#267). Never call it where it is absent.
+                $order = self::normalize_order(is_object($repo) && method_exists($repo, 'get_order') ? (array) $repo->get_order() : [], $items);
             } catch (\Throwable $e) {
                 return new \WP_Error('read_failed', 'Elementor could not read the global classes: ' . $e->getMessage());
             }
@@ -120,10 +124,7 @@ class Global_Classes_Store
     public static function guard(array $args)
     {
         if (! self::is_supported()) {
-            return new \WP_Error(
-                'unsupported',
-                'Global classes need Elementor 4.0+ with the v4 class manager; this site does not expose it.'
-            );
+            return new \WP_Error('unsupported', Atomic_Support::unavailable_reason('Global classes'));
         }
         if (! self::can_edit()) {
             return new \WP_Error('forbidden', 'You are not allowed to edit Elementor global classes.');

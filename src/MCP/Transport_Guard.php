@@ -72,6 +72,9 @@ class Transport_Guard
 
     public const MISMATCH_CODE = 'wpmcp_site_url_mismatch';
 
+    /** The refusal code for a browser Origin this site does not accept on the MCP route. */
+    public const ORIGIN_CODE = 'wpmcp_origin_not_allowed';
+
     /**
      * The no-store header set applied to every MCP and OAuth response.
      * Ordered most-standard-first; the vendor headers are additive opt-outs
@@ -170,6 +173,17 @@ class Transport_Guard
             return $result;
         }
 
+        // The MCP Streamable HTTP transport requires the server to validate
+        // Origin (DNS rebinding): only a browser sends one, so a request
+        // without it (every desktop, CLI and server-side client) passes, and
+        // a browser page passes only from an origin this site accepts. This
+        // runs whatever the host guard filter says, since a reverse proxy
+        // rewriting Host changes nothing about which pages may call us.
+        $origin = self::request_origin($request);
+        if ('' !== $origin && ! self::origin_allowed($origin, self::allowed_origins())) {
+            return self::origin_error($origin);
+        }
+
         /**
          * Disable the site-URL mismatch guard, for reverse-proxy or
          * headless setups where the inbound Host legitimately differs from
@@ -265,6 +279,105 @@ class Transport_Guard
                 'endpoint'      => $endpoint,
             ]
         );
+    }
+
+    /**
+     * Whether a browser Origin is one of $allowed. Both sides are compared
+     * as scheme://host[:port], lower-cased, with the scheme's default port
+     * dropped. "null" (an opaque origin) and anything that is not an origin
+     * never match.
+     *
+     * @param array<mixed> $allowed
+     */
+    public static function origin_allowed(string $origin, array $allowed): bool
+    {
+        $wanted = self::normalize_origin($origin);
+        if (null === $wanted) {
+            return false;
+        }
+
+        foreach ($allowed as $candidate) {
+            if (is_string($candidate) && self::normalize_origin($candidate) === $wanted) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The origins a browser may call the MCP route from: the site's own
+     * (home and site URL, each with and without www.), plus whatever the
+     * wpmcp_allowed_origins filter adds, for example a browser-based MCP
+     * client the owner uses.
+     *
+     * @return array<mixed>
+     */
+    public static function allowed_origins(): array
+    {
+        $own = [];
+        foreach ([home_url(), site_url()] as $url) {
+            $parts = wp_parse_url($url);
+            if (! is_array($parts) || ! isset($parts['scheme'], $parts['host'])) {
+                continue;
+            }
+            $port = isset($parts['port']) ? ':' . $parts['port'] : '';
+            $host = strtolower($parts['host']);
+            $bare = (string) preg_replace('/^www\./', '', $host);
+            $own[] = $parts['scheme'] . '://' . $bare . $port;
+            $own[] = $parts['scheme'] . '://www.' . $bare . $port;
+        }
+
+        /**
+         * Filters the browser origins allowed to call the MCP endpoint.
+         * Requests that carry no Origin header (desktop, CLI and server-side
+         * clients) are never affected. Each entry is an origin such as
+         * https://app.example.com or http://localhost:6274.
+         *
+         * @param mixed $origins A list of origins, the site's own to start with.
+         */
+        $filtered = apply_filters('wpmcp_allowed_origins', $own);
+
+        return is_array($filtered) ? $filtered : $own;
+    }
+
+    /** scheme://host[:port] of an origin, lower-cased, default port dropped; null when it is not one. */
+    private static function normalize_origin(string $origin): ?string
+    {
+        $origin = strtolower(trim($origin));
+        if (1 !== preg_match('#\A(https?)://(\[[0-9a-f:.]+\]|[a-z0-9.-]+)(?::(\d{1,5}))?/?\z#', $origin, $m)) {
+            return null;
+        }
+        $port = $m[3] ?? '';
+        if (('http' === $m[1] && '80' === $port) || ('https' === $m[1] && '443' === $port)) {
+            $port = '';
+        }
+
+        return $m[1] . '://' . $m[2] . ('' === $port ? '' : ':' . $port);
+    }
+
+    /** The 403 a browser page on a foreign origin gets. */
+    public static function origin_error(string $origin): \WP_Error
+    {
+        return new \WP_Error(
+            self::ORIGIN_CODE,
+            __('This MCP endpoint does not accept requests from that web page\'s origin. Desktop and command-line clients send no Origin and are not affected; a site owner can allow a browser-based client with the wpmcp_allowed_origins filter.', 'wpmcp'),
+            [
+                'status' => 403,
+                'origin' => sanitize_text_field($origin),
+            ]
+        );
+    }
+
+    /** The inbound Origin header, or '' when the request has none. */
+    private static function request_origin(mixed $request): string
+    {
+        if (! is_object($request) || ! method_exists($request, 'get_header')) {
+            return '';
+        }
+        $origin = $request->get_header('origin');
+
+        return is_string($origin) ? trim($origin) : '';
     }
 
     /** The route of a duck-typed request object, or null when there is not one. */

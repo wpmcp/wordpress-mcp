@@ -111,4 +111,71 @@ final class Elementor_Cache
 
         return ['status' => (string) $css->get_meta('status')];
     }
+
+    /**
+     * Elementor Pro's theme-builder conditions manager, or null when Elementor
+     * Pro is not loaded (or is too old to have one).
+     */
+    public static function theme_conditions_manager(): ?object
+    {
+        if (! self::available() || ! class_exists('\\ElementorPro\\Plugin', false)) {
+            return null;
+        }
+
+        try {
+            $instance = ['\\ElementorPro\\Plugin', 'instance'];
+            $pro      = is_callable($instance) ? call_user_func($instance) : null;
+            $modules = is_object($pro) && isset($pro->modules_manager) ? $pro->modules_manager : null;
+            if (! is_object($modules) || ! method_exists($modules, 'get_modules')) {
+                return null;
+            }
+            $theme_builder = $modules->get_modules('theme-builder');
+            if (! is_object($theme_builder) || ! method_exists($theme_builder, 'get_conditions_manager')) {
+                return null;
+            }
+            $manager = $theme_builder->get_conditions_manager();
+        } catch (\Throwable $e) {
+            return null;
+        }
+
+        return is_object($manager) ? $manager : null;
+    }
+
+    /**
+     * Rebuild Elementor Pro's display conditions cache from the stored
+     * `_elementor_conditions` meta.
+     *
+     * Elementor Pro decides which header, footer, single, archive or popup a
+     * request gets from the cached option elementor_pro_theme_builder_conditions,
+     * never from the meta, and only its own conditions screen rebuilds it.
+     * Every other change to that meta (a snapshot restore, a write made while
+     * Elementor Pro was not loaded) leaves the front end on the old
+     * conditions until this runs. Also drops the manager's per-request
+     * location lookup, so the rest of this request sees the new conditions.
+     *
+     * @return bool false when Elementor Pro is not loaded or the rebuild failed.
+     */
+    public static function rebuild_theme_conditions(): bool
+    {
+        $manager = self::theme_conditions_manager();
+        if (null === $manager || ! method_exists($manager, 'get_cache')) {
+            return false;
+        }
+
+        try {
+            $cache = $manager->get_cache();
+            if (! is_object($cache) || ! method_exists($cache, 'regenerate')) {
+                return false;
+            }
+            $cache->regenerate();
+            if (method_exists($manager, 'clear_location_cache')) {
+                $manager->clear_location_cache();
+            }
+        } catch (\Throwable $e) {
+            // A cache rebuild must never fail the write or restore it follows.
+            return false;
+        }
+
+        return true;
+    }
 }

@@ -103,7 +103,47 @@ class Option_Guard
         // let an agent grant itself those operations. Only the admin screen
         // writes them.
         'wpmcp_opt_in_groups',
+        // Forced-rollback approvals (wpmcp-pro#225, Rollback_Approval):
+        // writing one would let an agent approve its own forced rollback.
+        'wpmcp_rollback_approval',
     ];
+
+    /**
+     * Option-name prefixes the generic option tools never write, even on a
+     * site that switched option writes on (wpmcp-pro#229). They hold the
+     * governance posture and its trail: the ability, domain and operation
+     * toggles, the site-wide mode, the new-tools policy, the governance audit
+     * log (every prefix wpmcp_governance covers) and the identity scope
+     * records. A caller allowed update-option could otherwise re-enable a tool
+     * governance switched off, widen its own identity's scope, or blank the
+     * record of what it did. Each has its own screen or tool, which validates
+     * what it stores. Reading stays open: they hold no secrets, and cloud
+     * settings sync relies on is_denylisted() leaving them readable.
+     */
+    private const WRITE_LOCKED_PREFIXES = [
+        'wpmcp_governance',
+        'wpmcp_identities',
+    ];
+
+    /**
+     * Whether the generic option tools must refuse to write $name, whatever
+     * the filterable denylist says: every denylisted name, plus the
+     * governance state in WRITE_LOCKED_PREFIXES.
+     */
+    public static function is_write_locked(string $name): bool
+    {
+        if (! self::is_plain_name($name)) {
+            return true;
+        }
+        $folded = self::fold($name);
+        foreach (self::WRITE_LOCKED_PREFIXES as $prefix) {
+            if (0 === strpos($folded, $prefix)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     public static function is_denylisted(string $name): bool
     {

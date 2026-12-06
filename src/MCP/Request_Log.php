@@ -149,14 +149,9 @@ class Request_Log
             }
         }
 
-        $rows   = self::load();
-        $rows[] = $row;
-        $cap    = self::cap();
-        if (count($rows) > $cap) {
-            $rows = array_slice($rows, -$cap);
-        }
-
-        update_option(self::OPTION, $rows, false);
+        // Compare-and-swap append: a row another request records at the same
+        // moment is kept, not overwritten (wpmcp-pro#229).
+        \WPMCP\Auth\Atomic_Option::append(self::OPTION, $row, self::cap());
     }
 
     /**

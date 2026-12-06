@@ -40,6 +40,18 @@ class Registrar
     private array $held_for_plugin = [];
 
     /**
+     * Site checks for tools this site cannot run as things stand (wpmcp-pro
+     * #268, #269): the Elementor 4 atomic tools, left unregistered on an
+     * Elementor 3.x or atomic-off site, and the global class and variable
+     * tools, registered but refusing every call there. Each check returns
+     * the refusal, or null once the site can run the tool. Never declared,
+     * so it adds nothing to tools/list. See unavailable_here().
+     *
+     * @var array<string, array{tier: string, check: \Closure}>
+     */
+    private array $site_checks = [];
+
+    /**
      * The Pro tools this copy knows by name only (issue #628), read from the
      * compiled registry on first use when none was given. See pro_catalog().
      */
@@ -357,6 +369,122 @@ class Registrar
         }
 
         return $kept['error'];
+    }
+
+    /**
+     * explain_invalid_input() for a tool this plugin registered, looked up by
+     * name; anything else is returned unchanged.
+     *
+     * @param mixed        $result What execute() returned.
+     * @param array<mixed> $input  The arguments it was given.
+     */
+    public static function explain_invalid_input(string $name, mixed $result, array $input): mixed
+    {
+        if (! $result instanceof \WP_Error || 'ability_invalid_input' !== $result->get_error_code()) {
+            return $result;
+        }
+
+        return self::invalid_input_refusal(\WPMCP\Plugin::instance()->registrar()->get($name), $result, $input);
+    }
+
+    /**
+     * Where each Elementor write tool's expected_hash comes from, for the
+     * tools whose lock is not the page's data_hash (wpmcp-pro#269): name =>
+     * [read tool, field of its answer]. A tool not listed takes the page's.
+     */
+    private const HASH_SOURCES = [
+        'wpmcp/create-global-class'        => [ 'wpmcp/list-global-classes', 'state_hash' ],
+        'wpmcp/update-global-class'        => [ 'wpmcp/list-global-classes', 'state_hash' ],
+        'wpmcp/delete-global-class'        => [ 'wpmcp/list-global-classes', 'state_hash' ],
+        'wpmcp/reorder-global-classes'     => [ 'wpmcp/list-global-classes', 'state_hash' ],
+        'wpmcp/create-global-variable'     => [ 'wpmcp/list-global-variables', 'state_hash' ],
+        'wpmcp/update-global-variable'     => [ 'wpmcp/list-global-variables', 'state_hash' ],
+        'wpmcp/delete-global-variable'     => [ 'wpmcp/list-global-variables', 'state_hash' ],
+        'wpmcp/update-global-colors'       => [ 'wpmcp/get-global-settings', 'settings_hash' ],
+        'wpmcp/update-global-typography'   => [ 'wpmcp/get-global-settings', 'settings_hash' ],
+        'wpmcp/replace-system-colors'      => [ 'wpmcp/get-global-settings', 'settings_hash' ],
+        'wpmcp/replace-system-typography'  => [ 'wpmcp/get-global-settings', 'settings_hash' ],
+        'wpmcp/update-page-settings'       => [ 'wpmcp/get-elementor-data', 'settings_hash' ],
+    ];
+
+    /**
+     * The read tool and answer field a tool's expected_hash comes from.
+     *
+     * @return array{0: string, 1: string}
+     */
+    public static function hash_source(string $name): array
+    {
+        return self::HASH_SOURCES[ $name ] ?? [ 'wpmcp/get-elementor-data', 'data_hash' ];
+    }
+
+    /**
+     * The Elementor write tools declare expected_hash as required, so a call
+     * without it never reaches the tool: WordPress's input validation answers
+     * a generic ability_invalid_input first. For that one case the agent gets
+     * expected_hash_required, the code the tools use, with the step to take
+     * (the read tool whose hash this tool locks on, hash_source()). A tool
+     * this site cannot run at all answers that reason instead, since no hash
+     * would help (unavailable_here()). Any other result, any other invalid
+     * input and any other domain's tool is returned unchanged.
+     *
+     * @param mixed        $result What execute() returned.
+     * @param array<mixed> $input  The arguments it was given.
+     */
+    public static function invalid_input_refusal(?Ability $a, mixed $result, array $input): mixed
+    {
+        if (null === $a || 'elementor' !== $a->domain || ! $result instanceof \WP_Error || 'ability_invalid_input' !== $result->get_error_code()) {
+            return $result;
+        }
+        $unavailable = \WPMCP\Plugin::instance()->registrar()->unavailable_here($a->name);
+        if (null !== $unavailable) {
+            return $unavailable;
+        }
+        $required = $a->input_schema['required'] ?? [];
+        $sent     = $input['expected_hash'] ?? null;
+        if (! is_array($required) || ! in_array('expected_hash', $required, true) || (is_string($sent) && '' !== $sent)) {
+            return $result;
+        }
+        [ $read, $field ] = self::hash_source($a->name);
+
+        return new \WP_Error(
+            'expected_hash_required',
+            sprintf(
+                /* translators: 1: tool name, 2: the read tool, 3: the field of its answer. */
+                __('"expected_hash" is required by %1$s: call %2$s first and pass back its %3$s. Nothing was changed.', 'wpmcp'),
+                $a->name,
+                $read,
+                $field
+            ),
+            [ 'status' => 400 ]
+        );
+    }
+
+    /**
+     * Note a site check for a tool (wpmcp-pro#268, #269): $check returns the
+     * refusal while this site cannot run the tool, null once it can. For a
+     * tool left unregistered for that reason, call-tool and a direct call
+     * answer the refusal instead of "no tool named"; for a registered one it
+     * wins over an input refusal. Grants nothing and declares nothing.
+     */
+    public function check_site(string $name, string $tier, \Closure $check): void
+    {
+        $this->site_checks[ $name ] = [ 'tier' => $tier, 'check' => $check ];
+    }
+
+    /**
+     * The refusal of the site check noted for $name, or null when there is
+     * none, the site can run it, or this install's tier could not run it
+     * anyway (the tier refusal is the one to give then).
+     */
+    public function unavailable_here(string $name): ?\WP_Error
+    {
+        $entry = $this->site_checks[ $name ] ?? null;
+        if (null === $entry || ! self::tier_permitted($entry['tier'])) {
+            return null;
+        }
+        $refusal = ( $entry['check'] )();
+
+        return $refusal instanceof \WP_Error ? $refusal : null;
     }
 
     /**
@@ -852,8 +980,9 @@ class Registrar
      * but does not register for this connection (issue #628): a tool outside
      * the edition this site runs (declared, or known by name from the build
      * on a copy that carries none of its code), one governance switched off,
-     * or one held back because its plugin is not active. Null when nothing
-     * declares the name, or it is registered. The transports answer a direct
+     * one held back because its plugin is not active, or one a site check
+     * refuses (check_site()). Null when nothing declares the name, or it is
+     * registered. The transports answer a direct
      * call with it as a tool error, so only a name nothing declares is
      * unknown. Grants nothing.
      *
@@ -867,6 +996,11 @@ class Registrar
                 continue;
             }
             return $this->pro_required($name) ?? $this->governance_disabled($name) ?? $this->plugin_inactive($name, $arguments);
+        }
+        foreach (array_keys($this->site_checks) as $name) {
+            if (! isset($this->abilities[ $name ]) && Stdio_Transport::tool_name($name) === $tool_name) {
+                return $this->unavailable_here($name);
+            }
         }
         return null;
     }

@@ -36,8 +36,11 @@ final class Site_Tables
      *    undone a second time (issue #593).
      * 3: wpmcp_snapshots.object_ref, the object a row without a numeric id
      *    changed (a term, file, option or plugin; issue #723).
+     * 4: wpmcp_snapshots.after_hash and before_hash, the fingerprints an
+     *    operation left and found, so an undo can detect a later change to
+     *    the object (wpmcp-pro#225).
      */
-    public const VERSION = '3';
+    public const VERSION = '4';
 
     /** Per-site option recording the VERSION a site's tables were built at. */
     public const VERSION_OPTION = 'wpmcp_site_tables_version';

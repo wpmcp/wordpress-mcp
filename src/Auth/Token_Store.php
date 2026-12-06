@@ -44,6 +44,11 @@ if (! defined('ABSPATH')) {
  *    bookkeeping field only: it is never included in validate()'s returned
  *    record, never logged, and never surfaced in any endpoint response.
  *
+ * Every write is a compare-and-swap through Atomic_Option, as in
+ * Code_Store and Refresh_Token_Store: a plain load, modify, save let two
+ * requests issuing tokens at the same moment each write back their own copy,
+ * and the later write silently dropped the earlier request's token.
+ *
  * Revoke, Block and Forget remove a client's rows (revoke_for_client()).
  * The tokens among them that still worked are noted in Cut_Off_Tokens
  * (issue #1349), which refusal_reason() reads so the refusal can say what
@@ -75,9 +80,54 @@ class Token_Store
         return is_array($stored) ? $stored : [];
     }
 
-    private static function save(array $stored): void
+    /**
+     * Apply a mutation to the store atomically; see Atomic_Option::mutate().
+     * Every write goes through here: requests that issue or revoke tokens at
+     * the same moment each re-read the row and retry instead of writing back
+     * a stale copy that drops the other's token.
+     *
+     * @param callable(array<mixed>, bool): array{0: array<mixed>|null, 1: mixed} $mutator
+     * @param mixed $on_exhausted Returned when every attempt lost a race.
+     */
+    private static function mutate(callable $mutator, mixed $on_exhausted = null): mixed
     {
-        update_option(self::OPTION, $stored);
+        return Atomic_Option::mutate(self::OPTION, $mutator, $on_exhausted);
+    }
+
+    /**
+     * Remove every record matching $predicate in one atomic write.
+     *
+     * @param callable(array<mixed>): bool $predicate
+     * @return array<mixed> The removed records, keyed by token hash.
+     */
+    private static function remove_where(callable $predicate): array
+    {
+        $removed = self::mutate(
+            static function (array $stored) use ($predicate): array {
+                $removed = [];
+                foreach ($stored as $key => $record) {
+                    if ($predicate(is_array($record) ? $record : [])) {
+                        $removed[ $key ] = $record;
+                        unset($stored[ $key ]);
+                    }
+                }
+
+                return [[] !== $removed ? $stored : null, $removed];
+            },
+            []
+        );
+
+        return is_array($removed) ? $removed : [];
+    }
+
+    /**
+     * Whether $record's $field is the string $value.
+     *
+     * @param array<mixed> $record
+     */
+    private static function field_is(array $record, string $field, string $value): bool
+    {
+        return is_string($record[ $field ] ?? null) && $record[ $field ] === $value;
     }
 
     /**
@@ -95,10 +145,9 @@ class Token_Store
      */
     public static function issue(string $client_id, int $user_id, string $scope, string $chain_id = '', bool $gateway = false, string $resource = ''): string
     {
-        $token = self::PREFIX . bin2hex(random_bytes(32));
-
-        $stored                       = self::load();
-        $stored[ self::hash($token) ] = [
+        $token  = self::PREFIX . bin2hex(random_bytes(32));
+        $key    = self::hash($token);
+        $record = [
             'client_id'        => $client_id,
             'user_id'          => $user_id,
             'scope'            => $scope,
@@ -108,7 +157,13 @@ class Token_Store
             'pass_fingerprint' => self::pass_fingerprint($user_id),
             'gateway'          => $gateway,
         ];
-        self::save($stored);
+
+        self::mutate(
+            static function (array $stored) use ($key, $record): array {
+                $stored[ $key ] = $record;
+                return [$stored, null];
+            }
+        );
 
         return $token;
     }
@@ -131,8 +186,15 @@ class Token_Store
         $record = $stored[ $key ];
 
         if (self::now() > $record['issued_at'] + self::TTL_SECONDS) {
-            unset($stored[ $key ]);
-            self::save($stored);
+            self::mutate(
+                static function (array $stored) use ($key): array {
+                    if (! isset($stored[ $key ])) {
+                        return [null, null];
+                    }
+                    unset($stored[ $key ]);
+                    return [$stored, null];
+                }
+            );
             return null;
         }
 
@@ -304,21 +366,30 @@ class Token_Store
             return 0;
         }
 
-        $stored  = self::load();
-        $removed = 0;
+        return count(self::remove_where(static fn(array $record): bool => self::field_is($record, 'chain_id', $chain_id)));
+    }
 
-        foreach ($stored as $key => $record) {
-            if ((string) ($record['chain_id'] ?? '') === $chain_id) {
+    /**
+     * Revoke one access token, only when it is bound to $client_id (RFC 7009
+     * revocation by the client it was issued to, wpmcp-pro#230).
+     *
+     * @return bool Whether a token was removed.
+     */
+    public static function revoke_token(string $token, string $client_id): bool
+    {
+        $key = self::hash($token);
+
+        return true === self::mutate(
+            static function (array $stored) use ($key, $client_id): array {
+                $record = $stored[ $key ] ?? null;
+                if (! is_array($record) || ($record['client_id'] ?? null) !== $client_id) {
+                    return [null, false];
+                }
                 unset($stored[ $key ]);
-                $removed++;
-            }
-        }
-
-        if ($removed > 0) {
-            self::save($stored);
-        }
-
-        return $removed;
+                return [$stored, true];
+            },
+            false
+        );
     }
 
     /**
@@ -329,18 +400,9 @@ class Token_Store
      */
     public static function revoke_for_client(string $client_id): int
     {
-        $stored  = self::load();
-        $cut_off = [];
-
-        foreach ($stored as $key => $record) {
-            if ((string) ($record['client_id'] ?? '') === $client_id) {
-                $cut_off[ $key ] = $record;
-                unset($stored[ $key ]);
-            }
-        }
+        $cut_off = self::remove_where(static fn(array $record): bool => self::field_is($record, 'client_id', $client_id));
 
         if ([] !== $cut_off) {
-            self::save($stored);
             Cut_Off_Tokens::remember(Cut_Off_Tokens::ACCESS, $client_id, $cut_off, self::TTL_SECONDS, self::now());
         }
 
@@ -369,22 +431,9 @@ class Token_Store
      */
     public static function gc(): int
     {
-        $stored  = self::load();
-        $now     = self::now();
-        $removed = 0;
+        $now = self::now();
 
-        foreach ($stored as $key => $record) {
-            if ($now > (int) ($record['issued_at'] ?? 0) + self::TTL_SECONDS) {
-                unset($stored[ $key ]);
-                $removed++;
-            }
-        }
-
-        if ($removed > 0) {
-            self::save($stored);
-        }
-
-        return $removed;
+        return count(self::remove_where(static fn(array $record): bool => $now > (is_numeric($record['issued_at'] ?? null) ? (int) $record['issued_at'] : 0) + self::TTL_SECONDS));
     }
 
     /**

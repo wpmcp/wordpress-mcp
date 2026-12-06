@@ -405,6 +405,23 @@ class Refresh_Token_Store
     }
 
     /**
+     * The grant chain of a refresh token bound to $client_id, or null when
+     * the token is unknown or another client's. Rotated tokens kept as reuse
+     * tripwires still name their chain, so revoking one ends the grant too
+     * (RFC 7009 revocation, wpmcp-pro#230).
+     */
+    public static function chain_of(string $token, string $client_id): ?string
+    {
+        $record = self::load()[ self::hash($token) ] ?? null;
+        if (! is_array($record) || ($record['client_id'] ?? null) !== $client_id) {
+            return null;
+        }
+        $chain = is_string($record['chain_id'] ?? null) ? $record['chain_id'] : '';
+
+        return '' === $chain ? null : $chain;
+    }
+
+    /**
      * Revoke every refresh token in a grant chain, and every access token
      * issued along it. Returns the number of refresh tokens removed.
      */

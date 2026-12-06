@@ -12,9 +12,16 @@ if (! defined('ABSPATH')) {
  * fragment (RFC 6749 3.1.2), and plain 'http' is only acceptable for a
  * loopback host (127.0.0.1, ::1, or localhost) so native/CLI clients using an
  * ephemeral local redirect still work; every other scheme+host combination
- * must be 'https' (or a non-http custom scheme for native app redirects,
- * which OAuth 2.1 also permits since it is not interceptable the way plain
- * HTTP over a network is).
+ * must be 'https', or a native app's private-use scheme.
+ *
+ * Private-use schemes (wpmcp-pro#230): RFC 8252 section 7.1 has a native app
+ * use a scheme in reverse domain name form, such as com.example.app, so
+ * those (any scheme with a dot) are accepted. A scheme without a dot is
+ * accepted only when it is a known native MCP client's (NATIVE_SCHEMES:
+ * Cursor's cursor:, VS Code's vscode: and vscode-insiders:) or a site adds
+ * it with the wpmcp_oauth_redirect_uri_schemes filter. Anything else, such
+ * as file:, ftp: or ws:, is refused, and no filter can allow javascript:,
+ * data: or vbscript:.
  *
  * It also decides whether the redirect_uri of an authorization request is
  * one the client registered (matches_registered(), issue #1351): an exact
@@ -51,6 +58,9 @@ class Redirect_Uri_Validator
      */
     private const DENYLISTED_SCHEMES = ['javascript', 'data', 'vbscript'];
 
+    /** Dot-less private-use schemes of native MCP clients that register them (see the class docblock). */
+    private const NATIVE_SCHEMES = ['cursor', 'vscode', 'vscode-insiders'];
+
     public static function is_valid(string $uri): bool
     {
         if ('' === $uri) {
@@ -84,10 +94,34 @@ class Redirect_Uri_Validator
             return isset($parts['host']) && '' !== $parts['host'];
         }
 
-        // Any other scheme (native app custom scheme) just needs to be an
-        // absolute URI, which parse_url() having returned a non-empty scheme
-        // already establishes.
-        return true;
+        // A native app's private-use scheme: reverse domain name form, or a
+        // known client's (see the class docblock).
+        if (str_contains($scheme, '.')) {
+            return true;
+        }
+
+        return in_array($scheme, self::native_schemes(), true);
+    }
+
+    /**
+     * The dot-less private-use schemes accepted, after the
+     * wpmcp_oauth_redirect_uri_schemes filter.
+     *
+     * @return string[]
+     */
+    private static function native_schemes(): array
+    {
+        /**
+         * Filters the private-use redirect URI schemes accepted at client
+         * registration in addition to https, loopback http and reverse
+         * domain name schemes (com.example.app). Add the scheme of a native
+         * MCP client that registers one, such as 'myapp' for myapp://...
+         *
+         * @param mixed $schemes A list of lower-case scheme names, without ':'.
+         */
+        $schemes = apply_filters('wpmcp_oauth_redirect_uri_schemes', self::NATIVE_SCHEMES);
+
+        return array_values(array_map('strtolower', array_filter((array) $schemes, 'is_string')));
     }
 
     /**

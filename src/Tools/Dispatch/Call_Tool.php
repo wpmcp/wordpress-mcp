@@ -64,6 +64,13 @@ class Call_Tool
 
         $registrar = Plugin::instance()->registrar();
         if (null === $registrar->get($name)) {
+            // A tool this site cannot run as it stands (an Elementor 4
+            // atomic tool on Elementor 3.x, wpmcp-pro#268) says why and
+            // what would change that.
+            $unavailable = $registrar->unavailable_here($name);
+            if (null !== $unavailable) {
+                return $unavailable;
+            }
             // A tool governance switched off says so (issue #772).
             // A Pro tool on an unlicensed install says so (issue #631)
             // rather than claiming no such tool exists, and so does a tool
@@ -94,6 +101,7 @@ class Call_Tool
         // Safety behavior all run inside execute(). Its result - success
         // payload or WP_Error - is returned to the caller; a permission
         // denial carries the refusal naming what is missing (issue #875).
-        return Registrar::explain_denial($name, $ability->execute($arguments));
+        // A missing expected_hash on an Elementor write is named as such.
+        return Registrar::explain_invalid_input($name, Registrar::explain_denial($name, $ability->execute($arguments)), $arguments);
     }
 }

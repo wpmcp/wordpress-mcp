@@ -74,6 +74,119 @@ class Rollback_Service
      */
     private static ?\WP_Error $refusal = null;
 
+    /**
+     * The conflicting objects the most recent non_conflicting undo skipped
+     * (wpmcp-pro#225), so the rollback tools can report a partial restore.
+     *
+     * @var array<int, array<string, mixed>>
+     */
+    private static array $skipped = [];
+
+    /**
+     * The recovery session of the most recent forced undo, null when none
+     * (wpmcp-pro#225).
+     *
+     * @var array{session_id: string, operations: array<string, string>}|null
+     */
+    private static ?array $recovery = null;
+
+    /** How the most recent forced undo was authorized: approval or capability. */
+    private static string $force_via = '';
+
+    /**
+     * Return and clear the recovery session of the most recent forced undo.
+     *
+     * @return array{session_id: string, operations: array<string, string>}|null
+     */
+    public static function take_recovery(): ?array
+    {
+        $recovery       = self::$recovery;
+        self::$recovery = null;
+        return $recovery;
+    }
+
+    /**
+     * Whether the current caller may force this undo now: a read-only
+     * connection never; with an approval_id, the approval is consumed when
+     * it matches this undo exactly; without one, the explicit capability
+     * lets it through, and anyone else gets a pending approval to take to
+     * wp-admin. Every outcome is audited.
+     *
+     * @param array<array-key, mixed>          $rows
+     * @param array<int, array<string, mixed>> $entries
+     */
+    private static function force_authorization(string $action, string $target, array $rows, array $entries, string $approval_id, string $what): bool|\WP_Error
+    {
+        $details = [ 'action' => $action, 'target' => $target, 'id' => $approval_id ];
+        if (Rollback_Approval::read_only()) {
+            $error = new \WP_Error('rollback_force_read_only', 'A read-only connection cannot force a rollback. Nothing was restored.', [ 'status' => 403 ]);
+            Rollback_Audit::record('refused', $details + [ 'code' => $error->get_error_code() ]);
+            return $error;
+        }
+        $binding = Rollback_Conflicts::binding($rows, $entries);
+        if ('' === $approval_id) {
+            if (Rollback_Approval::may_force_unattended()) {
+                self::$force_via = 'capability';
+                return true;
+            }
+            return Rollback_Approval::approval_required($action, $target, $binding, $what);
+        }
+        $consumed = Rollback_Approval::consume($approval_id, $action, $target, $binding);
+        if ($consumed instanceof \WP_Error) {
+            Rollback_Audit::record('refused', $details + [ 'code' => $consumed->get_error_code() ]);
+            return $consumed;
+        }
+        self::$force_via = 'approval';
+        return true;
+    }
+
+    /**
+     * After a forced undo: record on each recovery row the state the undo
+     * left (so undoing the recovery is conflict-checked) and audit it.
+     */
+    private static function finish_force(string $action, string $target, bool $restored): bool
+    {
+        if (null === self::$recovery) {
+            return $restored;
+        }
+        if ($restored) {
+            Rollback_Conflicts::seal_recovery(self::$recovery);
+        }
+        Rollback_Audit::record($restored ? 'forced' : 'force-failed', [
+            'action'           => $action,
+            'target'           => $target,
+            'via'              => self::$force_via,
+            'recovery_session' => self::$recovery['session_id'],
+        ]);
+        return $restored;
+    }
+
+    /** @param array<int, array<string, mixed>> $entries */
+    private static function forced_note(string $what, array $entries): string
+    {
+        $names = array_map(
+            static fn (array $e): string => (is_string($e['object_type'] ?? null) ? $e['object_type'] : '') . ' ' . (is_scalar($e['object_id'] ?? null) ? (string) $e['object_id'] : ''),
+            Rollback_Conflicts::conflicts($entries)
+        );
+        return sprintf(
+            '%s was forced over changes made since to %s. Their state before this undo was saved first as a recovery session; undo that session to bring those changes back.',
+            $what,
+            implode(', ', $names)
+        );
+    }
+
+    /**
+     * Return and clear the objects the most recent non_conflicting undo skipped.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function take_skipped(): array
+    {
+        $skipped       = self::$skipped;
+        self::$skipped = [];
+        return $skipped;
+    }
+
     /** Return and clear the authorization refusal of the most recent restore_operation(). */
     public static function take_refusal(): ?\WP_Error
     {
@@ -208,11 +321,95 @@ class Rollback_Service
         }
     }
 
-    public static function restore_operation(string $operation_id): bool
+    /**
+     * What undoing one operation would do, without doing it (wpmcp-pro#225):
+     * the object it restores, the hash the operation left, the hash now and
+     * whether they conflict. Asks the same ownership and capability checks
+     * as the undo, so it names nothing the caller could not undo.
+     *
+     * @return array<string, mixed>|\WP_Error
+     */
+    public static function preview_operation(string $operation_id): array|\WP_Error
     {
-        self::$warnings = [];
-        self::$trashed  = [];
-        self::$refusal  = null;
+        self::ensure_ledger_schema();
+        $row = Snapshot_Store::get_by_operation($operation_id);
+        if (null === $row) {
+            return new \WP_Error('operation_not_found', sprintf('No undo point exists for operation %s.', $operation_id));
+        }
+        $refused = self::operation_refusal($row, self::map_of($row['snapshot'] ?? null));
+        if (null !== $refused) {
+            return new \WP_Error($refused[0], sprintf('operation %s refused: %s', $operation_id, $refused[1]), [ 'status' => 403 ]);
+        }
+        $undone  = Snapshot_Store::rolled_back_at($row);
+        $entries = null === $undone ? Rollback_Conflicts::check([ $row ]) : [];
+
+        return [
+            'preview'        => true,
+            'operation_id'   => $operation_id,
+            'already_undone' => null !== $undone,
+            'would_restore'  => null === $undone && [] === Rollback_Conflicts::conflicts($entries),
+            'summary'        => Rollback_Conflicts::summary($entries),
+            'objects'        => $entries,
+        ];
+    }
+
+    /**
+     * What undoing a session would do, without doing it: one entry per
+     * object its live undo points restore, as preview_operation().
+     *
+     * @return array<string, mixed>
+     * @throws Mutation_Failed When the caller may not undo the session.
+     */
+    public static function preview_session(string $session_id): array
+    {
+        self::ensure_ledger_schema();
+        self::assert_session_owner($session_id);
+        $rows = array_values(array_filter(Snapshot_Store::list_by_session($session_id), 'is_array'));
+        $live = array_values(array_filter($rows, static fn (array $r): bool => null === Snapshot_Store::rolled_back_at($r)));
+        self::assert_session_authorized($session_id, $live);
+        $entries = Rollback_Conflicts::check($rows);
+
+        return [
+            'preview'        => true,
+            'session_id'     => $session_id,
+            'operations'     => count($live),
+            'already_undone' => count($rows) - count($live),
+            'would_restore'  => [] !== $live && [] === Rollback_Conflicts::conflicts($entries),
+            'summary'        => Rollback_Conflicts::summary($entries),
+            'objects'        => $entries,
+        ];
+    }
+
+    public static function restore_operation(string $operation_id, string $mode = Rollback_Conflicts::STRICT, string $approval_id = ''): bool
+    {
+        // The object's mutation lock is held while the undo rechecks
+        // conflicts and restores, so a WPMCP write of it waits instead of
+        // landing between the check and the restore (wpmcp-pro#225).
+        $row = Snapshot_Store::get_by_operation($operation_id);
+
+        return Object_Lock::hold(
+            Object_Lock::objects_of_rows(is_array($row) ? [ $row ] : []),
+            static function () use ($operation_id, $mode, $approval_id): bool {
+                try {
+                    $restored = self::restore_operation_locked($operation_id, $mode, $approval_id);
+                } catch (\Throwable $e) {
+                    self::finish_force('operation', $operation_id, false);
+                    throw $e;
+                }
+                return self::finish_force('operation', $operation_id, $restored);
+            }
+        );
+    }
+
+    /** restore_operation() with the object's lock held. */
+    private static function restore_operation_locked(string $operation_id, string $mode, string $approval_id): bool
+    {
+        self::$warnings  = [];
+        self::$trashed   = [];
+        self::$refusal   = null;
+        self::$skipped   = [];
+        self::$recovery  = null;
+        self::$force_via = '';
         self::ensure_ledger_schema();
         $row = Snapshot_Store::get_by_operation($operation_id);
         if (! $row) {
@@ -285,6 +482,40 @@ class Rollback_Service
             self::warn(sprintf('operation %s refused: %s', $operation_id, $locked->get_error_message()));
             return false;
         }
+        // Something changed the object since this operation (a person, a
+        // plugin, a later operation): undoing it would overwrite that, so
+        // the undo is refused and nothing changes (wpmcp-pro#225, #31).
+        $entries = Rollback_Conflicts::check([$row]);
+        // force: only with a person's approval (or the explicit capability),
+        // and only after the state it overwrites is saved as a verified
+        // recovery snapshot (wpmcp-pro#225, Rollback_Approval).
+        if ([] !== Rollback_Conflicts::conflicts($entries) && Rollback_Conflicts::FORCE === $mode) {
+            $authorized = self::force_authorization('operation', $operation_id, [ $row ], $entries, $approval_id, sprintf('Undoing operation %s', $operation_id));
+            if ($authorized instanceof \WP_Error) {
+                self::warn($authorized->get_error_message());
+                self::$refusal = $authorized;
+                return false;
+            }
+            self::$recovery = Rollback_Conflicts::save_recovery($entries);
+            self::warn(self::forced_note(sprintf('operation %s', $operation_id), $entries));
+            $entries = [];
+        }
+        if ([] !== Rollback_Conflicts::conflicts($entries) && Rollback_Conflicts::NON_CONFLICTING === $mode) {
+            // Its one object conflicts, so a partial restore restores
+            // nothing; the undo point stays live (wpmcp-pro#225).
+            self::$skipped = Rollback_Conflicts::conflicts($entries);
+            self::warn(Rollback_Conflicts::skipped_note(sprintf('operation %s', $operation_id), $entries));
+            return false;
+        }
+        if ([] !== Rollback_Conflicts::conflicts($entries)) {
+            $error = Rollback_Conflicts::refusal(sprintf('operation %s', $operation_id), $entries);
+            self::warn($error->get_error_message());
+            self::$refusal = $error;
+            return false;
+        }
+        foreach (Rollback_Conflicts::take_back_notes($operation_id, $entries) as $note) {
+            self::warn($note);
+        }
         // One theme switch is one undo (issue #869): either half puts both
         // the template and the stylesheet back, and no undo may leave them
         // as a broken pair.
@@ -354,6 +585,11 @@ class Rollback_Service
             self::apply_for_caller($row['snapshot']);
         } catch (\Throwable $e) {
             Snapshot_Store::release_rollback($operation_id);
+            // The failed restore is this plugin's own write: the state it
+            // left becomes the after-state, so a retry is not refused as a
+            // conflict with itself.
+            $failed = self::map_of($row['snapshot']);
+            Conflict_State::record_after($operation_id, self::str_of($failed['object_type'] ?? ''), $failed['object_id'] ?? '');
             throw $e;
         }
         if (self::restore_failed($row['snapshot'])) {
@@ -1146,11 +1382,35 @@ class Rollback_Service
      *                            operation the caller may not undo.
      * @throws Post_Locked        When another user is editing a post it changed.
      */
-    public static function restore_session(string $session_id): int
+    public static function restore_session(string $session_id, string $mode = Rollback_Conflicts::STRICT, string $approval_id = ''): int
     {
+        // Every object the session restores is locked, in one deterministic
+        // order, while conflicts are rechecked and the session is undone
+        // (wpmcp-pro#225, Object_Lock).
+        return Object_Lock::hold(
+            Object_Lock::objects_of_rows(Snapshot_Store::list_by_session($session_id)),
+            static function () use ($session_id, $mode, $approval_id): int {
+                try {
+                    $count = self::restore_session_locked($session_id, $mode, $approval_id);
+                } catch (\Throwable $e) {
+                    self::finish_force('session', $session_id, false);
+                    throw $e;
+                }
+                self::finish_force('session', $session_id, true);
+                return $count;
+            }
+        );
+    }
+
+    /** restore_session() with the locks of its objects held. */
+    private static function restore_session_locked(string $session_id, string $mode, string $approval_id): int
+    {
+        self::$recovery  = null;
+        self::$force_via = '';
         self::$warnings = [];
         self::$trashed  = [];
         self::$refusal  = null;
+        self::$skipped  = [];
         self::ensure_ledger_schema();
         self::assert_session_owner($session_id);
         $pruned = Snapshot_Store::is_loose_session($session_id) ? 0 : Snapshot_Store::pruned_rows_for_session($session_id);
@@ -1192,6 +1452,39 @@ class Rollback_Service
         // All or nothing: while another user is editing a post the session
         // changed, nothing is restored (issue #452).
         Edit_Lock::assert_restorable($live);
+
+        // All or nothing: an object the session changed that something else
+        // changed since refuses the whole session (wpmcp-pro#225, #31).
+        $entries = Rollback_Conflicts::check($rows);
+        // force: approval (or the explicit capability) first, then a
+        // verified recovery snapshot of every object it overwrites
+        // (wpmcp-pro#225, Rollback_Approval).
+        if ([] !== Rollback_Conflicts::conflicts($entries) && Rollback_Conflicts::FORCE === $mode) {
+            $authorized = self::force_authorization('session', $session_id, $rows, $entries, $approval_id, sprintf('Undoing session "%s"', $session_id));
+            if ($authorized instanceof \WP_Error) {
+                // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Post_Write_Refused escapes the message it is given.
+                throw new Rollback_Conflict($authorized);
+            }
+            self::$recovery = Rollback_Conflicts::save_recovery($entries);
+            self::warn(self::forced_note(sprintf('Session "%s"', $session_id), $entries));
+            $entries = [];
+        }
+        if ([] !== Rollback_Conflicts::conflicts($entries) && Rollback_Conflicts::NON_CONFLICTING !== $mode) {
+            // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Post_Write_Refused escapes the message it is given.
+            throw new Rollback_Conflict(Rollback_Conflicts::refusal(sprintf('Session "%s"', $session_id), $entries));
+        }
+        // non_conflicting: the conflicting objects' rows leave the unwind and
+        // stay live; everything else is undone as usual (wpmcp-pro#225).
+        if ([] !== Rollback_Conflicts::conflicts($entries)) {
+            self::$skipped = Rollback_Conflicts::conflicts($entries);
+            $rows          = Rollback_Conflicts::without_conflicts($rows, Rollback_Conflicts::conflict_keys($entries));
+            $live          = array_values(array_filter($rows, static fn (array $r): bool => null === Snapshot_Store::rolled_back_at($r)));
+            $undone_count  = count($rows) - count($live);
+            self::warn(Rollback_Conflicts::skipped_note(sprintf('Session "%s"', $session_id), $entries));
+            if ([] === $live) {
+                return 0;
+            }
+        }
 
         // The theme options a session puts back must leave a sound template
         // and stylesheet pair, or nothing is restored (issue #869).
@@ -3012,6 +3305,13 @@ class Rollback_Service
 
         if ($is_elementor) {
             self::refresh_elementor_caches($object_id, $snapshotted_meta);
+        }
+
+        // Elementor Pro renders theme templates and popups from its own
+        // conditions cache, not the meta just restored, so it is rebuilt
+        // whenever the restore touched a template's display conditions.
+        if (isset($snapshotted_meta['_elementor_conditions']) || (is_array($current_meta) && isset($current_meta['_elementor_conditions']))) {
+            Elementor_Cache::rebuild_theme_conditions();
         }
 
         if (isset($snapshotted_meta['_fl_builder_data']) || isset($current_meta['_fl_builder_data'])) {

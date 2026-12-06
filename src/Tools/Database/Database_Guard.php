@@ -1890,30 +1890,27 @@ class Database_Guard
      * rotated credential is no longer recognizable by value. Rollback never
      * reads this log (it restores from the snapshot ledger, which keeps the
      * exact copy), so masking here does not change what an undo restores.
+     *
+     * @param array<int, mixed> $before
      */
     public static function audit(string $operation, string $table, int $affected, array $before = []): void
     {
         self::mask_internal_stores();
 
-        $log = get_option(self::AUDIT_OPTION, []);
-        if (! is_array($log)) {
-            $log = [];
-        }
-
-        $log[] = [
-            'op'       => $operation,
-            'table'    => $table,
-            'affected' => $affected,
-            'before'   => self::mask_gateway_secrets($before),
-            'user'     => get_current_user_id(),
-            'time'     => time(),
-        ];
-
-        if (count($log) > self::AUDIT_MAX) {
-            $log = array_slice($log, -self::AUDIT_MAX);
-        }
-
-        update_option(self::AUDIT_OPTION, $log, false);
+        // Compare-and-swap append: a row another request records at the same
+        // moment is kept, not overwritten (wpmcp-pro#229).
+        \WPMCP\Auth\Atomic_Option::append(
+            self::AUDIT_OPTION,
+            [
+                'op'       => $operation,
+                'table'    => $table,
+                'affected' => $affected,
+                'before'   => self::mask_gateway_secrets($before),
+                'user'     => get_current_user_id(),
+                'time'     => time(),
+            ],
+            self::AUDIT_MAX
+        );
     }
 
     /**

@@ -22,9 +22,9 @@ if (! defined('ABSPATH')) {
  *    responsive (accepts {name}_tablet / {name}_mobile variants),
  *    unit (slider default unit), on/off (switcher stored values)
  *
- * The catalog cannot drift from reality: tests/free/Elementor/
+ * Drift is tested, not impossible: tests/free/Elementor/
  * WidgetCatalogDriftTest.php validates every satisfiable entry against the
- * live install - the type must resolve to a real registered widget and every
+ * live install (the Elementor Pro entries only on a leg with Elementor Pro) - the type must resolve to a real registered widget and every
  * curated control name (plus responsive variants and repeater fields) must
  * exist on the widget's own control stack.
  *
