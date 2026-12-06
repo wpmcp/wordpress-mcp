@@ -41,7 +41,7 @@ WPMCP is the WordPress MCP plugin published at wpmcp-pro.com (GitHub: wpmcp/word
 
 1. Download [wpmcp.zip](https://wpmcp-pro.com/download?utm_source=github&utm_medium=referral&utm_campaign=readme&utm_content=install).
 2. In wp-admin, go to **Plugins > Add New > Upload Plugin**, choose the zip, click **Install Now**, then **Activate**.
-3. Open **wpmcp > Connection** and follow its four steps: pick your app, create the connection, add it to your app (the config is filled in for you, or use one of the blocks below), and check that it signed in.
+3. Open **WPMCP > Connection** and follow its four steps: pick your app, create the connection, add it to your app (the config is filled in for you, or use one of the blocks below), and check that it signed in.
 
 Then ask your AI something read-only to see it work, for example: "List my five latest posts and their status."
 
@@ -51,7 +51,7 @@ The free plugin keeps your last 20 changes with no time limit. Pro keeps unlimit
 
 ## Copy-paste config
 
-The endpoint is `https://your-site.com/wp-json/mcp/wpmcp-server`. Each block below signs in with a WordPress application password sent as HTTP Basic auth. The **wpmcp > Connection** screen fills in the block for the app you pick, with your site and credential, so pasting from there is the quickest route. To fill one in by hand, build the header value like this:
+The endpoint is `https://your-site.com/wp-json/mcp/wpmcp-server`. Each block below signs in with a WordPress application password sent as HTTP Basic auth. The **WPMCP > Connection** screen fills in the block for the app you pick, with your site and credential, so pasting from there is the quickest route. To fill one in by hand, build the header value like this:
 
 ```bash
 echo -n "your-username:xxxx xxxx xxxx xxxx xxxx xxxx" | base64
@@ -88,7 +88,7 @@ Or paste into `.mcp.json`:
 <details>
 <summary><strong>Claude Desktop</strong></summary>
 
-Easiest: on **wpmcp > Connection**, pick Claude Desktop, click **Create connection**, download `wpmcp.mcpb` and double-click it, then enter the username and application password when asked.
+Easiest: on **WPMCP > Connection**, pick Claude Desktop, click **Create connection**, download `wpmcp.mcpb` and double-click it, then enter the username and application password when asked.
 
 Or merge this into `claude_desktop_config.json`, then fully quit and reopen Claude Desktop. The config file only runs local servers, so this entry starts the `mcp-remote` bridge, which needs Node.js:
 
@@ -264,7 +264,7 @@ Free keeps the last 20 operations; Pro keeps every one while the licence is acti
 
 ## Supported AI apps: Claude Code, Codex, Cursor, ChatGPT, Claude Desktop
 
-WPMCP is a remote MCP server at `https://your-site.com/wp-json/mcp/wpmcp-server` (streamable HTTP), so it works with any MCP client over HTTP (application passwords work out of the box; clients that sign in with OAuth need the Allow OAuth sign-in switch on the Connection screen turned on first). In wp-admin, **wpmcp > Connection** walks you through four steps: pick your app, create the connection, add it with the config filled in and ready to paste, and check that it signed in.
+WPMCP is a remote MCP server at `https://your-site.com/wp-json/mcp/wpmcp-server` (streamable HTTP), so it works with any MCP client over HTTP (application passwords work out of the box; clients that sign in with OAuth need the Allow OAuth sign-in switch on the Connection screen turned on first). In wp-admin, **WPMCP > Connection** walks you through four steps: pick your app, create the connection, add it with the config filled in and ready to paste, and check that it signed in.
 
 - **Claude Code:** pick Claude Code and run the `claude mcp add --transport http` command it gives you, or paste the `.mcp.json` block. [Guide](https://wpmcp-pro.com/wordpress-mcp-claude-code).
 - **Claude Desktop:** pick Claude Desktop and double-click the `wpmcp.mcpb` bundle, or use the `claude_desktop_config.json` entry (needs Node.js), or the custom connector, which signs in with OAuth. [Guide](https://wpmcp-pro.com/wordpress-mcp-claude).

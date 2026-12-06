@@ -40,7 +40,7 @@ final class App_Passwords_Status
             return [ 'available' => true ];
         }
 
-        $oauth = 'Or connect with OAuth instead (wpmcp > Connection).';
+        $oauth = 'Or connect with OAuth instead (WPMCP > Connection).';
 
         if (function_exists('wp_is_application_passwords_supported') && ! wp_is_application_passwords_supported()) {
             return [
@@ -54,7 +54,7 @@ final class App_Passwords_Status
             return [
                 'available' => false,
                 'reason'    => 'disabled',
-                'message'   => 'Application Passwords are disabled on this site. The site administrator can check the Connection screen in wp-admin (wpmcp > Connection).',
+                'message'   => 'Application Passwords are disabled on this site. The site administrator can check the Connection screen in wp-admin (WPMCP > Connection).',
             ];
         }
 
