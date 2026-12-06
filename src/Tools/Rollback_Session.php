@@ -3,6 +3,7 @@
 namespace WPMCP\Tools;
 
 use WPMCP\Safety\Rollback_Conflict;
+use WPMCP\Safety\Rollback_Conflicts;
 use WPMCP\Safety\Rollback_Service;
 
 if (! defined('ABSPATH')) {
@@ -23,7 +24,7 @@ class Rollback_Session
             return Rollback_Service::preview_session($session_id);
         }
         try {
-            $count = Rollback_Service::restore_session($session_id);
+            $count = Rollback_Service::restore_session($session_id, Rollback_Conflicts::mode($args['mode'] ?? null));
         } catch (Rollback_Conflict $e) {
             // An object changed since: refused before anything changed.
             Rollback_Service::take_warnings();
@@ -36,6 +37,13 @@ class Rollback_Session
             'restored_count' => $count,
             'warnings'       => Rollback_Service::take_warnings(),
         ];
+        // mode non_conflicting skipped the objects that changed since: a
+        // partial restore, never reported as a full one (wpmcp-pro#225).
+        $skipped = Rollback_Service::take_skipped();
+        if ([] !== $skipped) {
+            $out['partial']           = true;
+            $out['skipped_conflicts'] = $skipped;
+        }
         // A created post the undo moved to the trash is named (issue #822):
         // restore-post brings it back.
         $trashed = Rollback_Service::take_trashed();

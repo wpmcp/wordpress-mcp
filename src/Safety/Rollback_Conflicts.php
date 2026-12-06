@@ -30,14 +30,25 @@ if (! defined('ABSPATH')) {
  * before-image takes it back too, as rollback-session would, and the undo
  * says so.
  *
- * Any conflict refuses the whole undo; nothing changes. A preview
- * (rollback-operation or rollback-session with preview: true) returns the
- * entries without restoring anything.
+ * Modes: strict (the default) refuses the whole undo on any conflict, and
+ * nothing changes. non_conflicting restores only the unchanged and
+ * unchecked objects; the conflicting ones are skipped and reported, their
+ * undo points stay live, and the result is never reported as a full
+ * restore. A preview (preview: true) returns the entries without restoring
+ * anything.
  */
 final class Rollback_Conflicts
 {
     /** The refusal code of an undo that met a conflict. */
     public const REFUSED_CONFLICT = 'rollback_conflict';
+
+    /** Mode: any conflict refuses the whole undo (the default). */
+    public const STRICT = 'strict';
+
+    /** Mode: restore only the objects without a conflict; skip and report the rest. */
+    public const NON_CONFLICTING = 'non_conflicting';
+
+    public const MODES = [ self::STRICT, self::NON_CONFLICTING ];
 
     /** Later operations listed per conflicting object, at most. */
     private const LATER_LIMIT = 20;
@@ -198,6 +209,107 @@ final class Rollback_Conflicts
     public static function conflicts(array $entries): array
     {
         return array_values(array_filter($entries, static fn (array $e): bool => 'conflict' === $e['status']));
+    }
+
+    /** The mode a caller asked for: an unknown value reads as strict. */
+    public static function mode(mixed $value): string
+    {
+        $mode = is_string($value) ? strtolower(trim($value)) : '';
+        return in_array($mode, self::MODES, true) ? $mode : self::STRICT;
+    }
+
+    /**
+     * The object keys ("type:id") of the conflicting entries.
+     *
+     * @param array<int, array<string, mixed>> $entries
+     * @return array<string, true>
+     */
+    public static function conflict_keys(array $entries): array
+    {
+        $keys = [];
+        foreach (self::conflicts($entries) as $entry) {
+            $keys[ self::str($entry['object_type']) . ':' . self::str($entry['object_id']) ] = true;
+        }
+        return $keys;
+    }
+
+    /**
+     * The key ("type:id") of the object a ledger row restores, or null.
+     *
+     * @param array<array-key, mixed> $row
+     */
+    public static function row_key(array $row): ?string
+    {
+        $snapshot = self::snapshot_of($row);
+        if (null === $snapshot) {
+            return null;
+        }
+        $id = $snapshot['object_id'] ?? '';
+        return self::str($snapshot['object_type'] ?? '') . ':' . (is_int($id) ? (string) $id : self::str($id));
+    }
+
+    /**
+     * The ledger rows a non_conflicting undo leaves alone: every row of a
+     * conflicting object, and every creation row covering a conflicting
+     * post (undoing the creation would trash the post with the later edit).
+     *
+     * @param array<mixed>        $rows
+     * @param array<string, true> $keys conflict_keys().
+     * @return array<int, array<string, mixed>>
+     */
+    public static function without_conflicts(array $rows, array $keys): array
+    {
+        $kept = [];
+        foreach ($rows as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            /** @var array<string, mixed> $row */
+            if (! self::conflicts_with($row, $keys)) {
+                $kept[] = $row;
+            }
+        }
+        return $kept;
+    }
+
+    /**
+     * Whether a ledger row touches a conflicting object, directly or as the
+     * creation of a conflicting post.
+     *
+     * @param array<string, mixed> $row
+     * @param array<string, true>  $keys
+     */
+    private static function conflicts_with(array $row, array $keys): bool
+    {
+        $key = self::row_key($row);
+        if (null !== $key && isset($keys[ $key ])) {
+            return true;
+        }
+        $snapshot = self::snapshot_of($row) ?? [];
+        if (Post_Creation_Snapshot::OBJECT_TYPE === ($snapshot['object_type'] ?? null)) {
+            foreach (Post_Creation_Snapshot::post_ids($snapshot) as $post_id) {
+                if (isset($keys[ 'post:' . $post_id ])) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The warning of a non_conflicting undo that skipped objects.
+     *
+     * @param array<int, array<string, mixed>> $entries
+     */
+    public static function skipped_note(string $what, array $entries): string
+    {
+        $conflicts = self::conflicts($entries);
+        return sprintf(
+            '%s: partial restore. %d object(s) changed since and were skipped (%s); their undo points stay live. Everything else was restored.',
+            $what,
+            count($conflicts),
+            implode(', ', array_map(static fn (array $e): string => self::str($e['object_type']) . ' ' . self::str($e['object_id']), $conflicts))
+        );
     }
 
     /**

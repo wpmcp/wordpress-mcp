@@ -2,6 +2,7 @@
 
 namespace WPMCP\Tools;
 
+use WPMCP\Safety\Rollback_Conflicts;
 use WPMCP\Safety\Rollback_Service;
 use WPMCP\Safety\Snapshot_Store;
 
@@ -29,7 +30,7 @@ class Rollback_Operation
             return Rollback_Service::preview_operation($operation_id);
         }
 
-        $restored = Rollback_Service::restore_operation($operation_id);
+        $restored = Rollback_Service::restore_operation($operation_id, Rollback_Conflicts::mode($args['mode'] ?? null));
 
         // The caller may not undo it: another
         // user's operation, or one whose undo takes a capability they lack.
@@ -48,6 +49,13 @@ class Rollback_Operation
             'restored' => $restored,
             'warnings' => Rollback_Service::take_warnings(),
         ];
+        // mode non_conflicting met a conflict: nothing was restored, and the
+        // object is named (wpmcp-pro#225).
+        $skipped = Rollback_Service::take_skipped();
+        if ([] !== $skipped) {
+            $out['partial']           = true;
+            $out['skipped_conflicts'] = $skipped;
+        }
         // A created post the undo moved to the trash is named (issue #822):
         // restore-post brings it back.
         $trashed = Rollback_Service::take_trashed();
