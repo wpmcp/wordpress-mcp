@@ -1,0 +1,86 @@
+<?php
+
+declare(strict_types=1);
+
+namespace WPMCP\Tools\Elementor;
+
+if (! defined('ABSPATH')) {
+    exit;
+}
+
+/**
+ * Persistent store for normalized widget schemas (wpmcp-pro#22).
+ *
+ * One transient per widget name holds the schema and the environment key it
+ * was built under (Widget_Schema::env_key: Elementor and Elementor Pro
+ * versions, active plugin versions, theme, breakpoints, locale and a
+ * generation counter). A read under another key is a miss, so a changed
+ * environment never serves a stale schema, and the store never holds more
+ * than one entry per widget name. Plugin activation, deactivation, any
+ * upgrade and a theme switch bump the generation, which turns every entry
+ * stale at once.
+ */
+final class Widget_Schema_Cache
+{
+    public const PREFIX = 'wpmcp_wschema_';
+
+    public const GENERATION_OPTION = 'wpmcp_widget_schema_generation';
+
+    private const TTL = WEEK_IN_SECONDS;
+
+    /** Hooks after which no cached schema may be trusted. */
+    public const INVALIDATING_HOOKS = [ 'activated_plugin', 'deactivated_plugin', 'upgrader_process_complete', 'switch_theme' ];
+
+    /** Hook invalidate() to every change that can alter a widget's controls; true for chaining in a boot expression. */
+    public function register_hooks(): bool
+    {
+        foreach (self::INVALIDATING_HOOKS as $hook) {
+            add_action($hook, [ $this, 'invalidate' ], 10, 0);
+        }
+
+        return true;
+    }
+
+    /**
+     * The cached schema for a widget, or null when there is none built
+     * under this environment key.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function get(string $widget, string $key): ?array
+    {
+        $entry = get_transient($this->name($widget));
+        if (! is_array($entry) || ($entry['key'] ?? null) !== $key || ! is_array($entry['schema'] ?? null)) {
+            return null;
+        }
+
+        /** @var array<string, mixed> $schema */
+        $schema = $entry['schema'];
+
+        return $schema;
+    }
+
+    /** @param array<string, mixed> $schema */
+    public function put(string $widget, string $key, array $schema): void
+    {
+        set_transient($this->name($widget), [ 'key' => $key, 'schema' => $schema ], self::TTL);
+    }
+
+    public function generation(): int
+    {
+        $value = get_option(self::GENERATION_OPTION, 0);
+
+        return is_numeric($value) ? (int) $value : 0;
+    }
+
+    /** Turn every cached schema stale. */
+    public function invalidate(): void
+    {
+        update_option(self::GENERATION_OPTION, $this->generation() + 1, false);
+    }
+
+    private function name(string $widget): string
+    {
+        return self::PREFIX . md5($widget);
+    }
+}
