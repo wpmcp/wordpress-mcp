@@ -106,6 +106,11 @@ class Option_Guard
         // Forced-rollback approvals (wpmcp-pro#225, Rollback_Approval):
         // writing one would let an agent approve its own forced rollback.
         'wpmcp_rollback_approval',
+        // The Pro chat approval signing secret (wpmcp-pro#292,
+        // Approval_Gate::SECRET_OPTION). The 'secret' pattern already covers
+        // it, but a site trimming the filterable patterns must not make it
+        // readable or writable through the option tools.
+        'wpmcp_chat_approval_secret',
     ];
 
     /**
