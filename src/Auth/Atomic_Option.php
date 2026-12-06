@@ -57,8 +57,13 @@ class Atomic_Option
     /**
      * Replace the row's value from $before to $after only if it still holds
      * exactly $before. Returns true when this caller's write won.
+     * $autoloaded false (a row kept out of the autoloaded set) clears only
+     * the row's own cache key afterwards.
+     *
+     * @param array<mixed> $before
+     * @param array<mixed> $after
      */
-    public static function swap(string $option, array $before, array $after): bool
+    public static function swap(string $option, array $before, array $after, bool $autoloaded = true): bool
     {
         global $wpdb;
 
@@ -81,6 +86,12 @@ class Atomic_Option
         // `alloptions` blob stale would let the next plain load-modify-save
         // write the old value straight back.
         wp_cache_delete($option, 'options');
+        if (! $autoloaded) {
+            // A row that is not autoloaded is in neither blob, and dropping
+            // them would make the rest of the request reload every
+            // autoloaded option.
+            return true;
+        }
         wp_cache_delete('alloptions', 'options');
         wp_cache_delete('notoptions', 'options');
 
@@ -96,11 +107,12 @@ class Atomic_Option
      * created (empty, not autoloaded) first if it does not exist, so the
      * conditional UPDATE always has a row to match.
      *
-     * @param callable(array, bool): array{0: ?array, 1: mixed} $mutator
+     * @param callable(array<mixed>, bool): array{0: ?array<mixed>, 1: mixed} $mutator
      * @param mixed $on_exhausted Returned when every attempt lost a race.
+     * @param bool  $autoloaded   See swap().
      * @return mixed
      */
-    public static function mutate(string $option, callable $mutator, $on_exhausted = null)
+    public static function mutate(string $option, callable $mutator, mixed $on_exhausted = null, bool $autoloaded = true): mixed
     {
         $lost_race = false;
 
@@ -117,7 +129,7 @@ class Atomic_Option
                 return $result;
             }
 
-            if (self::swap($option, $before, $after)) {
+            if (self::swap($option, $before, $after, $autoloaded)) {
                 return $result;
             }
 
@@ -144,6 +156,14 @@ class Atomic_Option
      */
     public static function append(string $option, array $row, int $cap, ?bool $autoload = false): bool
     {
+        // A log is read only by its own screens and tools, so it is kept out
+        // of the autoloaded set; a row an older version left autoloaded is
+        // moved out once. Then a successful append clears only the log's own
+        // cache key, not the autoloaded options every other read relies on.
+        if (function_exists('wp_set_option_autoload') && array_key_exists($option, wp_load_alloptions())) {
+            wp_set_option_autoload($option, false);
+        }
+
         $cap    = max(1, $cap);
         $stored = self::mutate(
             $option,
@@ -155,6 +175,7 @@ class Atomic_Option
                 }
                 return [ $rows, true ];
             },
+            false,
             false
         );
 
