@@ -21,6 +21,9 @@ if (! defined('ABSPATH')) {
  *   Style controls with type, label, option keys or count and responsive
  *   flag, group controls folded, the Advanced tab as a count (see
  *   Widget_Schema_View::summary).
+ * - mode "detailed": the full definitions (options, units, ranges,
+ *   conditions, dynamic support, repeater fields, defaults) of the
+ *   `controls` and/or `sections` named.
  *
  * `full: true` without a mode keeps the earlier flat list of every control
  * (type, label, default, section). Free Elementor's promotion placeholders
@@ -32,7 +35,7 @@ if (! defined('ABSPATH')) {
  */
 class Get_Widget_Schema
 {
-    public const MODES = [ 'summary' ];
+    public const MODES = [ 'summary', 'detailed' ];
 
     public function handle(array $args)
     {
@@ -51,7 +54,7 @@ class Get_Widget_Schema
         $cataloged   = Widget_Catalog::has($widget_name);
 
         if ('' !== $mode && ! in_array($mode, self::MODES, true)) {
-            return new \WP_Error('invalid_mode', "Unknown mode '{$mode}'; use \"summary\".", [ 'status' => 400 ]);
+            return new \WP_Error('invalid_mode', "Unknown mode '{$mode}'; use \"summary\" or \"detailed\".", [ 'status' => 400 ]);
         }
 
         if (null === $registered && ! $cataloged) {
@@ -117,6 +120,30 @@ class Get_Widget_Schema
             unset($head['source']);
         }
 
+        if ('detailed' === $mode) {
+            $detail = Widget_Schema_View::detailed($schema, self::names($args['controls'] ?? null), self::names($args['sections'] ?? null));
+            return is_wp_error($detail) ? $detail : $head + $detail;
+        }
+
         return $head + Widget_Schema_View::summary($schema);
+    }
+
+    /**
+     * A list of non-empty names from a string or an array of strings.
+     *
+     * @return list<string>
+     */
+    private static function names(mixed $value): array
+    {
+        if (is_string($value)) {
+            $value = [ $value ];
+        }
+        if (! is_array($value)) {
+            return [];
+        }
+
+        $names = array_map('strval', array_filter($value, 'is_scalar'));
+
+        return array_values(array_unique(array_filter($names, static fn (string $name): bool => '' !== $name)));
     }
 }

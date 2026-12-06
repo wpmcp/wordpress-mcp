@@ -9,14 +9,18 @@ if (! defined('ABSPATH')) {
 }
 
 /**
- * The summary get-widget-schema gives from a normalized widget schema
- * (wpmcp-pro#22), kept small for an agent's context: the Content and Style tab controls by tab, one row each (type,
+ * The two answers get-widget-schema gives from a normalized widget schema
+ * (wpmcp-pro#22), both kept small for an agent's context.
+ *
+ * - summary: the Content and Style tab controls by tab, one row each (type,
  *   label, option keys when there are six or fewer or else their count,
  *   responsive, a repeater's field ids), every group control instance
  *   (typography, border, background, ...) folded into one row named after
  *   it, the fields of each group type given once in group_fields, and the
  *   Advanced tab (which every widget shares) as a control count and its
  *   section ids.
+ * - detailed: the full normalized definitions of the controls and sections
+ *   named; a group instance name or a responsive key names its controls.
  */
 final class Widget_Schema_View
 {
@@ -26,7 +30,7 @@ final class Widget_Schema_View
     /** The tabs a summary lists control by control. */
     private const LISTED_TABS = [ 'content', 'style' ];
 
-    private const SUMMARY_NOTE = 'Setting keys are the control ids. A group row stands for its fields: key = group name + "_" + field (group_fields). Responsive controls also take key + "_" + device for each breakpoint.';
+    private const SUMMARY_NOTE = 'Setting keys are the control ids. A group row stands for its fields: key = group name + "_" + field (group_fields). Responsive controls also take key + "_" + device for each breakpoint. mode "detailed" with controls or sections gives options, units, ranges, conditions, defaults.';
 
     /**
      * @param array<string, mixed> $schema
@@ -116,6 +120,107 @@ final class Widget_Schema_View
         }
 
         return $out;
+    }
+
+    /**
+     * Full normalized definitions of the named controls and sections.
+     *
+     * @param array<string, mixed> $schema
+     * @param list<string>         $names    control ids, group instance names or responsive keys
+     * @param list<string>         $sections section ids
+     * @return array<string, mixed>|\WP_Error
+     */
+    public static function detailed(array $schema, array $names, array $sections): array|\WP_Error
+    {
+        if ([] === $names && [] === $sections) {
+            return new \WP_Error(
+                'detail_needs_selection',
+                'mode "detailed" needs "controls" (control ids or group names from mode "summary") or "sections" (section ids).',
+                [ 'status' => 400 ]
+            );
+        }
+
+        $controls = self::controls($schema);
+        $devices  = is_array($schema['devices'] ?? null) ? $schema['devices'] : [];
+        $out      = [];
+        $unknown  = [];
+
+        foreach ($names as $name) {
+            $found = false;
+            if (isset($controls[ $name ])) {
+                $out[ $name ] = $controls[ $name ];
+                $found        = true;
+            }
+            foreach ($controls as $id => $row) {
+                if (( $row['group_name'] ?? null ) === $name) {
+                    $out[ $id ] = $row;
+                    $found      = true;
+                }
+            }
+            $base = $found ? null : self::responsive_base($controls, $devices, $name);
+            if (null !== $base) {
+                $out[ $base ] = $controls[ $base ];
+                $found        = true;
+            }
+            if (! $found) {
+                $unknown[] = $name;
+            }
+        }
+
+        $known_sections = is_array($schema['sections'] ?? null) ? $schema['sections'] : [];
+        $section_rows   = [];
+        foreach ($sections as $section) {
+            if (! isset($known_sections[ $section ])) {
+                $unknown[] = $section;
+                continue;
+            }
+            $section_rows[ $section ] = $known_sections[ $section ];
+            foreach ($controls as $id => $row) {
+                if (( $row['section'] ?? null ) === $section) {
+                    $out[ $id ] = $row;
+                }
+            }
+        }
+
+        if ([] === $out) {
+            return new \WP_Error(
+                'unknown_controls',
+                'No control or section of this widget matches: ' . implode(', ', $unknown) . '. mode "summary" lists the control ids, group names and section ids.',
+                [ 'status' => 400, 'unknown' => $unknown ]
+            );
+        }
+
+        $result = [ 'controls' => $out ];
+        if ([] !== $section_rows) {
+            $result['sections'] = $section_rows;
+        }
+        if ([] !== $unknown) {
+            $result['unknown'] = $unknown;
+        }
+
+        return $result;
+    }
+
+    /**
+     * The responsive control a device key such as `gap_tablet` belongs to, or null.
+     *
+     * @param array<string, array<string, mixed>> $controls
+     * @param array<mixed>                        $devices
+     */
+    private static function responsive_base(array $controls, array $devices, string $name): ?string
+    {
+        foreach ($devices as $device) {
+            $suffix = '_' . (is_string($device) ? $device : '');
+            if (strlen($name) <= strlen($suffix) || substr($name, -strlen($suffix)) !== $suffix) {
+                continue;
+            }
+            $base = substr($name, 0, -strlen($suffix));
+            if (isset($controls[ $base ]['responsive'])) {
+                return $base;
+            }
+        }
+
+        return null;
     }
 
     /**
