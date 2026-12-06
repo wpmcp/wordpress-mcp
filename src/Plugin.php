@@ -723,7 +723,6 @@ final class Plugin
             // land as ordinary governance toggles, so enforcement lives in
             // the registration/permission path with no admin class loaded.
             Default_Seeder::seed();
-            Transient_Index::register(); // central-list-ok: uninstall needs the names of transients a persistent object cache holds (wpmcp-pro#292)
             // Self-hosted translations from languages/ (issue #184).
             add_action('init', [$this, 'load_textdomain']);
             // Seal any phase A plaintext cloud credentials on the first page

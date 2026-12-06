@@ -58,11 +58,11 @@ class Remote_Json
 
         $value = self::fetch($url);
         if (null === $value) {
-            set_transient($key, ['ok' => false], self::FAILURE_TTL);
+            \WPMCP\Transients::set($key, ['ok' => false], self::FAILURE_TTL);
             return null;
         }
 
-        set_transient($key, ['ok' => true, 'value' => $value], max(60, $ttl));
+        \WPMCP\Transients::set($key, ['ok' => true, 'value' => $value], max(60, $ttl));
         return $value;
     }
 

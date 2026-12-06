@@ -208,7 +208,7 @@ class Client_Registration
         $transient = self::KEY_PREFIX . md5($client_key . ':' . $bucket);
         $count     = (int) get_transient($transient);
         $count++;
-        set_transient($transient, $count, $window);
+        \WPMCP\Transients::set($transient, $count, $window);
 
         return $count <= $limit;
     }

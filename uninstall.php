@@ -26,7 +26,6 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 require_once __DIR__ . '/src/flavor-guard.php';
 require_once __DIR__ . '/src/Cron_Registry.php';
 require_once __DIR__ . '/src/Data_Registry.php';
-require_once __DIR__ . '/src/Transient_Index.php';
 require_once __DIR__ . '/src/Uninstaller.php';
 
 \WPMCP\Uninstaller::uninstall();

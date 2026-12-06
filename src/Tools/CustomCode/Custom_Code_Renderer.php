@@ -112,11 +112,11 @@ class Custom_Code_Renderer
 
         try {
             Css_Sanitizer::sanitize($block['css']);
-            set_transient($key, 'pass', DAY_IN_SECONDS);
+            \WPMCP\Transients::set($key, 'pass', DAY_IN_SECONDS);
 
             return true;
         } catch (\InvalidArgumentException $e) {
-            set_transient($key, 'fail', DAY_IN_SECONDS);
+            \WPMCP\Transients::set($key, 'fail', DAY_IN_SECONDS);
             // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- operator signal, logged once per block per rule version (the verdict is cached): stored CSS that no longer passes the sanitizer is dropped, not printed.
             error_log(sprintf(
                 '[wpmcp] Stored custom CSS for post %d was dropped at render: %s',

@@ -95,13 +95,13 @@ class Client_Metadata_Document
 
         $fetched = self::fetch($client_id);
         if (is_wp_error($fetched)) {
-            set_transient($key, ['ok' => false, 'error' => $fetched->get_error_message()], self::FAILURE_TTL);
+            \WPMCP\Transients::set($key, ['ok' => false, 'error' => $fetched->get_error_message()], self::FAILURE_TTL);
             return $fetched;
         }
 
         [$client, $ttl] = $fetched;
         if ($ttl > 0) {
-            set_transient($key, ['ok' => true, 'client' => $client], $ttl);
+            \WPMCP\Transients::set($key, ['ok' => true, 'client' => $client], $ttl);
         }
 
         return $client;

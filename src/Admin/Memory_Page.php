@@ -273,7 +273,7 @@ class Memory_Page
             Memory_Store::flush_rules_cache();
         }
 
-        set_transient(self::SAVE_ERROR_TRANSIENT . get_current_user_id() . '_' . $post_id, [
+        \WPMCP\Transients::set(self::SAVE_ERROR_TRANSIENT . get_current_user_id() . '_' . $post_id, [
             'message' => $error->get_error_message(),
             'demoted' => $demoted,
             'fields'  => $fields,

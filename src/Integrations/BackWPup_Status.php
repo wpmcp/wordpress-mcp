@@ -383,7 +383,7 @@ final class BackWPup_Status
             throw new Operation_Error('backup_start_failed', $message, [ 'job_id' => (int) $job_id ]); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- the message is escaped above; the data array is not output.
         }
         $when = time();
-        set_site_transient(self::RATE_TRANSIENT, $when, self::RATE_LIMIT);
+        \WPMCP\Transients::set_site(self::RATE_TRANSIENT, $when, self::RATE_LIMIT);
 
         return [
             'started'      => true,

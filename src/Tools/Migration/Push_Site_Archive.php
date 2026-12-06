@@ -349,7 +349,7 @@ class Push_Site_Archive
         }
 
         $hash = (string) hash_file('sha256', $archive);
-        set_transient($key, $hash, DAY_IN_SECONDS);
+        \WPMCP\Transients::set($key, $hash, DAY_IN_SECONDS);
 
         return $hash;
     }
