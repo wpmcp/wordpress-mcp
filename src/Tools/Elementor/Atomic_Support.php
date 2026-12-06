@@ -31,6 +31,12 @@ final class Atomic_Support
     /** Where Elementor 4.x lets the owner turn atomic elements on. */
     public const HOW_TO_ENABLE = 'Turn it on in WP Admin > Elementor > Settings > Atomic Editor tab > Activate, then try again.';
 
+    /** What an Elementor 3.x site needs first (it has no atomic switch). */
+    public const HOW_TO_UPGRADE = 'Update Elementor to 4.0 or later, then turn atomic elements on in WP Admin > Elementor > Settings > Atomic Editor tab > Activate.';
+
+    /** What a site without Elementor needs first. */
+    public const HOW_TO_INSTALL = 'Install and activate Elementor 4.0 or later, with atomic elements on.';
+
     /** Test-only override (see set_active_for_tests). */
     private static ?bool $active_for_tests = null;
 
@@ -113,9 +119,10 @@ final class Atomic_Support
         }
 
         return sprintf(
-            '%s need Elementor 4.0+ with atomic elements on; this site runs %s.',
+            '%s need Elementor 4.0+ with atomic elements on; this site runs %s. %s',
             $what,
-            '' !== $version ? 'Elementor ' . $version : 'no Elementor'
+            '' !== $version ? 'Elementor ' . $version : 'no Elementor',
+            '' !== $version ? self::HOW_TO_UPGRADE : self::HOW_TO_INSTALL
         );
     }
 
