@@ -311,7 +311,9 @@ final class Widget_Schema_Builder
             $row['return_value'] = is_scalar($control['return_value'] ?? null) ? (string) $control['return_value'] : 'yes';
         }
 
-        if ('repeater' === $type && is_array($control['fields'] ?? null)) {
+        // Repeater subclasses (Elementor Pro's form-fields-repeater, addon
+        // repeaters) carry fields too and get them normalized the same way.
+        if (is_array($control['fields'] ?? null) && [] !== $control['fields']) {
             $fields = [];
             foreach ($control['fields'] as $key => $field) {
                 if (is_array($field)) {
