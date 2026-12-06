@@ -10,6 +10,10 @@
 # A plain run covers the default WordPress with the coverage floor, the
 # `Requires at least` WordPress (issue #488) and the default WordPress as a
 # multisite network (issue #530); any failing leg blocks the push.
+# A PHPUnit run that exits 0 without running a test (no JUnit report, or one
+# with no test case) fails its leg, and the coverage floor needs pcov: when
+# pcov is missing for the current PHP the gate stops instead of skipping the
+# floor (install pcov, or skip the suite for this push as below).
 #
 # Skip it for one push with WPMCP_SKIP_LOCAL_TESTS=1 git push, or git push --no-verify.
 #
