@@ -79,6 +79,16 @@ class Governance_Audit_Log
         // Compare-and-swap append: a row another request records at the same
         // moment is kept, not overwritten (wpmcp-pro#229).
         \WPMCP\Auth\Atomic_Option::append(self::OPTION, $entry, self::CAP, null);
+
+        /**
+         * Fires after a governance decision has been added to the audit log.
+         * The row is no longer written with update_option(), so this is the
+         * hook to observe it, for example to forward decisions to an
+         * external log.
+         *
+         * @param array<string, mixed> $entry The row just recorded.
+         */
+        do_action('wpmcp_governance_audit_recorded', $entry);
     }
 
     /**
