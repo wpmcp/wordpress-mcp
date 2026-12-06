@@ -28,6 +28,13 @@ class Ability
      * Callers that need to deviate from this default (e.g. an update that is
      * actually an irreversible file overwrite) pass explicit booleans.
      *
+     * $operation is what a read-only OAuth scope keys on (Client_Access lets
+     * a read-only token call only abilities whose operation is 'read'), so
+     * every ability names it. Left out, it defaults to 'update' rather than
+     * 'read': a tool that forgot to say what it does is treated as one that
+     * changes the site, and a read-only token is refused it, instead of
+     * being handed a write.
+     *
      * $read_keys names input keys whose post the ability only reads although
      * its operation writes (a copy source). The permission decision checks
      * read_post for them instead of edit_post (Content_Guard::input_denial()).
@@ -61,7 +68,7 @@ class Ability
         public $handler,
         public string $capability = 'edit_posts',
         public string $domain = 'content',
-        public string $operation = 'read',
+        public readonly string $operation = 'update',
         ?bool $read_only_hint = null,
         ?bool $destructive_hint = null,
         ?bool $idempotent_hint = null,

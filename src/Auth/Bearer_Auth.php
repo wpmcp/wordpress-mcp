@@ -97,10 +97,29 @@ class Bearer_Auth
         self::$refusal = null;
     }
 
+    /**
+     * Test seam: stands in for getallheaders(), which the CLI SAPI that runs
+     * the tests does not define.
+     *
+     * @var (callable(): array<string, string>)|null
+     */
+    private static $headers_override = null;
+
     /** Test seam: forget the request-scoped token record. */
     public static function reset_for_tests(): void
     {
         self::forget_current();
+        self::$headers_override = null;
+    }
+
+    /**
+     * Test seam: the request headers getallheaders() would return.
+     *
+     * @param (callable(): array<string, string>)|null $headers
+     */
+    public static function set_headers_override(?callable $headers): void
+    {
+        self::$headers_override = $headers;
     }
 
     public function register(): void
@@ -239,9 +258,7 @@ class Bearer_Auth
 
     private static function bearer_token_from_request(): ?string
     {
-        $header = isset($_SERVER['HTTP_AUTHORIZATION'])
-            ? sanitize_text_field(wp_unslash($_SERVER['HTTP_AUTHORIZATION']))
-            : '';
+        $header = sanitize_text_field(self::authorization_header());
         if (! str_starts_with($header, 'Bearer ')) {
             return null;
         }
@@ -249,6 +266,41 @@ class Bearer_Auth
         $token = trim(substr($header, strlen('Bearer ')));
 
         return '' === $token ? null : $token;
+    }
+
+    /**
+     * The request's Authorization header, wherever the server put it.
+     *
+     * PHP fills HTTP_AUTHORIZATION itself only on some setups. Apache with
+     * CGI or FastCGI drops the header unless a rewrite rule passes it on,
+     * and after such a rule it often arrives as REDIRECT_HTTP_AUTHORIZATION;
+     * where neither is set, getallheaders() can still see it (Apache module,
+     * FPM). Without these fallbacks every bearer token on those hosts looks
+     * absent and each MCP call is answered as unauthenticated.
+     */
+    private static function authorization_header(): string
+    {
+        foreach (['HTTP_AUTHORIZATION', 'REDIRECT_HTTP_AUTHORIZATION'] as $key) {
+            // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized by the caller (sanitize_text_field) once, whichever source the header came from.
+            $value = isset($_SERVER[ $key ]) && is_string($_SERVER[ $key ]) ? wp_unslash($_SERVER[ $key ]) : '';
+            if ('' !== $value) {
+                return $value;
+            }
+        }
+
+        if (null !== self::$headers_override) {
+            $headers = (self::$headers_override)();
+        } else {
+            $headers = function_exists('getallheaders') ? getallheaders() : [];
+        }
+
+        foreach ($headers as $name => $value) {
+            if (is_string($name) && 0 === strcasecmp($name, 'Authorization') && is_string($value)) {
+                return $value;
+            }
+        }
+
+        return '';
     }
 
     private static function audit(bool $allowed): void

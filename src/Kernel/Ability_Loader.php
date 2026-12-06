@@ -74,7 +74,9 @@ final class Ability_Loader
             new Lazy_Handler($this->container, $class, (string) ($d['method'] ?? 'handle')),
             (string) ($d['capability'] ?? 'edit_posts'),
             (string) ($d['domain'] ?? 'content'),
-            (string) ($d['operation'] ?? 'read'),
+            // A descriptor without an operation fails closed: treated as a
+            // write, so a read-only token is refused it (see Ability).
+            (string) ($d['operation'] ?? 'update'),
             isset($d['read_only']) ? (bool) $d['read_only'] : null,
             isset($d['destructive']) ? (bool) $d['destructive'] : null,
             isset($d['idempotent']) ? (bool) $d['idempotent'] : null,

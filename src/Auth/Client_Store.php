@@ -257,6 +257,22 @@ class Client_Store
     }
 
     /**
+     * The client_id create() would reuse for this registration, or null
+     * when create() would add a new row. Client_Registration asks this
+     * before it charges the registration rate limit, so a client that
+     * re-runs registration on every connect is not refused for it: only
+     * registrations that add a row count against the budget.
+     *
+     * @param list<string> $redirect_uris
+     */
+    public static function reusable_client_id(string $name, array $redirect_uris, string $registrar_key): ?string
+    {
+        $uris = array_values(array_unique($redirect_uris));
+
+        return self::find_reusable(self::load(), self::registration_fingerprint($name, $uris, $registrar_key));
+    }
+
+    /**
      * Every stored record matching a registration fingerprint (issue #142).
      *
      * create()'s dedup only reuses a row that holds no tokens, so a store
