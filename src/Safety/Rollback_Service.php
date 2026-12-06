@@ -88,7 +88,7 @@ class Rollback_Service
      * legacy objects and whether each came back exactly as its undo point
      * holds it (verify_legacy()).
      *
-     * @var array{session_id: string, operations: array<string, string>, legacy?: array<int, string>, verified?: bool, unverified?: array<string, array<int, string>>, via?: string}|null
+     * @var array{session_id: string, operations: array<string, string>, legacy?: array<int, string>, labels?: array<string, string>, verified?: bool, unverified?: array<string, array<int, string>>, via?: string}|null
      */
     private static ?array $recovery = null;
 
@@ -266,8 +266,9 @@ class Rollback_Service
         }
         self::$recovery['verified']   = [] === $unverified;
         self::$recovery['unverified'] = $unverified;
+        $session                      = self::$recovery['session_id'];
         foreach ($unverified as $key => $left) {
-            self::warn(sprintf('Incomplete: %s was written, but reads back different from its undo point in: %s, so the restore is not reported as done. Check it; recovery session %s holds its state before the restore.', str_replace(':', ' ', $key), implode(', ', $left), self::$recovery['session_id']));
+            self::warn(sprintf('Incomplete: %s was written, but reads back different from its undo point in: %s, so the restore is not reported as done. Check it; recovery session %s holds its state before the restore.', str_replace(':', ' ', $key), implode(', ', $left), $session));
         }
     }
 

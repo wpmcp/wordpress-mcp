@@ -29,7 +29,7 @@ final class Rollback_Audit
         if (is_array($details['binding'] ?? null) && isset($details['binding']['legacy'])) {
             $details['conflict_detection']          = 'unavailable';
             $details['historical_conflict_checked'] = false;
-            $details['warning']                     = implode(',', Rollback_Conflicts::warning_codes(array_map(static fn (mixed $i): mixed => is_array($i) ? ($i['status'] ?? '') : '', $details['binding']['legacy'])));
+            $details['warning']                     = implode(',', Rollback_Conflicts::warning_codes(is_array($details['binding']['legacy']) ? array_map(static fn (mixed $i): mixed => is_array($i) ? ($i['status'] ?? '') : '', $details['binding']['legacy']) : []));
         }
         if (is_string($details['via'] ?? null)) {
             $reason .= ' via=' . $details['via'];

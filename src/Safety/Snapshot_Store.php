@@ -133,8 +133,7 @@ class Snapshot_Store
         if (! $wpdb instanceof \wpdb) {
             return null;
         }
-        $suppressed      = $wpdb->suppress_errors(true);
-        $wpdb->last_error = '';
+        $suppressed = $wpdb->suppress_errors(true);
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wpmcp_snapshots is this plugin's own ledger; the floor must be the live maximum.
         $max    = $wpdb->get_var($wpdb->prepare('SELECT MAX(id) FROM %i', self::table_name()));
         $failed = '' !== $wpdb->last_error;

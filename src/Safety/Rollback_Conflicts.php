@@ -828,7 +828,7 @@ final class Rollback_Conflicts
      *
      * @param array<array-key, mixed>          $rows
      * @param array<int, array<string, mixed>> $entries
-     * @return array{objects: array<string, string>, targets: array<string, string>, legacy?: array<string, array{current_hash: string, differences: array<int, string>}>}
+     * @return array{objects: array<string, string>, targets: array<string, string>, legacy?: array<string, array{status: string, current_hash: string, differences: array<int, string>}>}
      */
     public static function binding(array $rows, array $entries): array
     {
