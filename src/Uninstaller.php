@@ -44,7 +44,8 @@ if (! defined('ABSPATH')) {
  *    loaded or asked: it may be inactive, missing or half started);
  *  - the personal data exporter and eraser caches (IP addresses, Amelia
  *    customer ids) for every email address in core's privacy requests;
- *  - the abandoned-plugin lookups, for every installed plugin.
+ *  - the abandoned-plugin and vulnerability lookups, for the installed
+ *    core version, plugins and themes.
  *
  * The rest are keyed by a URL, a client, a user or a random token that
  * nothing stored lists, and hold nothing sensitive; Transients caps every
@@ -90,6 +91,10 @@ class Uninstaller
 
     /** Widget_Spec_Store::POST_TYPE: a custom widget's name is its post_name. */
     public const WIDGET_SPEC_POST_TYPE = 'wpmcp_widget';
+
+    /** Vulnerability_Lookup::CACHE_PREFIX and API: a lookup is cached under PREFIX . md5(API . type/key/). */
+    public const VULNERABILITY_PREFIX = 'wpmcp_vuln_';
+    public const VULNERABILITY_API    = 'https://www.wpvulnerability.net/';
 
     /** Software_Audit::ABANDONED_CACHE_PREFIX, followed by md5(plugin slug). */
     public const ABANDONED_PLUGIN_PREFIX = 'wpmcp_sec_abandoned_';
@@ -267,8 +272,14 @@ class Uninstaller
                 $names[] = $prefix . md5($email);
             }
         }
-        foreach (self::plugin_slugs() as $slug) {
-            $names[] = self::ABANDONED_PLUGIN_PREFIX . md5($slug);
+        foreach (self::plugin_files() as $file) {
+            $slug = strtok($file, '/');
+            if (false !== $slug) {
+                $names[] = self::ABANDONED_PLUGIN_PREFIX . md5($slug);
+            }
+        }
+        foreach (self::vulnerability_lookups() as [ $type, $key ]) {
+            $names[] = self::VULNERABILITY_PREFIX . md5(self::VULNERABILITY_API . $type . '/' . rawurlencode($key) . '/');
         }
         foreach (array_unique($names) as $name) {
             delete_transient($name);
@@ -331,24 +342,37 @@ class Uninstaller
     }
 
     /**
-     * The slug of every installed plugin, as Software_Audit derives it.
+     * Every installed plugin's file, relative to the plugins directory.
      *
      * @return list<string>
      */
-    private static function plugin_slugs(): array
+    private static function plugin_files(): array
     {
         if (! function_exists('get_plugins')) {
             require_once ABSPATH . 'wp-admin/includes/plugin.php';
         }
-        $slugs = [];
-        foreach (array_keys(get_plugins()) as $file) {
-            $slug = strtok((string) $file, '/');
-            if (false !== $slug) {
-                $slugs[] = $slug;
-            }
+
+        return array_map('strval', array_keys(get_plugins()));
+    }
+
+    /**
+     * [type, key] of every lookup Vulnerability_Audit makes for what is
+     * installed: core by version, plugins and themes by slug.
+     *
+     * @return list<array{0: string, 1: string}>
+     */
+    private static function vulnerability_lookups(): array
+    {
+        $lookups = [ [ 'core', get_bloginfo('version') ] ];
+        foreach (self::plugin_files() as $file) {
+            $dir       = dirname($file);
+            $lookups[] = [ 'plugin', '.' === $dir ? basename($file, '.php') : $dir ];
+        }
+        foreach (array_keys(wp_get_themes()) as $stylesheet) {
+            $lookups[] = [ 'theme', (string) $stylesheet ];
         }
 
-        return array_values(array_unique($slugs));
+        return $lookups;
     }
 
     /** Revoke every Application Password the Connection screen issued on this site. */

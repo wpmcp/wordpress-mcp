@@ -182,6 +182,10 @@ No usage caps or credits: use your own Claude, ChatGPT, Cursor or any MCP client
 
 Yes. The safety core and the MCP server are free and GPL. Pro adds convenience and depth (Elementor deep editing, builders, cloud sync), not safety. Snapshot retention is not part of that: it is the same flat, filterable number on every install.
 
+= What does deleting the plugin remove on a site with Redis or Memcached? =
+
+With "Delete all WPMCP data when the plugin is deleted" on, WPMCP also removes its cached entries from a persistent object cache (Redis, Memcached), where they have no database row. It deletes every entry it can identify from its own stored data: its fixed cache names, the Elementor widget schema cache, the personal data export and erase caches for the privacy requests on the site, and the abandoned plugin checks. It never empties the shared object cache, and with the setting off nothing is removed. Other cache entries are keyed by a URL, a client or a one-time token that nothing stored lists; they hold no credentials and expire on their own: anything this version writes lives seven days at most, and rate limit counters one rate limit window. Entries written by older versions that cannot be identified keep the expiry they were written with.
+
 == Changelog ==
 
 = 2.1.0 =
@@ -193,6 +197,7 @@ Undo history from earlier versions:
 
 Fixes:
 
+* Improved uninstall cleanup on sites using persistent object caching. WPMCP removes identifiable cache entries when data deletion is enabled and limits newly written transients to a maximum lifetime of seven days (wpmcp-pro#292).
 * WPMCP Pro: a published custom Elementor widget no longer breaks Elementor pages and the widget tools (list-widgets, add-widget) for every widget type on the site. The bug was present since 0.8.0. An updated custom widget spec's new controls now reach validation at once (#1429).
 
 Undo checks for later changes:
