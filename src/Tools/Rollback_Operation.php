@@ -23,6 +23,12 @@ class Rollback_Operation
             return new \WP_Error('operation_not_found', self::not_found($operation_id));
         }
 
+        // A preview restores nothing: it lists the object, the hash the
+        // operation left, the hash now and any conflict (wpmcp-pro#225).
+        if (true === ($args['preview'] ?? false)) {
+            return Rollback_Service::preview_operation($operation_id);
+        }
+
         $restored = Rollback_Service::restore_operation($operation_id);
 
         // The caller may not undo it: another

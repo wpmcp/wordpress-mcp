@@ -73,6 +73,8 @@ class Safe_Mutation
             unset($tt_id);
             $created_terms[] = ['term_id' => (int) $term_id, 'taxonomy' => (string) $taxonomy];
         };
+        // The object's fingerprint before the write (wpmcp-pro#225).
+        $before_fp = Conflict_State::fingerprint(is_string($context['object_type'] ?? null) ? $context['object_type'] : '', $context['object_id'] ?? null);
         $probe     = isset($context['state_probe']) && is_callable($context['state_probe']) ? $context['state_probe'] : null;
         $before    = null !== $probe ? $probe() : null;
         $in_flight = null !== $probe;
@@ -112,6 +114,9 @@ class Safe_Mutation
             }
             throw new Mutation_Failed('Verification failed; change rolled back.');
         }
+        // The fingerprint this write left (wpmcp-pro#225): a later undo
+        // compares it with the object then and refuses when they differ.
+        Conflict_State::record_after(is_string($operation_id) ? $operation_id : '', is_string($context['object_type'] ?? null) ? $context['object_type'] : '', $context['object_id'] ?? null, null, $before_fp);
         Edit_Lock::note_written($post_id);
         return ['operation_id' => $operation_id, 'result' => $result];
     }

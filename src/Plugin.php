@@ -1282,11 +1282,12 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/rollback-operation',
             'free',
-            'Undo a single operation by restoring its pre-change snapshot',
+            'Undo one operation if nothing changed since',
             [
                 'type'       => 'object',
                 'properties' => [
                     'operation_id' => [ 'type' => 'string' ],
+                    'preview'      => [ 'type' => 'boolean' ], // central-list-ok: conflict preview of an existing tool (wpmcp-pro#225)
                 ],
                 'required'   => [ 'operation_id' ],
             ],
@@ -1298,11 +1299,12 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/rollback-session',
             'free',
-            'Undo all operations from a session by restoring each object\'s pre-session snapshot',
+            'Undo a session if nothing changed since',
             [
                 'type'       => 'object',
                 'properties' => [
                     'session_id' => [ 'type' => 'string' ],
+                    'preview'    => [ 'type' => 'boolean' ], // central-list-ok: conflict preview of an existing tool (wpmcp-pro#225)
                 ],
                 'required'   => [ 'session_id' ],
             ],

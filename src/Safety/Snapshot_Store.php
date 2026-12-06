@@ -86,6 +86,8 @@ class Snapshot_Store
             user_id BIGINT(20) UNSIGNED NOT NULL DEFAULT 0,
             created_at DATETIME NOT NULL,
             rolled_back_at DATETIME NULL DEFAULT NULL,
+            after_hash CHAR(64) NULL DEFAULT NULL,
+            before_hash CHAR(64) NULL DEFAULT NULL,
             PRIMARY KEY (id),
             KEY operation_id (operation_id),
             KEY session_id (session_id)
@@ -240,6 +242,94 @@ class Snapshot_Store
                     . ($wpdb->last_error ? ' (' . esc_html($wpdb->last_error) . ')' : '') . '.'
             );
         }
+    }
+
+    /**
+     * Record the fingerprint an operation's write left on its object
+     * (Conflict_State, wpmcp-pro#225): a later undo compares it with the
+     * object now and refuses, or skips, when they differ. Quiet when the
+     * table predates the column (Site_Tables has not upgraded this site
+     * yet): the undo point then reads as unchecked, as before.
+     */
+    public static function set_after_hash(string $operation_id, string $hash, ?string $before = null): void
+    {
+        $wpdb = $GLOBALS['wpdb'] ?? null;
+        if (! $wpdb instanceof \wpdb) {
+            return;
+        }
+        $fields = [ 'after_hash' => $hash ];
+        if (null !== $before) {
+            $fields['before_hash'] = $before;
+        }
+        $suppress = $wpdb->suppress_errors(true);
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wpmcp_snapshots is this plugin's own ledger.
+        $wpdb->update(self::table_name(), $fields, [ 'operation_id' => $operation_id ]);
+        $wpdb->suppress_errors($suppress);
+    }
+
+    /**
+     * The fingerprint of the object before a ledger row's write, or null.
+     *
+     * @param array<array-key, mixed> $row
+     */
+    public static function before_hash(array $row): ?string
+    {
+        $hash = $row['before_hash'] ?? null;
+        return is_string($hash) && 64 === strlen($hash) ? $hash : null;
+    }
+
+    /**
+     * The fingerprint a ledger row's write left, or null when none was recorded.
+     *
+     * @param array<array-key, mixed> $row
+     */
+    public static function after_hash(array $row): ?string
+    {
+        $hash = $row['after_hash'] ?? null;
+        return is_string($hash) && 64 === strlen($hash) ? $hash : null;
+    }
+
+    /**
+     * Ledger rows written for the same object after row $after_id and not
+     * undone: the later operations an undo of that row would overwrite.
+     * Newest first, at most $limit, blobs not loaded.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function later_operations(string $object_type, int|string $object_id, int $after_id, int $limit = 20): array
+    {
+        $wpdb = $GLOBALS['wpdb'] ?? null;
+        if (! $wpdb instanceof \wpdb) {
+            return [];
+        }
+        if (is_int($object_id) || ctype_digit($object_id)) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wpmcp_snapshots is this plugin's own ledger; must see live rows.
+            $rows = $wpdb->get_results($wpdb->prepare(
+                'SELECT operation_id, session_id, tool_name, user_id, created_at, after_hash FROM %i WHERE object_type = %s AND object_id = %d AND id > %d AND rolled_back_at IS NULL ORDER BY id DESC LIMIT %d',
+                self::table_name(),
+                $object_type,
+                (int) $object_id,
+                $after_id,
+                $limit
+            ), ARRAY_A);
+        } else {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wpmcp_snapshots is this plugin's own ledger; must see live rows.
+            $rows = $wpdb->get_results($wpdb->prepare(
+                'SELECT operation_id, session_id, tool_name, user_id, created_at, after_hash FROM %i WHERE object_type = %s AND object_ref = %s AND id > %d AND rolled_back_at IS NULL ORDER BY id DESC LIMIT %d',
+                self::table_name(),
+                $object_type,
+                $object_id,
+                $after_id,
+                $limit
+            ), ARRAY_A);
+        }
+
+        $out = [];
+        foreach ($rows ?? [] as $row) {
+            $out[] = array_combine(array_map('strval', array_keys($row)), array_values($row));
+        }
+
+        return $out;
     }
 
     public static function get_by_operation(string $operation_id): ?array
