@@ -67,6 +67,14 @@ final class Rollback_Conflicts
      * order; they are ordered here); undone rows restore nothing and only
      * count as the object's oldest known state.
      *
+     * An entry whose undo points all carry a scope (Conflict_State, format
+     * 2) compares only the scope keys they cover, and names them in
+     * restore_keys: the parts of the object the undo restores. An entry whose
+     * newest undo point has only a format 1 fingerprint compares the whole
+     * object, as format 1 did, and restores it whole (restore_keys null). One
+     * that mixes the two refuses with a reason of its own: the undo points
+     * cannot be compared on one footing.
+     *
      * @param array<array-key, mixed> $rows
      * @return array<int, array<string, mixed>>
      */
@@ -75,8 +83,9 @@ final class Rollback_Conflicts
         $rows = array_values(array_filter($rows, 'is_array'));
         usort($rows, static fn (array $a, array $b): int => self::int($b['id'] ?? 0) <=> self::int($a['id'] ?? 0));
 
-        $entries = [];
-        $oldest  = [];
+        $live   = [];
+        $oldest = [];
+        $where  = [];
         foreach ($rows as $row) {
             $snapshot = self::snapshot_of($row);
             if (null === $snapshot) {
@@ -86,60 +95,154 @@ final class Rollback_Conflicts
             $id   = $snapshot['object_id'] ?? '';
             $id   = is_int($id) ? $id : self::str($id);
             $key  = $type . ':' . $id;
+            $row['snapshot'] = $snapshot;
             // An undone row restores nothing, but may be the oldest state of
-            // the object in the set (the no-loss check below).
+            // the object in the set (the no-loss check).
             $oldest[ $key ] = $row;
+            $where[ $key ]  = [ $type, $id ];
             if (null !== Snapshot_Store::rolled_back_at($row)) {
                 continue;
             }
-            if (! isset($entries[ $key ])) {
-                $entries[ $key ] = self::entry($row, $type, $id);
-                continue;
-            }
-            $ids                                = is_array($entries[ $key ]['operation_ids']) ? $entries[ $key ]['operation_ids'] : [];
-            $ids[]                              = self::str($row['operation_id'] ?? '');
-            $entries[ $key ]['operation_ids'] = $ids;
+            $live[ $key ][] = $row;
         }
 
-        // An object already back at the state the oldest undo point found
-        // loses nothing to the undo: no conflict, whatever happened between.
-        foreach ($entries as $key => $entry) {
-            $before = Snapshot_Store::before_hash($oldest[ $key ] ?? []);
-            if ('conflict' !== $entry['status'] || null === $before || ! hash_equals($before, self::str($entry['current_hash']))) {
-                continue;
-            }
-            $entries[ $key ]['status'] = 'unchanged';
-            $entries[ $key ]['reason'] = 'it is already at the state the undo restores';
-            unset($entries[ $key ]['later_operations']);
+        $entries = [];
+        foreach ($live as $key => $object_rows) {
+            [ $type, $id ]   = $where[ $key ];
+            $entries[ $key ] = self::entry($object_rows, $oldest[ $key ], $type, $id);
         }
 
         return array_values($entries);
     }
 
     /**
-     * @param array<array-key, mixed> $row
+     * @param array<int, array<array-key, mixed>> $rows   The object's live rows, newest first.
+     * @param array<array-key, mixed>             $oldest The object's oldest row in the set.
      * @return array<string, mixed>
      */
-    private static function entry(array $row, string $type, int|string $id): array
+    private static function entry(array $rows, array $oldest, string $type, int|string $id): array
     {
+        $row   = $rows[0];
         $entry = [
             'object_type'   => $type,
             'object_id'     => $id,
-            'operation_ids' => [ self::str($row['operation_id'] ?? '') ],
+            'operation_ids' => array_map(static fn (array $r): string => self::str($r['operation_id'] ?? ''), $rows),
             'expected_hash' => null,
             'current_hash'  => null,
             'status'        => 'unchecked',
+            'restore_keys'  => null,
         ];
         if (! Conflict_State::supports($type)) {
             $entry['reason'] = 'no conflict fingerprint exists for this object type';
             return $entry;
         }
+
+        $scopes = array_map(static fn (array $r): ?array => Conflict_State::scope(is_array($r['snapshot'] ?? null) ? $r['snapshot'] : []), $rows);
+        if (null !== $scopes[0]) {
+            if (in_array(null, $scopes, true)) {
+                $entry['status'] = 'conflict';
+                $entry['reason'] = 'its undo points were recorded by two plugin versions (with and without a restoration footprint), so they cannot be checked together; undo the newer operations first, or use force';
+                $entry['later_operations'] = [];
+                return $entry;
+            }
+            return self::scoped_entry($entry, $rows, $scopes, $oldest, $type, $id);
+        }
+
+        return self::legacy_entry($entry, $row, $oldest, $type, $id);
+    }
+
+    /**
+     * An entry checked by scope: each key the undo points cover must still
+     * hold what the newest of them that covers it left.
+     *
+     * @param array<string, mixed>                   $entry
+     * @param array<int, array<array-key, mixed>>    $rows   Newest first.
+     * @param array<int, array<string, string>|null> $scopes Per row.
+     * @param array<array-key, mixed>                $oldest
+     * @return array<string, mixed>
+     */
+    private static function scoped_entry(array $entry, array $rows, array $scopes, array $oldest, string $type, int|string $id): array
+    {
+        $expected = [];
+        foreach (array_reverse($scopes) as $scope) {
+            $expected = array_merge($expected, (array) $scope);
+        }
+        $keys    = array_map('strval', array_keys($expected));
+        $current = Conflict_State::current($type, $id, $keys);
+
+        $entry['restore_keys']  = $keys;
+        $entry['expected_hash'] = Conflict_State::digest($expected);
+        $entry['current_hash']  = Conflict_State::digest($current);
+        if (self::same($current, $expected)) {
+            $entry['status'] = 'unchanged';
+            return $entry;
+        }
+
+        $row   = $rows[0];
+        $later = Snapshot_Store::later_operations($type, $id, self::int($row['id'] ?? 0), self::LATER_LIMIT);
+        // Only the same session's own later operations, by the same user,
+        // changed it, and nothing else did after them: undoing to this
+        // operation's before-image takes them back too, exactly as
+        // rollback-session would, and overwrites no one else's work.
+        if (self::only_own_session($row, $later)) {
+            $taken = $expected;
+            $fine  = true;
+            foreach (array_reverse($later) as $op) {
+                $stored = Snapshot_Store::get_by_operation(self::str($op['operation_id'] ?? ''));
+                $scope  = Conflict_State::scope(is_array($stored['snapshot'] ?? null) ? $stored['snapshot'] : []);
+                if (null === $scope) {
+                    $fine = false;
+                    break;
+                }
+                $taken = array_merge($taken, $scope);
+            }
+            $taken_keys = array_map('strval', array_keys($taken));
+            if ($fine && self::same(Conflict_State::current($type, $id, $taken_keys), $taken)) {
+                $entry['status']          = 'unchanged';
+                $entry['restore_keys']    = $taken_keys;
+                $entry['expected_hash']   = Conflict_State::digest($taken);
+                $entry['also_takes_back'] = array_map(static fn (array $r): string => self::str($r['operation_id'] ?? ''), $later);
+                return $entry;
+            }
+        }
+
+        // Already back at the state the oldest undo point found: the undo
+        // loses nothing, whatever happened in between.
+        $before = Conflict_State::before(is_array($oldest['snapshot'] ?? null) ? $oldest['snapshot'] : [], $keys);
+        if (self::same($current, $before)) {
+            $entry['status'] = 'unchanged';
+            $entry['reason'] = 'it is already at the state the undo restores';
+            return $entry;
+        }
+
+        $entry['status']           = 'conflict';
+        $entry['changed']          = array_values(array_filter($keys, static fn (string $k): bool => ($current[ $k ] ?? '') !== ($expected[ $k ] ?? '')));
+        $entry['later_operations'] = self::later_list($later);
+        $entry['reason']           = [] === $later
+            ? 'it changed since this operation, outside WPMCP (a person in an editor, another plugin or a direct write)'
+            : 'it changed since this operation; later WPMCP operations on it are listed';
+
+        return $entry;
+    }
+
+    /**
+     * An entry whose newest undo point predates scopes and has a format 1
+     * whole-object fingerprint (or none): compared, and restored, as format
+     * 1 did.
+     *
+     * @param array<string, mixed>    $entry
+     * @param array<array-key, mixed> $row
+     * @param array<array-key, mixed> $oldest
+     * @return array<string, mixed>
+     */
+    private static function legacy_entry(array $entry, array $row, array $oldest, string $type, int|string $id): array
+    {
         $expected = Snapshot_Store::after_hash($row);
         if (null === $expected) {
             $entry['reason'] = 'the operation recorded no after-state (it predates conflict checks, or did not complete)';
             return $entry;
         }
-        $current                = (string) Conflict_State::fingerprint($type, $id);
+        $current                = (string) Conflict_State::legacy_fingerprint($type, $id);
         $entry['expected_hash'] = $expected;
         $entry['current_hash']  = $current;
         if (hash_equals($expected, $current)) {
@@ -148,39 +251,53 @@ final class Rollback_Conflicts
         }
 
         $later = Snapshot_Store::later_operations($type, $id, self::int($row['id'] ?? 0), self::LATER_LIMIT);
-        // Only the same session's own later operations, by the same user,
-        // changed it, and nothing else did after them: undoing to this
-        // operation's before-image takes them back too, exactly as
-        // rollback-session would, and overwrites no one else's work.
-        if (self::only_own_session_since($row, $later, $current)) {
+        $newest = $later[0]['after_hash'] ?? null;
+        if (self::only_own_session($row, $later) && is_string($newest) && hash_equals($newest, $current)) {
             $entry['status']          = 'unchanged';
-            $entry['expected_hash']   = self::str($later[0]['after_hash'] ?? '');
+            $entry['expected_hash']   = $newest;
             $entry['also_takes_back'] = array_map(static fn (array $r): string => self::str($r['operation_id'] ?? ''), $later);
             return $entry;
         }
 
+        $before = Snapshot_Store::before_hash($oldest);
+        if (null !== $before && hash_equals($before, $current)) {
+            $entry['status'] = 'unchanged';
+            $entry['reason'] = 'it is already at the state the undo restores';
+            return $entry;
+        }
+
         $entry['status']           = 'conflict';
-        $entry['later_operations'] = array_map(static fn (array $r): array => [
-            'operation_id' => self::str($r['operation_id'] ?? ''),
-            'tool_name'    => self::str($r['tool_name'] ?? ''),
-            'user_id'      => self::int($r['user_id'] ?? 0),
-            'created_at'   => self::str($r['created_at'] ?? ''),
-        ], $later);
-        $entry['reason'] = [] === $later
+        $entry['later_operations'] = self::later_list($later);
+        $entry['reason']           = ([] === $later
             ? 'it changed since this operation, outside WPMCP (a person in an editor, another plugin or a direct write)'
-            : 'it changed since this operation; later WPMCP operations on it are listed';
+            : 'it changed since this operation; later WPMCP operations on it are listed')
+            . '. This undo point was recorded before restoration footprints, so the whole object was compared';
 
         return $entry;
     }
 
     /**
+     * @param array<int, array<string, mixed>> $later
+     * @return array<int, array<string, mixed>>
+     */
+    private static function later_list(array $later): array
+    {
+        return array_map(static fn (array $r): array => [
+            'operation_id' => self::str($r['operation_id'] ?? ''),
+            'tool_name'    => self::str($r['tool_name'] ?? ''),
+            'user_id'      => self::int($r['user_id'] ?? 0),
+            'created_at'   => self::str($r['created_at'] ?? ''),
+        ], $later);
+    }
+
+    /**
      * Whether every later live operation on the object belongs to $row's
-     * session and user, and the newest of them is still the last change.
+     * session and user.
      *
      * @param array<array-key, mixed>           $row
      * @param array<int, array<string, mixed>> $later Newest first.
      */
-    private static function only_own_session_since(array $row, array $later, string $current): bool
+    private static function only_own_session(array $row, array $later): bool
     {
         if ([] === $later || count($later) >= self::LATER_LIMIT) {
             return false;
@@ -190,9 +307,27 @@ final class Rollback_Conflicts
                 return false;
             }
         }
-        $newest = $later[0]['after_hash'] ?? null;
 
-        return is_string($newest) && hash_equals($newest, $current);
+        return true;
+    }
+
+    /**
+     * The scope keys each object's restore is limited to (restore_keys of
+     * its entry), keyed "type:id"; an object missing here, or with null, is
+     * restored whole.
+     *
+     * @param array<int, array<string, mixed>> $entries
+     * @return array<string, array<int, string>|null>
+     */
+    public static function restore_keys(array $entries): array
+    {
+        $out = [];
+        foreach ($entries as $entry) {
+            $keys = $entry['restore_keys'] ?? null;
+            $out[ self::str($entry['object_type'] ?? '') . ':' . self::str($entry['object_id'] ?? '') ] = is_array($keys) ? array_values(array_map(static fn (mixed $k): string => self::str($k), $keys)) : null;
+        }
+
+        return $out;
     }
 
     /**
@@ -385,6 +520,19 @@ final class Rollback_Conflicts
         }
 
         return $notes;
+    }
+
+    /**
+     * Whether two key => hash maps hold the same pairs, in any order.
+     *
+     * @param array<string, string> $a
+     * @param array<string, string> $b
+     */
+    private static function same(array $a, array $b): bool
+    {
+        ksort($a, SORT_STRING);
+        ksort($b, SORT_STRING);
+        return $a === $b;
     }
 
     private static function str(mixed $value): string

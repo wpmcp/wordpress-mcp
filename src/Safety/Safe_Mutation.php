@@ -135,7 +135,8 @@ class Safe_Mutation
             // What this write left, read at once: the after_hash a later
             // undo compares with, and the baseline automatic recovery checks
             // so it never restores over a write made after this one.
-            $after = Conflict_State::fingerprint($object_type, $object_id);
+            $after       = Conflict_State::fingerprint($object_type, $object_id);
+            $after_scope = Conflict_State::scope_now($op_id, $object_type, $object_id);
         } catch (\Throwable $e) {
             $in_flight = false;
             remove_action('created_term', $note_term, 10);
@@ -153,6 +154,15 @@ class Safe_Mutation
             remove_action('created_term', $note_term, 10);
             if ([] !== $created_terms && null !== Snapshot_Store::id_for_operation($operation_id)) {
                 $snapshot['data'][ Term_Restore::CREATED_KEY ] = $created_terms;
+                // The stored undo point may already carry its scope (a failed
+                // write records it first), so that is kept.
+                $stored = Snapshot_Store::get_by_operation($op_id);
+                if (is_array($stored) && is_array($stored['snapshot'] ?? null) && null !== Conflict_State::scope($stored['snapshot'])) {
+                    $stored_data                    = is_array($stored['snapshot']['data'] ?? null) ? $stored['snapshot']['data'] : [];
+                    $data                           = is_array($snapshot['data']) ? $snapshot['data'] : [];
+                    $data[ Conflict_State::SCOPE_KEY ] = $stored_data[ Conflict_State::SCOPE_KEY ];
+                    $snapshot['data']               = $data;
+                }
                 Snapshot_Store::update_snapshot($operation_id, $snapshot, (string) ($context['object_ref'] ?? ''));
             }
         }
@@ -163,7 +173,7 @@ class Safe_Mutation
             // write, so recovery stands down and says so; the undo point is
             // kept with the state this write left (wpmcp-pro#225).
             if (null !== $after && Conflict_State::fingerprint($object_type, $object_id) !== $after) {
-                Conflict_State::record_after($op_id, $object_type, $object_id, $after, $before_fp);
+                Conflict_State::record_after($op_id, $object_type, $object_id, $after, $before_fp, $after_scope);
                 // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Recovery_Conflict escapes its message.
                 throw new Recovery_Conflict($op_id);
             }
