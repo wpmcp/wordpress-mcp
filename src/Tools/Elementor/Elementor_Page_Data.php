@@ -23,9 +23,21 @@ if (! defined('ABSPATH')) {
  */
 class Elementor_Page_Data
 {
+    /**
+     * The page's element tree. Elementor stores it as a JSON string, but
+     * its own reader also accepts the meta as an already decoded array, so
+     * that form is read as is. Stored data that is not an element list
+     * (JSON that does not decode, a scalar, an object) reads as [] here, as
+     * it does in Elementor; corruption() tells a caller that it is not
+     * really an empty page.
+     */
     public static function get(int $post_id): array
     {
         $raw = get_post_meta($post_id, '_elementor_data', true);
+
+        if (is_array($raw)) {
+            return array_is_list($raw) ? $raw : [];
+        }
 
         if (empty($raw) || ! is_string($raw)) {
             return [];
@@ -33,7 +45,54 @@ class Elementor_Page_Data
 
         $decoded = json_decode($raw, true);
 
-        return is_array($decoded) ? $decoded : [];
+        return is_array($decoded) && array_is_list($decoded) ? $decoded : [];
+    }
+
+    /**
+     * Why the page's stored `_elementor_data` cannot be read as an element
+     * tree, or null when it can (absent and empty count as an empty page).
+     * get() reads such data as an empty page, so a write based on that read
+     * would replace the stored layout with the new elements alone: every
+     * tree write refuses while this is not null, and the reads report it.
+     */
+    public static function corruption(int $post_id): ?\WP_Error
+    {
+        $raw = get_post_meta($post_id, '_elementor_data', true);
+
+        if (is_array($raw)) {
+            return array_is_list($raw) ? null : self::corrupt($post_id, 'it is stored as an array that is not a list of elements', strlen((string) wp_json_encode($raw)));
+        }
+
+        if (null === $raw || false === $raw || (is_string($raw) && '' === trim($raw))) {
+            return null;
+        }
+
+        if (! is_string($raw)) {
+            return self::corrupt($post_id, 'it is stored as a ' . gettype($raw) . ', not as JSON', 0);
+        }
+
+        $decoded = json_decode($raw, true);
+        if (null === $decoded && JSON_ERROR_NONE !== json_last_error()) {
+            return self::corrupt($post_id, 'it is not valid JSON (' . json_last_error_msg() . ')', strlen($raw));
+        }
+
+        if (! is_array($decoded) || ! array_is_list($decoded)) {
+            return self::corrupt($post_id, 'it decodes to a ' . (is_array($decoded) ? 'JSON object' : gettype($decoded)) . ', not a list of elements', strlen($raw));
+        }
+
+        return null;
+    }
+
+    private static function corrupt(int $post_id, string $why, int $bytes): \WP_Error
+    {
+        return new \WP_Error(
+            'elementor_data_corrupt',
+            "Page {$post_id}'s stored Elementor data cannot be read as an element tree: {$why}. "
+            . 'Elementor shows such a page as empty, but the stored data is still there and may be recoverable. '
+            . 'Nothing was written: an edit now would replace it. Restore the page first (rollback-operation for '
+            . 'the change that broke it, list-revisions then restore-revision, or a backup), then read it again.',
+            [ 'status' => 409, 'post_id' => $post_id, 'bytes' => $bytes, 'reason' => $why ]
+        );
     }
 
     public static function save(int $post_id, array $elements): void
