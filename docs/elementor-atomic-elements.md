@@ -14,12 +14,16 @@ Four write tools are conditional:
 - `add-atomic-widget`
 - `update-atomic-widget`
 
-They register only when the active builder can render atomic elements. That is
-true for Elementor 4.0+, and also for a 3.3x install that has the Editor-V4
-experiment on, because such a site actually loads the atomic-widgets module.
-The check is `Atomic_Element::is_supported()`: the atomic-widgets class must
-exist, and either the version is 4.0+ or Elementor reports the module loaded
-this request.
+They register only when the active builder can render atomic elements. The
+version number is not the test: Elementor's experiments manager is
+(`Atomic_Support::is_active()`, feature `e_atomic_elements`). Elementor 4.x
+turns atomic elements on by default only for sites first installed on 4.0 or
+later; a site upgraded from 3.x keeps them off until the owner turns them on in
+WP Admin > Elementor > Settings > Atomic Editor. Elementor 3.x has none.
+Atomic element detection, these four tools, global classes and global
+variables all ask the same check, so they cannot disagree. On a site without
+atomic elements, the global class and variable tools refuse with the reason and
+the step to take (turn atomic elements on, or update to Elementor 4.0+).
 
 Registration and the per-call guard read the same predicate, so a registered
 tool is never one that refuses every call. Every handler re-checks it anyway,
@@ -38,8 +42,9 @@ tools exist.
 
 There is no filter override. The builder is the only authority on whether these
 tools may run; a forced-open gate could only produce tools that write elements
-Elementor cannot render. Tests use `Atomic_Element::set_supported_for_tests()`,
-a seam in the same spirit as `Gate::set_pro_for_tests()`.
+Elementor cannot render. Tests use `Atomic_Support::set_active_for_tests()` (and
+`Atomic_Element::set_supported_for_tests()`), seams in the same spirit as
+`Gate::set_pro_for_tests()`, honoured only under `WPMCP_TESTING`.
 
 ## The `style` param
 
