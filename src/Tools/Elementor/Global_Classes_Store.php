@@ -85,7 +85,9 @@ class Global_Classes_Store
             try {
                 $repo  = call_user_func([self::REPOSITORY, 'make']);
                 $items = self::normalize_items(self::unwrap_items($repo->all()));
-                $order = self::normalize_order((array) $repo->get_order(), $items);
+                // get_order() is Elementor 4 only: 3.x ships the repository
+                // without it (wpmcp-pro#267). Never call it where it is absent.
+                $order = self::normalize_order(is_object($repo) && method_exists($repo, 'get_order') ? (array) $repo->get_order() : [], $items);
             } catch (\Throwable $e) {
                 return new \WP_Error('read_failed', 'Elementor could not read the global classes: ' . $e->getMessage());
             }
