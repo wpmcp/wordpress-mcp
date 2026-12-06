@@ -3014,6 +3014,13 @@ class Rollback_Service
             self::refresh_elementor_caches($object_id, $snapshotted_meta);
         }
 
+        // Elementor Pro renders theme templates and popups from its own
+        // conditions cache, not the meta just restored, so it is rebuilt
+        // whenever the restore touched a template's display conditions.
+        if (isset($snapshotted_meta['_elementor_conditions']) || (is_array($current_meta) && isset($current_meta['_elementor_conditions']))) {
+            Elementor_Cache::rebuild_theme_conditions();
+        }
+
         if (isset($snapshotted_meta['_fl_builder_data']) || isset($current_meta['_fl_builder_data'])) {
             Beaver_Builder_Cache::clear($object_id);
         }

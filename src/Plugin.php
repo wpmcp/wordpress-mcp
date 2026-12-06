@@ -628,6 +628,9 @@ final class Plugin
         // Image optimization runs, tool-upload optimization and modern
         // format delivery (issue #432), gated on the media group.
         $this->edition()->run('runtime.image_optimization', $this->edition_context(null));
+        // Elementor Pro document upkeep (snippets stored with the old location
+        // names are moved to the ones Elementor Pro prints, once).
+        $this->edition()->run('runtime.elementor_pro', $this->edition_context(null));
         // File tool backups written before #609 kept their .php names under
         // uploads; rename them once to names no server executes (issue #622).
         add_action('init', [\WPMCP\Tools\Filesystem\Legacy_Backup_Migration::class, 'maybe_run'], 20);
