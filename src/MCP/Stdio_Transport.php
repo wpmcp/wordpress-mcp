@@ -719,6 +719,11 @@ final class Stdio_Transport implements Tool_Call_Handler
         } catch (\Throwable $e) {
             $outcome = $e;
         }
+        // A missing expected_hash on an Elementor write is named as such.
+        $name = method_exists($ability, 'get_name') ? $ability->get_name() : null;
+        if (is_string($name)) {
+            $outcome = Registrar::explain_invalid_input($name, $outcome, $input);
+        }
 
         // Core 7.1 hands a thrown refusal back as a generic WP_Error; the
         // Registrar saw it typed on the way out (Confirmation_Required).

@@ -7,6 +7,7 @@ use WPMCP\Kernel\Request_Context;
 use WP\MCP\Core\McpAdapter;
 use WP\MCP\Domain\Prompts\McpPrompt;
 use WP\MCP\Domain\Resources\McpResource;
+use WP\MCP\Infrastructure\ErrorHandling\Contracts\McpErrorHandlerInterface;
 use WP\MCP\Infrastructure\ErrorHandling\ErrorLogMcpErrorHandler;
 use WP\MCP\Infrastructure\Observability\NullMcpObservabilityHandler;
 use WP\MCP\Transport\HttpTransport;
@@ -125,7 +126,7 @@ class Server
             __('AI builds and edits your WordPress site, with a snapshot before each supported write.', 'wpmcp'),
             defined('WPMCP_VERSION') ? WPMCP_VERSION : '0.0.0',
             [ HttpTransport::class ],
-            ErrorLogMcpErrorHandler::class,
+            self::error_handler(),
             NullMcpObservabilityHandler::class,
             $tools,
             self::resources(),
@@ -137,6 +138,22 @@ class Server
             // serve its admin screens and its REST abilities routes.
             error_log('[wpmcp] MCP server registration failed: ' . $result->get_error_message()); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
         }
+    }
+
+    /**
+     * Our handler keeps an unauthenticated probe's expected 401 out of the
+     * error log unless debug is on (wpmcp/wpmcp-pro#260). It implements the
+     * adapter's interface, so an older adapter copy that wins the autoload
+     * without that interface gets the adapter's own handler instead of a
+     * fatal on every REST request.
+     *
+     * @return class-string<McpErrorHandlerInterface>
+     */
+    private static function error_handler(): string
+    {
+        return interface_exists(McpErrorHandlerInterface::class)
+            ? Mcp_Error_Log::class
+            : ErrorLogMcpErrorHandler::class;
     }
 
     /**

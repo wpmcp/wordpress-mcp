@@ -360,6 +360,55 @@ class Registrar
     }
 
     /**
+     * explain_invalid_input() for a tool this plugin registered, looked up by
+     * name; anything else is returned unchanged.
+     *
+     * @param mixed        $result What execute() returned.
+     * @param array<mixed> $input  The arguments it was given.
+     */
+    public static function explain_invalid_input(string $name, mixed $result, array $input): mixed
+    {
+        if (! $result instanceof \WP_Error || 'ability_invalid_input' !== $result->get_error_code()) {
+            return $result;
+        }
+
+        return self::invalid_input_refusal(\WPMCP\Plugin::instance()->registrar()->get($name), $result, $input);
+    }
+
+    /**
+     * The Elementor write tools declare expected_hash as required, so a call
+     * without it never reaches the tool: WordPress's input validation answers
+     * a generic ability_invalid_input first. For that one case the agent gets
+     * expected_hash_required, the code the tools use, with the step to take
+     * (read the page with get-elementor-data). Any other result, any other
+     * invalid input and any other domain's tool is returned unchanged.
+     *
+     * @param mixed        $result What execute() returned.
+     * @param array<mixed> $input  The arguments it was given.
+     */
+    public static function invalid_input_refusal(?Ability $a, mixed $result, array $input): mixed
+    {
+        if (null === $a || 'elementor' !== $a->domain || ! $result instanceof \WP_Error || 'ability_invalid_input' !== $result->get_error_code()) {
+            return $result;
+        }
+        $required = $a->input_schema['required'] ?? [];
+        $sent     = $input['expected_hash'] ?? null;
+        if (! is_array($required) || ! in_array('expected_hash', $required, true) || (is_string($sent) && '' !== $sent)) {
+            return $result;
+        }
+
+        return new \WP_Error(
+            'expected_hash_required',
+            sprintf(
+                /* translators: %s: tool name. */
+                __('"expected_hash" is required by %s: read the page with wpmcp/get-elementor-data first and pass back its data_hash (its settings_hash for page settings). Nothing was changed.', 'wpmcp'),
+                $a->name
+            ),
+            [ 'status' => 400 ]
+        );
+    }
+
+    /**
      * For a caller holding execute()'s ability_invalid_permissions answer:
      * the same code, with the message and data of the refusal the check
      * inside that execute() found, when it found one. Anything else is
