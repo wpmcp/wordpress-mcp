@@ -38,6 +38,17 @@ class Snapshot_Store
      */
     public const HISTORY_FLOOR_OPTION = 'wpmcp_snapshot_history_floor';
 
+    /**
+     * The highest ledger row id that existed when this build first set up
+     * the table (ensure_legacy_floor()). A row at or below it without a
+     * conflict fingerprint was recorded by released 2.0.x, so historical
+     * conflict detection is unavailable for it and only an approved restore
+     * applies it (Rollback_Conflicts). Write-locked against the option tools
+     * (Option_Guard): lowering it would turn those rows into ordinary undo
+     * points.
+     */
+    public const LEGACY_FLOOR_OPTION = 'wpmcp_snapshot_legacy_floor';
+
     /** Open hold_pruning() scopes; prune() is a no-op while any is open. */
     private static int $prune_holds = 0;
 
@@ -97,6 +108,47 @@ class Snapshot_Store
         // zero for a fresh install, the existing depth for a site that is
         // being reactivated after an upgrade with history already in it.
         self::ensure_retention_floor();
+        self::ensure_legacy_floor();
+    }
+
+    /**
+     * The legacy floor (LEGACY_FLOOR_OPTION), stamped once with the highest
+     * row id in the table: 0 on a fresh install, the existing history on an
+     * upgrade. Missing (never stamped, or deleted) it is stamped now, which
+     * only ever counts more rows as legacy, the safe direction.
+     */
+    public static function ensure_legacy_floor(): int
+    {
+        $stored = get_option(self::LEGACY_FLOOR_OPTION, false);
+        if (is_numeric($stored)) {
+            return max(0, (int) $stored);
+        }
+        $wpdb = $GLOBALS['wpdb'] ?? null;
+        if (! $wpdb instanceof \wpdb) {
+            return 0;
+        }
+        $suppressed = $wpdb->suppress_errors(true);
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wpmcp_snapshots is this plugin's own ledger; the floor must be the live maximum.
+        $max = $wpdb->get_var($wpdb->prepare('SELECT MAX(id) FROM %i', self::table_name()));
+        $wpdb->suppress_errors($suppressed);
+        $floor = is_numeric($max) ? (int) $max : 0;
+        delete_option(self::LEGACY_FLOOR_OPTION);
+        add_option(self::LEGACY_FLOOR_OPTION, $floor, '', true);
+
+        return $floor;
+    }
+
+    /**
+     * Whether a ledger row was recorded before this build set up the table
+     * (at or below the legacy floor).
+     *
+     * @param array<array-key, mixed> $row
+     */
+    public static function predates_legacy_floor(array $row): bool
+    {
+        $id = $row['id'] ?? 0;
+
+        return is_numeric($id) && (int) $id > 0 && (int) $id <= self::ensure_legacy_floor();
     }
 
     /**

@@ -62,6 +62,24 @@ refused if anything changed again in the meantime. What force overwrote is
 saved first as a `recovery_session`, which can itself be undone. Never ask
 for force on your own initiative.
 
+Undo points recorded by WPMCP 2.0.x have no conflict fingerprint, so
+historical conflict detection is unavailable for them. A plain rollback
+refuses with `rollback_legacy_approval_required` and nothing changes;
+`mode: "non_conflicting"` restores the rest and lists them under
+`skipped_legacy`. Run `preview: true` and show the user the objects
+(`status: "legacy"`) and the `differences` a restore would make now, and
+say plainly that changes made since (a person's edit, another plugin)
+cannot be detected and would be overwritten. Only if the user wants it,
+repeat with `mode: "force"`: that records the same wp-admin approval
+request as a forced rollback. After a site manager approves, repeat with
+the `approval_id`. The approval is refused if the objects changed after it;
+the current state is saved first as a recovery session; the result says
+`historical_conflict_checked: false`, carries the `legacy_undo_unchecked`
+warning, names the `recovery_session_id`, and says whether each object
+read back as its undo point holds it (`verified`). Never describe such a
+restore as conflict-checked. `rollback_fingerprint_invalid` means the undo
+point cannot be read at all; it is refused in every mode.
+
 ## Things that are NOT rolled back
 
 Be explicit with the user about these instead of implying total reversibility:

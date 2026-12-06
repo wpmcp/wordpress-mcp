@@ -22,8 +22,24 @@ if (! defined('ABSPATH')) {
  *   the undo restores; the undo loses nothing;
  * - conflict: it changed since (a person, another plugin, or a later WPMCP
  *   operation, listed in later_operations); the undo would overwrite that;
- * - unchecked: no fingerprint for its type, or the row predates after_hash.
- *   Restored as before, and reported as unchecked, never as conflict-free.
+ * - unchecked: no fingerprint for its type, or a row recorded by this build
+ *   whose write did not record one. Restored as before, and reported as
+ *   unchecked, never as conflict-free;
+ * - legacy: an undo point recorded by released 2.0.x (before conflict
+ *   fingerprints, at or below Snapshot_Store's legacy floor) of a type that
+ *   has one now (wpmcp-pro#293). Historical conflict detection is
+ *   unavailable: whether anything changed it since cannot be known, and no
+ *   fingerprint is ever made up from the current state to pretend
+ *   otherwise. strict refuses with REFUSED_LEGACY, non_conflicting skips
+ *   and lists it (its undo point stays live); only force restores it,
+ *   with the same approval as a forced restore (Rollback_Approval) bound to
+ *   the state the approval was given for, after a verified recovery
+ *   snapshot, and the result and the audit log say conflict detection was
+ *   unavailable (historical_conflict_checked: false, warning code
+ *   LEGACY_WARNING);
+ * - invalid: an undo point whose fingerprint is malformed or of a format
+ *   version this build does not know. Never read as legacy or as
+ *   unchecked: every mode, force included, refuses with REFUSED_INVALID.
  *
  * A later operation of the same session by the same user is no conflict for
  * rollback-operation while it is still the last change: undoing to the older
@@ -44,6 +60,24 @@ final class Rollback_Conflicts
 {
     /** The refusal code of an undo that met a conflict. */
     public const REFUSED_CONFLICT = 'rollback_conflict';
+
+    /** The refusal code of an undo of a 2.0.x undo point without a person's approval. */
+    public const REFUSED_LEGACY = 'rollback_legacy_approval_required';
+
+    /** The entry status of a 2.0.x undo point (historical conflict detection unavailable). */
+    public const LEGACY = 'legacy';
+
+    /** The marker every legacy entry and result carries. */
+    public const LEGACY_MARKER = 'historical conflict detection unavailable';
+
+    /** The warning code of a preview or restore that holds legacy entries. */
+    public const LEGACY_WARNING = 'legacy_undo_unchecked';
+
+    /** The entry status of an undo point with a malformed or unknown fingerprint. */
+    public const INVALID = 'invalid';
+
+    /** The refusal code of an undo holding an invalid entry, in every mode. */
+    public const REFUSED_INVALID = 'rollback_fingerprint_invalid';
 
     /** Mode: any conflict refuses the whole undo (the default). */
     public const STRICT = 'strict';
@@ -135,6 +169,14 @@ final class Rollback_Conflicts
         if (! Conflict_State::supports($type)) {
             $entry['reason'] = 'no conflict fingerprint exists for this object type';
             return $entry;
+        }
+        foreach ($rows as $r) {
+            $invalid = self::invalid_reason($r);
+            if (null !== $invalid) {
+                $entry['status'] = self::INVALID;
+                $entry['reason'] = sprintf('undo point %s %s, so it cannot be checked; it is never restored by this build', self::str($r['operation_id'] ?? ''), $invalid);
+                return $entry;
+            }
         }
 
         $scopes = array_map(static fn (array $r): ?array => Conflict_State::scope(is_array($r['snapshot'] ?? null) ? $r['snapshot'] : []), $rows);
@@ -238,8 +280,11 @@ final class Rollback_Conflicts
     private static function legacy_entry(array $entry, array $row, array $oldest, string $type, int|string $id): array
     {
         $expected = Snapshot_Store::after_hash($row);
+        if (null === $expected && Snapshot_Store::predates_legacy_floor($row)) {
+            return self::historical_entry($entry, $row, $type, $id);
+        }
         if (null === $expected) {
-            $entry['reason'] = 'the operation recorded no after-state (it predates conflict checks, or did not complete)';
+            $entry['reason'] = 'the operation recorded no after-state, so no later change can be detected';
             return $entry;
         }
         $current                = (string) Conflict_State::legacy_fingerprint($type, $id);
@@ -274,6 +319,156 @@ final class Rollback_Conflicts
             . '. This undo point was recorded before restoration footprints, so the whole object was compared';
 
         return $entry;
+    }
+
+    /**
+     * An entry for a released 2.0.x undo point: no historical fingerprint
+     * exists, so none is compared and expected_hash stays null.
+     * current_hash is the object's state now, recorded only so an approval
+     * can be bound to it (binding()); differences lists what the restore
+     * would change now.
+     *
+     * @param array<string, mixed>    $entry
+     * @param array<array-key, mixed> $row
+     * @return array<string, mixed>
+     */
+    private static function historical_entry(array $entry, array $row, string $type, int|string $id): array
+    {
+        $snapshot                    = is_array($row['snapshot'] ?? null) ? $row['snapshot'] : [];
+        $entry['status']             = self::LEGACY;
+        $entry['conflict_detection'] = 'unavailable';
+        $entry['historical_conflict_checked'] = false;
+        $entry['marker']             = self::LEGACY_MARKER;
+        $entry['current_hash']       = Conflict_State::fingerprint($type, $id);
+        $entry['differences']        = Conflict_State::differences($snapshot, $type, $id);
+        $entry['reason']             = 'this undo point was recorded by WPMCP 2.0.x, before conflict fingerprints, so whether anything changed the object since cannot be checked; restoring it needs a person\'s approval (mode force), and differences lists what it would change now';
+
+        return $entry;
+    }
+
+    /**
+     * Why a ledger row's fingerprint cannot be read, or null when it is
+     * absent or sound: a restoration footprint whose format version this
+     * build does not know or whose shape is broken, or an after_hash that is
+     * set but not a 64 character hash.
+     *
+     * @param array<array-key, mixed> $row
+     */
+    private static function invalid_reason(array $row): ?string
+    {
+        $snapshot = is_array($row['snapshot'] ?? null) ? $row['snapshot'] : [];
+        $data     = is_array($snapshot['data'] ?? null) ? $snapshot['data'] : [];
+        if (array_key_exists(Conflict_State::SCOPE_KEY, $data) && null === Conflict_State::scope($snapshot)) {
+            $raw     = $data[ Conflict_State::SCOPE_KEY ];
+            $version = is_array($raw) && is_scalar($raw['v'] ?? null) ? (string) $raw['v'] : '?';
+            return sprintf('carries a restoration footprint of an unsupported or malformed format (version %s)', $version);
+        }
+        $after = $row['after_hash'] ?? null;
+        if (null !== $after && '' !== $after && null === Snapshot_Store::after_hash($row)) {
+            return 'carries a malformed fingerprint';
+        }
+
+        return null;
+    }
+
+    /**
+     * The invalid entries (malformed or unknown fingerprints).
+     *
+     * @param array<int, array<string, mixed>> $entries
+     * @return array<int, array<string, mixed>>
+     */
+    public static function invalid(array $entries): array
+    {
+        return array_values(array_filter($entries, static fn (array $e): bool => self::INVALID === $e['status']));
+    }
+
+    /**
+     * The refusal of any undo holding an invalid entry.
+     *
+     * @param array<int, array<string, mixed>> $entries
+     */
+    public static function invalid_refusal(string $what, array $entries): \WP_Error
+    {
+        $invalid = self::invalid($entries);
+
+        return new \WP_Error(
+            self::REFUSED_INVALID,
+            sprintf(
+                '%s refused: %d object(s) (%s) have an undo point whose conflict fingerprint is malformed or of a format this version does not know, so it cannot be checked. Nothing was changed, in any mode. %s',
+                $what,
+                count($invalid),
+                implode(', ', array_map(static fn (array $e): string => self::str($e['object_type']) . ' ' . self::str($e['object_id']), $invalid)),
+                implode(' ', array_map(static fn (array $e): string => ucfirst(self::str($e['reason'] ?? '')) . '.', $invalid))
+            ),
+            [ 'status' => 409, 'invalid' => $invalid, 'summary' => self::summary($entries) ]
+        );
+    }
+
+    /**
+     * The object keys a non_conflicting undo skips: conflicts and legacy
+     * entries.
+     *
+     * @param array<int, array<string, mixed>> $entries
+     * @return array<string, true>
+     */
+    public static function skip_keys(array $entries): array
+    {
+        $keys = self::conflict_keys($entries);
+        foreach (self::legacy($entries) as $entry) {
+            $keys[ self::str($entry['object_type']) . ':' . self::str($entry['object_id']) ] = true;
+        }
+        return $keys;
+    }
+
+    /**
+     * The warning of a non_conflicting undo that skipped legacy entries.
+     *
+     * @param array<int, array<string, mixed>> $entries
+     */
+    public static function legacy_skipped_note(string $what, array $entries): string
+    {
+        $legacy = self::legacy($entries);
+        return sprintf(
+            '%s: %s: %d object(s) have undo points recorded by WPMCP 2.0.x (%s), %s, so they were skipped and their undo points stay live. Restoring them needs mode "force" and a person\'s approval.',
+            self::LEGACY_WARNING,
+            $what,
+            count($legacy),
+            implode(', ', array_map(static fn (array $e): string => self::str($e['object_type']) . ' ' . self::str($e['object_id']), $legacy)),
+            self::LEGACY_MARKER
+        );
+    }
+
+    /**
+     * The legacy entries (released 2.0.x undo points).
+     *
+     * @param array<int, array<string, mixed>> $entries
+     * @return array<int, array<string, mixed>>
+     */
+    public static function legacy(array $entries): array
+    {
+        return array_values(array_filter($entries, static fn (array $e): bool => self::LEGACY === $e['status']));
+    }
+
+    /**
+     * The refusal of an ordinary (strict or non_conflicting) undo that
+     * holds legacy entries: nothing is restored.
+     *
+     * @param array<int, array<string, mixed>> $entries
+     */
+    public static function legacy_refusal(string $what, array $entries): \WP_Error
+    {
+        $legacy = self::legacy($entries);
+
+        return new \WP_Error(
+            self::REFUSED_LEGACY,
+            sprintf(
+                '%s refused: %d object(s) (%s) have undo points recorded by WPMCP 2.0.x, before conflict fingerprints, so historical conflict detection is unavailable: whether anything changed them since cannot be checked, and an ordinary rollback never restores them. Nothing was changed. To proceed: preview: true lists them and what a restore would change now; mode "non_conflicting" restores everything else and skips them; to restore them, if the user wants it, repeat with mode "force" to ask a site manager to approve it in wp-admin, and once approved repeat with the approval_id. The current state is saved first as a recovery session.',
+                $what,
+                count($legacy),
+                implode(', ', array_map(static fn (array $e): string => self::str($e['object_type']) . ' ' . self::str($e['object_id']), $legacy))
+            ),
+            [ 'status' => 409, 'legacy' => $legacy, 'conflicts' => self::conflicts($entries), 'summary' => self::summary($entries), 'conflict_detection' => 'unavailable', 'historical_conflict_checked' => false, 'warning_codes' => [ self::LEGACY_WARNING ] ]
+        );
     }
 
     /**
@@ -460,7 +655,7 @@ final class Rollback_Conflicts
      * The summary the rollback tools return beside the entries.
      *
      * @param array<int, array<string, mixed>> $entries
-     * @return array{checked: int, unchanged: int, conflicts: int, unchecked: int}
+     * @return array{checked: int, unchanged: int, conflicts: int, unchecked: int, legacy: int, invalid: int}
      */
     public static function summary(array $entries): array
     {
@@ -470,6 +665,8 @@ final class Rollback_Conflicts
             'unchanged' => $count('unchanged'),
             'conflicts' => $count('conflict'),
             'unchecked' => $count('unchecked'),
+            'legacy'    => $count(self::LEGACY),
+            'invalid'   => $count(self::INVALID),
         ];
     }
 
@@ -548,12 +745,16 @@ final class Rollback_Conflicts
     /**
      * What a forced undo is bound to: every conflicting object with its
      * fingerprint now, and every live undo point it would apply with a hash
-     * of its before-image. An approval given for one binding is refused for
-     * any other (Rollback_Approval::consume()).
+     * of its before-image. An undo with legacy entries also binds each of
+     * them (under `legacy`, present only then) with its state now and the
+     * differences the restore would make: the preview the person approved.
+     * An approval given for one binding is refused for any other
+     * (Rollback_Approval::consume()), so a legacy object that changed after
+     * the approval refuses the restore.
      *
      * @param array<array-key, mixed>          $rows
      * @param array<int, array<string, mixed>> $entries
-     * @return array{objects: array<string, string>, targets: array<string, string>}
+     * @return array{objects: array<string, string>, targets: array<string, string>, legacy?: array<string, array{current_hash: string, differences: array<int, string>}>}
      */
     public static function binding(array $rows, array $entries): array
     {
@@ -570,13 +771,28 @@ final class Rollback_Conflicts
             $targets[ self::str($row['operation_id'] ?? '') ] = hash('sha256', is_array($row['snapshot'] ?? null) ? Snapshot::serialize($row['snapshot']) : '');
         }
         ksort($targets, SORT_STRING);
+        $binding = [ 'objects' => $objects, 'targets' => $targets ];
+        $legacy  = [];
+        foreach (self::legacy($entries) as $entry) {
+            $differences = is_array($entry['differences'] ?? null) ? array_values(array_map(static fn (mixed $k): string => self::str($k), $entry['differences'])) : [];
+            sort($differences, SORT_STRING);
+            $legacy[ self::str($entry['object_type'] ?? '') . ':' . self::str($entry['object_id'] ?? '') ] = [
+                'current_hash' => self::str($entry['current_hash'] ?? ''),
+                'differences'  => $differences,
+            ];
+        }
+        if ([] !== $legacy) {
+            ksort($legacy, SORT_STRING);
+            $binding['legacy'] = $legacy;
+        }
 
-        return [ 'objects' => $objects, 'targets' => $targets ];
+        return $binding;
     }
 
     /**
-     * Before a forced undo overwrites conflicting objects, save the state
-     * being overwritten as undo points of their own (one recovery session)
+     * Before a forced undo overwrites conflicting objects (or restores
+     * legacy ones), save the state being overwritten as undo points of
+     * their own (one recovery session)
      * and read each back to prove it is stored. Kept whatever happens next,
      * so a forced undo can itself be undone.
      *
@@ -588,7 +804,7 @@ final class Rollback_Conflicts
     {
         $session    = wp_generate_uuid4();
         $operations = [];
-        foreach (self::conflicts($entries) as $entry) {
+        foreach (array_merge(self::conflicts($entries), self::legacy($entries)) as $entry) {
             $type         = self::str($entry['object_type'] ?? '');
             $id           = $entry['object_id'] ?? '';
             $id           = is_int($id) ? $id : self::str($id);

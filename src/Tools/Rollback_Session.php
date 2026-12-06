@@ -42,7 +42,7 @@ class Rollback_Session
         $skipped = Rollback_Service::take_skipped();
         if ([] !== $skipped) {
             $out['partial']           = true;
-            $out['skipped_conflicts'] = $skipped;
+            $out                      = Rollback_Service::skipped_result($out, $skipped);
         }
         // A created post the undo moved to the trash is named (issue #822):
         // restore-post brings it back.
@@ -54,6 +54,7 @@ class Rollback_Session
         if (null !== $recovery) {
             $out['forced']           = true;
             $out['recovery_session'] = $recovery['session_id'];
+            $out                     = Rollback_Service::legacy_result($out, $recovery);
         }
         return $out;
     }

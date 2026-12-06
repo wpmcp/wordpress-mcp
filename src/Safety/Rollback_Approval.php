@@ -43,6 +43,12 @@ if (! defined('ABSPATH')) {
  * default, manage_options does not imply it, and a super admin does not get
  * it implicitly (the check reads the user's own capability list, not
  * has_cap()). A read-only connection can never force.
+ *
+ * The restore of an undo point recorded by released 2.0.x, which has no
+ * conflict fingerprint (Rollback_Conflicts::LEGACY), goes through exactly
+ * this approval too: the binding then carries each legacy object's state
+ * and the differences the restore would make, so the approval is for that
+ * preview and is refused if the object changed after it.
  */
 final class Rollback_Approval
 {
@@ -271,13 +277,29 @@ final class Rollback_Approval
     {
         $record = self::request($action, $target, $binding);
         Rollback_Audit::record('requested', $record);
+        $id     = is_string($record['id']) ? $record['id'] : '';
+
+        // A restore of 2.0.x undo points (Rollback_Conflicts::LEGACY): the
+        // same approval, refused under its own code and saying why.
+        if (isset($binding['legacy'])) {
+            return new \WP_Error(
+                Rollback_Conflicts::REFUSED_LEGACY,
+                sprintf(
+                    '%s restores undo points recorded by WPMCP 2.0.x, before conflict fingerprints: historical conflict detection is unavailable, so changes made since cannot be ruled out and a person must approve the restore. Nothing was restored. A request was recorded: ask a site manager to approve it under WPMCP in wp-admin, then repeat this call with mode "force" and approval_id "%s" within %d minutes of approval. If the objects change before then, the approval is refused.',
+                    $what,
+                    $id,
+                    intdiv(self::APPROVED_TTL, 60)
+                ),
+                [ 'status' => 409, 'approval_id' => $record['id'], 'approve_in' => admin_url(), 'conflict_detection' => 'unavailable', 'historical_conflict_checked' => false, 'warning_codes' => [ Rollback_Conflicts::LEGACY_WARNING ] ]
+            );
+        }
 
         return new \WP_Error(
             'rollback_force_approval_required',
             sprintf(
                 '%s would overwrite changes made since, so a forced rollback needs a person to approve it. Nothing was restored. A request was recorded: ask a site manager to approve it under WPMCP in wp-admin, then repeat this call with approval_id "%s" within %d minutes of approval.',
                 $what,
-                is_string($record['id']) ? $record['id'] : '',
+                $id,
                 intdiv(self::APPROVED_TTL, 60)
             ),
             [ 'status' => 409, 'approval_id' => $record['id'], 'approve_in' => admin_url() ]

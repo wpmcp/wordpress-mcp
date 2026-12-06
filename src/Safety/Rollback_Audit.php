@@ -25,11 +25,32 @@ final class Rollback_Audit
         $target = is_string($details['target'] ?? null) ? $details['target'] : '';
         $id     = is_string($details['id'] ?? null) ? $details['id'] : '';
         $reason = sprintf('force-%s %s %s approval=%s', $event, $action, $target, $id);
+        // A request recorded for 2.0.x undo points (Rollback_Approval) says so.
+        if (is_array($details['binding'] ?? null) && isset($details['binding']['legacy'])) {
+            $details['conflict_detection']          = 'unavailable';
+            $details['historical_conflict_checked'] = false;
+            $details['warning']                     = Rollback_Conflicts::LEGACY_WARNING;
+        }
         if (is_string($details['via'] ?? null)) {
             $reason .= ' via=' . $details['via'];
         }
         if (is_string($details['recovery_session'] ?? null)) {
             $reason .= ' recovery_session=' . $details['recovery_session'];
+        }
+        if (is_string($details['conflict_detection'] ?? null)) {
+            $reason .= ' conflict_detection=' . $details['conflict_detection'];
+        }
+        if (false === ($details['historical_conflict_checked'] ?? null)) {
+            $reason .= ' historical_conflict_checked=false';
+        }
+        if (is_string($details['authorization'] ?? null)) {
+            $reason .= ' authorization=' . $details['authorization'];
+        }
+        if (is_string($details['warning'] ?? null)) {
+            $reason .= ' warning=' . $details['warning'];
+        }
+        if (is_string($details['verified'] ?? null)) {
+            $reason .= ' verified=' . $details['verified'];
         }
         if (is_string($details['code'] ?? null)) {
             $reason .= ' code=' . $details['code'];
