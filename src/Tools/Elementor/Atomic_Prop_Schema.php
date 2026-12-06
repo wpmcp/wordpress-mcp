@@ -15,7 +15,7 @@ if (! defined('ABSPATH')) {
  *
  *   - its `$$type` key            Prop_Type::get_key()      -> 'string', 'html-v3', 'link', ...
  *   - the aliases agents guess    meta['aliases']           -> e-heading 'title' accepts text/content/heading
- *   - the allowed enum values     get_settings()['enum']    -> heading tag is h1..h6
+ *   - the allowed enum values     get_settings()['enum']    -> heading tag (h1..h6 on 4.3, plus span on 4.4)
  *
  * Reading that metadata instead of keeping a private alias table is the whole
  * point: when Elementor renames a prop, adds an alias, or widens an enum, we
@@ -25,30 +25,53 @@ if (! defined('ABSPATH')) {
  * The lookup is cached per element type for the request, and `set_for_tests()`
  * injects recorded fixtures so the mapper is testable against pinned Elementor
  * shapes even where the live atomic module is absent.
+ *
+ * "No metadata" and "metadata we failed to read" are kept apart (issue #257):
+ * a type that is not atomic, or a site without Elementor 4, simply has no
+ * schema, but an element that IS registered and whose schema throws or comes
+ * back malformed is a lookup failure. `failure()` reports it so the writers
+ * can refuse instead of writing unvalidated props.
  */
 class Atomic_Prop_Schema
 {
     /** @var array<string, array<string, array{kind: string, aliases: array<int,string>, enum: ?array<int,string>}>> */
     private static array $cache = [];
 
-    /** @var array<string, array>|null Recorded schemas that stand in for the live registry. */
+    /** @var array<string, array|\Throwable>|null Recorded schemas that stand in for the live registry. */
     private static ?array $recorded = null;
+
+    /** @var array<string, string> Element type => why its schema could not be read. */
+    private static array $failures = [];
 
     /**
      * Test seam: use recorded prop metadata instead of the live Elementor
-     * registry. Pass null to go back to reading the real thing.
+     * registry. Pass null to go back to reading the real thing. A Throwable
+     * in place of a type's schema stands for a schema that threw on read.
      *
-     * @param array<string, array<string, array>>|null $schemas
+     * @param array<string, array<string, array>|\Throwable>|null $schemas
      */
     public static function set_for_tests(?array $schemas): void
     {
         self::$recorded = $schemas;
         self::$cache    = [];
+        self::$failures = [];
     }
 
     public static function flush(): void
     {
-        self::$cache = [];
+        self::$cache    = [];
+        self::$failures = [];
+    }
+
+    /**
+     * Why this element type's schema could not be read, or null when it was
+     * read (or legitimately does not exist: not atomic, no Elementor 4).
+     */
+    public static function failure(string $element_type): ?string
+    {
+        self::for_type($element_type);
+
+        return self::$failures[ $element_type ] ?? null;
     }
 
     /** Whether we have prop metadata for this element type at all. */
@@ -68,9 +91,16 @@ class Atomic_Prop_Schema
             return self::$cache[ $element_type ];
         }
 
-        $schema = null !== self::$recorded
-            ? self::normalize_recorded(self::$recorded[ $element_type ] ?? [])
-            : self::read_live($element_type);
+        if (null !== self::$recorded) {
+            $recorded = self::$recorded[ $element_type ] ?? [];
+            if ($recorded instanceof \Throwable) {
+                self::$failures[ $element_type ] = self::failure_message($element_type, $recorded->getMessage());
+                $recorded = [];
+            }
+            $schema = self::normalize_recorded($recorded);
+        } else {
+            $schema = self::read_live($element_type);
+        }
 
         return self::$cache[ $element_type ] = $schema;
     }
@@ -139,6 +169,9 @@ class Atomic_Prop_Schema
      */
     private static function read_live(string $element_type): array
     {
+        // A registered element without a props schema is a classic (v3)
+        // widget: no atomic metadata, and nothing failed. A registry that
+        // threw is recorded as a failure by resolve_element().
         $element = self::resolve_element($element_type);
         if (null === $element || ! method_exists($element, 'get_props_schema')) {
             return [];
@@ -147,10 +180,14 @@ class Atomic_Prop_Schema
         try {
             $props = $element::get_props_schema();
         } catch (\Throwable $e) {
+            self::$failures[ $element_type ] = self::failure_message($element_type, $e->getMessage());
+
             return [];
         }
 
         if (! is_array($props)) {
+            self::$failures[ $element_type ] = self::failure_message($element_type, 'get_props_schema() returned ' . gettype($props) . ', not an array');
+
             return [];
         }
 
@@ -172,6 +209,15 @@ class Atomic_Prop_Schema
         }
 
         return $schema;
+    }
+
+    private static function failure_message(string $element_type, string $reason): string
+    {
+        return sprintf(
+            'Could not read the props schema Elementor declares for %s (%s), so its props cannot be validated. Nothing was written; retry, and check that Elementor and its add-ons are up to date.',
+            $element_type,
+            '' !== $reason ? $reason : 'no reason given'
+        );
     }
 
     /**
@@ -208,7 +254,11 @@ class Atomic_Prop_Schema
             : ['union'];
     }
 
-    /** @return object|null The registered widget or element instance for a type. */
+    /**
+     * @return object|null The registered widget or element instance for a
+     *                     type. A registry that throws is a lookup failure,
+     *                     recorded for failure(), not an unknown type.
+     */
     private static function resolve_element(string $element_type): ?object
     {
         if ('' === $element_type || ! class_exists('\\Elementor\\Plugin')) {
@@ -232,6 +282,8 @@ class Atomic_Prop_Schema
                 }
             }
         } catch (\Throwable $e) {
+            self::$failures[ $element_type ] = self::failure_message($element_type, $e->getMessage());
+
             return null;
         }
 
