@@ -594,6 +594,7 @@ final class Plugin
      */
     public function register_builder_runtime_hooks(): void
     {
+        $this->group_enabled('elementor') && class_exists('\\WPMCP\\Tools\\Elementor\\Widget_Schema_Cache') && ( new \WPMCP\Tools\Elementor\Widget_Schema_Cache() )->register_hooks(); // central-list-ok: widget schema cache invalidation (wpmcp-pro#22) needs plugin and theme change hooks at boot
         // Data-driven custom widget builder: register the wpmcp_widget CPT
         // and register active specs as Elementor widgets at runtime (no eval).
         if ($this->group_enabled('widget_builder')) {
@@ -5645,12 +5646,14 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-widget-schema',
             'free',
-            'Settings schema of one Elementor widget: curated typed params when cataloged; else (or with mode) a compact live summary of any installed widget (types, options, responsive, groups); full:true: flat control list',
+            'Elementor widget schema: curated params if cataloged, else (or mode summary) live summary of any widget; mode detailed: named controls/sections',
             [
                 'type'       => 'object',
                 'properties' => [
                     'widget_name' => [ 'type' => 'string' ],
-                    'mode'        => [ 'type' => 'string', 'enum' => [ 'summary' ] ],
+                    'mode'        => [ 'type' => 'string', 'enum' => [ 'summary', 'detailed' ] ],
+                    'controls'    => [ 'type' => 'array', 'items' => [ 'type' => 'string' ] ], // central-list-ok: detailed mode input
+                    'sections'    => [ 'type' => 'array', 'items' => [ 'type' => 'string' ] ], // central-list-ok: detailed mode input
                     'full'        => [ 'type' => 'boolean' ],
                 ],
                 'required'   => [ 'widget_name' ],
