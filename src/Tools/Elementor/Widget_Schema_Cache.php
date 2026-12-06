@@ -63,7 +63,7 @@ final class Widget_Schema_Cache
      */
     public function get(string $widget, string $key): ?array
     {
-        $entry = get_transient($this->name($widget));
+        $entry = get_transient(self::PREFIX . md5($widget));
         if (! is_array($entry) || ($entry['key'] ?? null) !== $key || ! is_array($entry['schema'] ?? null)) {
             return null;
         }
@@ -77,7 +77,10 @@ final class Widget_Schema_Cache
     /** @param array<string, mixed> $schema */
     public function put(string $widget, string $key, array $schema): void
     {
-        set_transient($this->name($widget), [ 'key' => $key, 'schema' => $schema ], self::TTL);
+        // The key is spelled out as PREFIX . md5() so the data registry guard
+        // resolves it to the wpmcp_ transient prefix uninstall removes
+        // (wpmcp-pro#282).
+        set_transient(self::PREFIX . md5($widget), [ 'key' => $key, 'schema' => $schema ], self::TTL);
     }
 
     public function generation(): int
@@ -99,10 +102,5 @@ final class Widget_Schema_Cache
         if (self::SPEC_META_KEY === $meta_key) {
             $this->invalidate();
         }
-    }
-
-    private function name(string $widget): string
-    {
-        return self::PREFIX . md5($widget);
     }
 }
