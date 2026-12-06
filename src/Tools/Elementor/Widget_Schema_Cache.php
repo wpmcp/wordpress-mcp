@@ -31,11 +31,25 @@ final class Widget_Schema_Cache
     /** Hooks after which no cached schema may be trusted. */
     public const INVALIDATING_HOOKS = [ 'activated_plugin', 'deactivated_plugin', 'upgrader_process_complete', 'switch_theme' ];
 
+    /**
+     * Post meta holding a custom widget spec (Widget_Spec_Store). A write to
+     * it changes that widget's controls, which no environment key sees, so
+     * creating, updating, restoring or deleting a spec turns the cache stale
+     * (wpmcp-pro#275).
+     */
+    public const SPEC_META_KEY = '_wpmcp_widget_spec';
+
+    /** Post meta hooks that carry SPEC_META_KEY writes. */
+    private const META_HOOKS = [ 'added_post_meta', 'updated_post_meta', 'deleted_post_meta' ];
+
     /** Hook invalidate() to every change that can alter a widget's controls; true for chaining in a boot expression. */
     public function register_hooks(): bool
     {
         foreach (self::INVALIDATING_HOOKS as $hook) {
             add_action($hook, [ $this, 'invalidate' ], 10, 0);
+        }
+        foreach (self::META_HOOKS as $hook) {
+            add_action($hook, [ $this, 'invalidate_on_spec_meta' ], 10, 3);
         }
 
         return true;
@@ -77,6 +91,14 @@ final class Widget_Schema_Cache
     public function invalidate(): void
     {
         update_option(self::GENERATION_OPTION, $this->generation() + 1, false);
+    }
+
+    /** Turn every cached schema stale when a custom widget spec changes. */
+    public function invalidate_on_spec_meta(mixed $meta_ids, mixed $object_id, mixed $meta_key): void
+    {
+        if (self::SPEC_META_KEY === $meta_key) {
+            $this->invalidate();
+        }
     }
 
     private function name(string $widget): string

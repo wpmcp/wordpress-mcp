@@ -557,6 +557,8 @@ $edits['src/Tools/Compose/Page_Spec.php'] = [
         '',
         1,
     ],
+    ["    private const ELEMENTOR_WIDGET_SETTINGS = ['widget', 'widget_settings'];\n", '', 1], // central-list-ok: Page_Spec's builder widget keys go with the dialect (wpmcp-pro#276)
+    ["        if ('elementor' === \$dialect) {\n            \$keys = 'widget' === \$type ? self::ELEMENTOR_WIDGET_SETTINGS : [];\n        }\n", '', 1], // central-list-ok: the builder branch of Page_Spec::hoist_leaf_keys (wpmcp-pro#276)
     [
         <<<'SRC'
         if ('elementor' === $dialect) {

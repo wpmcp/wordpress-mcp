@@ -27,11 +27,30 @@ if (class_exists('\\Elementor\\Widget_Base')) {
             $this->spec = $spec;
         }
 
+        /**
+         * The widget name, without touching element data on a type instance.
+         *
+         * Elementor's Widget_Base constructor calls get_name() on the type
+         * instance Widget_Registry builds with no data, where get_data()
+         * throws a TypeError (wpmcp-pro#275). That exception escaped
+         * elementor/widgets/register and broke every widget lookup. A type
+         * instance carries its name in the widget_name default arg; an
+         * element instance rebuilt from saved data carries it in widgetType.
+         */
         public function get_name()
         {
-            $from_data = (string) $this->get_data('widgetType');
-            if ('' !== $from_data) {
-                return $from_data;
+            // @phpstan-ignore method.notFound (Element_Base::get_default_args(); Elementor is not in the analysis stubs.)
+            $from_args = $this->get_default_args('widget_name');
+            if (is_string($from_args) && '' !== $from_args) {
+                return $from_args;
+            }
+            // @phpstan-ignore method.notFound (Element_Base::is_type_instance(); Elementor is not in the analysis stubs.)
+            if (! $this->is_type_instance()) {
+                // @phpstan-ignore method.notFound (Controls_Stack::get_data(), safe on an element instance, which has data.)
+                $from_data = $this->get_data('widgetType');
+                if (is_string($from_data) && '' !== $from_data) {
+                    return $from_data;
+                }
             }
             return (string) ($this->spec['name'] ?? 'wpmcp-widget');
         }

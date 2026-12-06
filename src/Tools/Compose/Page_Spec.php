@@ -26,6 +26,10 @@ if (! defined('ABSPATH')) {
  *   menu     { menu_id: int required, title?: string, position?: int, parent?: int } optional
  *
  * Every node is { type: string, settings?: object, children?: node[] }.
+ * A leaf's settings keys (the names in braces below) may also be given on
+ * the node itself, as the tool schema writes them; they move under settings,
+ * and one given in both places with different values is rejected
+ * (wpmcp-pro#276). Container settings stay under settings only.
  *
  * Gutenberg dialect node types:
  *   containers: group, columns (children must be column), column (only
@@ -82,6 +86,7 @@ class Page_Spec
 
     private const GUTENBERG_CONTAINERS = ['group', 'columns', 'column', 'buttons'];
     private const ELEMENTOR_CONTAINERS = ['container', 'section', 'column'];
+    private const ELEMENTOR_WIDGET_SETTINGS = ['widget', 'widget_settings'];
 
     private int $nodes = 0;
 
@@ -162,6 +167,7 @@ class Page_Spec
         if (! is_array($node)) {
             $this->reject($path, 'each node must be an object');
         }
+        $node = $this->hoist_leaf_keys($node, $path, $dialect);
         foreach (array_keys($node) as $key) {
             if (! in_array((string) $key, self::NODE_KEYS, true)) {
                 $this->reject($path, sprintf('unknown node key "%s"', esc_html((string) $key)));
@@ -179,6 +185,50 @@ class Page_Spec
         }
 
         return $this->gutenberg_node($node, $type, $settings, $path, $dialect, $depth, $parent_type);
+    }
+
+    /**
+     * Move a leaf's settings keys given on the node under settings.
+     *
+     * The tool schema documents leaves as type{keys}, which reads as keys on
+     * the node; Page_Spec stored them only under settings and refused the
+     * documented form (wpmcp-pro#276). Only keys the leaf type is known to
+     * take move, so a typo is still an unknown node key, and a key present in
+     * both places with different values is rejected instead of one silently
+     * winning. A non-object settings is left for node() to reject.
+     *
+     * @param array<mixed> $node
+     * @return array<mixed>
+     */
+    private function hoist_leaf_keys(array $node, string $path, string $dialect): array
+    {
+        $type = is_string($node['type'] ?? null) ? $node['type'] : '';
+        $keys = self::GUTENBERG_SETTINGS[ $type ] ?? [];
+        if ('elementor' === $dialect) {
+            $keys = 'widget' === $type ? self::ELEMENTOR_WIDGET_SETTINGS : [];
+        }
+        $settings = $node['settings'] ?? [];
+        if ([] === $keys || ! is_array($settings)) {
+            return $node;
+        }
+
+        $moved = false;
+        foreach ($keys as $key) {
+            if (! array_key_exists($key, $node)) {
+                continue;
+            }
+            if (array_key_exists($key, $settings) && $settings[ $key ] !== $node[ $key ]) {
+                $this->reject($path, sprintf('"%s" is given on the node and under settings with different values; give it once', esc_html($key)));
+            }
+            $settings[ $key ] = $node[ $key ];
+            unset($node[ $key ]);
+            $moved = true;
+        }
+        if ($moved) {
+            $node['settings'] = $settings;
+        }
+
+        return $node;
     }
 
     private function gutenberg_node(array $node, string $type, array $settings, string $path, string $dialect, int $depth, ?string $parent_type): array
