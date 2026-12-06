@@ -3269,7 +3269,9 @@ class Rollback_Service
             remove_action('_wp_put_post_revision', $collect_revision);
         }
 
-        $snapshotted_meta = (array) $snapshot['data']['meta'];
+        // Load markers (Elementor's migration state) are dropped, not
+        // restored: missing from the snapshot side, the purge below takes them.
+        $snapshotted_meta = Conflict_State::restorable_meta(self::map_of(self::map_of($snapshot['data'] ?? [])['meta'] ?? []));
         $current_meta     = get_post_meta($object_id);
         $is_elementor     = self::is_elementor_document($snapshotted_meta) || self::is_elementor_document($current_meta);
 

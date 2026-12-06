@@ -22,8 +22,12 @@ if (! defined('ABSPATH')) {
  *   columns core restamps on every save (post_modified, post_date of a
  *   draft, guid, comment_count, to_ping, pinged) and meta keys that are
  *   bookkeeping or caches regenerated on view (edit locks, generated CSS,
- *   element caches, oEmbed caches; VOLATILE_META, extendable through the
- *   wpmcp_conflict_volatile_meta filter). A change to them is not a conflict.
+ *   element caches, oEmbed caches, the markers Elementor 4.x writes when it
+ *   merely loads a document; VOLATILE_META, extendable through the
+ *   wpmcp_conflict_volatile_meta filter). A change to them is not a
+ *   conflict: a conflict means the undo would overwrite something someone
+ *   changed, and nobody changes these. A real save of the content (the
+ *   layout, page settings, any other meta) still is one.
  * - option: the option's stored value, read from the table.
  *
  * Every other type has no fingerprint (null): its undo is reported as
@@ -53,7 +57,23 @@ final class Conflict_State
         // Block suite stylesheets and caches their plugins rebuild on a view.
         '_themeisle_gutenberg_block_stylesheet', '_themeisle_gutenberg_block_styles', '_eb_reusable_block_ids',
         '_uag_page_assets', '_uag_css_file_name', '_uag_js_file_name', 'stackable_optimized_css', 'stackable_optimized_css_raw',
+        // Elementor 4.x writes these on a read, on documents nobody edits
+        // (opening the editor on one page loads others, wpmcp-pro#284): the
+        // prop type migration marker and the global class usage index flag.
+        '_elementor_migrations_state_*', '_elementor_global_class_usage_indexed*',
     ];
+
+    /**
+     * Volatile keys that vouch for the content they sit beside: Elementor
+     * skips its prop type migrations while `_elementor_migrations_state_*`
+     * matches the running version, and trusts the global class index while
+     * the usage flag is set. A post undo neither keeps nor restores them, it
+     * drops them, so Elementor checks the restored content again on its next
+     * load (what Elementor does itself after an import). Keeping the current
+     * marker would let Elementor skip migrating an older layout the undo
+     * brought back; restoring a stale one is no better.
+     */
+    private const LOAD_MARKERS = [ '_elementor_migrations_state_*', '_elementor_global_class_usage_indexed*' ];
 
     public static function supports(string $object_type): bool
     {
@@ -132,8 +152,31 @@ final class Conflict_State
     private static function is_volatile(string $key): bool
     {
         $volatile = apply_filters('wpmcp_conflict_volatile_meta', self::VOLATILE_META);
-        foreach (is_array($volatile) ? $volatile : self::VOLATILE_META as $pattern) {
+
+        return self::matches($key, is_array($volatile) ? $volatile : self::VOLATILE_META);
+    }
+
+    /**
+     * The snapshotted post meta a post undo writes back: every key but the
+     * LOAD_MARKERS, which the undo drops instead (the restore purges keys
+     * missing from what this returns).
+     *
+     * @param array<array-key, mixed> $meta
+     * @return array<array-key, mixed>
+     */
+    public static function restorable_meta(array $meta): array
+    {
+        return array_filter($meta, static fn (mixed $key): bool => ! self::matches((string) $key, self::LOAD_MARKERS), ARRAY_FILTER_USE_KEY);
+    }
+
+    /** @param array<array-key, mixed> $patterns exact keys and prefixes ending in * */
+    private static function matches(string $key, array $patterns): bool
+    {
+        foreach ($patterns as $pattern) {
             $pattern = self::text($pattern);
+            if ('' === $pattern) {
+                continue;
+            }
             $matches = str_ends_with($pattern, '*') ? str_starts_with($key, substr($pattern, 0, -1)) : $key === $pattern;
             if ($matches) {
                 return true;
