@@ -26,13 +26,23 @@ class PKCE
         if ('S256' !== $method) {
             return false;
         }
-        if ('' === $verifier || '' === $challenge) {
+        if ('' === $challenge || ! self::is_well_formed_verifier($verifier)) {
             return false;
         }
 
         $computed = self::challenge_from_verifier($verifier);
 
         return hash_equals($challenge, $computed);
+    }
+
+    /**
+     * Whether $verifier is a code_verifier as RFC 7636 section 4.1 defines
+     * it: 43 to 128 characters from the unreserved set A-Z a-z 0-9 - . _ ~.
+     * A shorter one carries too little entropy to protect the code.
+     */
+    public static function is_well_formed_verifier(string $verifier): bool
+    {
+        return 1 === preg_match('/\A[A-Za-z0-9\-._~]{43,128}\z/', $verifier);
     }
 
     /** BASE64URL-ENCODE(SHA256($verifier)) with '=' padding stripped. */

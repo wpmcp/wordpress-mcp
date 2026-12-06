@@ -42,7 +42,11 @@ class Authorization_Server_Metadata
             'code_challenge_methods_supported'        => ['S256'],
             'token_endpoint_auth_methods_supported'   => $cimd ? ['client_secret_post', 'none', Client_Assertion::METHOD] : ['client_secret_post'],
             'scopes_supported'                        => Mcp_Resource::SCOPES_SUPPORTED,
+            // RFC 7009 token revocation (wpmcp-pro#230), authenticated the
+            // same ways as the token endpoint.
+            'revocation_endpoint'                     => $base . '/revoke',
         ];
+        $doc['revocation_endpoint_auth_methods_supported'] = $doc['token_endpoint_auth_methods_supported'];
 
         if ($cimd) {
             $doc['token_endpoint_auth_signing_alg_values_supported'] = Client_Assertion::ALGORITHMS;
@@ -71,11 +75,20 @@ class Authorization_Server_Metadata
      * the well-known segment to the issuer, so it reaches WordPress, while
      * the RFC 8414 form inserts it at the domain root.
      *
-     * Adds subject_types_supported, which OpenID parsers require. No ID
-     * token is issued, so nothing about ID tokens is advertised.
+     * Adds the three fields OpenID Connect Discovery requires and the
+     * official MCP TypeScript SDK's discovery schema checks
+     * (wpmcp-pro#230): subject_types_supported, jwks_uri and
+     * id_token_signing_alg_values_supported. No ID token is ever issued
+     * (the openid scope is not offered), so jwks_uri answers an empty key
+     * set and the signing list is the RS256 the specification makes
+     * mandatory to list.
      */
     public static function build_openid(string $issuer): array
     {
-        return self::build($issuer) + ['subject_types_supported' => ['public']];
+        return self::build($issuer) + [
+            'subject_types_supported'               => ['public'],
+            'jwks_uri'                              => self::base($issuer) . '/jwks',
+            'id_token_signing_alg_values_supported' => ['RS256'],
+        ];
     }
 }
