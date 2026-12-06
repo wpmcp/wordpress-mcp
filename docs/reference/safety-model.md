@@ -25,10 +25,11 @@ Before restoring, an undo compares each object with the state the operation left
 
 - **`mode: strict` (the default).** Any conflict refuses the whole undo with `rollback_conflict`, and nothing changes.
 - **`mode: non_conflicting`.** Restores only the objects without a conflict; the rest are listed in `skipped_conflicts`, the result carries `partial: true`, and their undo points stay live. It is never reported as a full restore.
+- **`mode: force`.** Restores over the conflicts too, but never on the agent's word alone. The first call records a pending approval and refuses with `rollback_force_approval_required` and an `approval_id`; a WPMCP site manager approves it in wp-admin (a logged-in browser session with a nonce; no MCP or REST credential can reach that handler); the agent then repeats the call with the `approval_id`. The approval is bound to the site, user, MCP client, the operation or session, every conflicting object's current hash and every undo point applied; it is single use, expires after 10 minutes, and is refused if anything changed again since. The state being overwritten is saved and verified first as a `recovery_session`, which can itself be undone, and every step is audited. Automation that must force unattended needs the separate `wpmcp_force_rollback` capability, granted explicitly (no role has it, `manage_options` does not imply it). A read-only connection can never force.
 - **`preview: true`.** Restores nothing and lists each object, its hashes and any conflict, so the agent or person can decide first.
 - Objects with no fingerprint for their type are restored as before and reported as unchecked, never as conflict-free.
 
-`rollback-operation` and `rollback-session` both take `mode` and `preview`. An undo is also refused while another user holds the WordPress edit lock on a post it would restore, and it holds the mutation locks of every object it restores while it rechecks conflicts.
+`rollback-operation` and `rollback-session` both take `mode`, `preview` and `approval_id`. An undo is also refused while another user holds the WordPress edit lock on a post it would restore, and it holds the mutation locks of every object it restores while it rechecks conflicts.
 
 ## Elementor writes
 
@@ -56,7 +57,7 @@ Snapshots cover WordPress data: posts and their content, meta and terms, options
 - **Raw database row writes.** `update-rows` and `delete-rows` write a before-image to a capped audit log, not a restorable snapshot. Off by default.
 - **A `.php` file undo whose site check cannot run.** File writes and deletes are undoable since [#602](https://github.com/wpmcp/wordpress-mcp/issues/602), but a `.php` restore is refused when the site check cannot run, and the response gives the backup path for a manual copy. File tools are off by default.
 - **Other one-way actions.** Deleting a menu, importing content, the security incident tools (ending sessions, rotating salts), and other plugins' abilities run through the abilities bridge (`execute-site-ability`).
-- **A restore itself.** There is no redo: a restore cannot itself be undone. Objects with no fingerprint for their type are restored without the conflict check (reported as unchecked), so a later change to one of them is overwritten. When the later change is your own next operation in the same session and still the latest change, it is undone too, and the response says so.
+- **A restore itself.** There is no redo: a restore cannot itself be undone (a forced restore is the exception: what it overwrote is kept as a recovery session). Objects with no fingerprint for their type are restored without the conflict check (reported as unchecked), so a later change to one of them is overwritten. When the later change is your own next operation in the same session and still the latest change, it is undone too, and the response says so.
 - **Snapshot history depth.** History keeps the last 20 operations by default, so older writes can no longer be undone (see [Known limitations](roadmap-and-limitations.md#known-limitations)).
 
 Rollback bugs are tracked as open issues in this repo.

@@ -24,7 +24,7 @@ class Rollback_Session
             return Rollback_Service::preview_session($session_id);
         }
         try {
-            $count = Rollback_Service::restore_session($session_id, Rollback_Conflicts::mode($args['mode'] ?? null));
+            $count = Rollback_Service::restore_session($session_id, Rollback_Conflicts::mode($args['mode'] ?? null), is_string($args['approval_id'] ?? null) ? $args['approval_id'] : '');
         } catch (Rollback_Conflict $e) {
             // An object changed since: refused before anything changed.
             Rollback_Service::take_warnings();
@@ -49,6 +49,11 @@ class Rollback_Session
         $trashed = Rollback_Service::take_trashed();
         if ([] !== $trashed) {
             $out['moved_to_trash'] = $trashed;
+        }
+        $recovery = Rollback_Service::take_recovery();
+        if (null !== $recovery) {
+            $out['forced']           = true;
+            $out['recovery_session'] = $recovery['session_id'];
         }
         return $out;
     }

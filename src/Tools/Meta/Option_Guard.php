@@ -103,6 +103,9 @@ class Option_Guard
         // let an agent grant itself those operations. Only the admin screen
         // writes them.
         'wpmcp_opt_in_groups',
+        // Forced-rollback approvals (wpmcp-pro#225, Rollback_Approval):
+        // writing one would let an agent approve its own forced rollback.
+        'wpmcp_rollback_approval',
     ];
 
     /**

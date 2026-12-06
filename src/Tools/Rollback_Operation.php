@@ -30,7 +30,7 @@ class Rollback_Operation
             return Rollback_Service::preview_operation($operation_id);
         }
 
-        $restored = Rollback_Service::restore_operation($operation_id, Rollback_Conflicts::mode($args['mode'] ?? null));
+        $restored = Rollback_Service::restore_operation($operation_id, Rollback_Conflicts::mode($args['mode'] ?? null), is_string($args['approval_id'] ?? null) ? $args['approval_id'] : '');
 
         // The caller may not undo it: another
         // user's operation, or one whose undo takes a capability they lack.
@@ -61,6 +61,13 @@ class Rollback_Operation
         $trashed = Rollback_Service::take_trashed();
         if ([] !== $trashed) {
             $out['moved_to_trash'] = $trashed;
+        }
+        // A forced undo names the recovery session holding what it
+        // overwrote (wpmcp-pro#225).
+        $recovery = Rollback_Service::take_recovery();
+        if (null !== $recovery) {
+            $out['forced']           = true;
+            $out['recovery_session'] = $recovery['session_id'];
         }
         return $out;
     }

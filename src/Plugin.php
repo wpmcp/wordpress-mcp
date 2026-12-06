@@ -924,6 +924,7 @@ final class Plugin
             // a deeper history than the flat cap keeps it until the owner
             // decides, and this is the notice that asks.
             Snapshot_Retention_Notice::register();
+            \WPMCP\Admin\Rollback_Approval_Notice::register(); // central-list-ok: forced rollbacks waiting for a person (wpmcp-pro#225)
             // Backup folder served over the web (issue #846): a Dashboard
             // warning from the stored self-check, no request on page load.
             Backup_Dir_Notice::register();
@@ -1287,7 +1288,8 @@ final class Plugin
                 'type'       => 'object',
                 'properties' => [
                     'operation_id' => [ 'type' => 'string' ],
-                    'mode'         => [ 'type' => 'string', 'enum' => [ 'strict', 'non_conflicting' ] ], // central-list-ok: rollback mode of an existing tool (wpmcp-pro#225)
+                    'mode'         => [ 'type' => 'string', 'enum' => [ 'strict', 'non_conflicting', 'force' ] ], // central-list-ok: rollback mode of an existing tool (wpmcp-pro#225)
+                    'approval_id'  => [ 'type' => 'string' ], // central-list-ok: forced-rollback approval (wpmcp-pro#225)
                     'preview'      => [ 'type' => 'boolean' ], // central-list-ok: conflict preview of an existing tool (wpmcp-pro#225)
                 ],
                 'required'   => [ 'operation_id' ],
@@ -1304,9 +1306,10 @@ final class Plugin
             [
                 'type'       => 'object',
                 'properties' => [
-                    'session_id' => [ 'type' => 'string' ],
-                    'mode'       => [ 'type' => 'string', 'enum' => [ 'strict', 'non_conflicting' ] ], // central-list-ok: rollback mode of an existing tool (wpmcp-pro#225)
-                    'preview'    => [ 'type' => 'boolean' ], // central-list-ok: conflict preview of an existing tool (wpmcp-pro#225)
+                    'session_id'  => [ 'type' => 'string' ],
+                    'mode'        => [ 'type' => 'string', 'enum' => [ 'strict', 'non_conflicting', 'force' ] ], // central-list-ok: rollback mode of an existing tool (wpmcp-pro#225)
+                    'approval_id' => [ 'type' => 'string' ], // central-list-ok: forced-rollback approval (wpmcp-pro#225)
+                    'preview'     => [ 'type' => 'boolean' ], // central-list-ok: conflict preview of an existing tool (wpmcp-pro#225)
                 ],
                 'required'   => [ 'session_id' ],
             ],
