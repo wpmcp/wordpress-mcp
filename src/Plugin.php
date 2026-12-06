@@ -450,6 +450,7 @@ final class Plugin
         // An undo of a TablePress id map write puts back only the entries
         // that write touched, so later tables stay (issue #555).
         [\WPMCP\Integrations\TablePress_Pack::class, 'narrow_map_restore', 'wpmcp_rollback_option_snapshot'],
+        [\WPMCP\Integrations\TablePress_Pack::class, 'attach_conflict_scope', 'init'], // and its conflict check compares only those entries (wpmcp-pro#286)
         // A translation made by create-translation leaves its source's group
         // when its creation is undone, and a page text write that held the
         // multilingual plugin's sync off is undone with it held off too

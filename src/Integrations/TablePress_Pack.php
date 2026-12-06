@@ -5,6 +5,7 @@ namespace WPMCP\Integrations;
 use WPMCP\MCP\Registrar;
 use WPMCP\Safety\Kses_Safety;
 use WPMCP\Safety\Post_Creation_Snapshot;
+use WPMCP\Safety\Conflict_State;
 use WPMCP\Safety\Safe_Mutation;
 use WPMCP\Safety\Save_Filters;
 use WPMCP\Safety\Snapshot_Store;
@@ -912,6 +913,8 @@ final class TablePress_Pack
             $snapshot['data'][ self::MAP_ENTRIES ] = $touched;
             $snapshot['data'][ self::MAP_LAST_ID ] = (int) (self::model()->_debug_get_tables()['last_id'] ?? 0);
             Snapshot_Store::update_snapshot((string) $out['operation_id'], $snapshot);
+            // Its conflict scope is those entries now (wpmcp-pro#286).
+            Conflict_State::record_after((string) $out['operation_id'], 'option', self::TABLES_OPTION);
         }
         return [ (string) $out['operation_id'], $out['result'] ];
     }
@@ -1178,6 +1181,48 @@ final class TablePress_Pack
         $snapshot['data']['existed'] = true;
         $snapshot['data']['value']   = wp_json_encode($now);
         return $snapshot;
+    }
+
+    /** Hook the id map's entry-level conflict scope (wpmcp-pro#286). */
+    public static function attach_conflict_scope(): void
+    {
+        add_filter('wpmcp_conflict_option_entries', [ self::class, 'conflict_entries' ], 10, 3);
+        add_filter('wpmcp_conflict_option_entry', [ self::class, 'conflict_entry' ], 10, 4);
+    }
+
+    /**
+     * The conflict scope of an id map undo point (wpmcp-pro#286): the
+     * entries its write touched, the same ones narrow_map_restore() puts
+     * back. A table added, renamed or deleted beside them since is no
+     * conflict, and stays as it is; one of them pointing elsewhere now (its
+     * id reused for another table, or deleted) is. The map's last_id is
+     * left out: it is a shared counter, and the restore only moves it back
+     * while nothing has moved it since, so it can never hand out an id a
+     * later table took. A snapshot that names no entries (one taken before
+     * #555) keeps the whole option as its scope. Filters
+     * wpmcp_conflict_option_entries.
+     *
+     */
+    public static function conflict_entries(mixed $entries, mixed $name = '', mixed $data = []): mixed
+    {
+        if (self::TABLES_OPTION !== $name || ! is_array($data) || ! is_array($data[ self::MAP_ENTRIES ] ?? null)) {
+            return $entries;
+        }
+        return array_values(array_filter(array_map('strval', $data[ self::MAP_ENTRIES ]), static fn (string $id): bool => '' !== $id));
+    }
+
+    /**
+     * The value of one id map entry for the conflict check: the post id the
+     * table id maps to, or null when the map has no such table. Filters
+     * wpmcp_conflict_option_entry.
+     *
+     */
+    public static function conflict_entry(mixed $value, mixed $name = '', mixed $entry = '', mixed $raw = null): mixed
+    {
+        if (self::TABLES_OPTION !== $name) {
+            return $value;
+        }
+        return self::decode_map($raw)['table_post'][ is_scalar($entry) ? (string) $entry : '' ] ?? null;
     }
 
     /**

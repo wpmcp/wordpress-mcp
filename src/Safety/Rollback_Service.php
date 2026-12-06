@@ -223,6 +223,43 @@ class Rollback_Service
      *
      * @return array<array-key, mixed>
      */
+    /**
+     * The scope keys a post restore is limited to, as the rollback set them
+     * on the snapshot (Conflict_State::RESTORE_KEYS), or null for the whole post.
+     *
+     * @param array<array-key, mixed> $snapshot
+     * @return array<int, string>|null
+     */
+    private static function restore_keys_of(array $snapshot): ?array
+    {
+        $keys = self::map_of($snapshot['data'] ?? [])[ Conflict_State::RESTORE_KEYS ] ?? null;
+        return is_array($keys) ? array_values(array_map('strval', $keys)) : null;
+    }
+
+    /**
+     * $snapshot limited to the parts its object's conflict entry restores
+     * (Rollback_Conflicts::restore_keys()); a post snapshot only, and only
+     * when the entry has a footprint.
+     *
+     * @param array<array-key, mixed>                $snapshot
+     * @param array<string, array<int, string>|null> $restore_keys
+     * @return array<array-key, mixed>
+     */
+    private static function scoped(array $snapshot, array $restore_keys): array
+    {
+        if ('post' !== ($snapshot['object_type'] ?? null)) {
+            return $snapshot;
+        }
+        $keys = $restore_keys[ 'post:' . self::str_of($snapshot['object_id'] ?? '') ] ?? null;
+        if (! is_array($keys)) {
+            return $snapshot;
+        }
+        $data                                  = self::map_of($snapshot['data'] ?? []);
+        $data[ Conflict_State::RESTORE_KEYS ] = $keys;
+        $snapshot['data']                      = $data;
+        return $snapshot;
+    }
+
     private static function map_of(mixed $value): array
     {
         return is_array($value) ? $value : [];
@@ -486,6 +523,9 @@ class Rollback_Service
         // plugin, a later operation): undoing it would overwrite that, so
         // the undo is refused and nothing changes (wpmcp-pro#225, #31).
         $entries = Rollback_Conflicts::check([$row]);
+        // The parts of the object the undo restores, kept before a force
+        // clears the entries.
+        $restore_keys = Rollback_Conflicts::restore_keys($entries);
         // force: only with a person's approval (or the explicit capability),
         // and only after the state it overwrites is saved as a verified
         // recovery snapshot (wpmcp-pro#225, Rollback_Approval).
@@ -582,7 +622,7 @@ class Rollback_Service
             return false;
         }
         try {
-            self::apply_for_caller($row['snapshot']);
+            self::apply_for_caller(self::scoped(self::map_of($row['snapshot']), $restore_keys));
         } catch (\Throwable $e) {
             Snapshot_Store::release_rollback($operation_id);
             // The failed restore is this plugin's own write: the state it
@@ -1455,7 +1495,8 @@ class Rollback_Service
 
         // All or nothing: an object the session changed that something else
         // changed since refuses the whole session (wpmcp-pro#225, #31).
-        $entries = Rollback_Conflicts::check($rows);
+        $entries      = Rollback_Conflicts::check($rows);
+        $restore_keys = Rollback_Conflicts::restore_keys($entries);
         // force: approval (or the explicit capability) first, then a
         // verified recovery snapshot of every object it overwrites
         // (wpmcp-pro#225, Rollback_Approval).
@@ -1772,7 +1813,7 @@ class Rollback_Service
                 $deferred[ $key ] = $group;
                 continue;
             }
-            if (self::claim_and_apply($snapshot, $group['live'], true, 'snapshot ' . $key, array_reverse(array_values($group['first'])))) {
+            if (self::claim_and_apply(self::scoped($snapshot, $restore_keys), $group['live'], true, 'snapshot ' . $key, array_reverse(array_values($group['first'])))) {
                 $count += count($group['live']);
             }
         }
@@ -3238,6 +3279,17 @@ class Rollback_Service
         }
 
         $object_id = (int) $snapshot['object_id'];
+        // The parts of the post the undo restores (its restoration
+        // footprint, Conflict_State): null restores the whole post, as an
+        // undo point without a scope always did.
+        $restore_keys = self::restore_keys_of($snapshot);
+        $current_row  = get_post($object_id, ARRAY_A);
+        // The meta as the undo found it: keys outside the footprint keep
+        // these values, whatever the column write below makes save hooks do.
+        $meta_before_restore = get_post_meta($object_id);
+        if (null !== $restore_keys && is_array($snapshot['data']['post'] ?? null) && is_array($current_row)) {
+            $snapshot['data']['post'] = Conflict_State::scoped_columns($snapshot['data']['post'], $current_row, $restore_keys);
+        }
 
         // Revisions saved while the row goes back (issue #872): a builder
         // copies its layout meta onto each one on save_post, before the
@@ -3269,14 +3321,18 @@ class Rollback_Service
             remove_action('_wp_put_post_revision', $collect_revision);
         }
 
-        // Load markers (Elementor's migration state) are dropped, not
-        // restored: missing from the snapshot side, the purge below takes them.
-        $snapshotted_meta = Conflict_State::restorable_meta(self::map_of(self::map_of($snapshot['data'] ?? [])['meta'] ?? []));
-        $current_meta     = get_post_meta($object_id);
-        $is_elementor     = self::is_elementor_document($snapshotted_meta) || self::is_elementor_document($current_meta);
+        $all_snapshotted = self::map_of(self::map_of($snapshot['data'] ?? [])['meta'] ?? []);
+        $current_meta    = self::map_of(get_post_meta($object_id));
+        $is_elementor    = self::is_elementor_document($all_snapshotted) || self::is_elementor_document($current_meta);
 
-        // Purge any meta key that didn't exist at snapshot time (newly added by the mutation).
-        $purged_keys = array_map('strval', array_keys(array_diff_key($current_meta, $snapshotted_meta)));
+        // Only the meta keys in the footprint go back (every non-volatile
+        // key for an undo point without one); keys outside it keep what they
+        // hold now. Volatile keys are never written back: caches and load
+        // markers are dropped so their owners rebuild them, bookkeeping stays
+        // (Conflict_State::restore_plan()).
+        $plan             = Conflict_State::restore_plan($all_snapshotted, is_array($meta_before_restore) ? $meta_before_restore : [], $restore_keys);
+        $snapshotted_meta = $plan['restore'];
+        $purged_keys      = array_values(array_diff(array_map('strval', array_keys($current_meta)), array_map('strval', array_keys($snapshotted_meta))));
         foreach ($purged_keys as $key) {
             delete_post_meta($object_id, $key);
         }
@@ -3300,6 +3356,9 @@ class Rollback_Service
         // snapshots predating term capture simply have no 'terms' key, so
         // this is a no-op for them (backward compatible).
         foreach ((array) ($snapshot['data']['terms'] ?? []) as $taxonomy => $term_ids) {
+            if (! Conflict_State::covers_terms($restore_keys, (string) $taxonomy)) {
+                continue;
+            }
             wp_set_object_terms($object_id, array_map('intval', (array) $term_ids), (string) $taxonomy, false);
         }
 
