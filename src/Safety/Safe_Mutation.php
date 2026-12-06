@@ -36,15 +36,52 @@ class Safe_Mutation
      *    point is voided instead of being left in the ledger as a mutation
      *    that never happened. A failure that did change the probed state
      *    keeps its undo point, as before.
+     *
+     * One more, for freshness (wpmcp-pro#225):
+     *  - 'precondition': a callable returning null or a WP_Error, called
+     *    once the object's mutation lock is held and before the snapshot.
+     *    A WP_Error refuses the write (Post_Write_Refused) with nothing
+     *    captured or written. A caller that checked an expected hash before
+     *    the lock rechecks it here, so a WPMCP write that landed while this
+     *    one waited for the lock is never overwritten.
      */
     public static function run(array $context, callable $mutation, ?callable $verify = null): array
+    {
+        // Every WPMCP write of a post or option holds that object's mutation
+        // lock from the edit-lock check to the end of any automatic recovery
+        // (wpmcp-pro#225, Object_Lock), so a competing WPMCP write or undo
+        // waits instead of interleaving. External writers take no part.
+        $type = is_string($context['object_type'] ?? null) ? $context['object_type'] : '';
+        $id   = $context['object_id'] ?? null;
+        if (! Conflict_State::supports($type) || ! (is_int($id) || is_string($id))) {
+            return self::run_unlocked($context, $mutation, $verify);
+        }
+
+        return Object_Lock::hold([ [ $type, $id ] ], static fn (): array => self::run_unlocked($context, $mutation, $verify));
+    }
+
+    /**
+     * run() without the object lock: the caller holds it, or the type has none.
+     *
+     * @param array<mixed> $context
+     * @return array<string, mixed>
+     */
+    private static function run_unlocked(array $context, callable $mutation, ?callable $verify): array
     {
         // A post another user is editing is refused before anything is
         // captured or written (issue #452, Edit_Lock).
         $post_id = 'post' === $context['object_type'] && is_numeric($context['object_id']) ? (int) $context['object_id'] : 0;
         Edit_Lock::assert_writable($post_id);
+        if (isset($context['precondition']) && is_callable($context['precondition'])) {
+            $stale = ($context['precondition'])();
+            if ($stale instanceof \WP_Error) {
+                // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Post_Write_Refused escapes the message it is given.
+                throw new Post_Write_Refused($stale);
+            }
+        }
 
         $operation_id = $context['operation_id'] ?? wp_generate_uuid4();
+        $op_id        = is_string($operation_id) ? $operation_id : '';
         $snapshot     = Snapshot::capture($context['object_type'], $context['object_id']);
         if (! empty($context['extra_snapshot_data']) && is_array($context['extra_snapshot_data'])) {
             $snapshot['data'] = array_merge($snapshot['data'], $context['extra_snapshot_data']);
@@ -89,14 +126,26 @@ class Safe_Mutation
             });
         }
 
+        $object_type = is_string($context['object_type'] ?? null) ? $context['object_type'] : '';
+        $object_id   = $context['object_id'] ?? null;
+
         add_action('created_term', $note_term, 10, 3);
         try {
             $result = $mutation();
+            // What this write left, read at once: the after_hash a later
+            // undo compares with, and the baseline automatic recovery checks
+            // so it never restores over a write made after this one.
+            $after = Conflict_State::fingerprint($object_type, $object_id);
         } catch (\Throwable $e) {
             $in_flight = false;
             remove_action('created_term', $note_term, 10);
             if (null !== $probe) {
                 self::void_if_unchanged($operation_id, $probe, $before, $created_terms);
+            }
+            // A write that failed part way keeps its undo point; it records
+            // the state it left, so its recovery is conflict-checked too.
+            if (null !== Snapshot_Store::id_for_operation($op_id)) {
+                Conflict_State::record_after($op_id, $object_type, $object_id, null, $before_fp);
             }
             throw $e;
         } finally {
@@ -108,6 +157,16 @@ class Safe_Mutation
             }
         }
         if ($verify && ! $verify($result)) {
+            // Something wrote the object after this write and before the
+            // verify read (an external writer: WPMCP's own writers wait on
+            // the lock). Restoring the snapshot now would destroy that
+            // write, so recovery stands down and says so; the undo point is
+            // kept with the state this write left (wpmcp-pro#225).
+            if (null !== $after && Conflict_State::fingerprint($object_type, $object_id) !== $after) {
+                Conflict_State::record_after($op_id, $object_type, $object_id, $after, $before_fp);
+                // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Recovery_Conflict escapes its message.
+                throw new Recovery_Conflict($op_id);
+            }
             self::restore($snapshot);
             if (null !== $probe) {
                 self::void_if_unchanged($operation_id, $probe, $before, $created_terms);
@@ -116,7 +175,7 @@ class Safe_Mutation
         }
         // The fingerprint this write left (wpmcp-pro#225): a later undo
         // compares it with the object then and refuses when they differ.
-        Conflict_State::record_after(is_string($operation_id) ? $operation_id : '', is_string($context['object_type'] ?? null) ? $context['object_type'] : '', $context['object_id'] ?? null, null, $before_fp);
+        Conflict_State::record_after($op_id, $object_type, $object_id, $after, $before_fp);
         Edit_Lock::note_written($post_id);
         return ['operation_id' => $operation_id, 'result' => $result];
     }

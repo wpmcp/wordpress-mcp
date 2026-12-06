@@ -289,6 +289,20 @@ class Rollback_Service
 
     public static function restore_operation(string $operation_id, string $mode = Rollback_Conflicts::STRICT): bool
     {
+        // The object's mutation lock is held while the undo rechecks
+        // conflicts and restores, so a WPMCP write of it waits instead of
+        // landing between the check and the restore (wpmcp-pro#225).
+        $row = Snapshot_Store::get_by_operation($operation_id);
+
+        return Object_Lock::hold(
+            Object_Lock::objects_of_rows(is_array($row) ? [ $row ] : []),
+            static fn (): bool => self::restore_operation_locked($operation_id, $mode)
+        );
+    }
+
+    /** restore_operation() with the object's lock held. */
+    private static function restore_operation_locked(string $operation_id, string $mode): bool
+    {
         self::$warnings = [];
         self::$trashed  = [];
         self::$refusal  = null;
@@ -1252,6 +1266,18 @@ class Rollback_Service
      * @throws Post_Locked        When another user is editing a post it changed.
      */
     public static function restore_session(string $session_id, string $mode = Rollback_Conflicts::STRICT): int
+    {
+        // Every object the session restores is locked, in one deterministic
+        // order, while conflicts are rechecked and the session is undone
+        // (wpmcp-pro#225, Object_Lock).
+        return Object_Lock::hold(
+            Object_Lock::objects_of_rows(Snapshot_Store::list_by_session($session_id)),
+            static fn (): int => self::restore_session_locked($session_id, $mode)
+        );
+    }
+
+    /** restore_session() with the locks of its objects held. */
+    private static function restore_session_locked(string $session_id, string $mode): int
     {
         self::$warnings = [];
         self::$trashed  = [];
