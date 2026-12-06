@@ -97,6 +97,12 @@ class Restore_Controller
             wp_send_json_error(['message' => $e->getMessage()], 409);
         }
 
+        // A conflict (wpmcp-pro#225) comes back as the tool's WP_Error.
+        if (is_wp_error($result)) {
+            $this->log_session_undo($session_id, $started, new Mutation_Failed($result->get_error_message()));
+            wp_send_json_error(['message' => $result->get_error_message()], 409);
+        }
+
         $this->log_session_undo($session_id, $started, null);
         wp_send_json_success($result);
     }
