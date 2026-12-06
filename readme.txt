@@ -31,7 +31,7 @@ The difference: **every supported write takes a snapshot first.** If the agent g
 
 * Posts, pages, custom post types, taxonomies, menus, users, options
 * Gutenberg: surgical block edits, full page composition, and block theme templates, template parts and navigation; with Pro, custom block building
-* Elementor: the widget list, widget schemas and global settings (read), and CSS regeneration; with Pro, reading and editing the page element tree (widgets, containers, batch updates), templates, theme builder, popups, global styles and custom widget building
+* Elementor: the widget list, widget schemas and global settings (read), and CSS regeneration; with Pro, reading and editing the page element tree (widgets, containers, batch updates) with stale-edit refusal and schema checks, templates, theme builder and popups (these need Elementor Pro), global styles and custom widget building
 * With Pro, Bricks and Divi structural editing
 * WooCommerce, ACF, Meta Box, JetEngine, Pods, TranslatePress, Yoast, Rank Math, SEOPress, The SEO Framework, SureRank, Slim SEO, Redirection; with Pro, All in One SEO, WooCommerce REST operations (woo-ops, woo-read, woo-write), ACF batch field updates, and the social, term, schema and meta tag SEO tools
 * Forms: Contact Form 7 (forms, fields, notifications, and Flamingo-stored entries), Forminator, SureForms, MetForm, WS Form (forms, fields, actions and notifications, submissions listed with values masked and read one at a time, undoable status changes and deletes off until the site turns them on), Everest Forms (forms, fields and notifications, entries listed masked and read one at a time, undoable spam, star and read changes and deletes off until the site turns them on), JetFormBuilder (forms and fields, records listed masked and read one at a time, undoable read changes and deletes off until the site turns them on), Kadence Blocks forms (forms, fields and email notifications, undoable notification changes off until the site turns them on), Jetpack Forms (responses listed masked and read one at a time, undoable inbox, spam, trash and read changes and deletes off until the site turns them on); with Pro, the forms adapter pack for Gravity Forms, WPForms, Formidable, Ninja Forms and Fluent Forms
@@ -170,7 +170,7 @@ In wp-content/uploads/wpmcp-site-backups by default, behind a deny rule that Apa
 
 = Which AI clients work? =
 
-Any MCP client: Claude Code, Claude Desktop, ChatGPT, Cursor, Windsurf, and others. Authentication works via OAuth 2.1 or WordPress application passwords.
+Claude Code, Claude Desktop, ChatGPT, Cursor and other MCP clients. Authentication works via WordPress application passwords, or OAuth 2.1 once the Allow OAuth sign-in switch on the Connection screen is on.
 
 OAuth is off by default. Clients configured with an application password (Claude Code, Cursor, the Claude Desktop bundle or config file) do not need it. The Claude Desktop and claude.ai "Add custom connector" option does: it can only sign in with OAuth, and on a site with OAuth off it fails with "Couldn't register with WPMCP's sign-in service". ChatGPT is the same: it signs in only with OAuth. To switch OAuth on, pick ChatGPT on the WPMCP Connection screen and click "Turn on OAuth sign-in", or turn on "Allow OAuth sign-in" on its Settings tab; developers can instead add define('WPMCP_OAUTH_ENABLED', true); to wp-config.php or return true from the wpmcp_oauth_enabled filter, and either one wins over the switch. The Connection screen shows whether OAuth is on and the steps to add the Claude connector and ChatGPT.
 
@@ -1156,7 +1156,7 @@ Admin and tooling:
 * Improved: rewriting site URLs now takes a database safety archive first and reports how to undo the pass.
 
 = 0.8.31 =
-* New: Elementor v4 global variables (color, font and size design tokens) can now be listed, created, updated and deleted, with strict type and value checks, a usage report before any delete, and one-step rollback.
+* New: Elementor v4 global variables (color, font and size design tokens; size tokens need Elementor Pro) can now be listed, created, updated and deleted, with strict type and value checks, a usage report before any delete, and one-step rollback.
 * Fix: a breakpoint-only font size in Elementor global typography now enables custom typography, so tablet and mobile sizes actually render.
 
 = 0.8.30 =
@@ -1802,7 +1802,7 @@ New: import WooCommerce products in two steps. plan-product-import previews ever
 New: push a site backup archive to another WordPress install over a secure connection, with a dry run by default, resumable chunked uploads and a restore plus URL rewrite on the target. Both sides must opt in before any migration can run.
 
 = 0.8.31 =
-New: Elementor v4 global variables (color, font and size design tokens) can now be listed, created, updated and deleted, with strict type and value checks, a usage report before any delete, and one-step rollback.
+New: Elementor v4 global variables (color, font and size design tokens; size tokens need Elementor Pro) can now be listed, created, updated and deleted, with strict type and value checks, a usage report before any delete, and one-step rollback.
 
 = 0.8.30 =
 New find-replace-content ability: site-wide find and replace across post content, titles, excerpts and selected post meta, preview-only by default, with every applied pass undoable in one step via rollback-session.
