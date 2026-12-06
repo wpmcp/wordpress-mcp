@@ -74,6 +74,26 @@ class Rollback_Service
      */
     private static ?\WP_Error $refusal = null;
 
+    /**
+     * The conflicting objects the most recent non_conflicting undo skipped
+     * (wpmcp-pro#225), so the rollback tools can report a partial restore.
+     *
+     * @var array<int, array<string, mixed>>
+     */
+    private static array $skipped = [];
+
+    /**
+     * Return and clear the objects the most recent non_conflicting undo skipped.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function take_skipped(): array
+    {
+        $skipped       = self::$skipped;
+        self::$skipped = [];
+        return $skipped;
+    }
+
     /** Return and clear the authorization refusal of the most recent restore_operation(). */
     public static function take_refusal(): ?\WP_Error
     {
@@ -267,11 +287,12 @@ class Rollback_Service
         ];
     }
 
-    public static function restore_operation(string $operation_id): bool
+    public static function restore_operation(string $operation_id, string $mode = Rollback_Conflicts::STRICT): bool
     {
         self::$warnings = [];
         self::$trashed  = [];
         self::$refusal  = null;
+        self::$skipped  = [];
         self::ensure_ledger_schema();
         $row = Snapshot_Store::get_by_operation($operation_id);
         if (! $row) {
@@ -348,6 +369,13 @@ class Rollback_Service
         // plugin, a later operation): undoing it would overwrite that, so
         // the undo is refused and nothing changes (wpmcp-pro#225, #31).
         $entries = Rollback_Conflicts::check([$row]);
+        if ([] !== Rollback_Conflicts::conflicts($entries) && Rollback_Conflicts::NON_CONFLICTING === $mode) {
+            // Its one object conflicts, so a partial restore restores
+            // nothing; the undo point stays live (wpmcp-pro#225).
+            self::$skipped = Rollback_Conflicts::conflicts($entries);
+            self::warn(Rollback_Conflicts::skipped_note(sprintf('operation %s', $operation_id), $entries));
+            return false;
+        }
         if ([] !== Rollback_Conflicts::conflicts($entries)) {
             $error = Rollback_Conflicts::refusal(sprintf('operation %s', $operation_id), $entries);
             self::warn($error->get_error_message());
@@ -1223,11 +1251,12 @@ class Rollback_Service
      *                            operation the caller may not undo.
      * @throws Post_Locked        When another user is editing a post it changed.
      */
-    public static function restore_session(string $session_id): int
+    public static function restore_session(string $session_id, string $mode = Rollback_Conflicts::STRICT): int
     {
         self::$warnings = [];
         self::$trashed  = [];
         self::$refusal  = null;
+        self::$skipped  = [];
         self::ensure_ledger_schema();
         self::assert_session_owner($session_id);
         $pruned = Snapshot_Store::is_loose_session($session_id) ? 0 : Snapshot_Store::pruned_rows_for_session($session_id);
@@ -1273,9 +1302,21 @@ class Rollback_Service
         // All or nothing: an object the session changed that something else
         // changed since refuses the whole session (wpmcp-pro#225, #31).
         $entries = Rollback_Conflicts::check($rows);
-        if ([] !== Rollback_Conflicts::conflicts($entries)) {
+        if ([] !== Rollback_Conflicts::conflicts($entries) && Rollback_Conflicts::NON_CONFLICTING !== $mode) {
             // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Post_Write_Refused escapes the message it is given.
             throw new Rollback_Conflict(Rollback_Conflicts::refusal(sprintf('Session "%s"', $session_id), $entries));
+        }
+        // non_conflicting: the conflicting objects' rows leave the unwind and
+        // stay live; everything else is undone as usual (wpmcp-pro#225).
+        if ([] !== Rollback_Conflicts::conflicts($entries)) {
+            self::$skipped = Rollback_Conflicts::conflicts($entries);
+            $rows          = Rollback_Conflicts::without_conflicts($rows, Rollback_Conflicts::conflict_keys($entries));
+            $live          = array_values(array_filter($rows, static fn (array $r): bool => null === Snapshot_Store::rolled_back_at($r)));
+            $undone_count  = count($rows) - count($live);
+            self::warn(Rollback_Conflicts::skipped_note(sprintf('Session "%s"', $session_id), $entries));
+            if ([] === $live) {
+                return 0;
+            }
         }
 
         // The theme options a session puts back must leave a sound template
