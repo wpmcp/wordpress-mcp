@@ -167,7 +167,7 @@ class Rollback_Service
         // undo left (restored, or partly written before it failed), so the
         // recovery session can be undone, conflict-checked. The undone
         // undo points themselves never get a fingerprint here.
-        Rollback_Conflicts::seal_recovery(self::$recovery);
+        Rollback_Conflicts::seal_recovery([ 'session_id' => self::$recovery['session_id'], 'operations' => self::$recovery['operations'] ]);
         $changed = [];
         if ($restored) {
             self::verify_legacy();
@@ -223,9 +223,9 @@ class Rollback_Service
         $changed = [];
         foreach (self::$recovery['operations'] ?? [] as $key => $operation_id) {
             $stored = Snapshot_Store::get_by_operation($operation_id);
-            [ $type, $id ] = array_pad(explode(':', (string) $key, 2), 2, '');
+            [ $type, $id ] = array_pad(explode(':', $key, 2), 2, '');
             if (! is_array($stored) || ! is_array($stored['snapshot'] ?? null) || [] !== Conflict_State::differences($stored['snapshot'], $type, 'post' === $type ? (int) $id : $id)) {
-                $changed[] = (string) $key;
+                $changed[] = $key;
             }
         }
         return $changed;
@@ -244,7 +244,7 @@ class Rollback_Service
      * state, or null.
      *
      * @param array<array-key, mixed> $row
-     * @return array<array-key, mixed>|null
+     * @return array<string, mixed>|null
      */
     private static function theme_partner_row(array $row): ?array
     {
@@ -253,6 +253,7 @@ class Rollback_Service
             return null;
         }
         $partner_id = Theme_Switch_Snapshot::partner_id($snapshot);
+        /** @var array<string, mixed>|null $partner */
         $partner    = '' === $partner_id ? null : Snapshot_Store::get_by_operation($partner_id);
 
         return is_array($partner) ? $partner : null;
@@ -710,7 +711,7 @@ class Rollback_Service
         // both option locks are taken, in Object_Lock's deterministic order.
         $row     = Snapshot_Store::get_by_operation($operation_id);
         $partner = is_array($row) ? self::theme_partner_row($row) : null;
-        $locked  = is_array($row) ? array_values(array_filter([ $row, $partner ])) : [];
+        $locked  = is_array($row) ? (null !== $partner ? [ $row, $partner ] : [ $row ]) : [];
 
         return Object_Lock::hold(
             Object_Lock::objects_of_rows($locked),
@@ -816,7 +817,7 @@ class Rollback_Service
         $partner = null;
         if (Theme_Switch_Snapshot::is_theme_option((array) $row['snapshot'])) {
             $partner_row = self::theme_partner_row($row);
-            if ($partner_row && null === Snapshot_Store::rolled_back_at($partner_row)) {
+            if (null !== $partner_row && null === Snapshot_Store::rolled_back_at($partner_row)) {
                 $partner = $partner_row;
                 // The pair is undone together, so the caller must be
                 // allowed to undo both halves.
@@ -826,13 +827,18 @@ class Rollback_Service
                     return false;
                 }
             }
-            $refused = Theme_Switch_Snapshot::refusal(array_filter([ $row['snapshot'], $partner ? $partner['snapshot'] : null ]));
+            $pair = [ (array) $row['snapshot'] ];
+            if (null !== $partner) {
+                $pair[] = (array) $partner['snapshot'];
+            }
+            $refused = Theme_Switch_Snapshot::refusal($pair);
             if (null !== $refused) {
                 self::warn(sprintf('operation %s refused: %s Nothing was changed.', $operation_id, $refused));
                 return false;
             }
         }
-        $rows = $partner ? [ $row, $partner ] : [ $row ];
+        /** @var array<int, array<string, mixed>> $rows */
+        $rows = null !== $partner ? [ $row, $partner ] : [ $row ];
         // Another user is editing the post this would restore (issue #452).
         $locked = Edit_Lock::restore_refusal($rows);
         if (null !== $locked) {
