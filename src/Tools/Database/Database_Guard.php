@@ -1895,25 +1895,20 @@ class Database_Guard
     {
         self::mask_internal_stores();
 
-        $log = get_option(self::AUDIT_OPTION, []);
-        if (! is_array($log)) {
-            $log = [];
-        }
-
-        $log[] = [
-            'op'       => $operation,
-            'table'    => $table,
-            'affected' => $affected,
-            'before'   => self::mask_gateway_secrets($before),
-            'user'     => get_current_user_id(),
-            'time'     => time(),
-        ];
-
-        if (count($log) > self::AUDIT_MAX) {
-            $log = array_slice($log, -self::AUDIT_MAX);
-        }
-
-        update_option(self::AUDIT_OPTION, $log, false);
+        // Compare-and-swap append: a row another request records at the same
+        // moment is kept, not overwritten (wpmcp-pro#229).
+        \WPMCP\Auth\Atomic_Option::append(
+            self::AUDIT_OPTION,
+            [
+                'op'       => $operation,
+                'table'    => $table,
+                'affected' => $affected,
+                'before'   => self::mask_gateway_secrets($before),
+                'user'     => get_current_user_id(),
+                'time'     => time(),
+            ],
+            self::AUDIT_MAX
+        );
     }
 
     /**

@@ -65,8 +65,6 @@ class Governance_Audit_Log
      */
     public static function record(string $ability, string $identity, bool $allowed, string $reason = '', array $extra = []): void
     {
-        $entries = self::load();
-
         $entry = [
             'ability'   => $ability,
             'identity'  => $identity,
@@ -78,13 +76,9 @@ class Governance_Audit_Log
         if (isset($extra['duration_ms'])) {
             $entry['duration_ms'] = (int) $extra['duration_ms'];
         }
-        $entries[] = $entry;
-
-        if (count($entries) > self::CAP) {
-            $entries = array_slice($entries, -self::CAP);
-        }
-
-        update_option(self::OPTION, $entries);
+        // Compare-and-swap append: a row another request records at the same
+        // moment is kept, not overwritten (wpmcp-pro#229).
+        \WPMCP\Auth\Atomic_Option::append(self::OPTION, $entry, self::CAP, null);
     }
 
     /**

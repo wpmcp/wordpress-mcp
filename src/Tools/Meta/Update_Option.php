@@ -44,6 +44,10 @@ class Update_Option
             throw new \RuntimeException(sprintf('Refusing to write sensitive option "%s".', esc_html($name)));
         }
 
+        if (Option_Guard::is_write_locked($name)) {
+            throw new \RuntimeException(sprintf('Refusing to write protected option "%s": WPMCP governance settings, identities and the governance audit log change only through their own tools and screens.', esc_html(trim($name))));
+        }
+
         if (! self::is_enabled()) {
             throw new \WPMCP\MCP\Opt_In_Required('Option writes are disabled.', 'wpmcp_enable_option_write');
         }
