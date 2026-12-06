@@ -1287,6 +1287,7 @@ final class Plugin
                 'type'       => 'object',
                 'properties' => [
                     'operation_id' => [ 'type' => 'string' ],
+                    'mode'         => [ 'type' => 'string', 'enum' => [ 'strict', 'non_conflicting' ] ], // central-list-ok: rollback mode of an existing tool (wpmcp-pro#225)
                     'preview'      => [ 'type' => 'boolean' ], // central-list-ok: conflict preview of an existing tool (wpmcp-pro#225)
                 ],
                 'required'   => [ 'operation_id' ],
@@ -1304,6 +1305,7 @@ final class Plugin
                 'type'       => 'object',
                 'properties' => [
                     'session_id' => [ 'type' => 'string' ],
+                    'mode'       => [ 'type' => 'string', 'enum' => [ 'strict', 'non_conflicting' ] ], // central-list-ok: rollback mode of an existing tool (wpmcp-pro#225)
                     'preview'    => [ 'type' => 'boolean' ], // central-list-ok: conflict preview of an existing tool (wpmcp-pro#225)
                 ],
                 'required'   => [ 'session_id' ],
@@ -4095,7 +4097,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/remove-block',
             'free',
-            'Remove ONE block by path (zero-based indexes into the parse-blocks tree, descending innerBlocks); nested removals keep the container. Needs expected_hash (content_hash from parse-blocks); stale reads refused. Snapshot-first; undo: rollback-operation',
+            'Remove ONE block by path (zero-based indexes into the parse-blocks tree, descending innerBlocks); nested removals keep the container. Needs expected_hash (content_hash from parse-blocks); stale reads refused. Undo: rollback-operation',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5554,7 +5556,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/set-post-meta',
             'free',
-            'Set a single meta key/value on a post. Refuses protected meta keys (a leading underscore, or is_protected_meta). Snapshotted via object_type post; rollback-operation restores the prior value',
+            'Set a single meta key/value on a post. Refuses protected meta keys (a leading underscore, or is_protected_meta). Undo: rollback-operation',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5912,7 +5914,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/update-order-status',
             'free',
-            'Change a WooCommerce order\'s status, validated against the store\'s registered statuses. Snapshotted via the wc_order object type so rollback-operation restores the prior status exactly. HPOS- and CPT-safe',
+            'Change a WooCommerce order\'s status, validated against the store\'s registered statuses. Undo: rollback-operation. HPOS- and CPT-safe',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -6555,7 +6557,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/update-menu-item',
             'free',
-            'Update a navigation menu item\'s title, url, parent, or position. Snapshotted as a post; rollback-operation restores the prior values exactly',
+            'Update a navigation menu item\'s title, url, parent, or position. Undo: rollback-operation',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -6683,7 +6685,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/update-fields',
             'free',
-            'Set one or more ACF field values on a post via update_field(). Snapshotted as a post; rollback-operation restores the prior values exactly. Disabled by default (site must opt in via the wpmcp_enable_acf_write filter)',
+            'Set one or more ACF field values on a post via update_field(). Undo: rollback-operation. Disabled by default (site must opt in via the wpmcp_enable_acf_write filter)',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -6807,7 +6809,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/update-seo-meta',
             'free',
-            'Set a post\'s SEO title, meta description, focus keyword, canonical URL and/or robots flags (noindex/nofollow) via the active SEO plugin\'s postmeta keys. Snapshotted as a post; rollback-operation restores the prior values exactly',
+            'Set a post\'s SEO title, meta description, focus keyword, canonical URL and/or robots flags (noindex/nofollow) via the active SEO plugin\'s postmeta keys. Undo: rollback-operation',
             [
                 'type'       => 'object',
                 'properties' => [
