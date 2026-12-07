@@ -193,11 +193,12 @@ Fixes the custom Elementor widget crash, and makes Elementor writes and undo saf
 
 Undo history from earlier versions:
 
-* Undo points recorded by 2.0.5 and earlier carry no fingerprint for the new conflict check. They can still be undone, but the result reports them as "unchecked": a later change to the same object is not detected and is overwritten by the restore. Undo points recorded after the upgrade are conflict-checked. Use preview: true first when an old undo point might cover something edited since.
+* Undo history recorded before 2.1.0 cannot be conflict-checked, so restoring it requires approval in wp-admin; a preview is available. Undo points recorded after the upgrade are conflict-checked.
+* The same rule covers any undo point without a recorded fingerprint: a default undo refuses it, preview: true shows what a restore would change, and a WPMCP site manager can approve the restore in wp-admin, with a recovery point saved first. A forced undo that cannot be verified afterwards is reported as incomplete, never as restored (#1438).
 
 Fixes:
 
-* Improved uninstall cleanup on sites using persistent object caching. WPMCP removes identifiable cache entries when data deletion is enabled and limits newly written transients to a maximum lifetime of seven days (wpmcp-pro#292).
+* Improved uninstall cleanup on sites using persistent object caching. WPMCP removes identifiable cache entries when data deletion is enabled and limits newly written transients to a maximum lifetime of seven days (#1437).
 * WPMCP Pro: a published custom Elementor widget no longer breaks Elementor pages and the widget tools (list-widgets, add-widget) for every widget type on the site. The bug was present since 0.8.0. An updated custom widget spec's new controls now reach validation at once (#1429).
 
 Undo checks for later changes:
@@ -206,6 +207,7 @@ Undo checks for later changes:
 * mode: strict (the default) refuses the whole undo on any conflict with rollback_conflict, and nothing changes. preview: true restores nothing and lists each object with its conflicts. mode: non_conflicting restores only the objects without a conflict and reports partial: true with skipped_conflicts (#1421, #1425).
 * An undo holds the mutation locks of every object it restores and is refused while another user holds the WordPress edit lock on a post it would restore (#1427).
 * mode: force restores over conflicts only after a WPMCP site manager approves it in wp-admin; the approval is single use, expires after 10 minutes, and what it overwrites is saved first as a recovery session that can itself be undone (#1430).
+* Undoing a theme switch restores and verifies both theme settings (the template and the stylesheet) together, so a partly restored theme is never left behind (#1438).
 * TablePress undo is scoped to the tables the write touched, so a table added beside it is kept. Envira Gallery and Kadence Forms undo were rechecked under the strict conflict check (#1434).
 
 Elementor (WPMCP Pro):
@@ -218,11 +220,13 @@ Elementor (WPMCP Pro):
 * Elementor 4.x: the atomic elements switch is checked before atomic work; load markers Elementor 4.x writes when it merely opens a page no longer count as conflicts; enum values follow the installed Elementor, so the span heading tag added in Elementor 4.4.2 is accepted, and an unreadable schema refuses the write (#1408, #1432, #1433). Elementor 3.x sites get clear refusals for atomic-only tools (#1424).
 * Elementor Pro documents: snippet locations, popup display settings and display conditions are written correctly, and the conditions cache is rebuilt after a restore (#1409).
 * build-page accepts widget settings keys given on the node, as its schema documents (#1429).
+* A pending chat approval is signed with a secret of its own per install, so a delete-all-data uninstall invalidates it. Chat approvals still pending during the upgrade to 2.1.0 must be requested again (#1437).
 
 Connections and sign-in:
 
 * OAuth and MCP client compatibility: dynamic client registration returns the full client information response, tokens are read on CGI and FastCGI hosts, reconnects no longer count against the registration limit, and token writes are safe under parallel requests (#1405). The consent screen refuses a registered value the sanitizer would change (#1384, #1392).
 * MCP transport hardening: Origin validation, the OpenID jwks_uri, the PKCE verifier format, the redirect scheme policy, token revocation, and call-tool on a read-only connection (#1417).
+* The OAuth client registration rate limit window is capped at 7 days, and a value that is not a positive number falls back to the default of one hour (#1437).
 
 = 2.0.5 =
 Fixes from testing: plugin activation next to old autoloaders, sign-in from desktop and terminal apps, clear messages after a connection is removed, an exact safety speed limit, and the Elementor editing skill in WPMCP Pro.
@@ -1352,7 +1356,7 @@ Admin and tooling:
 == Upgrade Notice ==
 
 = 2.1.0 =
-Fixes the custom Elementor widget crash. Elementor writes now need the page's current hash, and undo checks for later changes first. Undo points from 2.0.5 and earlier still restore but are reported as unchecked: a later change to the same object is overwritten.
+Fixes the custom Elementor widget crash. Elementor writes now need the page's current hash, and undo checks for later changes first. Undo history recorded before 2.1.0 cannot be conflict-checked, so restoring it requires approval in wp-admin; a preview is available.
 
 = 2.0.5 =
 Fixes: activating a plugin with an old Composer autoloader no longer takes the site down, and desktop and terminal apps such as Claude Code can sign in on their own local port. WPMCP Pro serves its Elementor editing skill.

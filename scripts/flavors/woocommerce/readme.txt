@@ -149,7 +149,12 @@ Undo now checks for later changes before it restores, and sign-in fixes for more
 
 Undo history from earlier versions:
 
-* Undo points recorded by 2.0.5 and earlier carry no fingerprint for the new conflict check. They can still be undone, but the result reports them as "unchecked": a later change to the same object is not detected and is overwritten by the restore. Undo points recorded after the upgrade are conflict-checked. Use preview: true first when an old undo point might cover something edited since.
+* Undo history recorded before 2.1.0 cannot be conflict-checked, so restoring it requires approval in wp-admin; a preview is available. Undo points recorded after the upgrade are conflict-checked.
+* The same rule covers any undo point without a recorded fingerprint: a default undo refuses it, preview: true shows what a restore would change, and a WPMCP site manager can approve the restore in wp-admin, with a recovery point saved first. A forced undo that cannot be verified afterwards is reported as incomplete, never as restored (#1438).
+
+Fixes:
+
+* Improved uninstall cleanup on sites using persistent object caching. WPMCP removes identifiable cache entries when data deletion is enabled and limits newly written transients to a maximum lifetime of seven days (#1437).
 
 Undo checks for later changes:
 
@@ -157,11 +162,13 @@ Undo checks for later changes:
 * mode: strict (the default) refuses the whole undo on any conflict with rollback_conflict, and nothing changes. preview: true restores nothing and lists each object with its conflicts. mode: non_conflicting restores only the objects without a conflict and reports partial: true with skipped_conflicts (#1421, #1425).
 * An undo holds the mutation locks of every object it restores and is refused while another user holds the WordPress edit lock on a post it would restore (#1427).
 * mode: force restores over conflicts only after a site manager approves it in wp-admin; the approval is single use, expires after 10 minutes, and what it overwrites is saved first as a recovery session that can itself be undone (#1430).
+* Undoing a theme switch restores and verifies both theme settings (the template and the stylesheet) together, so a partly restored theme is never left behind (#1438).
 
 Connections and sign-in:
 
 * OAuth and MCP client compatibility: dynamic client registration returns the full client information response, tokens are read on CGI and FastCGI hosts, reconnects no longer count against the registration limit, and token writes are safe under parallel requests (#1405). The consent screen refuses a registered value the sanitizer would change (#1384, #1392).
 * MCP transport hardening: Origin validation, the OpenID jwks_uri, the PKCE verifier format, the redirect scheme policy, token revocation, and call-tool on a read-only connection (#1417).
+* The OAuth client registration rate limit window is capped at 7 days, and a value that is not a positive number falls back to the default of one hour (#1437).
 
 = 2.0.5 =
 Fixes from testing: plugin activation next to old autoloaders, sign-in from desktop and terminal apps, clear messages after a connection is removed, and an exact safety speed limit.
@@ -219,7 +226,7 @@ Admin:
 == Upgrade Notice ==
 
 = {{VERSION}} =
-Undo now checks for later changes first. Undo points from 2.0.5 and earlier still restore but are reported as unchecked: a later change to the same object is overwritten.
+Undo now checks for later changes first. Undo history recorded before 2.1.0 cannot be conflict-checked, so restoring it requires approval in wp-admin; a preview is available.
 
 = 2.0.5 =
 Fixes: activating a plugin with an old Composer autoloader no longer takes the site down, and desktop and terminal apps such as Claude Code can sign in on their own local port.
