@@ -355,25 +355,25 @@ class Rollback_Service
      */
     private static function apply_theme_pair(array $snapshots, array $ids, string $label): string
     {
-        if (! Snapshot_Store::claim_rows($ids)) {
-            return 'taken';
-        }
-        $before   = [
+        // Read before anything is claimed, still under the object locks: a
+        // failure here leaves no undo point claimed.
+        $before = [
             'template'   => get_option('template'),
             'stylesheet' => get_option('stylesheet'),
         ];
+        if (! Snapshot_Store::claim_rows($ids)) {
+            return 'taken';
+        }
         $restored = false;
         $error    = null;
         $left     = [];
         try {
+            // The apply and its read-back share one boundary: an exception
+            // in either leads to compensation.
             try {
                 foreach ($snapshots as $snapshot) {
                     self::apply_for_caller($snapshot);
                 }
-            } catch (\Throwable $e) {
-                $error = $e;
-            }
-            if (null === $error) {
                 foreach ($snapshots as $snapshot) {
                     $data = self::map_of($snapshot['data'] ?? []);
                     $name = self::str_of($data['name'] ?? '');
@@ -383,10 +383,12 @@ class Rollback_Service
                         $left[] = $name;
                     }
                 }
-                if ([] === $left) {
-                    $restored = true;
-                    return 'restored';
-                }
+            } catch (\Throwable $e) {
+                $error = $e;
+            }
+            if (null === $error && [] === $left) {
+                $restored = true;
+                return 'restored';
             }
             // One bounded attempt to put the previous pair back.
             $back = self::put_theme_pair_back($before);
@@ -449,7 +451,13 @@ class Rollback_Service
             try {
                 wp_cache_delete($name, 'options');
                 wp_cache_delete('alloptions', 'options');
-                $ok = $ok && self::str_of(get_option($name)) === self::str_of($value);
+                // Each option is read back on its own: a mismatch on the
+                // first never skips the second.
+                $matches = self::str_of(get_option($name)) === self::str_of($value);
+                if (! $matches) {
+                    $errors[] = sprintf('%s: compensation read-back mismatch', $name);
+                }
+                $ok = $matches && $ok;
             } catch (\Throwable $e) {
                 $ok       = false;
                 $errors[] = sprintf('%s read-back: %s', $name, $e->getMessage());
