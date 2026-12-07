@@ -335,6 +335,7 @@ $edits['src/Tools/Compose/Build_Page.php'][] = [
     1,
 ];
 // handle(): only the Gutenberg composer remains.
+$wpmcp_strip_322_refusal = '            $refusal = Elementor_Page_Data::container_refusal([], (array) ($composed[\'elements\'] ?? []));' . "\n" . '            if (null !== $refusal) {' . "\n" . '                // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Post_Write_Refused carries a WP_Error, returned to the caller, never echoed.' . "\n" . '                throw new \\WPMCP\\Safety\\Post_Write_Refused($refusal);' . "\n" . '            }' . "\n"; // central-list-ok: the wpmcp-pro#322 container check in Build_Page's Elementor branch, stripped with that branch
 $edits['src/Tools/Compose/Build_Page.php'][] = [
     <<<'SRC'
         if ('elementor' === $spec['dialect']) {
@@ -342,11 +343,7 @@ $edits['src/Tools/Compose/Build_Page.php'][] = [
             $content  = '';
             // A container this Elementor cannot render: refused before the
             // page is created (wpmcp-pro#322).
-            $refusal = Elementor_Page_Data::container_refusal([], (array) ($composed['elements'] ?? []));
-            if (null !== $refusal) {
-                // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Post_Write_Refused carries a WP_Error, returned to the caller, never echoed.
-                throw new \WPMCP\Safety\Post_Write_Refused($refusal);
-            }
+SRC . "\n" . $wpmcp_strip_322_refusal . /* central-list-ok: the same Build_Page block, split around the wpmcp-pro#322 check */ <<<'SRC'
         } else {
             $composed = Block_Composer::compose($spec['content']);
             $content  = $composed['markup'];

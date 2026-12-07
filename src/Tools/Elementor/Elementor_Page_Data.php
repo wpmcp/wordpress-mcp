@@ -105,6 +105,7 @@ class Elementor_Page_Data
     }
 
     /**
+     * @param array<array-key, mixed>      $elements The tree to store.
      * @param array<array-key, mixed>|null $before The tree before this write,
      *        when the caller already changed the meta on the way (a raw
      *        fallback after Elementor's own save dropped elements); the
@@ -146,11 +147,15 @@ class Elementor_Page_Data
      */
     public static function containers_available(): bool
     {
-        if (! class_exists('\\Elementor\\Plugin') || ! isset(\Elementor\Plugin::$instance) || ! is_object(\Elementor\Plugin::$instance->elements_manager ?? null)) {
+        if (! class_exists('\\Elementor\\Plugin') || ! isset(\Elementor\Plugin::$instance) || ! is_object(\Elementor\Plugin::$instance)) {
+            return false;
+        }
+        $manager = \Elementor\Plugin::$instance->elements_manager ?? null;
+        if (! is_object($manager) || ! method_exists($manager, 'get_element_types')) {
             return false;
         }
 
-        return null !== \Elementor\Plugin::$instance->elements_manager->get_element_types('container');
+        return null !== $manager->get_element_types('container');
     }
 
     /**
@@ -175,7 +180,9 @@ class Elementor_Page_Data
         $added  = [];
         foreach (array_count_values(self::container_ids($after)) as $id => $count) {
             if ($count > ($stored[$id] ?? 0)) {
-                $added[] = self::UNIDENTIFIED_CONTAINER === (string) $id ? '(no id)' : (string) $id;
+                // array_count_values turns a numeric id into an int key:
+                // strval keeps every reported id a string.
+                $added[] = self::UNIDENTIFIED_CONTAINER === $id ? '(no id)' : strval($id);
             }
         }
         if ([] === $added || self::containers_available()) {
