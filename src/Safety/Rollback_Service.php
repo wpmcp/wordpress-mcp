@@ -150,6 +150,12 @@ class Rollback_Service
     private static string $force_via = '';
 
     /**
+     * The approval the current forced undo consumed, or '' (the capability,
+     * or no force): named in its audit entry (wpmcp-pro#313).
+     */
+    private static string $force_approval_id = '';
+
+    /**
      * Return and clear the recovery session of the most recent forced undo.
      *
      * @return array{session_id: string, operations: array<string, string>, legacy?: array<int, string>, labels?: array<string, string>, verified?: bool, verified_count?: int, unverified?: array<string, array<int, string>>, via?: string}|null
@@ -192,7 +198,8 @@ class Rollback_Service
             Rollback_Audit::record('refused', $details + [ 'code' => $consumed->get_error_code() ]);
             return $consumed;
         }
-        self::$force_via = 'approval';
+        self::$force_via         = 'approval';
+        self::$force_approval_id = $approval_id;
         return true;
     }
 
@@ -242,6 +249,7 @@ class Rollback_Service
         $details = [
             'action'           => $action,
             'target'           => $target,
+            'id'               => self::$force_approval_id,
             'via'              => self::$force_via,
             'recovery_session' => self::$recovery['session_id'],
         ];
@@ -1351,6 +1359,7 @@ class Rollback_Service
         self::$skipped   = [];
         self::$recovery  = null;
         self::$force_via = '';
+        self::$force_approval_id = '';
         self::$legacy_targets = [];
         self::$failure_note   = '';
         self::$outcome        = [];
@@ -2289,6 +2298,7 @@ class Rollback_Service
     {
         self::$recovery  = null;
         self::$force_via = '';
+        self::$force_approval_id = '';
         self::$legacy_targets = [];
         self::$failure_note   = '';
         self::$outcome        = [];
