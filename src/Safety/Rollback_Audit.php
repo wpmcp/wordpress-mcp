@@ -71,6 +71,9 @@ final class Rollback_Audit
          * @param string               $event
          * @param array<string, mixed> $details
          */
+        // The record's signature is signing material, never audit data
+        // (wpmcp-pro#313): the approval id is the reference.
+        unset($details['mac']);
         do_action('wpmcp_rollback_force_audited', $event, $details);
     }
 }
