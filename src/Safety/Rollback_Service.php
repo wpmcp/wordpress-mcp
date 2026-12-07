@@ -487,6 +487,46 @@ class Rollback_Service
     }
 
     /**
+     * The undo unit of one operation (issue #869, wpmcp-pro#293, #311): its
+     * own row, or one half of a theme switch with its live partner. Strict
+     * undo and preview both resolve it here, so a preview checks, lists and
+     * judges exactly the rows the undo would.
+     *
+     * refusal: the caller may not undo the partner ([code, message]); the
+     * unit is then the row alone and nothing more is asked.
+     * broken: why putting the pair back would leave a broken template and
+     * stylesheet pair, or null.
+     *
+     * @param array<array-key, mixed> $row
+     * @return array{rows: array<int, array<string, mixed>>, partner: array<string, mixed>|null, refusal: array{0: string, 1: string}|null, broken: string|null}
+     */
+    private static function operation_unit(array $row, string $operation_id): array
+    {
+        /** @var array<string, mixed> $row */
+        $unit = [ 'rows' => [ $row ], 'partner' => null, 'refusal' => null, 'broken' => null ];
+        if (! Theme_Switch_Snapshot::is_theme_option((array) ($row['snapshot'] ?? []))) {
+            return $unit;
+        }
+        $partner = self::theme_partner_row($row);
+        if (null !== $partner && null === Snapshot_Store::rolled_back_at($partner)) {
+            // The pair is undone together, so the caller must be allowed to
+            // undo both halves.
+            $refused = self::operation_refusal($partner, (array) $partner['snapshot']);
+            if (null !== $refused) {
+                $unit['refusal'] = [ $refused[0], sprintf('operation %s refused: its paired theme switch operation %s cannot be undone by you: %s Nothing was changed.', $operation_id, self::str_of($partner['operation_id'] ?? ''), $refused[1]) ];
+                return $unit;
+            }
+            $unit['partner'] = $partner;
+            $unit['rows'][]  = $partner;
+        }
+        $broken = Theme_Switch_Snapshot::refusal(array_map(static fn (array $r): array => (array) $r['snapshot'], $unit['rows']));
+        if (null !== $broken) {
+            $unit['broken'] = sprintf('operation %s refused: %s Nothing was changed.', $operation_id, $broken);
+        }
+        return $unit;
+    }
+
+    /**
      * Before a forced undo applies anything: authorize it, save the
      * verified recovery snapshot, and, for legacy entries, note what the
      * restore is verified against afterwards. Returns the authorization
@@ -870,16 +910,36 @@ class Rollback_Service
             return new \WP_Error($refused[0], sprintf('operation %s refused: %s', $operation_id, $refused[1]), [ 'status' => 403 ]);
         }
         $undone  = Snapshot_Store::rolled_back_at($row);
-        $entries = null === $undone ? Rollback_Conflicts::check([ $row ]) : [];
-
-        return self::legacy_preview([
+        $entries = [];
+        $partner = null;
+        $broken  = null;
+        if (null === $undone) {
+            // The same unit the undo restores (wpmcp-pro#311): one half of a
+            // theme switch is previewed with its partner, both checked.
+            $unit = self::operation_unit($row, $operation_id);
+            if (null !== $unit['refusal']) {
+                return new \WP_Error($unit['refusal'][0], $unit['refusal'][1], [ 'status' => 403 ]);
+            }
+            $entries = Rollback_Conflicts::check($unit['rows']);
+            $partner = $unit['partner'];
+            $broken  = $unit['broken'];
+        }
+        $preview = [
             'preview'        => true,
             'operation_id'   => $operation_id,
             'already_undone' => null !== $undone,
-            'would_restore'  => null === $undone && [] === Rollback_Conflicts::conflicts($entries) && [] === Rollback_Conflicts::unverifiable($entries) && [] === Rollback_Conflicts::invalid($entries),
+            'would_restore'  => null === $undone && null === $broken && [] === Rollback_Conflicts::conflicts($entries) && [] === Rollback_Conflicts::unverifiable($entries) && [] === Rollback_Conflicts::invalid($entries),
             'summary'        => Rollback_Conflicts::summary($entries),
             'objects'        => $entries,
-        ], $entries);
+        ];
+        if (null !== $partner) {
+            $preview['paired_operation_id'] = self::str_of($partner['operation_id'] ?? '');
+        }
+        if (null !== $broken) {
+            $preview['refused'] = $broken;
+        }
+
+        return self::legacy_preview($preview, $entries);
     }
 
     /**
@@ -897,16 +957,23 @@ class Rollback_Service
         $live = array_values(array_filter($rows, static fn (array $r): bool => null === Snapshot_Store::rolled_back_at($r)));
         self::assert_session_authorized($session_id, $live);
         $entries = Rollback_Conflicts::check($rows);
-
-        return self::legacy_preview([
+        // The same pair check the session undo makes (issue #869,
+        // wpmcp-pro#311).
+        $broken  = [] === $live ? null : Theme_Switch_Snapshot::session_refusal($live);
+        $preview = [
             'preview'        => true,
             'session_id'     => $session_id,
             'operations'     => count($live),
             'already_undone' => count($rows) - count($live),
-            'would_restore'  => [] !== $live && [] === Rollback_Conflicts::conflicts($entries) && [] === Rollback_Conflicts::unverifiable($entries) && [] === Rollback_Conflicts::invalid($entries),
+            'would_restore'  => [] !== $live && null === $broken && [] === Rollback_Conflicts::conflicts($entries) && [] === Rollback_Conflicts::unverifiable($entries) && [] === Rollback_Conflicts::invalid($entries),
             'summary'        => Rollback_Conflicts::summary($entries),
             'objects'        => $entries,
-        ], $entries);
+        ];
+        if (null !== $broken) {
+            $preview['refused'] = sprintf('Session "%s" cannot be rolled back: %s Nothing would be restored.', $session_id, $broken);
+        }
+
+        return self::legacy_preview($preview, $entries);
     }
 
     /**
@@ -1050,31 +1117,19 @@ class Rollback_Service
         // (wpmcp-pro#293): both live undo points are re-read under both
         // locks, both are conflict-checked, a force is approved for both,
         // and both are claimed, restored and verified together.
-        $partner = null;
-        if (Theme_Switch_Snapshot::is_theme_option((array) $row['snapshot'])) {
-            $partner_row = self::theme_partner_row($row);
-            if (null !== $partner_row && null === Snapshot_Store::rolled_back_at($partner_row)) {
-                $partner = $partner_row;
-                // The pair is undone together, so the caller must be
-                // allowed to undo both halves.
-                $refused = self::operation_refusal($partner, (array) $partner['snapshot']);
-                if (null !== $refused) {
-                    self::refuse($refused[0], sprintf('operation %s refused: its paired theme switch operation %s cannot be undone by you: %s Nothing was changed.', $operation_id, self::str_of($partner['operation_id'] ?? ''), $refused[1]), [ 'operation_id' => $operation_id ]);
-                    return false;
-                }
-            }
-            $pair = [ (array) $row['snapshot'] ];
-            if (null !== $partner) {
-                $pair[] = (array) $partner['snapshot'];
-            }
-            $refused = Theme_Switch_Snapshot::refusal($pair);
-            if (null !== $refused) {
-                self::warn(sprintf('operation %s refused: %s Nothing was changed.', $operation_id, $refused));
-                return false;
-            }
+        // The unit is resolved by operation_unit(), which the preview
+        // shares (wpmcp-pro#311).
+        $unit = self::operation_unit($row, $operation_id);
+        if (null !== $unit['refusal']) {
+            self::refuse($unit['refusal'][0], $unit['refusal'][1], [ 'operation_id' => $operation_id ]);
+            return false;
         }
-        /** @var array<int, array<string, mixed>> $rows */
-        $rows = null !== $partner ? [ $row, $partner ] : [ $row ];
+        if (null !== $unit['broken']) {
+            self::warn($unit['broken']);
+            return false;
+        }
+        $partner = $unit['partner'];
+        $rows    = $unit['rows'];
         // Every object of the unit is under a lock this request took.
         $unlocked = self::unlocked_objects($rows);
         if ([] !== $unlocked) {
