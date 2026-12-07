@@ -26,6 +26,17 @@ final class Widget_Schema_Cache
 
     public const GENERATION_OPTION = 'wpmcp_widget_schema_generation';
 
+    /**
+     * Every widget name an entry was ever written for, so uninstall can name
+     * each entry without loading Elementor (wpmcp-pro#292). Written only
+     * when a schema is built for a name not on it, a cache miss, never on a
+     * hit. At most MAX_NAMES; beyond that a name goes unlisted and its entry
+     * simply expires.
+     */
+    public const NAMES_OPTION = 'wpmcp_widget_schema_names';
+
+    public const MAX_NAMES = 2000;
+
     private const TTL = WEEK_IN_SECONDS;
 
     /** Hooks after which no cached schema may be trusted. */
@@ -80,7 +91,20 @@ final class Widget_Schema_Cache
         // The key is spelled out as PREFIX . md5() so the data registry guard
         // resolves it to the wpmcp_ transient prefix uninstall removes
         // (wpmcp-pro#282).
-        set_transient(self::PREFIX . md5($widget), [ 'key' => $key, 'schema' => $schema ], self::TTL);
+        \WPMCP\Transients::set(self::PREFIX . md5($widget), [ 'key' => $key, 'schema' => $schema ], self::TTL);
+        $this->remember($widget);
+    }
+
+    /** Add $widget to NAMES_OPTION when it is not on it yet. */
+    private function remember(string $widget): void
+    {
+        $names = get_option(self::NAMES_OPTION, []);
+        $names = is_array($names) ? $names : [];
+        if (in_array($widget, $names, true) || count($names) >= self::MAX_NAMES) {
+            return;
+        }
+        $names[] = $widget;
+        update_option(self::NAMES_OPTION, $names, false);
     }
 
     public function generation(): int

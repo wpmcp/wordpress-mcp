@@ -297,7 +297,7 @@ final class GitHub_Releases
         }
 
         $release = self::fetch();
-        set_site_transient(
+        \WPMCP\Transients::set_site(
             self::CACHE_KEY,
             [ 'release' => $release, 'checked' => time() ],
             null === $release ? self::CACHE_FAIL : self::CACHE_OK

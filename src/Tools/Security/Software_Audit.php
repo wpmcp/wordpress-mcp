@@ -16,6 +16,8 @@ class Software_Audit
 {
     private const MAX_ABANDONED_LOOKUPS = 30;
     private const ABANDONED_CACHE_TTL   = 43200; // 12 hours: cache per-slug closed/open status.
+    /** Followed by md5(plugin slug); uninstall derives the keys from the installed plugins (wpmcp-pro#292). */
+    public const ABANDONED_CACHE_PREFIX = 'wpmcp_sec_abandoned_';
 
     public function evaluate_core_update(bool $available, string $current, string $new): array
     {
@@ -171,11 +173,11 @@ class Software_Audit
         $checked = 0;
         foreach ($active_plugins as $file) {
             $slug = strtok((string) $file, '/');
-            if ('' === $slug) {
+            if (false === $slug) {
                 continue;
             }
 
-            $cache_key = 'wpmcp_sec_abandoned_' . md5($slug);
+            $cache_key = self::ABANDONED_CACHE_PREFIX . md5($slug);
             $cached    = get_transient($cache_key);
             if (false !== $cached) {
                 if ('closed' === $cached) {
@@ -194,7 +196,7 @@ class Software_Audit
                 continue; // Not on wordpress.org, or the API is down: do not flag, do not cache.
             }
             $state = ! empty($info->closed) ? 'closed' : 'open';
-            set_transient($cache_key, $state, self::ABANDONED_CACHE_TTL);
+            \WPMCP\Transients::set($cache_key, $state, self::ABANDONED_CACHE_TTL);
             if ('closed' === $state) {
                 $closed[] = $slug;
             }

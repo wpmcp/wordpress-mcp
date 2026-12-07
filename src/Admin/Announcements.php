@@ -97,7 +97,7 @@ class Announcements
         }
 
         $items = $this->fetch();
-        set_transient(self::TRANSIENT, $items, [] === $items ? self::CACHE_FAIL : self::CACHE_OK);
+        \WPMCP\Transients::set(self::TRANSIENT, $items, [] === $items ? self::CACHE_FAIL : self::CACHE_OK);
 
         return $items;
     }

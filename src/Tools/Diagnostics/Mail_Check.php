@@ -172,7 +172,7 @@ class Mail_Check
         }
 
         $stamps[] = $now;
-        set_transient($key, $stamps, self::WINDOW);
+        \WPMCP\Transients::set($key, $stamps, self::WINDOW);
 
         $error    = null;
         $listener = static function ($failure) use (&$error): void {

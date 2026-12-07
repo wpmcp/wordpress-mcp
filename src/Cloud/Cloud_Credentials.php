@@ -315,7 +315,7 @@ class Cloud_Credentials
             update_option(Token_Refresher::HEALTH_OPTION, $snapshot['health'], false);
         }
         if (is_string($snapshot['retry']) && '' !== $snapshot['retry']) {
-            set_transient(Token_Refresher::RETRY_TRANSIENT, $snapshot['retry'], Token_Refresher::RETRY_BACKOFF);
+            \WPMCP\Transients::set(Token_Refresher::RETRY_TRANSIENT, $snapshot['retry'], Token_Refresher::RETRY_BACKOFF);
         }
         self::read_vault(true);
     }

@@ -178,20 +178,20 @@ final class Client_Assertion
 
         $fetched = Client_Metadata_Document::fetch_json($jwks_uri, self::JWKS_MAX_BYTES, 'client JWKS', 'WPMCP-OAuth-Client-Metadata/1.0');
         if (is_wp_error($fetched)) {
-            set_transient($key, ['ok' => false, 'error' => $fetched->get_error_message()], self::JWKS_FAILURE_TTL);
+            \WPMCP\Transients::set($key, ['ok' => false, 'error' => $fetched->get_error_message()], self::JWKS_FAILURE_TTL);
             return self::fail($fetched->get_error_message());
         }
 
         $keys = self::parse_jwks($fetched['document']);
         if ([] === $keys) {
             $error = 'the client\'s JWKS holds no usable RSA signing key.';
-            set_transient($key, ['ok' => false, 'error' => $error], self::JWKS_FAILURE_TTL);
+            \WPMCP\Transients::set($key, ['ok' => false, 'error' => $error], self::JWKS_FAILURE_TTL);
             return self::fail($error);
         }
 
         $ttl = min(self::JWKS_MAX_TTL, Client_Metadata_Document::cache_ttl($fetched['cache_control']));
         if ($ttl > 0) {
-            set_transient($key, ['ok' => true, 'jwks' => $fetched['document']], $ttl);
+            \WPMCP\Transients::set($key, ['ok' => true, 'jwks' => $fetched['document']], $ttl);
         } else {
             delete_transient($key);
         }
@@ -316,7 +316,7 @@ final class Client_Assertion
         if ([] === $candidates && ! $inline && null !== $kid) {
             $cooldown = self::REFETCH_PREFIX . md5($uri);
             if (false === get_transient($cooldown)) {
-                set_transient($cooldown, 1, self::REFETCH_COOLDOWN);
+                \WPMCP\Transients::set($cooldown, 1, self::REFETCH_COOLDOWN);
                 $keys = self::keys_for($uri, true);
                 if (is_wp_error($keys)) {
                     return $keys;

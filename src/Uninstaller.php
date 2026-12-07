@@ -32,11 +32,72 @@ if (! defined('ABSPATH')) {
  * directories. Directory removal is confined to the registered names
  * directly under the resolved uploads or wp-content directory and never
  * follows a symlink: a link is removed as a link, its target is left alone.
+ *
+ * Transients are found by their rows. With a persistent object cache (Redis,
+ * Memcached) a transient has no row, so every WPMCP transient whose name can
+ * be worked out from WPMCP's own stored data is also deleted through the
+ * transient API, which removes it from the cache (wpmcp-pro#292):
+ *
+ *  - the fixed names in TRANSIENTS and SITE_TRANSIENTS;
+ *  - the Elementor widget schema cache, for every name the cache listed when
+ *    it wrote an entry and every custom widget spec (Elementor is never
+ *    loaded or asked: it may be inactive, missing or half started);
+ *  - the personal data exporter and eraser caches (IP addresses, Amelia
+ *    customer ids) for every email address in core's privacy requests;
+ *  - the abandoned-plugin and vulnerability lookups, for the installed
+ *    core version, plugins and themes.
+ *
+ * The rest are keyed by a URL, a client, a user or a random token that
+ * nothing stored lists, and hold nothing sensitive; Transients caps every
+ * new one at a week, and the rate limiter's counters live one rate limit
+ * window. Entries an older version wrote under a name that cannot be
+ * worked out keep the lifetime they were written with. Uninstall never
+ * flushes the object cache or a cache group: other plugins share it.
  */
 class Uninstaller
 {
     /** The Connection screen's ledger of issued Application Passwords (Connection_Page::OPTION). */
     private const APP_PASSWORDS_OPTION = 'wpmcp_connection_passwords';
+
+    /**
+     * Transients with a fixed name, by value (this file loads without an
+     * autoloader). tests/free/Uninstall/TransientLifetimeGuardTest checks the
+     * list against every fixed name src/ sets, and pins Pro's by value.
+     */
+    public const TRANSIENTS = [
+        'wpmcp_announcements',
+        'wpmcp_cloud_refresh_retry',
+        'wpmcp_image_optimizer_scan',
+        'wpmcp_oauth_gc_throttle',
+        'wpmcp_pro_pricing',
+        'wpmcp_site_health_last',
+        'wpmcp_updraftplus_run_lock',
+    ];
+
+    /** Site transients with a fixed name. */
+    public const SITE_TRANSIENTS = [
+        'wpmcp_backwpup_run_lock',
+        'wpmcp_github_release',
+    ];
+
+    /** Widget_Schema_Cache::PREFIX, followed by md5(widget name). */
+    public const WIDGET_SCHEMA_PREFIX = 'wpmcp_wschema_';
+
+    /** Widget_Schema_Cache::NAMES_OPTION: the widget names the cache wrote entries for. */
+    public const WIDGET_SCHEMA_NAMES_OPTION = 'wpmcp_widget_schema_names';
+
+    /** Personal_Data::IPS_PREFIX and Amelia_Customers::IDS_PREFIX, each followed by md5(lowercased email). */
+    public const PRIVACY_EMAIL_PREFIXES = [ 'wpmcp_privacy_ips_', 'wpmcp_privacy_amelia_ids_' ];
+
+    /** Widget_Spec_Store::POST_TYPE: a custom widget's name is its post_name. */
+    public const WIDGET_SPEC_POST_TYPE = 'wpmcp_widget';
+
+    /** Vulnerability_Lookup::CACHE_PREFIX and API: a lookup is cached under PREFIX . md5(API . type/key/). */
+    public const VULNERABILITY_PREFIX = 'wpmcp_vuln_';
+    public const VULNERABILITY_API    = 'https://www.wpvulnerability.net/';
+
+    /** Software_Audit::ABANDONED_CACHE_PREFIX, followed by md5(plugin slug). */
+    public const ABANDONED_PLUGIN_PREFIX = 'wpmcp_sec_abandoned_';
 
     private static ?string $content_dir_for_tests = null;
 
@@ -57,6 +118,11 @@ class Uninstaller
         Cron_Registry::for_each_site(true, [ Cron_Registry::class, 'clear_all' ]);
 
         if ($delete) {
+            if (wp_using_ext_object_cache()) {
+                foreach (self::SITE_TRANSIENTS as $transient) {
+                    delete_site_transient($transient);
+                }
+            }
             Cron_Registry::for_each_site(true, [ self::class, 'delete_site_data' ]);
             self::delete_shared_data();
         }
@@ -68,6 +134,7 @@ class Uninstaller
         global $wpdb;
 
         self::revoke_application_passwords();
+        self::delete_cached_transients();
 
         foreach (Data_Registry::tables() as $table) {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Uninstall with "delete all data" on: drops WPMCP's own tables, named in Data_Registry and bound with %i.
@@ -182,6 +249,130 @@ class Uninstaller
     public static function set_content_dir_for_tests(?string $dir): void
     {
         self::$content_dir_for_tests = $dir;
+    }
+
+    /**
+     * This site's WPMCP transients that a persistent object cache holds,
+     * by every name that can be worked out (see the class comment). Without
+     * a persistent cache every transient has a row, which delete_site_data()
+     * removes by prefix, so this does nothing.
+     */
+    private static function delete_cached_transients(): void
+    {
+        if (! wp_using_ext_object_cache()) {
+            return;
+        }
+
+        $names = self::TRANSIENTS;
+        foreach (self::widget_names() as $widget) {
+            $names[] = self::WIDGET_SCHEMA_PREFIX . md5($widget);
+        }
+        foreach (self::privacy_request_emails() as $email) {
+            foreach (self::PRIVACY_EMAIL_PREFIXES as $prefix) {
+                $names[] = $prefix . md5($email);
+            }
+        }
+        foreach (self::plugin_files() as $file) {
+            $slug = strtok($file, '/');
+            if (false !== $slug) {
+                $names[] = self::ABANDONED_PLUGIN_PREFIX . md5($slug);
+            }
+        }
+        foreach (self::vulnerability_lookups() as [ $type, $key ]) {
+            $names[] = self::VULNERABILITY_PREFIX . md5(self::VULNERABILITY_API . $type . '/' . rawurlencode($key) . '/');
+        }
+        foreach (array_unique($names) as $name) {
+            delete_transient($name);
+        }
+    }
+
+    /**
+     * Every widget name the schema cache can hold an entry for, from WPMCP's
+     * own data only: the names it listed as it wrote, and the custom widget
+     * specs.
+     *
+     * @return list<string>
+     */
+    private static function widget_names(): array
+    {
+        /** @var \wpdb $wpdb */
+        global $wpdb;
+
+        $listed = get_option(self::WIDGET_SCHEMA_NAMES_OPTION, []);
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall: the names of WPMCP's own widget spec posts, whatever their status; nothing to cache.
+        $specs = $wpdb->get_col($wpdb->prepare('SELECT post_name FROM %i WHERE post_type = %s', $wpdb->posts, self::WIDGET_SPEC_POST_TYPE));
+
+        return self::strings(array_merge(is_array($listed) ? $listed : [], $specs));
+    }
+
+    /**
+     * The email address of every privacy request core keeps (post type
+     * user_request, the address in post_title), lowercased and trimmed as
+     * the personal data caches key them.
+     *
+     * @return list<string>
+     */
+    private static function privacy_request_emails(): array
+    {
+        /** @var \wpdb $wpdb */
+        global $wpdb;
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall: every privacy request's address, whatever its status; nothing to cache.
+        $emails = $wpdb->get_col($wpdb->prepare('SELECT DISTINCT post_title FROM %i WHERE post_type = %s', $wpdb->posts, 'user_request'));
+
+        return self::strings(array_map(static fn (?string $email): string => strtolower(trim((string) $email)), $emails));
+    }
+
+    /**
+     * Distinct non-empty strings.
+     *
+     * @param array<mixed> $values
+     * @return list<string>
+     */
+    private static function strings(array $values): array
+    {
+        $out = [];
+        foreach ($values as $value) {
+            if (is_scalar($value) && '' !== (string) $value) {
+                $out[] = (string) $value;
+            }
+        }
+
+        return array_values(array_unique($out));
+    }
+
+    /**
+     * Every installed plugin's file, relative to the plugins directory.
+     *
+     * @return list<string>
+     */
+    private static function plugin_files(): array
+    {
+        if (! function_exists('get_plugins')) {
+            require_once ABSPATH . 'wp-admin/includes/plugin.php';
+        }
+
+        return array_map('strval', array_keys(get_plugins()));
+    }
+
+    /**
+     * [type, key] of every lookup Vulnerability_Audit makes for what is
+     * installed: core by version, plugins and themes by slug.
+     *
+     * @return list<array{0: string, 1: string}>
+     */
+    private static function vulnerability_lookups(): array
+    {
+        $lookups = [ [ 'core', get_bloginfo('version') ] ];
+        foreach (self::plugin_files() as $file) {
+            $dir       = dirname($file);
+            $lookups[] = [ 'plugin', '.' === $dir ? basename($file, '.php') : $dir ];
+        }
+        foreach (array_keys(wp_get_themes()) as $stylesheet) {
+            $lookups[] = [ 'theme', (string) $stylesheet ];
+        }
+
+        return $lookups;
     }
 
     /** Revoke every Application Password the Connection screen issued on this site. */

@@ -218,7 +218,7 @@ final class UpdraftPlus_Status
         ];
         $when = time();
         wp_schedule_single_event($when, $db_only ? self::DB_RUN_HOOK : self::RUN_HOOK, [ $options ]);
-        set_transient(self::RATE_TRANSIENT, $when, self::RATE_LIMIT);
+        \WPMCP\Transients::set(self::RATE_TRANSIENT, $when, self::RATE_LIMIT);
 
         return [
             'queued'         => true,

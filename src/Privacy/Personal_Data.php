@@ -135,7 +135,7 @@ class Personal_Data
             delete_transient(self::cursor_key($scope, $email));
             return;
         }
-        set_transient(self::cursor_key($scope, $email), $last_id, HOUR_IN_SECONDS);
+        \WPMCP\Transients::set(self::cursor_key($scope, $email), $last_id, HOUR_IN_SECONDS);
     }
 
     private static function cursor_key(string $scope, string $email): string
@@ -267,8 +267,8 @@ class Personal_Data
         if ([] !== $ips) {
             // Handed to the activity log eraser, which runs next: a log row
             // that recorded only a client address is matched by it.
-            $known = (array) get_transient(self::ips_key($email));
-            set_transient(self::ips_key($email), array_values(array_unique(array_merge($known, $ips))), HOUR_IN_SECONDS);
+            $known = array_filter((array) get_transient(self::ips_key($email)), 'is_string');
+            \WPMCP\Transients::set(self::ips_key($email), array_values(array_unique(array_merge($known, $ips))), HOUR_IN_SECONDS);
         }
 
         $done     = count($rows) < self::SNAPSHOT_PAGE;

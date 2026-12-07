@@ -119,7 +119,7 @@ class Oauth_Gc
             return false;
         }
 
-        set_transient(self::THROTTLE_TRANSIENT, 1, self::throttle());
+        \WPMCP\Transients::set(self::THROTTLE_TRANSIENT, 1, self::throttle());
         self::run();
 
         return true;
