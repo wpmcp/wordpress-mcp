@@ -3,6 +3,7 @@
 namespace WPMCP\Tools\Elementor;
 
 use WPMCP\Safety\Kses_Safety;
+use WPMCP\Safety\Post_Write_Refused;
 use WPMCP\Tools\Builders\Elementor_Cache;
 
 if (! defined('ABSPATH')) {
@@ -23,6 +24,11 @@ if (! defined('ABSPATH')) {
  */
 class Elementor_Page_Data
 {
+    /** Refusal code: the write would add a container element this Elementor cannot render (wpmcp-pro#322). */
+    public const CONTAINER_UNAVAILABLE = 'elementor_container_unavailable';
+
+    public const CONTAINER_UNAVAILABLE_MESSAGE = 'Container elements are unavailable in this Elementor installation. Use a section/column layout instead, or ask a site administrator to enable containers where supported.';
+
     /**
      * The page's element tree. Elementor stores it as a JSON string, but
      * its own reader also accepts the meta as an already decoded array, so
@@ -95,8 +101,23 @@ class Elementor_Page_Data
         );
     }
 
-    public static function save(int $post_id, array $elements): void
+    /**
+     * @param array<array-key, mixed>|null $before The tree before this write,
+     *        when the caller already changed the meta on the way (a raw
+     *        fallback after Elementor's own save dropped elements); the
+     *        stored tree otherwise.
+     */
+    public static function save(int $post_id, array $elements, ?array $before = null): void
     {
+        // A container this Elementor cannot render is refused before
+        // anything is written (wpmcp-pro#322). The tools ask it earlier,
+        // before their snapshot; this is the shared backstop.
+        $refusal = self::container_refusal($before ?? self::get($post_id), $elements);
+        if (null !== $refusal) {
+            // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Post_Write_Refused carries a WP_Error, returned to the caller, never echoed.
+            throw new Post_Write_Refused($refusal);
+        }
+
         // Elementor's own save runs kses over every string for a user without
         // unfiltered_html; writing the meta directly would skip that. A new
         // string kses would change is refused, nothing written (#1243).
@@ -111,6 +132,73 @@ class Elementor_Page_Data
         // The render cache and generated CSS still describe the old tree;
         // drop them for this document, as Elementor's own save does.
         Elementor_Cache::invalidate_document($post_id);
+    }
+
+    /**
+     * Whether this Elementor renders container elements: decided by the
+     * element registration itself, the one thing that matters at render
+     * time, never by the version, the install history or the experiment
+     * flag (wpmcp-pro#322). An Elementor whose container element is not
+     * registered stores a container tree but renders nothing of it.
+     */
+    public static function containers_available(): bool
+    {
+        if (! class_exists('\\Elementor\\Plugin') || ! isset(\Elementor\Plugin::$instance) || ! is_object(\Elementor\Plugin::$instance->elements_manager ?? null)) {
+            return false;
+        }
+
+        return null !== \Elementor\Plugin::$instance->elements_manager->get_element_types('container');
+    }
+
+    /**
+     * The refusal for a write that would add a container element while
+     * containers are unavailable, or null (wpmcp-pro#322). Only a container
+     * the stored tree does not already hold counts: removing, moving or
+     * editing an existing container, and writing a document that already
+     * holds containers, are never refused here. Section and column trees
+     * are never affected. Nothing is converted.
+     *
+     * @param array<array-key, mixed> $before The stored tree.
+     * @param array<array-key, mixed> $after  The tree about to be written.
+     */
+    public static function container_refusal(array $before, array $after): ?\WP_Error
+    {
+        $added = array_values(array_diff(self::container_ids($after), self::container_ids($before)));
+        if ([] === $added || self::containers_available()) {
+            return null;
+        }
+
+        return new \WP_Error(
+            self::CONTAINER_UNAVAILABLE,
+            self::CONTAINER_UNAVAILABLE_MESSAGE,
+            [ 'status' => 409, 'element_ids' => $added ]
+        );
+    }
+
+    /**
+     * The ids of every container element in a tree, at any depth. A
+     * container without an id gets a key no stored element can have, so it
+     * always counts as new.
+     *
+     * @param array<array-key, mixed> $elements
+     * @return array<int, string>
+     */
+    private static function container_ids(array $elements): array
+    {
+        $ids = [];
+        foreach ($elements as $i => $element) {
+            if (! is_array($element)) {
+                continue;
+            }
+            if ('container' === ($element['elType'] ?? null)) {
+                $id    = $element['id'] ?? null;
+                $ids[] = is_string($id) && '' !== $id ? $id : "\0unidentified-" . count($ids) . '-' . (string) $i;
+            }
+            if (is_array($element['elements'] ?? null)) {
+                $ids = array_merge($ids, self::container_ids($element['elements']));
+            }
+        }
+        return $ids;
     }
 
     /** Whether Elementor treats the page as built with it (it renders `_elementor_data` only then). */

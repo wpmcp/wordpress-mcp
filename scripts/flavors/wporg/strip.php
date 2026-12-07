@@ -340,6 +340,13 @@ $edits['src/Tools/Compose/Build_Page.php'][] = [
         if ('elementor' === $spec['dialect']) {
             $composed = self::compose_dialect('elementor', $spec['content']);
             $content  = '';
+            // A container this Elementor cannot render: refused before the
+            // page is created (wpmcp-pro#322).
+            $refusal = Elementor_Page_Data::container_refusal([], (array) ($composed['elements'] ?? []));
+            if (null !== $refusal) {
+                // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Post_Write_Refused carries a WP_Error, returned to the caller, never echoed.
+                throw new \WPMCP\Safety\Post_Write_Refused($refusal);
+            }
         } else {
             $composed = Block_Composer::compose($spec['content']);
             $content  = $composed['markup'];
