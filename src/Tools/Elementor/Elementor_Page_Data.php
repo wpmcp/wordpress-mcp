@@ -27,6 +27,9 @@ class Elementor_Page_Data
     /** Refusal code: the write would add a container element this Elementor cannot render (wpmcp-pro#322). */
     public const CONTAINER_UNAVAILABLE = 'elementor_container_unavailable';
 
+    /** The container_ids() key of a container without an id; no Elementor id can contain a NUL. */
+    private const UNIDENTIFIED_CONTAINER = "\0unidentified";
+
     public const CONTAINER_UNAVAILABLE_MESSAGE = 'Container elements are unavailable in this Elementor installation. Use a section/column layout instead, or ask a site administrator to enable containers where supported.';
 
     /**
@@ -152,9 +155,11 @@ class Elementor_Page_Data
 
     /**
      * The refusal for a write that would add a container element while
-     * containers are unavailable, or null (wpmcp-pro#322). Only a container
-     * the stored tree does not already hold counts: removing, moving or
-     * editing an existing container, and writing a document that already
+     * containers are unavailable, or null (wpmcp-pro#322). Containers are
+     * compared by id as a multiset: one the stored tree does not hold, or
+     * one more of an id than it holds, counts as added; so does a stored
+     * section rewritten as a container under the same id. Removing, moving
+     * or editing an existing container, and writing a document that already
      * holds containers, are never refused here. Section and column trees
      * are never affected. Nothing is converted.
      *
@@ -163,7 +168,16 @@ class Elementor_Page_Data
      */
     public static function container_refusal(array $before, array $after): ?\WP_Error
     {
-        $added = array_values(array_diff(self::container_ids($after), self::container_ids($before)));
+        // A multiset comparison: a container id that appears more often in
+        // the new tree than in the stored one is an added container, so a
+        // payload repeating a stored container's id still counts.
+        $stored = array_count_values(self::container_ids($before));
+        $added  = [];
+        foreach (array_count_values(self::container_ids($after)) as $id => $count) {
+            if ($count > ($stored[$id] ?? 0)) {
+                $added[] = self::UNIDENTIFIED_CONTAINER === (string) $id ? '(no id)' : (string) $id;
+            }
+        }
         if ([] === $added || self::containers_available()) {
             return null;
         }
@@ -176,9 +190,11 @@ class Elementor_Page_Data
     }
 
     /**
-     * The ids of every container element in a tree, at any depth. A
-     * container without an id gets a key no stored element can have, so it
-     * always counts as new.
+     * The ids of every container element in a tree, at any depth, once per
+     * occurrence. Every container without an id gets the same key, one
+     * bucket, so its count is compared like any id and does not change
+     * when elements move: only more containers without an id than stored
+     * counts as new.
      *
      * @param array<array-key, mixed> $elements
      * @return array<int, string>
@@ -186,13 +202,18 @@ class Elementor_Page_Data
     private static function container_ids(array $elements): array
     {
         $ids = [];
-        foreach ($elements as $i => $element) {
+        foreach ($elements as $element) {
+            // A tree decoded with objects kept as objects (a mirror restore)
+            // is read the same way.
+            if (is_object($element)) {
+                $element = get_object_vars($element);
+            }
             if (! is_array($element)) {
                 continue;
             }
             if ('container' === ($element['elType'] ?? null)) {
                 $id    = $element['id'] ?? null;
-                $ids[] = is_string($id) && '' !== $id ? $id : "\0unidentified-" . count($ids) . '-' . (string) $i;
+                $ids[] = is_string($id) && '' !== $id ? $id : self::UNIDENTIFIED_CONTAINER;
             }
             if (is_array($element['elements'] ?? null)) {
                 $ids = array_merge($ids, self::container_ids($element['elements']));
