@@ -39,8 +39,11 @@ final class Site_Tables
      * 4: wpmcp_snapshots.after_hash and before_hash, the fingerprints an
      *    operation left and found, so an undo can detect a later change to
      *    the object (wpmcp-pro#225).
+     * 5: no schema change; stamps Snapshot_Store::LEGACY_FLOOR_OPTION, so
+     *    undo points recorded by released 2.0.x are told apart from new ones
+     *    (legacy undo points need an approved restore).
      */
-    public const VERSION = '4';
+    public const VERSION = '5';
 
     /** Per-site option recording the VERSION a site's tables were built at. */
     public const VERSION_OPTION = 'wpmcp_site_tables_version';

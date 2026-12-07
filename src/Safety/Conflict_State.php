@@ -585,6 +585,32 @@ final class Conflict_State
         return null === $keys || in_array('terms:' . $taxonomy, $keys, true);
     }
 
+    /**
+     * What restoring an undo point would change on its object now: the
+     * scope keys whose value differs between the snapshot's before-image
+     * and the object's current state (post: `post` when the post's
+     * existence, type or trash state differs, then columns, meta and
+     * terms; option: `option`). Describes the restore only; it says
+     * nothing about who changed what since, and is never a fingerprint.
+     *
+     * @param array<array-key, mixed> $snapshot
+     * @return array<int, string>
+     */
+    public static function differences(array $snapshot, string $object_type, mixed $object_id): array
+    {
+        if ('post' === $object_type && is_numeric($object_id)) {
+            $before = self::snapshot_post_state(self::map($snapshot['data'] ?? []));
+            $now    = self::post_state((int) $object_id);
+            $keys   = self::post_footprint($before, $now);
+            return array_values(array_filter($keys, static fn (string $k): bool => self::post_key_hash($before, $k) !== self::post_key_hash($now, $k)));
+        }
+        if ('option' === $object_type && is_string($object_id) && '' !== $object_id) {
+            return self::before($snapshot, [ 'option' ]) === self::current('option', $object_id, [ 'option' ]) ? [] : [ 'option' ];
+        }
+
+        return [];
+    }
+
     public static function is_volatile(string $key): bool
     {
         $volatile = apply_filters('wpmcp_conflict_volatile_meta', self::VOLATILE_META);

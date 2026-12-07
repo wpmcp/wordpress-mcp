@@ -111,6 +111,11 @@ class Option_Guard
         // it, but a site trimming the filterable patterns must not make it
         // readable or writable through the option tools.
         'wpmcp_chat_approval_secret',
+        // The legacy undo point floor (Snapshot_Store::LEGACY_FLOOR_OPTION).
+        // It only labels undo points without a fingerprint (legacy or
+        // missing_fingerprint) and never decides whether one is restored,
+        // but the option tools may not rewrite it either.
+        'wpmcp_snapshot_legacy_floor',
     ];
 
     /**
