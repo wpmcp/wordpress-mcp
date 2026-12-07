@@ -208,7 +208,7 @@ Undo checks for later changes:
 * An undo holds the mutation locks of every object it restores and is refused while another user holds the WordPress edit lock on a post it would restore (#1427).
 * mode: force restores over conflicts only after a WPMCP site manager approves it in wp-admin; the approval is single use, expires after 10 minutes, and what it overwrites is saved first as a recovery session that can itself be undone (#1430).
 * Undoing a theme switch restores and verifies both theme settings (the template and the stylesheet) together, so a partly restored theme is never left behind (#1438).
-* preview: true through either half of a theme switch lists both theme settings and gives the same verdict as the undo (#1442).
+* preview: true makes the strict undo's own decision: it lists both theme settings through either half of a theme switch, and reports every refusal the undo would make with its code (refused, refusal_code). A rollback-operation refused with restored: false now names the reason in refusal_code too (#1442).
 * TablePress undo is scoped to the tables the write touched, so a table added beside it is kept. Envira Gallery and Kadence Forms undo were rechecked under the strict conflict check (#1434).
 
 Elementor (WPMCP Pro):
