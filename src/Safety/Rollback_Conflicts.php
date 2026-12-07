@@ -915,13 +915,14 @@ final class Rollback_Conflicts
         if (isset($operations['option:template'], $operations['option:stylesheet'])) {
             foreach ([ 'template' => 'stylesheet', 'stylesheet' => 'template' ] as $name => $other) {
                 $stored = Snapshot_Store::get_by_operation($operations[ 'option:' . $name ]);
-                if (is_array($stored) && is_array($stored['snapshot'] ?? null)) {
-                    $linked = $stored['snapshot'];
-                    $data   = is_array($linked['data'] ?? null) ? $linked['data'] : [];
-                    $data['theme_switch_partner'] = $operations[ 'option:' . $other ];
-                    $linked['data'] = $data;
-                    Snapshot_Store::update_snapshot($operations[ 'option:' . $name ], $linked, self::str($stored['object_ref'] ?? ''));
+                if (! is_array($stored) || ! is_array($stored['snapshot'] ?? null)) {
+                    continue;
                 }
+                $linked = $stored['snapshot'];
+                $data   = is_array($linked['data'] ?? null) ? $linked['data'] : [];
+                $data['theme_switch_partner'] = $operations[ 'option:' . $other ];
+                $linked['data'] = $data;
+                Snapshot_Store::update_snapshot($operations[ 'option:' . $name ], $linked, self::str($stored['object_ref'] ?? ''));
             }
         }
 

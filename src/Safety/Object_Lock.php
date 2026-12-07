@@ -185,7 +185,8 @@ final class Object_Lock
                 try {
                     $snapshot = Snapshot::unserialize($row['before_blob']);
                 } catch (\RuntimeException $e) {
-                    $snapshot = null;
+                    // An unreadable row restores nothing, so it needs no lock.
+                    unset($e);
                 }
             }
             $snapshot = is_array($snapshot) ? $snapshot : [];

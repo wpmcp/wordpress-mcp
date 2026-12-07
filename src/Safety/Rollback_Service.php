@@ -300,7 +300,11 @@ class Rollback_Service
         return $out;
     }
 
-    /** The refusal of an undo whose set grew after its locks were taken. */
+    /**
+     * The refusal of an undo whose set grew after its locks were taken.
+     *
+     * @param array<int, string> $unlocked
+     */
     private static function set_changed(string $what, array $unlocked): \WP_Error
     {
         return new \WP_Error(
@@ -308,7 +312,7 @@ class Rollback_Service
             sprintf(
                 '%s refused: its undo points changed while it was taking its locks (%s now included, not locked). Nothing was changed and no approval was used. Retry.',
                 $what,
-                implode(', ', array_map(static fn (string $k): string => str_replace(':', ' ', $k), $unlocked))
+                str_replace(':', ' ', implode(', ', $unlocked))
             ),
             [ 'status' => 409, 'unlocked' => $unlocked ]
         );
@@ -1088,7 +1092,7 @@ class Rollback_Service
         // The pair is applied, read back and, if it does not hold, put back
         // as one unit (apply_theme_pair()).
         if (null !== $partner) {
-            $applied = self::apply_theme_pair([ (array) $row['snapshot'], (array) $partner['snapshot'] ], [ (int) $row['id'], (int) $partner['id'] ], sprintf('operation %s', $operation_id));
+            $applied = self::apply_theme_pair([ (array) $row['snapshot'], (array) $partner['snapshot'] ], [ self::int_of($row['id'] ?? 0), self::int_of($partner['id'] ?? 0) ], sprintf('operation %s', $operation_id));
             if ('restored' !== $applied) {
                 if ('taken' === $applied) {
                     self::warn(sprintf('operation %s refused: it or its paired theme switch operation %s was undone by another request while this undo ran. Nothing was changed.', $operation_id, self::str_of($partner['operation_id'] ?? '')));
@@ -1968,7 +1972,7 @@ class Rollback_Service
         // this request locked, or the session grew after the locks were
         // taken. Refused before any approval is consumed or anything is
         // written (wpmcp-pro#293).
-        $unlocked = self::unlocked_objects(array_values(array_filter($rows, static fn (array $r): bool => null === Snapshot_Store::rolled_back_at($r))));
+        $unlocked = self::unlocked_objects(array_values(array_filter($rows, static fn (mixed $r): bool => is_array($r) && null === Snapshot_Store::rolled_back_at($r))));
         if ([] !== $unlocked) {
             // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Post_Write_Refused escapes the message it is given.
             throw new Rollback_Conflict(self::set_changed(sprintf('Session "%s"', $session_id), $unlocked));
