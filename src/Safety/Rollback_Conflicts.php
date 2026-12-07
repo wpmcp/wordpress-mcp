@@ -872,13 +872,27 @@ final class Rollback_Conflicts
      * so a forced undo can itself be undone.
      *
      * @param array<int, array<string, mixed>> $entries
+     * @param array<int, string>               $also Further object keys ("type:id") to save.
      * @return array{session_id: string, operations: array<string, string>} Recovery session, object key => operation_id.
      * @throws Mutation_Failed When a recovery snapshot could not be saved or verified; nothing was restored.
      */
-    public static function save_recovery(array $entries): array
+    public static function save_recovery(array $entries, array $also = []): array
     {
         $session    = wp_generate_uuid4();
         $operations = [];
+        $covered    = [];
+        foreach (array_merge(self::conflicts($entries), self::unverifiable($entries)) as $entry) {
+            $covered[ self::str($entry['object_type'] ?? '') . ':' . self::str($entry['object_id'] ?? '') ] = true;
+        }
+        // Objects saved with them although they need no force of their own:
+        // the other half of a theme switch pair, so the recovery session
+        // holds a valid pair (wpmcp-pro#293).
+        foreach ($also as $key) {
+            if (! isset($covered[ $key ])) {
+                [ $type, $id ] = array_pad(explode(':', $key, 2), 2, '');
+                $entries[]     = [ 'object_type' => $type, 'object_id' => $id, 'operation_ids' => [], 'status' => 'conflict' ];
+            }
+        }
         foreach (array_merge(self::conflicts($entries), self::unverifiable($entries)) as $entry) {
             $type         = self::str($entry['object_type'] ?? '');
             $id           = $entry['object_id'] ?? '';
@@ -895,6 +909,20 @@ final class Rollback_Conflicts
                 ));
             }
             $operations[ $type . ':' . (string) $id ] = $operation_id;
+        }
+        // The two theme option recovery rows are linked as a theme switch
+        // pair (Theme_Switch_Snapshot), so undoing either restores both.
+        if (isset($operations['option:template'], $operations['option:stylesheet'])) {
+            foreach ([ 'template' => 'stylesheet', 'stylesheet' => 'template' ] as $name => $other) {
+                $stored = Snapshot_Store::get_by_operation($operations[ 'option:' . $name ]);
+                if (is_array($stored) && is_array($stored['snapshot'] ?? null)) {
+                    $linked = $stored['snapshot'];
+                    $data   = is_array($linked['data'] ?? null) ? $linked['data'] : [];
+                    $data['theme_switch_partner'] = $operations[ 'option:' . $other ];
+                    $linked['data'] = $data;
+                    Snapshot_Store::update_snapshot($operations[ 'option:' . $name ], $linked, self::str($stored['object_ref'] ?? ''));
+                }
+            }
         }
 
         return [ 'session_id' => $session, 'operations' => $operations ];

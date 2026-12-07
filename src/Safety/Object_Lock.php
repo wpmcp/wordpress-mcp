@@ -177,7 +177,18 @@ final class Object_Lock
             if (! is_array($row)) {
                 continue;
             }
-            $snapshot = is_array($row['snapshot'] ?? null) ? $row['snapshot'] : [];
+            $snapshot = is_array($row['snapshot'] ?? null) ? $row['snapshot'] : null;
+            // Ledger rows read straight from the table (a session's rows)
+            // carry the stored blob, not the decoded snapshot: decode it, or
+            // the objects they restore go unlocked (wpmcp-pro#293).
+            if (null === $snapshot && is_string($row['before_blob'] ?? null)) {
+                try {
+                    $snapshot = Snapshot::unserialize($row['before_blob']);
+                } catch (\RuntimeException $e) {
+                    $snapshot = null;
+                }
+            }
+            $snapshot = is_array($snapshot) ? $snapshot : [];
             $type     = $snapshot['object_type'] ?? null;
             $id       = $snapshot['object_id'] ?? null;
             if (! is_string($type) || '' === $type || ! (is_int($id) || is_string($id))) {

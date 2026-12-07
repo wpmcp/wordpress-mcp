@@ -35,12 +35,20 @@ class Rollback_Session
         // rows that changed, vanished, or were reclaimed since an operation).
         $out = [
             'restored_count' => $count,
-            // Undo points applied; a forced restore of undo points without a
-            // fingerprint reports what read back verified separately
-            // (restorations_verified, wpmcp-pro#293).
-            'rows_applied'   => $count,
             'warnings'       => Rollback_Service::take_warnings(),
         ];
+        // What actually happened, row by row: undo points recorded as undone
+        // (rows_restored) and live ones left (rows_skipped: refused,
+        // skipped or not applied). restored_count keeps its old meaning. A
+        // forced restore of undo points without a fingerprint reports what
+        // read back verified separately (restorations_verified,
+        // wpmcp-pro#293).
+        $out = array_merge($out, Rollback_Service::take_session_counts());
+        // A theme switch pair that did not read back (wpmcp-pro#293).
+        $outcome = Rollback_Service::take_outcome();
+        if ([] !== $outcome) {
+            $out = array_merge($out, $outcome);
+        }
         // mode non_conflicting skipped the objects that changed since: a
         // partial restore, never reported as a full one (wpmcp-pro#225).
         $skipped = Rollback_Service::take_skipped();

@@ -101,6 +101,20 @@ class Rollback_Service
      */
     private static array $legacy_targets = [];
 
+    /**
+     * What the most recent undo actually did when that is not a plain
+     * success: a theme switch pair that did not read back (status
+     * incomplete, the differences, whether the previous pair was put back).
+     *
+     * @var array<string, mixed>
+     */
+    private static array $outcome = [];
+
+    /** Undo points the most recent rollback-session recorded as undone, and how many were live. */
+    private static int $rows_restored = 0;
+
+    private static int $rows_live = 0;
+
     /** Why the most recent forced undo failed, and what it left: for the error the caller gets. */
     private static string $failure_note = '';
 
@@ -240,6 +254,149 @@ class Rollback_Service
     }
 
     /**
+     * Return and clear what the most recent undo actually did, when it was
+     * not a plain success (see $outcome). Empty otherwise.
+     *
+     * @return array<string, mixed>
+     */
+    public static function take_outcome(): array
+    {
+        $outcome       = self::$outcome;
+        self::$outcome = [];
+        return $outcome;
+    }
+
+    /**
+     * Return the most recent rollback-session's counts: undo points
+     * recorded as undone, and live ones left (refused, skipped or not
+     * applied).
+     *
+     * @return array{rows_restored: int, rows_skipped: int}
+     */
+    public static function take_session_counts(): array
+    {
+        $counts = [ 'rows_restored' => self::$rows_restored, 'rows_skipped' => max(0, self::$rows_live - self::$rows_restored) ];
+        self::$rows_restored = 0;
+        self::$rows_live     = 0;
+        return $counts;
+    }
+
+    /**
+     * The objects of these rows that this request does not hold a lock on:
+     * an undo set that grew between taking the locks and re-reading it
+     * under them (wpmcp-pro#293).
+     *
+     * @param array<array-key, mixed> $rows
+     * @return array<int, string> Object keys.
+     */
+    private static function unlocked_objects(array $rows): array
+    {
+        $out = [];
+        foreach (Object_Lock::objects_of_rows($rows) as $object) {
+            if (! Object_Lock::is_held($object[0], $object[1])) {
+                $out[] = $object[0] . ':' . (string) $object[1];
+            }
+        }
+        return $out;
+    }
+
+    /** The refusal of an undo whose set grew after its locks were taken. */
+    private static function set_changed(string $what, array $unlocked): \WP_Error
+    {
+        return new \WP_Error(
+            'rollback_set_changed',
+            sprintf(
+                '%s refused: its undo points changed while it was taking its locks (%s now included, not locked). Nothing was changed and no approval was used. Retry.',
+                $what,
+                implode(', ', array_map(static fn (string $k): string => str_replace(':', ' ', $k), $unlocked))
+            ),
+            [ 'status' => 409, 'unlocked' => $unlocked ]
+        );
+    }
+
+    /**
+     * Restore a theme switch pair as one unit (issue #869, wpmcp-pro#293):
+     * claim every row in one write, apply each option, read both back, and
+     * when either does not hold what its undo point holds (a write that
+     * failed without throwing, or a mismatch), put the previous pair back,
+     * verify that too, release the claims and record the outcome. Never
+     * reports success unless both read back.
+     *
+     * @param array<int, array<array-key, mixed>> $snapshots The option snapshots to apply.
+     * @param array<int, int>                     $ids       Ledger rows recorded as undone on success.
+     * @return string restored, taken (another request claimed a row) or incomplete.
+     */
+    private static function apply_theme_pair(array $snapshots, array $ids, string $label): string
+    {
+        if (! Snapshot_Store::claim_rows($ids)) {
+            return 'taken';
+        }
+        $before = [
+            'template'   => get_option('template'),
+            'stylesheet' => get_option('stylesheet'),
+        ];
+        try {
+            foreach ($snapshots as $snapshot) {
+                self::apply_for_caller($snapshot);
+            }
+        } catch (\Throwable $e) {
+            self::put_theme_pair_back($before);
+            Snapshot_Store::release_rollback('', $ids);
+            throw $e;
+        }
+        $left = [];
+        foreach ($snapshots as $snapshot) {
+            $data = self::map_of($snapshot['data'] ?? []);
+            $name = self::str_of($data['name'] ?? '');
+            wp_cache_delete($name, 'options');
+            wp_cache_delete('alloptions', 'options');
+            if (self::str_of($data['value'] ?? '') !== self::str_of(get_option($name))) {
+                $left[] = $name;
+            }
+        }
+        if ([] === $left) {
+            return 'restored';
+        }
+        $compensated = self::put_theme_pair_back($before);
+        Snapshot_Store::release_rollback('', $ids);
+        self::$outcome = [
+            'status'      => 'incomplete',
+            'verified'    => false,
+            'differences' => [ 'theme_pair' => $left ],
+            'compensated' => $compensated,
+        ];
+        self::warn(sprintf(
+            'Incomplete: %s: the theme switch pair did not read back as its undo points hold it (%s), so nothing is reported restored. %s',
+            $label,
+            implode(', ', $left),
+            $compensated
+                ? 'The previous template and stylesheet were put back and read back as before; the undo points stay live.'
+                : 'Putting the previous template and stylesheet back did not read back either: check the active theme now. The undo points stay live.'
+        ));
+        return 'incomplete';
+    }
+
+    /**
+     * Write the template and stylesheet back as they were, and whether
+     * both then read back so.
+     *
+     * @param array<string, mixed> $before
+     */
+    private static function put_theme_pair_back(array $before): bool
+    {
+        foreach ($before as $name => $value) {
+            update_option($name, $value);
+        }
+        $ok = true;
+        foreach ($before as $name => $value) {
+            wp_cache_delete($name, 'options');
+            wp_cache_delete('alloptions', 'options');
+            $ok = $ok && self::str_of(get_option($name)) === self::str_of($value);
+        }
+        return $ok;
+    }
+
+    /**
      * The other half of a theme switch undo point (issue #869), in any
      * state, or null.
      *
@@ -274,7 +431,15 @@ class Rollback_Service
         if ($authorized instanceof \WP_Error) {
             return $authorized;
         }
-        $recovery        = Rollback_Conflicts::save_recovery($entries);
+        // A theme switch pair is one unit: when either option is forced,
+        // both are saved, so the recovery session restores a valid pair.
+        $also = [];
+        foreach (array_merge(Rollback_Conflicts::conflicts($entries), Rollback_Conflicts::unverifiable($entries)) as $e) {
+            if ('option' === ($e['object_type'] ?? '') && in_array($e['object_id'] ?? '', Theme_Switch_Snapshot::OPTIONS, true)) {
+                $also = [ 'option:template', 'option:stylesheet' ];
+            }
+        }
+        $recovery        = Rollback_Conflicts::save_recovery($entries, $also);
         $recovery['via'] = self::$force_via;
         self::$recovery  = $recovery;
         if ([] !== Rollback_Conflicts::conflicts($entries)) {
@@ -742,6 +907,7 @@ class Rollback_Service
         self::$force_via = '';
         self::$legacy_targets = [];
         self::$failure_note   = '';
+        self::$outcome        = [];
         self::ensure_ledger_schema();
         $row = Snapshot_Store::get_by_operation($operation_id);
         if (! $row) {
@@ -839,6 +1005,14 @@ class Rollback_Service
         }
         /** @var array<int, array<string, mixed>> $rows */
         $rows = null !== $partner ? [ $row, $partner ] : [ $row ];
+        // Every object of the unit is under a lock this request took.
+        $unlocked = self::unlocked_objects($rows);
+        if ([] !== $unlocked) {
+            $error = self::set_changed(sprintf('operation %s', $operation_id), $unlocked);
+            self::warn($error->get_error_message());
+            self::$refusal = $error;
+            return false;
+        }
         // Another user is editing the post this would restore (issue #452).
         $locked = Edit_Lock::restore_refusal($rows);
         if (null !== $locked) {
@@ -911,29 +1085,15 @@ class Rollback_Service
         // check (issue #602), so a failed undo stays retryable. A theme
         // switch claims BOTH halves in one write: if either is taken, nothing
         // is written, so the pair is never half applied (issue #869).
-        if ($partner) {
-            if (! Snapshot_Store::claim_rows([ (int) $row['id'], (int) $partner['id'] ])) {
-                self::warn(sprintf(
-                    'operation %s refused: it or its paired theme switch operation %s was undone by another request while this undo ran. Nothing was changed.',
-                    $operation_id,
-                    $partner['operation_id']
-                ));
-                return false;
-            }
-            $before = [
-                'template'   => get_option('template'),
-                'stylesheet' => get_option('stylesheet'),
-            ];
-            try {
-                self::apply_for_caller($row['snapshot']);
-                self::apply_for_caller($partner['snapshot']);
-            } catch (\Throwable $e) {
-                // Put the pair back as it was, so it is never left mixed.
-                foreach ($before as $name => $value) {
-                    update_option($name, $value);
+        // The pair is applied, read back and, if it does not hold, put back
+        // as one unit (apply_theme_pair()).
+        if (null !== $partner) {
+            $applied = self::apply_theme_pair([ (array) $row['snapshot'], (array) $partner['snapshot'] ], [ (int) $row['id'], (int) $partner['id'] ], sprintf('operation %s', $operation_id));
+            if ('restored' !== $applied) {
+                if ('taken' === $applied) {
+                    self::warn(sprintf('operation %s refused: it or its paired theme switch operation %s was undone by another request while this undo ran. Nothing was changed.', $operation_id, self::str_of($partner['operation_id'] ?? '')));
                 }
-                Snapshot_Store::release_rollback('', [ (int) $row['id'], (int) $partner['id'] ]);
-                throw $e;
+                return false;
             }
             self::warn(sprintf(
                 'operation %s was one half of a theme switch: its paired operation %s was undone with it, so the template and stylesheet are back together.',
@@ -1785,6 +1945,9 @@ class Rollback_Service
         self::$force_via = '';
         self::$legacy_targets = [];
         self::$failure_note   = '';
+        self::$outcome        = [];
+        self::$rows_restored  = 0;
+        self::$rows_live      = 0;
         self::$warnings = [];
         self::$trashed  = [];
         self::$refusal  = null;
@@ -1801,6 +1964,15 @@ class Rollback_Service
         }
         $rows  = Snapshot_Store::list_by_session($session_id); // newest first
         $count = 0;
+        // Re-read under the locks: every object it now restores must be one
+        // this request locked, or the session grew after the locks were
+        // taken. Refused before any approval is consumed or anything is
+        // written (wpmcp-pro#293).
+        $unlocked = self::unlocked_objects(array_values(array_filter($rows, static fn (array $r): bool => null === Snapshot_Store::rolled_back_at($r))));
+        if ([] !== $unlocked) {
+            // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Post_Write_Refused escapes the message it is given.
+            throw new Rollback_Conflict(self::set_changed(sprintf('Session "%s"', $session_id), $unlocked));
+        }
 
         // Undo points already undone, by rollback-operation, the Restore
         // button or an earlier rollback-session, are never applied again
@@ -1809,6 +1981,7 @@ class Rollback_Service
         // 2, so the session still lands on its pre-session state.
         $live         = array_values(array_filter($rows, static fn(array $r): bool => null === Snapshot_Store::rolled_back_at($r)));
         $undone_count = count($rows) - count($live);
+        self::$rows_live = count($live);
 
         // All or nothing, for the current user:
         // one operation they may not undo, by ownership or by capability,
@@ -2123,7 +2296,8 @@ class Rollback_Service
             }
         }
 
-        $deferred = [];
+        $deferred     = [];
+        $theme_groups = [];
         foreach ($groups as $key => $group) {
             if ([] === $group['live']) {
                 continue;
@@ -2173,8 +2347,29 @@ class Rollback_Service
                 $deferred[ $key ] = $group;
                 continue;
             }
+            // The theme switch options are applied together, below.
+            if (in_array($key, [ 'option:template', 'option:stylesheet' ], true)) {
+                $theme_groups[ $key ] = $group;
+                continue;
+            }
             if (self::claim_and_apply(self::scoped($snapshot, $restore_keys), $group['live'], true, 'snapshot ' . $key, array_reverse(array_values($group['first'])))) {
                 $count += count($group['live']);
+            }
+        }
+        // A theme switch is one unit (issue #869, wpmcp-pro#293): the
+        // session's template and stylesheet are claimed, applied and read
+        // back together, and put back together if they do not hold.
+        if ([] !== $theme_groups) {
+            $ids = [];
+            foreach ($theme_groups as $group) {
+                $ids = array_merge($ids, $group['live']);
+            }
+            $applied = self::apply_theme_pair(array_values(array_map(static fn (array $g): array => $g['snapshot'], $theme_groups)), $ids, sprintf('Session "%s"', $session_id));
+            if ('restored' === $applied) {
+                $count               += count($ids);
+                self::$rows_restored += count($ids);
+            } elseif ('taken' === $applied) {
+                self::warn(sprintf('Session "%s": its theme switch was undone by another request while this rollback ran; it was skipped.', $session_id));
             }
         }
         foreach ($deferred as $key => $group) {
@@ -2242,6 +2437,7 @@ class Rollback_Service
             Snapshot_Store::release_rollback('', $ids);
             return false;
         }
+        self::$rows_restored += count($ids);
         return true;
     }
 

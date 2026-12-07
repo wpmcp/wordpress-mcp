@@ -49,6 +49,13 @@ class Rollback_Operation
             'restored' => $restored,
             'warnings' => Rollback_Service::take_warnings(),
         ];
+        // A theme switch pair that did not read back: incomplete, with the
+        // differences and whether the previous pair was put back
+        // (wpmcp-pro#293). restored stays false.
+        $outcome = Rollback_Service::take_outcome();
+        if ([] !== $outcome) {
+            $out = array_merge($out, $outcome);
+        }
         // mode non_conflicting met a conflict: nothing was restored, and the
         // object is named (wpmcp-pro#225).
         $skipped = Rollback_Service::take_skipped();
