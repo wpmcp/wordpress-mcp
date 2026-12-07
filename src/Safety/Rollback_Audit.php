@@ -61,7 +61,12 @@ final class Rollback_Audit
         if (is_string($details['code'] ?? null)) {
             $reason .= ' code=' . $details['code'];
         }
-        Governance_Audit_Log::record_quietly('wpmcp/rollback-force', ! in_array($event, [ 'refused', 'denied' ], true), $reason);
+        // Why an authorized force stopped before restoring anything; last,
+        // as it is free text.
+        if (is_string($details['failure'] ?? null)) {
+            $reason .= ' failure=' . $details['failure'];
+        }
+        Governance_Audit_Log::record_quietly('wpmcp/rollback-force', ! in_array($event, [ 'refused', 'denied', 'aborted' ], true), $reason);
 
         /**
          * Fires for every forced-rollback event: requested, approved,
@@ -71,6 +76,9 @@ final class Rollback_Audit
          * @param string               $event
          * @param array<string, mixed> $details
          */
+        // The record's signature is signing material, never audit data
+        // (wpmcp-pro#313): the approval id is the reference.
+        unset($details['mac']);
         do_action('wpmcp_rollback_force_audited', $event, $details);
     }
 }

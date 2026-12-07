@@ -39,6 +39,7 @@ class Rollback_Operation
         $refusal = Rollback_Service::take_refusal();
         if (null !== $refusal) {
             Rollback_Service::take_warnings();
+            Rollback_Service::take_refusal_code();
             return $refusal;
         }
 
@@ -49,6 +50,13 @@ class Rollback_Operation
             'restored' => $restored,
             'warnings' => Rollback_Service::take_warnings(),
         ];
+        // Refused with a warning (already undone, a plugin's dependents, an
+        // edit lock, a broken theme pair...): the code says which, and a
+        // preview reports the same one (wpmcp-pro#311).
+        $code = Rollback_Service::take_refusal_code();
+        if ('' !== $code) {
+            $out['refusal_code'] = $code;
+        }
         // mode non_conflicting met a conflict: nothing was restored, and the
         // object is named (wpmcp-pro#225).
         $skipped = Rollback_Service::take_skipped();

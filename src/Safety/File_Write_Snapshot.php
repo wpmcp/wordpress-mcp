@@ -93,6 +93,10 @@ class File_Write_Snapshot
     public static function restore(array $snapshot): array
     {
         self::$last_restored = false;
+        $refused = self::refusal($snapshot);
+        if (null !== $refused) {
+            return [$refused];
+        }
         $data         = (array) ($snapshot['data'] ?? []);
         $rel          = (string) ($data['path'] ?? '');
         $existed      = ! empty($data['existed']);
@@ -100,13 +104,9 @@ class File_Write_Snapshot
         $operation_id = (string) ($snapshot['object_id'] ?? '');
         $backup       = self::backup_path($operation_id);
         $backup_rel   = Filesystem_Guard::to_relative($backup);
-
-        $abs = '' === $rel ? new \WP_Error('invalid_path', 'no path was recorded') : Filesystem_Guard::resolve_path($rel);
+        $abs          = Filesystem_Guard::resolve_path($rel);
         if (is_wp_error($abs)) {
-            return [sprintf('%s was not restored: %s', $rel, $abs->get_error_message())];
-        }
-        if (Filesystem_Guard::is_protected($abs) || is_link($abs)) {
-            return [sprintf('%s was not restored: it is a protected file or a symlink.', $rel)];
+            return [sprintf('%s was not restored: %s', $rel, $abs->get_error_message())]; // Unreachable: refusal() asked.
         }
 
         $bytes = null;
@@ -135,6 +135,33 @@ class File_Write_Snapshot
         }
         self::$last_restored = true;
         return [];
+    }
+
+    /**
+     * Why this file cannot be put back now, read without writing anything,
+     * or null: no usable path, a protected file or a symlink, or a backup
+     * that is gone. restore() asks it first; the rollback decision asks it
+     * before the undo claims anything, so a preview reports it too
+     * (wpmcp-pro#311).
+     *
+     * @param array<array-key, mixed> $snapshot
+     */
+    public static function refusal(array $snapshot): ?string
+    {
+        $data = (array) ($snapshot['data'] ?? []);
+        $rel  = is_string($data['path'] ?? null) ? $data['path'] : '';
+        $abs  = '' === $rel ? new \WP_Error('invalid_path', 'no path was recorded') : Filesystem_Guard::resolve_path($rel);
+        if (is_wp_error($abs)) {
+            return sprintf('%s was not restored: %s', $rel, $abs->get_error_message());
+        }
+        if (Filesystem_Guard::is_protected($abs) || is_link($abs)) {
+            return sprintf('%s was not restored: it is a protected file or a symlink.', $rel);
+        }
+        $operation_id = is_scalar($snapshot['object_id'] ?? null) ? (string) $snapshot['object_id'] : '';
+        if (in_array($data['existed'] ?? false, [ true, 1, '1' ], true) && ! is_file(self::backup_path($operation_id))) {
+            return sprintf('%s was not restored: its backup is no longer available.', $rel);
+        }
+        return null;
     }
 
     /**
