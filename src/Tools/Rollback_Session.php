@@ -44,11 +44,6 @@ class Rollback_Session
         // read back verified separately (restorations_verified,
         // wpmcp-pro#293).
         $out = array_merge($out, Rollback_Service::take_session_counts());
-        // A theme switch pair that did not read back (wpmcp-pro#293).
-        $outcome = Rollback_Service::take_outcome();
-        if ([] !== $outcome) {
-            $out = array_merge($out, $outcome);
-        }
         // mode non_conflicting skipped the objects that changed since: a
         // partial restore, never reported as a full one (wpmcp-pro#225).
         $skipped = Rollback_Service::take_skipped();
@@ -67,6 +62,18 @@ class Rollback_Session
             $out['forced']           = true;
             $out['recovery_session'] = $recovery['session_id'];
             $out                     = Rollback_Service::legacy_result($out, $recovery);
+        }
+        // A theme switch pair that did not read back: incomplete, with the
+        // differences and whether the previous pair was put back
+        // (wpmcp-pro#293). Merged last, so no success field overwrites it.
+        $outcome = Rollback_Service::take_outcome();
+        if ([] !== $outcome) {
+            $earlier = is_array($out['differences'] ?? null) ? $out['differences'] : [];
+            $out     = array_merge($out, $outcome);
+            $out['differences'] = array_merge($earlier, is_array($outcome['differences'] ?? null) ? $outcome['differences'] : []);
+            if (array_key_exists('restored', $out)) {
+                $out['restored'] = false;
+            }
         }
         return $out;
     }

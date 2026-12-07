@@ -182,7 +182,12 @@ class Rollback_Service
         // recovery session can be undone, conflict-checked. The undone
         // undo points themselves never get a fingerprint here.
         Rollback_Conflicts::seal_recovery([ 'session_id' => self::$recovery['session_id'], 'operations' => self::$recovery['operations'] ]);
-        $changed = [];
+        // The compound outcome of the restore itself: a theme switch pair
+        // that did not read back (apply_theme_pair()) makes the whole forced
+        // undo incomplete, whatever else verified, so the result, its
+        // verification fields and the audit all say incomplete.
+        $pair_incomplete = 'incomplete' === (self::$outcome['status'] ?? null);
+        $changed         = [];
         if ($restored) {
             self::verify_legacy();
         } else {
@@ -197,7 +202,15 @@ class Rollback_Service
         // An unverifiable restore that did not read back as its undo point
         // is incomplete, never a plain success: restored is false, and the
         // recovery session (kept, as always) holds the state before it.
-        $incomplete = $restored && [] !== (self::$recovery['legacy'] ?? []) && true !== (self::$recovery['verified'] ?? false);
+        $incomplete = $pair_incomplete || ($restored && [] !== (self::$recovery['legacy'] ?? []) && true !== (self::$recovery['verified'] ?? false));
+        if ($pair_incomplete && null !== self::$recovery) {
+            $unverified = self::$recovery['unverified'] ?? [];
+            foreach (self::map_of(self::$outcome['differences'] ?? []) as $key => $names) {
+                $unverified[ (string) $key ] = array_values(array_map(static fn (mixed $n): string => self::str_of($n), is_array($names) ? $names : []));
+            }
+            self::$recovery['verified']   = false;
+            self::$recovery['unverified'] = $unverified;
+        }
         $details = [
             'action'           => $action,
             'target'           => $target,
@@ -219,6 +232,12 @@ class Rollback_Service
         }
         if (! $restored) {
             $details['status'] = [] === $changed ? 'failed-unchanged' : 'failed-partial';
+        }
+        // Incomplete is never overwritten by success metadata.
+        if ($pair_incomplete) {
+            $details['status']      = 'incomplete';
+            $details['verified']    = 'no';
+            $details['compensated'] = true === (self::$outcome['compensated'] ?? false) ? 'yes' : 'no';
         }
         Rollback_Audit::record($incomplete ? 'incomplete' : ($restored ? 'forced' : 'force-failed'), $details);
         self::$legacy_targets = [];
@@ -320,11 +339,15 @@ class Rollback_Service
 
     /**
      * Restore a theme switch pair as one unit (issue #869, wpmcp-pro#293):
-     * claim every row in one write, apply each option, read both back, and
-     * when either does not hold what its undo point holds (a write that
-     * failed without throwing, or a mismatch), put the previous pair back,
-     * verify that too, release the claims and record the outcome. Never
-     * reports success unless both read back.
+     * claim every row in one write, apply each option and read both back.
+     * When an apply throws, or either option does not hold what its undo
+     * point holds (a write that failed without throwing, or a mismatch),
+     * the previous pair is put back once (put_theme_pair_back(): both
+     * options attempted, both read back), the claims are released in
+     * finally whatever happens, and the outcome (status incomplete,
+     * compensated, any compensation errors) is recorded. Never reports
+     * success unless both read back. An apply exception is rethrown, its
+     * message extended with the compensation result.
      *
      * @param array<int, array<array-key, mixed>> $snapshots The option snapshots to apply.
      * @param array<int, int>                     $ids       Ledger rows recorded as undone on success.
@@ -335,69 +358,104 @@ class Rollback_Service
         if (! Snapshot_Store::claim_rows($ids)) {
             return 'taken';
         }
-        $before = [
+        $before   = [
             'template'   => get_option('template'),
             'stylesheet' => get_option('stylesheet'),
         ];
+        $restored = false;
+        $error    = null;
+        $left     = [];
         try {
-            foreach ($snapshots as $snapshot) {
-                self::apply_for_caller($snapshot);
+            try {
+                foreach ($snapshots as $snapshot) {
+                    self::apply_for_caller($snapshot);
+                }
+            } catch (\Throwable $e) {
+                $error = $e;
             }
-        } catch (\Throwable $e) {
-            self::put_theme_pair_back($before);
-            Snapshot_Store::release_rollback('', $ids);
-            throw $e;
-        }
-        $left = [];
-        foreach ($snapshots as $snapshot) {
-            $data = self::map_of($snapshot['data'] ?? []);
-            $name = self::str_of($data['name'] ?? '');
-            wp_cache_delete($name, 'options');
-            wp_cache_delete('alloptions', 'options');
-            if (self::str_of($data['value'] ?? '') !== self::str_of(get_option($name))) {
-                $left[] = $name;
+            if (null === $error) {
+                foreach ($snapshots as $snapshot) {
+                    $data = self::map_of($snapshot['data'] ?? []);
+                    $name = self::str_of($data['name'] ?? '');
+                    wp_cache_delete($name, 'options');
+                    wp_cache_delete('alloptions', 'options');
+                    if (self::str_of($data['value'] ?? '') !== self::str_of(get_option($name))) {
+                        $left[] = $name;
+                    }
+                }
+                if ([] === $left) {
+                    $restored = true;
+                    return 'restored';
+                }
+            }
+            // One bounded attempt to put the previous pair back.
+            $back = self::put_theme_pair_back($before);
+        } finally {
+            if (! $restored) {
+                Snapshot_Store::release_rollback('', $ids);
             }
         }
-        if ([] === $left) {
-            return 'restored';
-        }
-        $compensated = self::put_theme_pair_back($before);
-        Snapshot_Store::release_rollback('', $ids);
         self::$outcome = [
             'status'      => 'incomplete',
             'verified'    => false,
-            'differences' => [ 'theme_pair' => $left ],
-            'compensated' => $compensated,
+            'differences' => [ 'theme_pair' => null === $error ? $left : [ 'template', 'stylesheet' ] ],
+            'compensated' => $back['ok'],
         ];
+        if ([] !== $back['errors']) {
+            self::$outcome['compensation_errors'] = $back['errors'];
+        }
+        $note = $back['ok']
+            ? 'The previous template and stylesheet were put back and read back as before; the undo points stay live.'
+            : sprintf(
+                'Warning: putting the previous template and stylesheet back could not be verified%s, so the active theme may be a broken pair: check it now. The undo points stay live; nothing was retried.',
+                [] === $back['errors'] ? '' : ' (' . implode('; ', $back['errors']) . ')'
+            );
         self::warn(sprintf(
             'Incomplete: %s: the theme switch pair did not read back as its undo points hold it (%s), so nothing is reported restored. %s',
             $label,
-            implode(', ', $left),
-            $compensated
-                ? 'The previous template and stylesheet were put back and read back as before; the undo points stay live.'
-                : 'Putting the previous template and stylesheet back did not read back either: check the active theme now. The undo points stay live.'
+            null === $error ? implode(', ', $left) : 'the write failed: ' . $error->getMessage(),
+            $note
         ));
+        if (null !== $error) {
+            if ($back['ok']) {
+                throw $error;
+            }
+            // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- plain text for the MCP response.
+            throw new Mutation_Failed($error->getMessage() . ' ' . $note, 0, $error);
+        }
         return 'incomplete';
     }
 
     /**
-     * Write the template and stylesheet back as they were, and whether
-     * both then read back so.
+     * Write the template and stylesheet back as they were: both are
+     * attempted even when one throws, then both are read back. One attempt;
+     * nothing is retried.
      *
      * @param array<string, mixed> $before
+     * @return array{ok: bool, errors: array<int, string>}
      */
-    private static function put_theme_pair_back(array $before): bool
+    private static function put_theme_pair_back(array $before): array
     {
+        $errors = [];
         foreach ($before as $name => $value) {
-            update_option($name, $value);
+            try {
+                update_option($name, $value);
+            } catch (\Throwable $e) {
+                $errors[] = sprintf('%s: %s', $name, $e->getMessage());
+            }
         }
         $ok = true;
         foreach ($before as $name => $value) {
-            wp_cache_delete($name, 'options');
-            wp_cache_delete('alloptions', 'options');
-            $ok = $ok && self::str_of(get_option($name)) === self::str_of($value);
+            try {
+                wp_cache_delete($name, 'options');
+                wp_cache_delete('alloptions', 'options');
+                $ok = $ok && self::str_of(get_option($name)) === self::str_of($value);
+            } catch (\Throwable $e) {
+                $ok       = false;
+                $errors[] = sprintf('%s read-back: %s', $name, $e->getMessage());
+            }
         }
-        return $ok;
+        return [ 'ok' => $ok && [] === $errors, 'errors' => $errors ];
     }
 
     /**

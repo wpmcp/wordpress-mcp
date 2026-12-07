@@ -52,6 +52,9 @@ final class Rollback_Audit
         if (is_string($details['verified'] ?? null)) {
             $reason .= ' verified=' . $details['verified'];
         }
+        if (is_string($details['compensated'] ?? null)) {
+            $reason .= ' compensated=' . $details['compensated'];
+        }
         if (is_string($details['status'] ?? null)) {
             $reason .= ' status=' . $details['status'];
         }

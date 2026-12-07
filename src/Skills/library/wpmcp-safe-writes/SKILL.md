@@ -83,7 +83,10 @@ false`, carries the `legacy_undo_unchecked` or
 `recovery_session_id`. It reports `status: "restored"` only when every
 object read back as its undo point holds it; otherwise `status:
 "incomplete"`, `restored: false`, `verified: false` and the `differences`
-left: tell the user, and offer the recovery session. If a forced restore fails partway, the error says what may
+left: tell the user, and offer the recovery session. A theme switch pair
+that did not read back is incomplete the same way; if it also says
+`compensated: false`, the previous theme could not be put back either:
+tell the user to check the active theme now and do not retry. If a forced restore fails partway, the error says what may
 already have changed and names the recovery session; a retry needs a new
 approval. Never describe such a
 restore as conflict-checked. `rollback_fingerprint_invalid` means the undo

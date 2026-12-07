@@ -916,13 +916,22 @@ final class Rollback_Conflicts
             foreach ([ 'template' => 'stylesheet', 'stylesheet' => 'template' ] as $name => $other) {
                 $stored = Snapshot_Store::get_by_operation($operations[ 'option:' . $name ]);
                 if (! is_array($stored) || ! is_array($stored['snapshot'] ?? null)) {
-                    continue;
+                    throw new Mutation_Failed(sprintf('The forced undo was not started: the %s recovery snapshot could not be read back to link it to its theme switch partner. Nothing was restored.', esc_html($name)));
                 }
                 $linked = $stored['snapshot'];
                 $data   = is_array($linked['data'] ?? null) ? $linked['data'] : [];
                 $data['theme_switch_partner'] = $operations[ 'option:' . $other ];
                 $linked['data'] = $data;
                 Snapshot_Store::update_snapshot($operations[ 'option:' . $name ], $linked, self::str($stored['object_ref'] ?? ''));
+            }
+            // Both links are read back before anything is restored: a
+            // recovery that would not restore a valid pair aborts the force.
+            foreach ([ 'template' => 'stylesheet', 'stylesheet' => 'template' ] as $name => $other) {
+                $stored = Snapshot_Store::get_by_operation($operations[ 'option:' . $name ]);
+                $data   = is_array($stored) && is_array($stored['snapshot'] ?? null) && is_array($stored['snapshot']['data'] ?? null) ? $stored['snapshot']['data'] : [];
+                if (($data['theme_switch_partner'] ?? null) !== $operations[ 'option:' . $other ]) {
+                    throw new Mutation_Failed(sprintf('The forced undo was not started: the %s recovery snapshot is not linked to its theme switch partner, so undoing the recovery could split the pair. Nothing was restored.', esc_html($name)));
+                }
             }
         }
 
