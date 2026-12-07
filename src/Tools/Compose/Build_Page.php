@@ -2,8 +2,11 @@
 
 namespace WPMCP\Tools\Compose;
 
+use WPMCP\Governance\Governance;
+use WPMCP\Plugin;
 use WPMCP\Pro\Gate;
 use WPMCP\Safety\Kses_Safety;
+use WPMCP\Safety\Post_Write_Refused;
 use WPMCP\Safety\Snapshot_Store;
 use WPMCP\Tools\Content\Post_Status_Guard;
 use WPMCP\Tools\Elementor\Atomic_Prop_Schema;
@@ -59,6 +62,13 @@ class Build_Page
     /** Element count above which a one-shot page build is worth a warning (issue #137). */
     public const LARGE_PAGE_ELEMENTS = 150;
 
+    /**
+     * The menu tool whose permission a spec.menu placement takes
+     * (wpmcp-pro#328): build-page itself is registered on edit_posts, so the
+     * placement asks the Registrar whether this caller could run this tool.
+     */
+    public const MENU_ABILITY = 'wpmcp/add-menu-item';
+
     public function handle(array $args): array
     {
         $spec = Page_Spec::validate($args['spec'] ?? null);
@@ -74,6 +84,15 @@ class Build_Page
 
         if (! empty($args['dry_run'])) {
             return $this->dry_run($spec);
+        }
+
+        // A menu placement the caller may not make refuses the whole build
+        // before any write (wpmcp-pro#328), like every other preflight
+        // refusal: no page, no snapshot, the menu untouched.
+        $menu_refusal = $this->menu_refusal($spec);
+        if (null !== $menu_refusal) {
+            // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Post_Write_Refused carries a WP_Error, returned to the caller, never echoed.
+            throw new Post_Write_Refused($menu_refusal);
         }
 
         $this->preflight($spec);
@@ -212,8 +231,11 @@ class Build_Page
             }
         }
 
-        if ([] !== $spec['menu'] && ! wp_get_nav_menu_object((int) $spec['menu']['menu_id'])) {
-            $problems[] = sprintf('spec.menu: menu %d was not found', (int) $spec['menu']['menu_id']);
+        $menu_refusal = $this->menu_refusal($spec);
+        if (null !== $menu_refusal) {
+            $problems[] = $menu_refusal->get_error_message();
+        } elseif (null !== self::menu_id($spec) && false === wp_get_nav_menu_object(self::menu_id($spec))) {
+            $problems[] = sprintf('spec.menu: menu %d was not found', self::menu_id($spec));
         }
 
         $this->walk($spec['content'], 'content', function (array $node, string $path) use ($spec, &$problems): void {
@@ -238,6 +260,72 @@ class Build_Page
         });
 
         return $problems;
+    }
+
+    /**
+     * Why the caller may not place the page in a menu, or null when the spec
+     * asks for no placement or the caller may make it (wpmcp-pro#328).
+     *
+     * The placement writes a published nav-menu item, which is what
+     * wpmcp/add-menu-item does, so it takes that tool's permission as the
+     * Registrar decides it: its capability (edit_theme_options), the menus
+     * governance switches (ability, domain, operation and their filters),
+     * identity scope and the connection's access level. A tool switched off
+     * is not registered at all, so a missing ability is a refusal too.
+     * would_permit() writes no audit row; the build-page call is audited.
+     *
+     * A call with no user is server-side code, never an MCP caller (the
+     * Registrar refuses every ability to a logged-out request), and is left
+     * alone, as Post_Status_Guard leaves it.
+     *
+     * @param array<mixed> $spec
+     */
+    private function menu_refusal(array $spec): ?\WP_Error
+    {
+        $menu_id = self::menu_id($spec);
+        if (null === $menu_id || 0 === get_current_user_id()) {
+            return null;
+        }
+
+        $registrar = Plugin::instance()->registrar();
+        $ability   = $registrar->get(self::MENU_ABILITY);
+        $input     = [ 'menu_id' => $menu_id ];
+        if (null !== $ability && $registrar->would_permit($ability, $input)) {
+            return null;
+        }
+
+        $data = [ 'status' => 403, 'path' => 'spec.menu', 'requires' => self::MENU_ABILITY, 'tool' => 'wpmcp-build-page' ];
+        $fix  = ' Nothing was written. Leave spec.menu out to build the page without a menu placement.';
+
+        if (null === $ability || ! Governance::is_ability_enabled($ability)) {
+            $data['reason'] = 'governance';
+            $message        = sprintf('spec.menu: the menu tools are switched off on this site (%s is disabled), so build-page may not place the page in a menu.', self::MENU_ABILITY);
+        } elseif (! current_user_can($ability->capability)) {
+            $data['reason']     = 'capability';
+            $data['capability'] = $ability->capability;
+            $message            = sprintf('spec.menu: placing the page in a menu needs the "%1$s" capability, as %2$s does, and this user does not have it.', $ability->capability, self::MENU_ABILITY);
+        } else {
+            $data['reason'] = 'scope';
+            $message        = sprintf('spec.menu: this connection may not use %s, so build-page may not place the page in a menu.', self::MENU_ABILITY);
+        }
+
+        return new \WP_Error('operation_denied', $message . $fix, $data);
+    }
+
+    /**
+     * The menu a spec asks the page to be placed in, or null for none.
+     *
+     * @param array<mixed> $spec
+     */
+    private static function menu_id(array $spec): ?int
+    {
+        $menu = $spec['menu'] ?? [];
+        if (! is_array($menu) || [] === $menu) {
+            return null;
+        }
+        $id = $menu['menu_id'] ?? 0;
+
+        return is_numeric($id) ? (int) $id : 0;
     }
 
     /**
