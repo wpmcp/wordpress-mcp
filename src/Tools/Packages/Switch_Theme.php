@@ -90,8 +90,9 @@ class Switch_Theme
         $args_hash  = hash('sha256', wp_json_encode($args));
 
         // The two undo points are linked (issue #869): undoing either one
-        // puts both options back, so a child theme never comes apart from
-        // its parent. The operation_ids returned stay one per option.
+        // restores and verifies both options together; if that cannot be
+        // verified, the previous pair is put back and the result says
+        // whether that worked. The operation_ids returned stay one per option.
         $ids = [
             'template'   => wp_generate_uuid4(),
             'stylesheet' => wp_generate_uuid4(),

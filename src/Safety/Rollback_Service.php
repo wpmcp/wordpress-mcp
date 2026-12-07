@@ -1003,7 +1003,24 @@ class Rollback_Service
                 $also = [ 'option:template', 'option:stylesheet' ];
             }
         }
-        $recovery        = Rollback_Conflicts::save_recovery($entries, $also);
+        try {
+            $recovery = Rollback_Conflicts::save_recovery($entries, $also);
+        } catch (\Throwable $e) {
+            // The force was authorized (an approval may already be
+            // consumed) but its recovery could not be prepared, so no
+            // restore began and finish_force() has nothing to audit: the
+            // outcome is recorded here, with no recovery session, as none
+            // was completed (wpmcp-pro#313).
+            Rollback_Audit::record('aborted', [
+                'action'  => $action,
+                'target'  => $target,
+                'id'      => self::$force_approval_id,
+                'via'     => self::$force_via,
+                'status'  => 'restore-not-started',
+                'failure' => 'recovery-preparation: ' . \WPMCP\MCP\Registrar::plain_text($e->getMessage()),
+            ]);
+            throw $e;
+        }
         $recovery['via'] = self::$force_via;
         self::$recovery  = $recovery;
         if ([] !== Rollback_Conflicts::conflicts($entries)) {
