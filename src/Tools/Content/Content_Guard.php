@@ -202,8 +202,9 @@ class Content_Guard
      * tools: can_read_post_type() for its type and core's read_post meta
      * capability for the row itself (issue #448: another user's draft or
      * private post is not readable below Editor). A revision or autosave is
-     * judged by the post it belongs to. A missing post is not refused here:
-     * the tool answers "not found" itself.
+     * judged by the post it belongs to, with edit_post (see
+     * capability_for()). A missing post is not refused here: the tool
+     * answers "not found" itself.
      */
     public static function can_read_post(int $post_id): bool
     {
@@ -214,7 +215,31 @@ class Content_Guard
         if (! self::can_read_post_type((string) $post->post_type)) {
             return false;
         }
-        return self::user_can_post('read_post', $post);
+        return self::user_can_post(self::capability_for($post_id, 'read_post'), $post);
+    }
+
+    /**
+     * Whether a post id names a revision or autosave of another post.
+     */
+    private static function is_revision(int $post_id): bool
+    {
+        if ($post_id <= 0) {
+            return false;
+        }
+        $post = get_post($post_id);
+        return $post instanceof \WP_Post && 'revision' === $post->post_type && $post->post_parent > 0;
+    }
+
+    /**
+     * The per-post capability to ask for an id: $capability, except that
+     * reading a revision or autosave asks edit_post on the post it belongs
+     * to, as core's REST revisions and autosaves controllers do. A published
+     * post is readable by everyone; its earlier versions and other users'
+     * unsaved autosaves are not.
+     */
+    private static function capability_for(int $post_id, string $capability): string
+    {
+        return 'read_post' === $capability && self::is_revision($post_id) ? 'edit_post' : $capability;
     }
 
     /**
@@ -326,6 +351,13 @@ class Content_Guard
      */
     private const REDACTS_PROTECTED_CONTENT = ['wpmcp/get-post'];
 
+    /**
+     * Read abilities that return the revisions or autosaves of the post
+     * their primary key names. They need edit_post on that post, as a
+     * revision id does (capability_for()).
+     */
+    private const READS_REVISIONS = ['wpmcp/list-revisions'];
+
     /** Keys that name the post an ability works on, when present. */
     private const PRIMARY_KEYS = ['post_id', 'post_ids', 'id', 'ids', 'page_id'];
 
@@ -388,7 +420,9 @@ class Content_Guard
      *   block and builder edits), delete_post for a delete. A post the call
      *   only links to or copies from (REFERENCE_KEYS, a SECONDARY_KEYS post
      *   next to a primary one, and the ability's own read_keys) needs
-     *   read_post whatever the operation.
+     *   read_post whatever the operation. Reading a revision or autosave,
+     *   or a post's revision list (READS_REVISIONS), asks edit_post on the
+     *   post it belongs to instead (wpmcp-pro#339).
      * - 'protected-post': a post read for its content (not merely linked
      *   to) is password protected and the caller cannot edit it (issue
      *   #450). Core hands that content only to a user who can edit the post
@@ -419,7 +453,10 @@ class Content_Guard
             $read_only = in_array($key, self::REFERENCE_KEYS, true)
                 || ($has_primary && in_array($key, self::SECONDARY_KEYS, true))
                 || in_array($key, $a->read_keys, true);
-            $capability = $read_only ? 'read_post' : $write_cap;
+            $key_cap = $read_only ? 'read_post' : $write_cap;
+            if ('read_post' === $key_cap && in_array($key, self::PRIMARY_KEYS, true) && in_array($a->name, self::READS_REVISIONS, true)) {
+                $key_cap = 'edit_post';
+            }
 
             foreach ((array) $input[ $key ] as $value) {
                 if (! is_numeric($value)) {
@@ -429,6 +466,7 @@ class Content_Guard
                 if (null === $post) {
                     continue;
                 }
+                $capability = self::capability_for((int) $value, $key_cap);
                 if (! self::can_read_post_type((string) $post->post_type)) {
                     return 'private-post';
                 }
@@ -495,7 +533,10 @@ class Content_Guard
         }
         $status   = get_post_status_object((string) get_post_status($post));
         $readable = ($status instanceof \stdClass && ! empty($status->public)) || self::user_can_post('read_post', $post);
-        if (! $readable) {
+        // A revision or autosave (judged by $post, its parent) needs
+        // edit_post on the parent (wpmcp-pro#339); other rows keep the
+        // published-row rule above.
+        if (! $readable || (self::is_revision($post_id) && ! self::user_can_post('edit_post', $post))) {
             return 'post-capability';
         }
         if ('read' === $access) {
