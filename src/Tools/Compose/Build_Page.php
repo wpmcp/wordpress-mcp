@@ -6,6 +6,7 @@ use WPMCP\Governance\Governance;
 use WPMCP\Plugin;
 use WPMCP\Pro\Gate;
 use WPMCP\Safety\Kses_Safety;
+use WPMCP\Safety\Page_Build_Undo;
 use WPMCP\Safety\Post_Write_Refused;
 use WPMCP\Safety\Snapshot_Store;
 use WPMCP\Tools\Content\Post_Status_Guard;
@@ -40,7 +41,9 @@ if (! defined('ABSPATH')) {
  *  5. On success, exactly ONE 'page_build' snapshot row is written under a
  *     single operation_id. Rollback_Service::apply_page_build_snapshot()
  *     reverses the entire composition: the page and its menu placement
- *     vanish with one rollback-operation call.
+ *     vanish with one rollback-operation call. A page someone published
+ *     or edited since is a conflict (wpmcp-pro#326, Page_Build_Undo): only
+ *     an approved forced undo deletes it.
  *
  * Creation normally has no prior state to snapshot (see Create_Post); the
  * 'page_build' snapshot instead records WHAT WAS CREATED, so the undo is a
@@ -519,25 +522,21 @@ class Build_Page
 
     /**
      * Persist the single 'page_build' history row for the whole composition.
-     * post_date_gmt is captured for the same identity check the post-restore
-     * path uses: rollback must never delete a different post that has since
-     * reclaimed the id.
+     * The post type and post_date_gmt are captured for the same identity
+     * check the post-restore path uses: rollback must never delete a
+     * different post that has since reclaimed the id. The page's fingerprint
+     * as the build left it is captured too, so an undo sees a page someone
+     * published or edited since as a conflict (wpmcp-pro#326).
      */
     private function record_operation(string $operation_id, string $session_id, int $post_id, array $menu_item_ids, array $args): void
     {
-        $post = get_post($post_id);
-
         Snapshot_Store::save(
             $operation_id,
             $session_id,
             [
-                'object_type' => 'page_build',
+                'object_type' => Page_Build_Undo::TYPE,
                 'object_id'   => $post_id,
-                'data'        => [
-                    'post_id'       => $post_id,
-                    'post_date_gmt' => $post ? $post->post_date_gmt : null,
-                    'menu_item_ids' => array_map('intval', $menu_item_ids),
-                ],
+                'data'        => Page_Build_Undo::data($post_id, $menu_item_ids),
             ],
             'build-page',
             hash('sha256', (string) wp_json_encode($args))
