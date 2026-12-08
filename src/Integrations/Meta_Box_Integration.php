@@ -73,6 +73,7 @@ class Meta_Box_Integration extends Integration_Dispatcher
                     ],
                     'required'   => [ 'post_id', 'keys' ],
                 ],
+                'validate'     => static fn (array $args): ?array => self::field_refusal($args['post_id'] ?? 0, (array) ($args['keys'] ?? [])),
                 'handler'      => function (array $args): array {
                     $post_id = (int) $args['post_id'];
                     $values  = [];
@@ -97,6 +98,7 @@ class Meta_Box_Integration extends Integration_Dispatcher
                     ],
                     'required'   => [ 'post_id', 'fields' ],
                 ],
+                'validate'           => static fn (array $args): ?array => self::field_refusal($args['post_id'] ?? 0, array_keys((array) ($args['fields'] ?? []))),
                 'handler'            => function (array $args): array {
                     $post_id = (int) $args['post_id'];
                     foreach ((array) $args['fields'] as $key => $value) {
@@ -114,6 +116,75 @@ class Meta_Box_Integration extends Integration_Dispatcher
                 ],
             ],
         ];
+    }
+
+    /**
+     * Refusal for field keys a get-fields or update-fields call may not
+     * use, or null (wpmcp-pro#342). Meta Box's rwmb_meta() falls back to the
+     * raw post meta for a key that is not a registered field, so only the
+     * fields registered for the post's type are taken, as the JetEngine and
+     * Pods ops take theirs (Plugin_Data_Integration::unknown_keys_refusal()).
+     * A registered field stored under a protected key (a leading
+     * underscore) needs edit_post on the post, as Meta Box shows it only on
+     * the edit screen; a theme layout's code meta is never taken.
+     *
+     * @param array<mixed> $keys
+     * @return array<string, mixed>|null
+     */
+    private static function field_refusal(mixed $post_id, array $keys): ?array
+    {
+        $post_id = is_numeric($post_id) ? (int) $post_id : 0;
+        $keys    = array_map(static fn ($key): string => is_scalar($key) ? (string) $key : '', $keys);
+        $post    = get_post($post_id);
+        if (! $post instanceof \WP_Post) {
+            return Plugin_Data_Integration::post_refusal($post_id, false);
+        }
+        $type    = $post->post_type;
+        $refusal = Plugin_Data_Integration::unknown_keys_refusal(self::fields_for($type), $keys, $type, 'Meta Box');
+        if (null !== $refusal) {
+            return $refusal;
+        }
+        foreach ($keys as $key) {
+            if (\WPMCP\Tools\Content\Code_Posts::is_code_meta($type, $key)) {
+                return [
+                    'code'    => 'protected_field',
+                    'message' => sprintf('Field "%s" holds a theme layout\'s code and is not read or written here.', $key),
+                    'data'    => [ 'field' => $key ],
+                ];
+            }
+            if (('_' === substr($key, 0, 1) || is_protected_meta($key, 'post')) && ! current_user_can('edit_post', $post_id)) {
+                return [
+                    'code'    => 'protected_field',
+                    'message' => sprintf('Field "%s" is stored under a protected key; reading it needs permission to edit post %d.', $key, $post_id),
+                    'data'    => [ 'field' => $key, 'post_id' => $post_id ],
+                ];
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The ids of the fields registered for a post type, as keys.
+     *
+     * @return array<string, true>
+     */
+    private static function fields_for(string $post_type): array
+    {
+        $fields = [];
+        foreach (self::registry_boxes() as $box) {
+            $config = is_object($box) && isset($box->meta_box) ? (array) $box->meta_box : (array) $box;
+            $types  = array_map(static fn ($type): string => is_scalar($type) ? (string) $type : '', (array) ($config['post_types'] ?? []));
+            if (! in_array($post_type, $types, true)) {
+                continue;
+            }
+            foreach ((array) ($config['fields'] ?? []) as $field) {
+                $id = ((array) $field)['id'] ?? '';
+                if (is_scalar($id) && '' !== (string) $id) {
+                    $fields[ (string) $id ] = true;
+                }
+            }
+        }
+        return $fields;
     }
 
     /** @return array<int,mixed> the registered meta_box objects (empty when the registry is absent). */
