@@ -765,6 +765,9 @@ final class Plugin
             if (class_exists(\WPMCP\Integrations\TablePress_Pack::class)) {
                 add_filter('map_meta_cap', [\WPMCP\Integrations\TablePress_Pack::class, 'map_post_caps'], 10, 4);
             }
+            if (class_exists(\WPMCP\Integrations\JetEngine_Pack::class)) { // central-list-ok: JetEngine field values are plain post meta; the generic meta writers refuse them while its write opt-in is off. A legacy pack, not a module.
+                add_filter(\WPMCP\Tools\Meta\Meta_Write_Policy::FILTER, [\WPMCP\Integrations\JetEngine_Pack::class, 'meta_write_refusal'], 10, 4); // central-list-ok: see above.
+            } // central-list-ok: see above.
             // The generic redirect tools route to the active redirect plugin
             // (issue #930); the providers live with the integrations, which
             // the WooCommerce build prunes.
@@ -5311,7 +5314,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-analytics-connection-status',
             'free',
-            'Whether an analytics provider (Google Site Kit or configured credentials) is active and appears connected. Always registered, so it can be checked before the other analytics tools',
+            'Which analytics provider is active (a stats plugin, Google Site Kit or configured credentials) and whether reports can be read from it. connected is true only for a stats plugin source; Google Site Kit is reported connected: false because this version cannot confirm a Site Kit read in advance, and site_kit_setup says whether Site Kit itself is set up. Always registered, so it can be checked before the other analytics tools',
             [
                 'type'       => 'object',
                 'properties' => [],
@@ -5325,7 +5328,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-analytics-summary',
             'free',
-            'Read-only sessions/users/pageviews summary over a date range (Y-m-d; default the 28 days ending yesterday) from the connected analytics provider, or the stats plugin named in source (default: first active). Errors when no provider is connected',
+            'Read-only sessions/users/pageviews summary over a date range (Y-m-d; default the 28 days ending yesterday) from the stats plugin named in source (default: first active), or from Google Site Kit when it is active. This version usually cannot read Site Kit: when the data cannot be fetched it returns a clear error, never zeros. Errors when no provider is connected',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5343,7 +5346,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-top-pages',
             'free',
-            'Read-only list of top pages by pageviews over a date range (Y-m-d; default the 28 days ending yesterday) from the connected analytics provider or the stats plugin named in source; limit default 10, max 100. Errors when no provider is connected',
+            'Read-only list of top pages by pageviews over a date range (Y-m-d; default the 28 days ending yesterday) from the stats plugin named in source, or from Google Site Kit when it is active; limit default 10, max 100. This version usually cannot read Site Kit: when the data cannot be fetched it returns a clear error, never an empty or zeroed list. Errors when no provider is connected',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5362,7 +5365,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-search-console-summary',
             'free',
-            'Read-only clicks/impressions/ctr/position summary over a date range (Y-m-d; default the 28 days ending yesterday) from the connected Search Console provider. Errors when no provider is connected',
+            'Attempts a read-only clicks/impressions/ctr/position summary over a date range (Y-m-d; default the 28 days ending yesterday) through Google Site Kit\'s Search Console module. This version reads Site Kit through a server-side request that Site Kit usually refuses, so expect an error: Site Kit not set up, no signed-in user, refused (401/403) or any other failure is returned as a clear error, never as zeros. Errors when no provider is connected',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5379,7 +5382,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-search-console-queries',
             'free',
-            'Read-only list of top search queries by clicks over a date range (Y-m-d; default the 28 days ending yesterday) from the connected Search Console provider; limit default 10, max 100. Errors when no provider is connected',
+            'Attempts a read-only list of top search queries by clicks over a date range (Y-m-d; default the 28 days ending yesterday) through Google Site Kit\'s Search Console module; limit default 10, max 100. This version reads Site Kit through a server-side request that Site Kit usually refuses, so expect an error: Site Kit not set up, no signed-in user, refused (401/403) or any other failure is returned as a clear error, never as an empty or zeroed list. Errors when no provider is connected',
             [
                 'type'       => 'object',
                 'properties' => [

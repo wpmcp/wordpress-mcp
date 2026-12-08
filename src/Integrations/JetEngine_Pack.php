@@ -2,6 +2,9 @@
 
 namespace WPMCP\Integrations;
 
+use WPMCP\MCP\Opt_In_Required;
+use WPMCP\Tools\Content\Content_Guard;
+
 if (! defined('ABSPATH')) {
     exit;
 }
@@ -139,6 +142,38 @@ final class JetEngine_Pack
                 },
             ],
         ];
+    }
+
+    /**
+     * The wpmcp_post_meta_write_refusal callback:
+     * while the JetEngine write opt-in is off, the generic meta writers
+     * (set-post-meta, create-post and update-post meta, find-replace-content
+     * meta) refuse a key JetEngine registers as a field of the post's type,
+     * so the opt-in covers JetEngine field values however they are written.
+     *
+     * @param mixed $refusal A WP_Error from an earlier callback, or null.
+     */
+    public static function meta_write_refusal(mixed $refusal, string $key, string $post_type, int $post_id = 0): mixed
+    {
+        if ($refusal instanceof \WP_Error || ! self::active() || (bool) apply_filters('wpmcp_enable_jetengine_write', false)) {
+            return $refusal;
+        }
+
+        $fields = self::fields($post_type);
+        foreach (Content_Guard::stored_keys($key) as $stored) {
+            if (! isset($fields[ $stored ])) {
+                continue;
+            }
+            return Opt_In_Required::error(
+                sprintf('Meta key "%s" holds the value of the JetEngine field "%s" of post type "%s", and JetEngine field writes are disabled, so nothing was written.', $key, $stored, $post_type),
+                'wpmcp_enable_jetengine_write',
+                '',
+                '',
+                [ 'status' => 403, 'field' => $stored, 'post_id' => $post_id ]
+            );
+        }
+
+        return $refusal;
     }
 
     /** @return array{code: string, message: string, data: array}|null */

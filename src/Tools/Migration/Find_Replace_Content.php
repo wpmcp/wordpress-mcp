@@ -10,9 +10,11 @@ use WPMCP\Safety\Save_Filters;
 use WPMCP\Safety\Session_Id;
 use WPMCP\Safety\Snapshot_Store;
 use WPMCP\Tools\Backup\Url_Rewriter;
+use WPMCP\Tools\Builders\Builder_Detector;
 use WPMCP\Tools\Builders\Builder_Meta_Keys;
 use WPMCP\Tools\Content\Code_Posts;
 use WPMCP\Tools\Content\Content_Guard;
+use WPMCP\Tools\Meta\Meta_Write_Policy;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -38,10 +40,24 @@ if (! defined('ABSPATH')) {
  * correct lengths, and a value holding an object or failing to decode is
  * skipped and reported. JSON meta is replaced as text and kept only if the
  * result still decodes. Block-editor content is kept only if every block
- * comment's attribute JSON still decodes. Posts whose content is generated
- * by a page builder from its own meta (Elementor, Bricks) have their
- * content skipped and reported: editing the rendered copy would be undone
- * on the next builder save.
+ * comment's attribute JSON still decodes. Posts whose page a builder
+ * renders from its own meta (every builder Builder_Detector knows except
+ * the shortcode builders below) have their content skipped and reported:
+ * the builder overwrites or ignores post_content, so a replacement there is
+ * lost or does nothing. Divi 4, WPBakery, Avada and
+ * Flatsome keep their source in post_content as shortcodes; their content is
+ * replaced only when every shortcode tag, its order and its attribute names
+ * survive and no quote is added to or removed from a tag, so a replacement
+ * can never break out of an attribute value.
+ *
+ * Bounded: the before and after copies the scan keeps
+ * have a byte budget (MAX_PLAN_BYTES, filterable down only through
+ * wpmcp_find_replace_max_bytes), and the scan and the apply each a time
+ * budget (half of max_execution_time, 30 seconds without one; filter
+ * wpmcp_find_replace_time_budget). A scan past either budget is truncated.
+ * An apply past its time budget stops between posts and reports how many
+ * are left; the same call again with the returned session_id carries on, so
+ * one rollback-session still undoes the whole pass.
  *
  * Every refusal (empty search, protected meta, unsafe regex, a truncated
  * scan, too many posts without confirm:true) happens before the first write.
@@ -68,15 +84,37 @@ class Find_Replace_Content
 
     private const STATUSES = ['publish', 'draft', 'pending', 'private', 'future'];
 
-    /**
-     * Builders that regenerate post_content from their own meta. Literals
-     * rather than a builder class so this tool stays loadable in every
-     * build flavor.
-     */
-    private const BUILDER_META = [
-        '_elementor_edit_mode'   => 'builder',
-        '_bricks_page_content_2' => null,
+    /** Builder_Detector answers whose content WordPress itself renders. */
+    private const CONTENT_EDITORS = ['classic', 'gutenberg'];
+
+    /** Builders whose source is shortcodes in post_content (Divi 5 is blocks there). */
+    private const SHORTCODE_BUILDERS = ['divi', 'wpbakery', 'avada', 'flatsome'];
+
+    /** Display names for the skip reason; any other slug is shown as is. */
+    private const BUILDER_NAMES = [
+        'elementor'       => 'Elementor',
+        'bricks'          => 'Bricks',
+        'beaver-builder'  => 'Beaver Builder',
+        'breakdance'      => 'Breakdance',
+        'oxygen'          => 'Oxygen',
+        'oxygen-classic'  => 'Oxygen (classic)',
+        'thrive'          => 'Thrive Architect',
+        'cornerstone'     => 'Cornerstone',
+        'betheme'         => 'BeTheme BeBuilder',
+        'brizy'           => 'Brizy',
+        'siteorigin'      => 'SiteOrigin Page Builder',
+        'kirki'           => 'Kirki',
+        'visual-composer' => 'Visual Composer',
     ];
+
+    /** Bytes of before and after copies one scan may hold. */
+    public const MAX_PLAN_BYTES = 33554432;
+
+    /** Seconds per phase when PHP has no max_execution_time. */
+    private const DEFAULT_TIME_BUDGET = 30;
+
+    /** One shortcode tag: an optional slash, the name, then up to the first ]. */
+    private const SHORTCODE_TAG = '/\[(\/?)([A-Za-z_][A-Za-z0-9_-]*)(?![A-Za-z0-9_-])([^\]]*)\]/';
 
     private string $pattern = '';
     private bool $regex     = false;
@@ -132,15 +170,17 @@ class Find_Replace_Content
         }
 
         $out = [
-            'dry_run'        => $dry_run,
-            'regex'          => $this->regex,
-            'case_sensitive' => $case,
-            'posts_scanned'  => $scan['scanned'],
-            'posts_matched'  => count($scan['plans']),
-            'total_matches'  => $scan['total'],
-            'truncated'      => $scan['truncated'],
-            'matches'        => array_map(static fn (array $p): array => $p['report'], array_values($scan['plans'])),
-            'skipped'        => $scan['skipped'],
+            'dry_run'          => $dry_run,
+            'regex'            => $this->regex,
+            'case_sensitive'   => $case,
+            'posts_scanned'    => $scan['scanned'],
+            'posts_matched'    => count($scan['plans']),
+            'total_matches'    => $scan['total'],
+            'truncated'        => $scan['truncated'],
+            'truncated_reason' => $scan['reason'],
+            'byte_budget'      => $this->byte_budget(),
+            'matches'          => array_map(static fn (array $p): array => $p['report'], array_values($scan['plans'])),
+            'skipped'          => $scan['skipped'],
         ];
 
         if ($dry_run) {
@@ -153,13 +193,21 @@ class Find_Replace_Content
         $session_id = $joined ?? wp_generate_uuid4();
         $applied    = [];
         $failed     = [];
+        $remaining  = count(array_filter($scan['plans'], static fn (array $p): bool => [] !== $p['writes']));
+        $deadline   = microtime(true) + $this->time_budget('apply');
         // Held so no write of the pass prunes an earlier one; the next write
         // after it prunes by whole sessions and keeps this one intact.
-        Snapshot_Store::hold_pruning(function () use ($scan, $session_id, $args, &$applied, &$failed): void {
+        Snapshot_Store::hold_pruning(function () use ($scan, $session_id, $args, $deadline, &$applied, &$failed, &$remaining): void {
             foreach ($scan['plans'] as $post_id => $plan) {
                 if ([] === $plan['writes']) {
                     continue;
                 }
+                // Stop between posts once the budget is spent; at least one
+                // post is written per call, so a rerun always progresses.
+                if (([] !== $applied || [] !== $failed) && microtime(true) >= $deadline) {
+                    break;
+                }
+                $remaining--;
                 $result = $this->apply_post((int) $post_id, $plan['writes'], $session_id, $args);
                 if (isset($result['error'])) {
                     $failed[] = ['post_id' => (int) $post_id, 'reason' => $result['error']];
@@ -172,10 +220,19 @@ class Find_Replace_Content
         $out['session_id']  = $session_id;
         $out['applied']     = $applied;
         $out['failed']      = $failed;
+        $out['complete']    = 0 === $remaining;
+        $out['remaining']   = $remaining;
         $out['recoverable'] = true;
         $out['note']        = null === $joined
             ? 'wpmcp/rollback-session with this session_id restores every changed post.'
             : 'wpmcp/rollback-session with this session_id restores every changed post, with the other writes recorded under it.';
+        if (0 < $remaining) {
+            $out['note'] = sprintf(
+                'Stopped at the time budget with %d posts left to change. Run the same call again with session_id %s to continue; ',
+                $remaining,
+                $session_id
+            ) . $out['note'];
+        }
 
         return $out;
     }
@@ -289,7 +346,7 @@ class Find_Replace_Content
     /**
      * Walk the scoped posts by primary key and plan every change in memory.
      *
-     * @return array{scanned: int, total: int, truncated: bool, plans: array<int, array{report: array<string, mixed>, writes: array<string, mixed>}>, skipped: array<int, array{post_id: int, field: string, reason: string}>}
+     * @return array{scanned: int, total: int, truncated: bool, reason: ?string, plans: array<int, array{report: array<string, mixed>, writes: array<string, mixed>}>, skipped: array<int, array{post_id: int, field: string, reason: string, builder?: string}>}
      */
     private function scan(string $search, bool $case, array $fields, array $meta_keys, array $post_types, array $statuses, array $post_ids, int $max_matches): array
     {
@@ -330,7 +387,11 @@ class Find_Replace_Content
         $total     = 0;
         $scanned   = 0;
         $truncated = false;
+        $reason    = null;
         $last      = 0;
+        $bytes     = 0;
+        $budget    = $this->byte_budget();
+        $deadline  = microtime(true) + $this->time_budget('scan');
 
         while (! $truncated) {
             // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where_sql holds only placeholders and column names from the FIELDS const map.
@@ -344,6 +405,13 @@ class Find_Replace_Content
             $meta_rows = $this->meta_rows(array_map(static fn (array $r): int => (int) $r['ID'], $rows), $meta_keys);
 
             foreach ($rows as $row) {
+                // Checked before each post after the first, so a scan that
+                // reaches its last post in time is never reported truncated.
+                if (0 < $scanned && microtime(true) >= $deadline) {
+                    $truncated = true;
+                    $reason    = 'time';
+                    break;
+                }
                 $post_id = (int) $row['ID'];
                 $last    = $post_id;
                 $scanned++;
@@ -353,19 +421,30 @@ class Find_Replace_Content
                     continue;
                 }
 
+                $bytes += $this->plan_bytes($plan['writes']);
+                if ($bytes > $budget) {
+                    // The plan that crosses the budget is not kept.
+                    $truncated = true;
+                    $reason    = 'bytes';
+                    break;
+                }
+
                 $plans[ $post_id ] = $plan;
                 $total            += $plan['report']['count'];
                 if ($total > $max_matches) {
                     $truncated = true;
+                    $reason    = 'max_matches';
                     break;
                 }
             }
+            unset($rows, $meta_rows);
         }
 
         return [
             'scanned'   => $scanned,
             'total'     => $total,
             'truncated' => $truncated,
+            'reason'    => $reason,
             'plans'     => $plans,
             'skipped'   => $skipped,
         ];
@@ -410,7 +489,7 @@ class Find_Replace_Content
      * @param array<string, string> $row
      * @param array<string, string> $columns
      * @param array<int, array{id: int, key: string, value: string}> $meta
-     * @param array<int, array{post_id: int, field: string, reason: string}> $skipped
+     * @param array<int, array{post_id: int, field: string, reason: string, builder?: string}> $skipped
      * @return array{report: array<string, mixed>, writes: array<string, mixed>}|null
      */
     private function plan_post(array $row, array $columns, array $meta, array &$skipped): ?array
@@ -440,12 +519,19 @@ class Find_Replace_Content
 
             if ('content' === $field) {
                 $builder = $builder ?? $this->builder($post_id);
-                if (null !== $builder) {
-                    $skipped[] = $this->skip($post_id, $field, sprintf('Content is generated by the %s builder from its own data; edit it with the builder tools.', $builder));
+                if (! in_array($builder, self::CONTENT_EDITORS, true) && ! in_array($builder, self::SHORTCODE_BUILDERS, true)) {
+                    $skipped[] = $this->skip($post_id, $field, sprintf(
+                        'The %s builder renders this page from its own data and overwrites or ignores post_content, so a replacement here would be lost; nothing was changed. Edit the page with the builder tools (update-builder-content).',
+                        self::BUILDER_NAMES[ $builder ] ?? $builder
+                    ), $builder);
                     continue;
                 }
                 if (! $this->block_attributes_intact($original, $new)) {
                     $skipped[] = $this->skip($post_id, $field, 'The replacement would break block attribute JSON.');
+                    continue;
+                }
+                if (in_array($builder, self::SHORTCODE_BUILDERS, true) && ! $this->shortcodes_intact($original, $new)) {
+                    $skipped[] = $this->skip($post_id, $field, 'The replacement would change this page\'s shortcode structure (a tag added or removed, an attribute renamed, or a quote or ] inside an attribute value), which the builder would misread; nothing was changed.', $builder);
                     continue;
                 }
             }
@@ -459,6 +545,11 @@ class Find_Replace_Content
                 continue;
             }
             $counts[ $label ] = ($counts[ $label ] ?? 0) + $plan['count'];
+            $refusal          = Meta_Write_Policy::refusal($m['key'], $row['post_type'], $post_id);
+            if (null !== $refusal) {
+                $skipped[] = $this->skip($post_id, $label, $refusal->get_error_message());
+                continue;
+            }
             if (null !== $plan['skip']) {
                 $skipped[] = $this->skip($post_id, $label, $plan['skip']);
                 continue;
@@ -621,21 +712,88 @@ class Find_Replace_Content
         return true;
     }
 
-    private function builder(int $post_id): ?string
+    /**
+     * Which builder authored the post, as Builder_Detector answers. The
+     * detection loads the post's whole meta; a scan of many posts drops it
+     * again unless it was cached before, so builder layouts do not pile up.
+     */
+    private function builder(int $post_id): string
     {
-        foreach (self::BUILDER_META as $key => $expected) {
-            $value = get_post_meta($post_id, $key, true);
-            if (null === $expected ? ! empty($value) : $expected === $value) {
-                return '_elementor_edit_mode' === $key ? 'Elementor' : 'Bricks';
-            }
+        $cached  = false !== wp_cache_get($post_id, 'post_meta');
+        $builder = Builder_Detector::detect($post_id);
+        if (! $cached) {
+            wp_cache_delete($post_id, 'post_meta');
         }
-        return null;
+        return $builder;
     }
 
-    /** @return array{post_id: int, field: string, reason: string} */
-    private function skip(int $post_id, string $field, string $reason): array
+    /**
+     * Whether a shortcode builder would read the replaced content the same
+     * way: every tag kept in order with its attribute names, and the same
+     * number of quotes in each tag, so no value gained or lost a delimiter.
+     */
+    private function shortcodes_intact(string $before, string $after): bool
     {
-        return ['post_id' => $post_id, 'field' => $field, 'reason' => $reason];
+        return $this->shortcode_signature($before) === $this->shortcode_signature($after);
+    }
+
+    /** @return list<string> */
+    private function shortcode_signature(string $content): array
+    {
+        if (false === strpos($content, '[')) {
+            return [];
+        }
+        preg_match_all(self::SHORTCODE_TAG, $content, $tags, PREG_SET_ORDER);
+        $out = [];
+        foreach ($tags as $tag) {
+            $atts  = '' === trim($tag[3]) ? [] : shortcode_parse_atts($tag[3]);
+            $out[] = $tag[1] . $tag[2]
+                . '|' . implode(',', array_keys($atts))
+                . '|' . substr_count($tag[3], '"') . '|' . substr_count($tag[3], "'");
+        }
+        return $out;
+    }
+
+    /** @param array<string, mixed> $writes */
+    private function plan_bytes(array $writes): int
+    {
+        $bytes = 0;
+        foreach (['post', 'meta'] as $kind) {
+            $rows = $writes[ $kind ] ?? [];
+            foreach (is_array($rows) ? $rows : [] as $w) {
+                foreach (['from', 'to'] as $side) {
+                    $copy   = is_array($w) ? ($w[ $side ] ?? '') : '';
+                    $bytes += is_string($copy) ? strlen($copy) : 0;
+                }
+            }
+        }
+        return $bytes;
+    }
+
+    /** MAX_PLAN_BYTES, or less when a site filters it down; never more. */
+    private function byte_budget(): int
+    {
+        $filtered = apply_filters('wpmcp_find_replace_max_bytes', self::MAX_PLAN_BYTES);
+        return is_numeric($filtered) ? max(0, min(self::MAX_PLAN_BYTES, (int) $filtered)) : self::MAX_PLAN_BYTES;
+    }
+
+    /** Seconds the scan or the apply may run: half of max_execution_time, or 30. */
+    private function time_budget(string $phase): float
+    {
+        $limit    = (int) ini_get('max_execution_time');
+        $default  = $limit > 0 ? $limit / 2 : (float) self::DEFAULT_TIME_BUDGET;
+        $filtered = apply_filters('wpmcp_find_replace_time_budget', $default, $phase);
+        return is_numeric($filtered) ? max(0.0, (float) $filtered) : $default;
+    }
+
+    /** @return array{post_id: int, field: string, reason: string, builder?: string} */
+    private function skip(int $post_id, string $field, string $reason, ?string $builder = null): array
+    {
+        $out = ['post_id' => $post_id, 'field' => $field, 'reason' => $reason];
+        if (null !== $builder) {
+            $out['builder'] = $builder;
+        }
+        return $out;
     }
 
     /**
@@ -659,6 +817,17 @@ class Find_Replace_Content
 
     private function assert_can_apply(array $scan, bool $confirm, int $max_matches): void
     {
+        if ('bytes' === $scan['reason']) {
+            throw new \InvalidArgumentException(sprintf(
+                'The planned changes exceed the %d byte budget of one pass; a partial pass is not applied. Narrow the scope (post_ids, post_types, statuses or fields).',
+                $this->byte_budget()
+            ));
+        }
+        if ('time' === $scan['reason']) {
+            throw new \InvalidArgumentException(
+                'The scan ran out of its time budget before it reached every post; a partial pass is not applied. Narrow the scope (post_ids, post_types, statuses or fields).'
+            );
+        }
         if ($scan['truncated']) {
             throw new \InvalidArgumentException(sprintf(
                 'More than %d matches (max_matches); a partial pass is not applied. Narrow the scope or raise max_matches.',
