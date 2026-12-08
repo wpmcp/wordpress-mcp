@@ -533,7 +533,10 @@ class Content_Guard
         }
         $status   = get_post_status_object((string) get_post_status($post));
         $readable = ($status instanceof \stdClass && ! empty($status->public)) || self::user_can_post('read_post', $post);
-        if (! $readable || ! self::user_can_post(self::capability_for($post_id, 'read_post'), $post)) {
+        // A revision or autosave (judged by $post, its parent) needs
+        // edit_post on the parent (wpmcp-pro#339); other rows keep the
+        // published-row rule above.
+        if (! $readable || (self::is_revision($post_id) && ! self::user_can_post('edit_post', $post))) {
             return 'post-capability';
         }
         if ('read' === $access) {
