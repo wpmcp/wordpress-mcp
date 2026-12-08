@@ -768,6 +768,12 @@ final class Plugin
             if (class_exists(\WPMCP\Integrations\JetEngine_Pack::class)) { // central-list-ok: JetEngine field values are plain post meta; the generic meta writers refuse them while its write opt-in is off. A legacy pack, not a module.
                 add_filter(\WPMCP\Tools\Meta\Meta_Write_Policy::FILTER, [\WPMCP\Integrations\JetEngine_Pack::class, 'meta_write_refusal'], 10, 4); // central-list-ok: see above.
             } // central-list-ok: see above.
+            if (class_exists(\WPMCP\Integrations\Pods_Pack::class)) { // central-list-ok: the same for Pods field values in post meta (wpmcp-pro#363). A legacy pack, not a module.
+                add_filter(\WPMCP\Tools\Meta\Meta_Write_Policy::FILTER, [\WPMCP\Integrations\Pods_Pack::class, 'meta_write_refusal'], 10, 4); // central-list-ok: see above.
+            } // central-list-ok: see above.
+            if (class_exists(\WPMCP\Integrations\Meta_Box_Integration::class)) { // central-list-ok: the same for Meta Box field values (wpmcp-pro#363). A legacy integration, not a module.
+                add_filter(\WPMCP\Tools\Meta\Meta_Write_Policy::FILTER, [\WPMCP\Integrations\Meta_Box_Integration::class, 'meta_write_refusal'], 10, 4); // central-list-ok: see above.
+            } // central-list-ok: see above.
             // The generic redirect tools route to the active redirect plugin
             // (issue #930); the providers live with the integrations, which
             // the WooCommerce build prunes.

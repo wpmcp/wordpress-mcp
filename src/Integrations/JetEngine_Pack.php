@@ -2,8 +2,7 @@
 
 namespace WPMCP\Integrations;
 
-use WPMCP\MCP\Opt_In_Required;
-use WPMCP\Tools\Content\Content_Guard;
+use WPMCP\Tools\Meta\Meta_Write_Policy;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -159,21 +158,7 @@ final class JetEngine_Pack
             return $refusal;
         }
 
-        $fields = self::fields($post_type);
-        foreach (Content_Guard::stored_keys($key) as $stored) {
-            if (! isset($fields[ $stored ])) {
-                continue;
-            }
-            return Opt_In_Required::error(
-                sprintf('Meta key "%s" holds the value of the JetEngine field "%s" of post type "%s", and JetEngine field writes are disabled, so nothing was written.', $key, $stored, $post_type),
-                'wpmcp_enable_jetengine_write',
-                '',
-                '',
-                [ 'status' => 403, 'field' => $stored, 'post_id' => $post_id ]
-            );
-        }
-
-        return $refusal;
+        return Meta_Write_Policy::field_refusal($key, self::fields($post_type), 'JetEngine', 'wpmcp_enable_jetengine_write', $post_type, $post_id);
     }
 
     /** @return array{code: string, message: string, data: array}|null */
