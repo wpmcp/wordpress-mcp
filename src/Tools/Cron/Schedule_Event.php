@@ -23,6 +23,14 @@ if (! defined('ABSPATH')) {
  * same hooks is intentionally NOT restricted (disabling wp_version_check is a
  * legitimate hardening step) and is undoable via Unschedule_Event's snapshot.
  *
+ * Hooks and args are limited the way run-event limits them (wpmcp-pro#350):
+ * WP-Cron runs every event as do_action_ref_array(hook, args), so queuing
+ * one is running that action later. By default only an event the site
+ * already has may be queued again, with the exact args it is stored with. A hook an administrator lists in the
+ * wpmcp_schedule_event_allowed_hooks filter takes any args, and the
+ * run-event opt-in (wpmcp_enable_run_cron_event) opens every hook. Neither
+ * reopens an internal or protected hook.
+ *
  * The write routes through Safe_Mutation with object_type 'option' and
  * object_id 'cron' (the WP cron schedule lives in the 'cron' wp_option),
  * reusing the existing option snapshot/rollback path with no safety-core
@@ -31,6 +39,9 @@ if (! defined('ABSPATH')) {
  */
 class Schedule_Event
 {
+    /** The filter an administrator lists further hooks in, which then take any args. */
+    public const ALLOWED_HOOKS_FILTER = 'wpmcp_schedule_event_allowed_hooks';
+
     public function handle(array $args): array
     {
         $hook = isset($args['hook']) ? (string) $args['hook'] : '';
@@ -47,6 +58,19 @@ class Schedule_Event
 
         $recurrence   = isset($args['recurrence']) ? (string) $args['recurrence'] : '';
         $event_args   = array_values((array) ($args['args'] ?? []));
+        if (! self::may_queue($hook, $event_args)) {
+            // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- the hook is escaped; the rest is a plugin literal.
+            throw new \WPMCP\MCP\Opt_In_Required(
+                sprintf(
+                    'Scheduling "%1$s" with these args is not allowed: schedule-event queues again an event this site already has, with the args it is stored with (see list-cron-events), or a hook an administrator lists in the %2$s filter.',
+                    esc_html($hook),
+                    'wpmcp_schedule_event_allowed_hooks'
+                ),
+                'wpmcp_enable_run_cron_event',
+                '',
+                'WP-Cron runs the hook with these args as a site action, so the caller would choose what runs.'
+            );
+        }
         $default_time = time() + MINUTE_IN_SECONDS;
         $timestamp    = isset($args['timestamp']) ? (int) $args['timestamp'] : $default_time;
 
@@ -82,5 +106,31 @@ class Schedule_Event
             'operation_id' => $out['operation_id'],
             'recoverable'  => true,
         ];
+    }
+
+    /**
+     * Whether $hook may be queued with $event_args: the run-event opt-in is
+     * open, the hook is allowlisted, or the site already has this exact
+     * event (hook and args).
+     *
+     * @param array<int, mixed> $event_args
+     */
+    private static function may_queue(string $hook, array $event_args): bool
+    {
+        if (Run_Event::is_enabled()) {
+            return true;
+        }
+        $allowed = apply_filters('wpmcp_schedule_event_allowed_hooks', []);
+        if (is_array($allowed) && in_array($hook, $allowed, true)) {
+            return true;
+        }
+        foreach (_get_cron_array() as $hooks) {
+            foreach ($hooks[ $hook ] ?? [] as $event) {
+                if (array_values($event['args']) === $event_args) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }

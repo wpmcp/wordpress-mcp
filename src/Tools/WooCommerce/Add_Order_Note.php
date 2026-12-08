@@ -12,8 +12,9 @@ if (! defined('ABSPATH')) {
  * Additive only: a note is appended, never overwriting or removing existing
  * data, so there is nothing to roll back and this does not go through
  * Safe_Mutation (mirroring how additive tools like sideload-image and
- * install-plugin are exempt). A customer note (customer_note:true) is emailed
- * to the customer; the default is a private/internal note.
+ * install-plugin are exempt). A customer note (customer_note:true) shows on
+ * the customer's order page; it is emailed to them only with notify:true
+ * (wpmcp-pro#353, Wc_Mail_Hold). The default is a private/internal note.
  */
 class Add_Order_Note
 {
@@ -36,12 +37,18 @@ class Add_Order_Note
         }
 
         $is_customer_note = ! empty($args['customer_note']);
-        $note_id          = $order->add_order_note($note, $is_customer_note ? 1 : 0, false);
+        $notify           = $is_customer_note && true === ($args['notify'] ?? false);
+        // @phpstan-ignore class.notFound (WooCommerce is not in the analysis stubs.)
+        $note_id          = Wc_Mail_Hold::run(static fn (): mixed => $order->add_order_note($note, $is_customer_note ? 1 : 0, false), $notify);
 
         return [
             'id'            => $id,
             'note_id'       => (int) $note_id,
             'customer_note' => $is_customer_note,
+            'side_effects'  => [
+                'customer_email' => $notify,
+                'note'           => $is_customer_note ? Wc_Mail_Hold::note($notify) : 'A private note: nothing is sent.',
+            ],
         ];
     }
 }

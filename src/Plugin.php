@@ -2186,7 +2186,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/activate-plugin',
             'free',
-            'Activate an installed plugin. Undoable',
+            'Activate an installed plugin. Undoable. Snippet/file-manager plugins need the PHP or fs-write opt-in',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -2222,7 +2222,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/install-plugin',
             'free',
-            'Install a plugin from wordpress.org by slug. activate:true needs activate_plugins and is undoable',
+            'Install a plugin from wordpress.org by slug. activate:true needs activate_plugins and wpmcp_enable_install_activation',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -2309,7 +2309,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/install-theme',
             'free',
-            'Install a theme from wordpress.org by slug. activate: true also needs switch_themes and returns rollbackable operation_ids',
+            'Install a theme from wordpress.org by slug. activate:true needs switch_themes and wpmcp_enable_install_activation; undoable',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -3580,7 +3580,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/schedule-event',
             'free',
-            'Schedule a recurring (recurrence checked against wp_get_schedules()) or single event. Refuses core-critical hooks (wp_version_check, wp_update_plugins/themes, wp_scheduled_delete, delete_expired_transients, wp_privacy_delete_old_export_files). Snapshots the cron option; rollback-operation restores it',
+            'Schedule a recurring (wp_get_schedules()) or single event. Only re-queues existing events (stored args) unless the hook is in wpmcp_schedule_event_allowed_hooks or wpmcp_enable_run_cron_event is on. Undoable',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5918,12 +5918,14 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/update-order-status',
             'free',
-            'Change a WooCommerce order\'s status, validated against the store\'s registered statuses. Undo: rollback-operation. HPOS- and CPT-safe',
+            'Change a WooCommerce order\'s status. Customer email only with notify:true; processing, completed, cancelled or refunded need confirm:true. Undo: status only, HPOS/CPT-safe',
             [
                 'type'       => 'object',
                 'properties' => [
                     'id'         => [ 'type' => 'integer' ],
                     'status'     => [ 'type' => 'string' ],
+                    'notify'     => [ 'type' => 'boolean' ], // central-list-ok: wpmcp-pro#353 the handler reads it
+                    'confirm'    => [ 'type' => 'boolean' ], // central-list-ok: wpmcp-pro#353 the handler reads it
                     'session_id' => [ 'type' => 'string' ],
                 ],
                 'required'   => [ 'id', 'status' ],
@@ -5936,13 +5938,14 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/add-order-note',
             'free',
-            'Add an internal or customer-facing note to a WooCommerce order. Additive only; nothing to roll back',
+            'Add an internal or customer-facing note to a WooCommerce order. Customer notes email only with notify:true. Additive',
             [
                 'type'       => 'object',
                 'properties' => [
                     'id'            => [ 'type' => 'integer' ],
                     'note'          => [ 'type' => 'string' ],
                     'customer_note' => [ 'type' => 'boolean' ],
+                    'notify'        => [ 'type' => 'boolean' ], // central-list-ok: wpmcp-pro#353 the handler reads it
                 ],
                 'required'   => [ 'id', 'note' ],
             ],

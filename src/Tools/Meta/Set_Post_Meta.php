@@ -40,6 +40,7 @@ class Set_Post_Meta
         if (! $post) {
             throw new \InvalidArgumentException('Post not found');
         }
+        Content_Guard::assert_not_code_store($post);
 
         if (! isset($args['key']) || '' === (string) $args['key']) {
             throw new \InvalidArgumentException('A meta key is required.');

@@ -54,6 +54,21 @@ class Content_Guard
     private const MEMORY_TYPE = 'wpmcp_memory';
 
     /**
+     * Post types whose posts are code a plugin runs (wpmcp-pro#349). A WPCode
+     * snippet is a 'wpcode' post: its code is post_content, its code type a
+     * wpcode_type term, and publishing it switches it on. Only the WPCode
+     * ops write snippets, behind wpmcp_enable_wpcode_write and the PHP
+     * execution or code injection gate the code needs; the generic post,
+     * term, meta and row tools refuse these types outright, so none of them
+     * can store code in a snippet or switch one on around those gates.
+     * Reads stay open. Sites add other code-carrying types through the
+     * wpmcp_code_store_post_types filter, which can add but never remove.
+     */
+    private const CODE_STORE_TYPES = [
+        'wpcode',
+    ];
+
+    /**
      * Post types that hold plugin-internal per-user data and are therefore
      * never content an agent may read, whatever capability the caller holds.
      *
@@ -101,7 +116,55 @@ class Content_Guard
         if (self::MEMORY_TYPE === $post_type) {
             return __('Agent memory entries are not reachable through the generic tools. Propose an entry with memory-propose (it stays pending until an administrator approves it in wp-admin) and read entries with memory-recall.', 'wpmcp');
         }
+        if ('wpcode' === $post_type) {
+            return __('WPCode snippets are code the site runs, so the generic tools do not write them. Use the WPCode ops (wpcode-create-snippet, wpcode-update-snippet, wpcode-activate-snippet), which check the site\'s opt-ins for code. Nothing was written.', 'wpmcp');
+        }
+        if (self::is_code_store_type($post_type)) {
+            return __('Posts of this type are code the site runs, so the generic tools do not write them. Nothing was written.', 'wpmcp');
+        }
         return null;
+    }
+
+    /**
+     * The code-carrying post types the generic tools never write
+     * (wpmcp-pro#349): the built-in list plus what a site adds.
+     *
+     * @return string[]
+     */
+    public static function code_store_types(): array
+    {
+        /**
+         * Filters the post types whose posts are code a plugin runs, so the
+         * generic post, term, meta and row tools refuse to write them. The
+         * built-in types stay listed whatever the filter returns.
+         *
+         * @param string[] $types Post type names.
+         */
+        /** @var mixed $added */
+        $added = apply_filters('wpmcp_code_store_post_types', self::CODE_STORE_TYPES);
+        $added = is_array($added) ? array_filter($added, 'is_string') : [];
+
+        return array_values(array_unique(array_merge(self::CODE_STORE_TYPES, $added)));
+    }
+
+    /** Whether posts of $post_type are code a plugin runs (wpmcp-pro#349). */
+    public static function is_code_store_type(string $post_type): bool
+    {
+        return in_array($post_type, self::code_store_types(), true);
+    }
+
+    /**
+     * Refuse a term or meta write to a code-carrying post (wpmcp-pro#349).
+     *
+     * @throws \InvalidArgumentException
+     */
+    public static function assert_not_code_store(\WP_Post $post): void
+    {
+        if (! self::is_code_store_type($post->post_type)) {
+            return;
+        }
+        // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- store_refusal() returns a plugin literal.
+        throw new \InvalidArgumentException((string) self::store_refusal($post->post_type));
     }
 
     /**
@@ -623,7 +686,7 @@ class Content_Guard
         if ('' === $post_type || ! post_type_exists($post_type)) {
             return false;
         }
-        return ! in_array($post_type, self::INTERNAL_TYPES, true);
+        return ! in_array($post_type, self::INTERNAL_TYPES, true) && ! self::is_code_store_type($post_type);
     }
 
     /**

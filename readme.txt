@@ -188,6 +188,20 @@ With "Delete all WPMCP data when the plugin is deleted" on, WPMCP also removes i
 
 == Changelog ==
 
+= 2.2.0 =
+Safer defaults for tools with side effects: customer emails, payment changes, scheduled actions, plugin activation and code snippets.
+
+Changed defaults (what to pass to keep the old behaviour):
+
+* update-order-status no longer emails the customer by default. Pass notify:true to send WooCommerce's usual customer emails. Store emails to the admin still go.
+* update-order-status needs confirm:true for a move to processing, completed, cancelled or refunded, because a payment gateway may capture or void a payment on it. Other moves need no confirm. Undo restores the status only and sends the customer no email; it does not reverse stock or gateway changes, and the reply's side_effects says so.
+* add-order-note with customer_note:true still shows the note to the customer, but emails it only with notify:true.
+* WPMCP Pro: woo-write orders.create emails the billing address only with notify:true, and orders.add-note emails a customer note only with notify:true. subscriptions.update-next-payment needs confirm:true when the new date is earlier than the current one or within the hour, because that brings the renewal charge forward.
+* schedule-event only queues again an event the site already has, with the exact args it is stored with (see list-cron-events). To schedule other hooks, list them in the wpmcp_schedule_event_allowed_hooks filter, or open the wpmcp_enable_run_cron_event opt-in, which also allows any args.
+* install-plugin and install-theme no longer activate what they install unless the site opts in with add_filter('wpmcp_enable_install_activation', '__return_true'). Activation runs the package's code at once; an undo deactivates it but cannot take back what that code did. Without the opt-in, install without activate and activate the package with activate-plugin or switch-theme, or in wp-admin.
+* activate-plugin (and install-plugin's activate step) refuses plugins that run PHP entered in wp-admin (Code Snippets, WPCode and similar) while PHP execution is off, and file managers while filesystem writes are off. Open WPMCP_ALLOW_PHP_EXEC or wpmcp_enable_fs_writes first. Sites can list more plugins with the wpmcp_code_exec_plugins filter.
+* The generic tools (create-post, update-post, duplicate-post, set-post-terms, set-post-meta, insert-row and update-rows) no longer write WPCode snippets. Use the WPCode ops, which check the site's opt-ins for code. Reads are unchanged. Sites can add other code-carrying post types with the wpmcp_code_store_post_types filter.
+
 = 2.1.0 =
 Fixes the custom Elementor widget crash, and makes Elementor writes and undo safer: every Elementor tree write needs the page's current hash, widget settings are checked against the widget's own controls, and undo checks for later changes before it restores.
 

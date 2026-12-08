@@ -20,9 +20,25 @@ if (! defined('ABSPATH')) {
  *
  * The status is validated against the store's registered order statuses so an
  * unknown value is rejected before any snapshot or write happens.
+ *
+ * Side effects (wpmcp-pro#353). A status change is also an event WooCommerce
+ * and its extensions act on: customer emails, stock reduced or restored, and
+ * on some gateways a payment captured (processing, completed) or voided
+ * (cancelled). So:
+ *  - customer emails go only with notify:true (Wc_Mail_Hold); store emails
+ *    to the admin still go;
+ *  - a move to processing, completed, cancelled or refunded needs
+ *    confirm:true in the call's own arguments, because what a gateway does
+ *    on it is not undone;
+ *  - the reply's side_effects says which emails went and what an undo
+ *    cannot reverse. The undo restores the status only, and sends no
+ *    customer email itself.
  */
 class Update_Order_Status
 {
+    /** Target statuses a payment gateway may act on (capture, void, refund). */
+    public const PAYMENT_STATUSES = [ 'processing', 'completed', 'cancelled', 'refunded' ];
+
     public function handle(array $args): array
     {
         $id = (int) ($args['id'] ?? 0);
@@ -53,7 +69,20 @@ class Update_Order_Status
             throw new \InvalidArgumentException('Unknown order status: ' . esc_html($status));
         }
 
-        $out = Safe_Mutation::run(
+        $notify  = true === ($args['notify'] ?? false);
+        // @phpstan-ignore class.notFound, cast.string (WooCommerce is not in the analysis stubs.)
+        $current = (string) $order->get_status();
+        if (in_array($slug, self::PAYMENT_STATUSES, true) && $slug !== $current && true !== ($args['confirm'] ?? false)) {
+            // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- an int and two escaped status slugs in a plugin literal.
+            throw \WPMCP\MCP\Confirmation_Required::in_arguments(sprintf(
+                'Moving order %1$d from %2$s to %3$s needs confirm:true: WooCommerce and the order\'s payment gateway may act on it (capture or void a payment, change stock), and rollback-operation restores the status only.',
+                absint($id),
+                esc_html($current),
+                esc_html($slug)
+            ));
+        }
+
+        $out = Wc_Mail_Hold::run(static fn (): array => Safe_Mutation::run(
             [
                 'object_type' => 'wc_order',
                 'object_id'   => $id,
@@ -65,13 +94,17 @@ class Update_Order_Status
                 $order->set_status($slug);
                 $order->save();
             }
-        );
+        ), $notify);
 
         return [
             'id'           => $id,
             'status'       => wc_get_order($id)->get_status(),
             'operation_id' => $out['operation_id'],
             'recoverable'  => true,
+            'side_effects' => [
+                'customer_email' => $notify,
+                'note'           => Wc_Mail_Hold::note($notify) . ' WooCommerce may also have changed stock, and a payment gateway may have acted on the new status; rollback-operation restores the status only and does not reverse those.',
+            ],
         ];
     }
 }
