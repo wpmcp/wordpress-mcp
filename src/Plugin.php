@@ -5314,7 +5314,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-analytics-connection-status',
             'free',
-            'Which analytics provider is active (a stats plugin, Google Site Kit or configured credentials) and whether reports can be read from it. connected is true only for a stats plugin source; Google Site Kit is reported connected: false because this version cannot confirm a Site Kit read in advance, and site_kit_setup says whether Site Kit itself is set up. Always registered, so it can be checked before the other analytics tools',
+            'Which analytics provider is active and whether reports can be read. Site Kit is reported connected: false (unconfirmed); site_kit_setup says if Site Kit is set up. Always registered',
             [
                 'type'       => 'object',
                 'properties' => [],
@@ -5328,7 +5328,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-analytics-summary',
             'free',
-            'Read-only sessions/users/pageviews summary over a date range (Y-m-d; default the 28 days ending yesterday) from the stats plugin named in source (default: first active), or from Google Site Kit when it is active. This version usually cannot read Site Kit: when the data cannot be fetched it returns a clear error, never zeros. Errors when no provider is connected',
+            'Read-only sessions/users/pageviews summary over a date range (Y-m-d; default the 28 days ending yesterday) from the stats plugin named in source (default: first active) or Google Site Kit. A failed read, usual for Site Kit in this version, is an error, never zeros',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5346,7 +5346,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-top-pages',
             'free',
-            'Read-only list of top pages by pageviews over a date range (Y-m-d; default the 28 days ending yesterday) from the stats plugin named in source, or from Google Site Kit when it is active; limit default 10, max 100. This version usually cannot read Site Kit: when the data cannot be fetched it returns a clear error, never an empty or zeroed list. Errors when no provider is connected',
+            'Read-only top pages by pageviews over a date range (Y-m-d; default the 28 days ending yesterday) from the stats plugin named in source or Google Site Kit; limit default 10, max 100. A failed read, usual for Site Kit in this version, is an error, never an empty list',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5365,7 +5365,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-search-console-summary',
             'free',
-            'Attempts a read-only clicks/impressions/ctr/position summary over a date range (Y-m-d; default the 28 days ending yesterday) through Google Site Kit\'s Search Console module. This version reads Site Kit through a server-side request that Site Kit usually refuses, so expect an error: Site Kit not set up, no signed-in user, refused (401/403) or any other failure is returned as a clear error, never as zeros. Errors when no provider is connected',
+            'Attempts a clicks/impressions/ctr/position summary over a date range (Y-m-d; default the 28 days ending yesterday) from Google Site Kit Search Console. Site Kit usually refuses this version\'s request, so expect an error; a failed read is never zeros',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5382,7 +5382,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-search-console-queries',
             'free',
-            'Attempts a read-only list of top search queries by clicks over a date range (Y-m-d; default the 28 days ending yesterday) through Google Site Kit\'s Search Console module; limit default 10, max 100. This version reads Site Kit through a server-side request that Site Kit usually refuses, so expect an error: Site Kit not set up, no signed-in user, refused (401/403) or any other failure is returned as a clear error, never as an empty or zeroed list. Errors when no provider is connected',
+            'Attempts top search queries by clicks over a date range (Y-m-d; default the 28 days ending yesterday) from Google Site Kit Search Console; limit default 10, max 100. Site Kit usually refuses this version\'s request, so expect an error; a failed read is never an empty list',
             [
                 'type'       => 'object',
                 'properties' => [

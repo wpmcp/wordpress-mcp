@@ -819,8 +819,8 @@ class Find_Replace_Content
     {
         if ('bytes' === $scan['reason']) {
             throw new \InvalidArgumentException(sprintf(
-                'The planned changes exceed the %d byte budget of one pass; a partial pass is not applied. Narrow the scope (post_ids, post_types, statuses or fields).',
-                $this->byte_budget()
+                'The planned changes exceed the %s byte budget of one pass; a partial pass is not applied. Narrow the scope (post_ids, post_types, statuses or fields).',
+                esc_html((string) $this->byte_budget())
             ));
         }
         if ('time' === $scan['reason']) {

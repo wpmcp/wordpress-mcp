@@ -40,7 +40,7 @@ final class Meta_Write_Policy
          * @param string         $post_type The post's type.
          * @param int            $post_id   The post, 0 when it is not created yet.
          */
-        $refusal = apply_filters(self::FILTER, null, $key, $post_type, $post_id);
+        $refusal = apply_filters('wpmcp_post_meta_write_refusal', null, $key, $post_type, $post_id);
 
         return $refusal instanceof \WP_Error ? $refusal : null;
     }

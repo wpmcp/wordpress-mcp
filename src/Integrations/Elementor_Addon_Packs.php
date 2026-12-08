@@ -237,7 +237,7 @@ final class Elementor_Addon_Packs
                 'tier'         => 'pro',
                 'capability'   => 'manage_options',
                 'description'  => sprintf('Switch %1$s modules on (true) or off (false) in the suite\'s own settings option (%2$s). A module switched off disappears from every page using its widgets. An unknown module refuses the whole batch before any write. Snapshotted for rollback-operation', $label, $def['option'])
-                    . ('jet-elements' === $suite ? '. Off until the site opts in via the ' . self::JET_ELEMENTS_OPT_IN . ' filter' : ''),
+                    . ('jet-elements' === $suite ? '. Off until the site opts in' : ''),
                 'input_schema' => [
                     'type'       => 'object',
                     'properties' => [
@@ -273,7 +273,7 @@ final class Elementor_Addon_Packs
             // every other Jet write.
             if ('jet-elements' === $suite) {
                 $ops[ "set-{$suite}-modules" ] += [
-                    'enabled_by_default' => (bool) apply_filters(self::JET_ELEMENTS_OPT_IN, false),
+                    'enabled_by_default' => (bool) apply_filters('wpmcp_enable_jet_elements_write', false),
                     'opt_in_filter'      => self::JET_ELEMENTS_OPT_IN,
                 ];
             }
