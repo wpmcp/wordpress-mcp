@@ -55,6 +55,9 @@ class Set_Post_Meta
         }
         Code_Posts::assert_meta_writable((string) $post->post_type, [$key], $post_id);
         $this->builder_keys->assert_writable([$key], $post_id);
+        // A key an integration gates behind its own opt-in (JetEngine field
+        // values, wpmcp-pro#330) is refused here too.
+        Meta_Write_Policy::assert_writable([$key], $post->post_type, $post_id);
         // A string that is serialized data is unserialized when the row is read.
         $stored  = get_post_meta($post_id, wp_unslash($key), true);
         $refusal = $this->kses->serialized_refusal([$stored, maybe_serialize($stored)], $value, 'meta value');
