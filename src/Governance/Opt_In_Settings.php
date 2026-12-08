@@ -87,6 +87,7 @@ final class Opt_In_Settings
             'wpmcp_enable_acf_write'               => [ 'owner' => $i . 'ACF_Integration.php', 'destructive' => false ],
             'wpmcp_enable_metabox_write'           => [ 'owner' => $i . 'Meta_Box_Integration.php', 'destructive' => false ],
             'wpmcp_enable_jetengine_write'         => [ 'owner' => $i . 'JetEngine_Pack.php', 'destructive' => false ],
+            'wpmcp_enable_jet_elements_write'      => [ 'owner' => $i . 'Elementor_Addon_Packs.php', 'destructive' => false ], // central-list-ok: Elementor_Addon_Packs is a legacy Theme-pair pack, not a module.
             'wpmcp_enable_pods_write'              => [ 'owner' => $i . 'Pods_Pack.php', 'destructive' => false ],
             'wpmcp_enable_core_site_write'         => [ 'owner' => $i . 'Core_Site_Pack.php', 'destructive' => true ],
             'wpmcp_enable_core_patterns_write'     => [ 'owner' => $i . 'Core_Patterns_Pack.php', 'destructive' => false ],
@@ -236,6 +237,7 @@ final class Opt_In_Settings
             'wpmcp_enable_acf_write'               => __('ACF: field and field group writes', 'wpmcp'),
             'wpmcp_enable_metabox_write'           => __('Meta Box: writes', 'wpmcp'),
             'wpmcp_enable_jetengine_write'         => __('JetEngine: writes', 'wpmcp'),
+            'wpmcp_enable_jet_elements_write'      => __('JetElements: switch widget modules on or off site-wide', 'wpmcp'), // central-list-ok: Elementor_Addon_Packs is a legacy Theme-pair pack, not a module.
             'wpmcp_enable_pods_write'              => __('Pods: writes', 'wpmcp'),
             'wpmcp_enable_core_site_write'         => __('Core site settings: writes', 'wpmcp'),
             'wpmcp_enable_core_patterns_write'     => __('Block patterns: writes', 'wpmcp'),
