@@ -3,6 +3,7 @@
 namespace WPMCP\Tools\Sync;
 
 use WPMCP\Safety\Kses_Safety;
+use WPMCP\Safety\Page_Build_Undo;
 use WPMCP\Safety\Rollback_Service;
 use WPMCP\Safety\Safe_Mutation;
 use WPMCP\Safety\Save_Filters;
@@ -1082,13 +1083,11 @@ class Change_Set_Applier
                 $operation,
                 $this->session,
                 [
-                    'object_type' => 'page_build',
+                    'object_type' => Page_Build_Undo::TYPE,
                     'object_id'   => $id,
-                    'data'        => [
-                        'post_id'       => $id,
-                        'post_date_gmt' => (string) get_post_field('post_date_gmt', $id),
-                        'menu_item_ids' => [],
-                    ],
+                    // No fingerprint: the meta and terms are written after
+                    // this row, so it would not hold what the apply left.
+                    'data'        => Page_Build_Undo::data($id, [], false),
                 ],
                 'apply-change-set',
                 hash('sha256', (string) wp_json_encode(['key' => (string) $entry['key']]))

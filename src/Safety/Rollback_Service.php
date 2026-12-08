@@ -47,9 +47,10 @@ class Rollback_Service
 
     /**
      * Whether the most recent creation undo left a post it covers untouched
-     * (issue #756), so the undo point was not applied and stays live.
+     * (issue #756; a build-page's page, wpmcp-pro#326), so the undo point
+     * was not applied and stays live.
      */
-    private static bool $post_create_untouched = false;
+    private static bool $creation_untouched = false;
 
     /**
      * The posts the most recent restore moved to the trash because it undid
@@ -757,6 +758,14 @@ class Rollback_Service
         }
         if (Post_Creation_Snapshot::OBJECT_TYPE === $type) {
             $refused = self::creation_changed($snapshot);
+            return null === $refused ? null : self::decided('warn', self::REFUSED_CREATION_CHANGED, $refused);
+        }
+        // A build-page's page whose id another post reclaimed is never
+        // deleted, in any mode, force included (wpmcp-pro#326). A page the
+        // build created and someone changed since is a conflict instead
+        // (Rollback_Conflicts::page_build_entry()).
+        if (Page_Build_Undo::TYPE === $type) {
+            $refused = Page_Build_Undo::reclaimed_refusal($snapshot);
             return null === $refused ? null : self::decided('warn', self::REFUSED_CREATION_CHANGED, $refused);
         }
         return null;
@@ -1667,8 +1676,9 @@ class Rollback_Service
     /**
      * Whether the restore of $snapshot just now left its object as it was:
      * a file write whose file its own site check kept (issue #602), or a
-     * creation whose post was left untouched (issue #756). Such an undo
-     * point was not applied, so it is not recorded as undone.
+     * creation whose post was left untouched (issue #756, and a build-page's
+     * page, wpmcp-pro#326). Such an undo point was not applied, so it is not
+     * recorded as undone.
      */
     private static function restore_failed(array $snapshot): bool
     {
@@ -1676,7 +1686,7 @@ class Rollback_Service
         if (File_Write_Snapshot::TYPE === $type) {
             return ! File_Write_Snapshot::last_restored();
         }
-        return Post_Creation_Snapshot::OBJECT_TYPE === $type && self::$post_create_untouched;
+        return in_array($type, [ Post_Creation_Snapshot::OBJECT_TYPE, Page_Build_Undo::TYPE ], true) && self::$creation_untouched;
     }
 
     /** The refusal for an operation that was already undone (issue #593). */
@@ -2766,10 +2776,12 @@ class Rollback_Service
             // create left it, so it is put back first. Otherwise the create's
             // undo meets the edited post, and a published draft (its
             // post_date_gmt set) fails the identity check and stays live.
+            // A page build-page created and the session then edited
+            // (wpmcp-pro#326) likewise, so its undo meets the page as built.
             if (
                 $known
-                && Post_Creation_Snapshot::OBJECT_TYPE === $groups[ $group ]['snapshot']['object_type']
-                && Post_Creation_Snapshot::OBJECT_TYPE !== $entry['snapshot']['object_type']
+                && in_array($groups[ $group ]['snapshot']['object_type'], [ Post_Creation_Snapshot::OBJECT_TYPE, Page_Build_Undo::TYPE ], true)
+                && $groups[ $group ]['snapshot']['object_type'] !== $entry['snapshot']['object_type']
                 && ! isset($groups[ $group ]['first'][ $key ])
             ) {
                 $groups[ $group ]['first'][ $key ] = $entry['snapshot'];
@@ -4862,17 +4874,41 @@ class Rollback_Service
      * the page itself - force-deleted, matching how resurrect() treats
      * force-deletion as the true inverse of creation.
      *
-     * The page is only deleted if it is plausibly still the page the build
-     * created: post_date_gmt is set once at creation and never changes on
-     * update, so a mismatch means a DIFFERENT post has since reclaimed the
-     * id and deleting it would destroy an unrelated object. That case warns
-     * and leaves the post untouched (a non-fatal conflict, like the db_rows
-     * drift warnings). Later edits to the created page keep post_date_gmt,
-     * so an edited page is still honestly removed by the rollback.
+     * The page is only deleted if it is still the page the build created
+     * (Page_Build_Undo::identity(): post_date_gmt, or for a draft created
+     * with a floating date the post type, issue #589). A post that has
+     * reclaimed the id is left untouched with a warning, with the menu
+     * items, in every mode.
+     *
+     * A page the build created and someone published or edited since is an
+     * intervening change (wpmcp-pro#326), as in the 2.1.0 conflict model:
+     * the conflict check (Rollback_Conflicts::page_build_entry()) refuses a
+     * strict undo before this runs, and only a forced undo a site manager
+     * approved gets here with it, after the page was saved as a recovery
+     * snapshot; that undo deletes it. A draft found published here without
+     * a force (a publish that slipped past the conflict check) is left
+     * untouched. Either way an untouched page leaves the undo point live.
      */
     private static function apply_page_build_snapshot(array $snapshot): void
     {
-        $data = (array) ($snapshot['data'] ?? []);
+        self::$creation_untouched = false;
+        $data    = (array) ($snapshot['data'] ?? []);
+        $post_id = Page_Build_Undo::post_id($snapshot);
+        $current = Page_Build_Undo::current($snapshot);
+
+        if (null !== $current) {
+            $identity = Page_Build_Undo::identity($data, $current);
+            if (Page_Build_Undo::RECLAIMED === $identity) {
+                self::$creation_untouched = true;
+                self::warn(Page_Build_Undo::reclaimed_message($post_id));
+                return;
+            }
+            if (Page_Build_Undo::PUBLISHED === $identity && ! isset((self::$recovery ?? [])['operations'][ 'post:' . $post_id ])) {
+                self::$creation_untouched = true;
+                self::warn(Page_Build_Undo::changed_message($post_id, $identity));
+                return;
+            }
+        }
 
         foreach ((array) ($data['menu_item_ids'] ?? []) as $item_id) {
             $item = get_post((int) $item_id);
@@ -4881,18 +4917,15 @@ class Rollback_Service
             }
         }
 
-        $post_id = (int) $snapshot['object_id'];
-        $current = get_post($post_id);
-        if (! $current) {
+        if (null === $current) {
             return; // Already gone; nothing left to undo.
         }
 
-        if (($data['post_date_gmt'] ?? null) !== $current->post_date_gmt) {
-            self::warn("Post {$post_id} is not the page this build created (the id was reclaimed by another post); it was left untouched.");
+        if (wp_delete_post($post_id, true) instanceof \WP_Post) {
             return;
         }
-
-        wp_delete_post($post_id, true);
+        self::$creation_untouched = true;
+        self::warn("Page {$post_id} created by this build could not be deleted; it was left in place.");
     }
 
     /**
@@ -5018,7 +5051,7 @@ class Rollback_Service
      */
     private static function apply_post_create_snapshot(array $snapshot): void
     {
-        self::$post_create_untouched = false;
+        self::$creation_untouched = false;
         $created = (array) ($snapshot['data']['created'] ?? []);
 
         // Children first, so no trashed parent is ever left with live children.
@@ -5030,7 +5063,7 @@ class Rollback_Service
             }
 
             if (($entry['post_type'] ?? null) !== $current->post_type || ($entry['post_date_gmt'] ?? null) !== $current->post_date_gmt) {
-                self::$post_create_untouched = true;
+                self::$creation_untouched = true;
                 self::warn(self::creation_changed_warning($post_id, (array) $entry, $current));
                 continue;
             }
@@ -5043,7 +5076,7 @@ class Rollback_Service
             // trash for fonts, and deleting a face takes its stored files.
             if (in_array($current->post_type, self::REMOVE_ON_CREATION_ROLLBACK, true)) {
                 if (! wp_delete_post($post_id, true)) {
-                    self::$post_create_untouched = true;
+                    self::$creation_untouched = true;
                     self::warn("Post {$post_id} ({$current->post_type}) created by this operation could not be removed; it was left in place.");
                 }
                 continue;
@@ -5061,7 +5094,7 @@ class Rollback_Service
                         static fn () => wp_update_post(['ID' => $post_id, 'post_status' => 'draft'], true)
                     );
                     if (is_wp_error($updated) || 0 === $updated) {
-                        self::$post_create_untouched = true;
+                        self::$creation_untouched = true;
                         self::warn("Spec {$post_id} created by this operation could not be deactivated.");
                     }
                 }
@@ -5081,7 +5114,7 @@ class Rollback_Service
             // wp_trash_post() changes the status through wp_update_post(),
             // which would run the same save filters over the whole row.
             if (! Save_Filters::without(self::POST_SAVE_FILTERS, static fn () => wp_trash_post($post_id))) {
-                self::$post_create_untouched = true;
+                self::$creation_untouched = true;
                 self::warn("Post {$post_id} created by this operation could not be moved to the trash; it was left in place.");
                 continue;
             }

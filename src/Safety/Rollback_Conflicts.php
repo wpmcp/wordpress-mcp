@@ -24,7 +24,9 @@ if (! defined('ABSPATH')) {
  *   operation, listed in later_operations); the undo would overwrite that;
  * - unchecked: no fingerprint exists for its type (anything but posts and
  *   options). Restored as before, and reported as unchecked, never as
- *   conflict-free;
+ *   conflict-free. A build-page undo point is checked on its own terms
+ *   (page_build_entry(), wpmcp-pro#326): the page it would delete is a
+ *   conflict once it was published or edited since the build;
  * - legacy: an undo point recorded by released 2.0.x (before conflict
  *   fingerprints, at or below Snapshot_Store's legacy floor) of a type that
  *   has one now (wpmcp-pro#293). Historical conflict detection is
@@ -161,11 +163,82 @@ final class Rollback_Conflicts
 
         $entries = [];
         foreach ($live as $key => $object_rows) {
-            [ $type, $id ]   = $where[ $key ];
+            [ $type, $id ] = $where[ $key ];
+            if (Page_Build_Undo::TYPE === $type) {
+                // Later operations on the built page in the same set are
+                // checked as the post's own entry, and put back before the
+                // page is deleted (wpmcp-pro#326).
+                $edits           = $live[ 'post:' . self::str($id) ] ?? [];
+                $entries[ $key ] = self::page_build_entry($object_rows[0], $id, [] !== $edits && self::int($edits[0]['id'] ?? 0) > self::int($object_rows[0]['id'] ?? 0));
+                continue;
+            }
             $entries[ $key ] = self::entry($object_rows, $oldest[ $key ], $type, $id);
         }
 
         return array_values($entries);
+    }
+
+    /**
+     * The entry of a build-page undo point (wpmcp-pro#326). Undoing it
+     * deletes the page the build created, so a page published or edited
+     * since is a conflict (Page_Build_Undo): strict refuses, non_conflicting
+     * skips, and only an approved force deletes it, after a recovery
+     * snapshot of the page. A post that reclaimed the id is no conflict a
+     * force may override: it is reported unchecked here, and the restore
+     * refuses it in every mode (Rollback_Service::restore_refusal()).
+     *
+     * @param array<array-key, mixed> $row   The live page_build row.
+     * @param bool                    $edits Whether the set also restores later operations on the page.
+     * @return array<string, mixed>
+     */
+    private static function page_build_entry(array $row, int|string $id, bool $edits): array
+    {
+        $snapshot = is_array($row['snapshot'] ?? null) ? $row['snapshot'] : [];
+        $entry    = [
+            'object_type'   => Page_Build_Undo::TYPE,
+            'object_id'     => $id,
+            'operation_ids' => [ self::str($row['operation_id'] ?? '') ],
+            'expected_hash' => null,
+            'current_hash'  => null,
+            'status'        => 'unchecked',
+            'restore_keys'  => null,
+        ];
+        $state = Page_Build_Undo::state($snapshot);
+        if (null === $state) {
+            $entry['status'] = 'unchanged';
+            $entry['reason'] = 'the page is already gone';
+            return $entry;
+        }
+        $entry['expected_hash'] = Page_Build_Undo::recorded_fingerprint($snapshot);
+        $entry['current_hash']  = Page_Build_Undo::fingerprint($snapshot);
+        if (Page_Build_Undo::RECLAIMED === $state) {
+            $entry['reason'] = 'the post at this id is not the page this build created (the id was reclaimed), so the undo leaves it untouched';
+            return $entry;
+        }
+        if ($edits) {
+            $entry['status'] = 'unchanged';
+            $entry['reason'] = sprintf('the later operations on it in this undo are checked as post %s and put back before the page is deleted', self::str($id));
+            return $entry;
+        }
+        if (Page_Build_Undo::SAME === $state) {
+            if (null === $entry['expected_hash']) {
+                $entry['reason'] = 'this undo point was recorded before page fingerprints, so only a publish since its creation can be detected; none was';
+                return $entry;
+            }
+            $entry['status'] = 'unchanged';
+            return $entry;
+        }
+        $later                     = Snapshot_Store::later_operations('post', self::int($id), self::int($row['id'] ?? 0), self::LATER_LIMIT);
+        $entry['status']           = 'conflict';
+        $entry['change']           = Page_Build_Undo::change($state);
+        $entry['later_operations'] = self::later_list($later);
+        $entry['reason']           = sprintf(
+            '%s: the page this build created was %s, so undoing the build would delete it with that change. %s',
+            [] === $later ? 'it changed since this operation, outside WPMCP (a person in an editor, another plugin or a direct write)' : 'it changed since this operation; later WPMCP operations on it are listed',
+            $entry['change'],
+            [] === $later ? 'Mode "force" deletes it once a site manager approves, after saving it as a recovery snapshot.' : 'Undo them first, newest first, or roll back the whole session; mode "force" deletes it once a site manager approves, after saving it as a recovery snapshot.'
+        );
+        return $entry;
     }
 
     /**
@@ -705,6 +778,10 @@ final class Rollback_Conflicts
                 }
             }
         }
+        // Deleting the built page would take a conflicting edit of it along.
+        if (Page_Build_Undo::TYPE === ($snapshot['object_type'] ?? null) && isset($keys[ 'post:' . Page_Build_Undo::post_id($snapshot) ])) {
+            return true;
+        }
         return false;
     }
 
@@ -752,7 +829,7 @@ final class Rollback_Conflicts
     public static function refusal(string $what, array $entries): \WP_Error
     {
         $conflicts = self::conflicts($entries);
-        $names     = implode(', ', array_map(static fn (array $e): string => self::str($e['object_type']) . ' ' . self::str($e['object_id']), $conflicts));
+        $names     = implode(', ', array_map(static fn (array $e): string => self::str($e['object_type']) . ' ' . self::str($e['object_id']) . (isset($e['change']) ? ': ' . self::str($e['change']) : ''), $conflicts));
 
         return new \WP_Error(
             self::REFUSED_CONFLICT,
@@ -894,9 +971,18 @@ final class Rollback_Conflicts
             }
         }
         foreach (array_merge(self::conflicts($entries), self::unverifiable($entries)) as $entry) {
-            $type         = self::str($entry['object_type'] ?? '');
-            $id           = $entry['object_id'] ?? '';
-            $id           = is_int($id) ? $id : self::str($id);
+            $type = self::str($entry['object_type'] ?? '');
+            $id   = $entry['object_id'] ?? '';
+            $id   = is_int($id) ? $id : self::str($id);
+            // A build-page undo deletes its page: the page is saved as a
+            // post, so undoing the recovery brings it back (wpmcp-pro#326).
+            if (Page_Build_Undo::TYPE === $type) {
+                $type = 'post';
+                $id   = self::int($id);
+            }
+            if (isset($operations[ $type . ':' . (string) $id ])) {
+                continue;
+            }
             $operation_id = wp_generate_uuid4();
             $snapshot     = Snapshot::capture($type, $id);
             Snapshot_Store::save($operation_id, $session, $snapshot, self::RECOVERY_TOOL, hash('sha256', (string) wp_json_encode($entry['operation_ids'] ?? [])));
