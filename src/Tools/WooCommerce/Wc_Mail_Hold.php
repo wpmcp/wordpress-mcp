@@ -37,6 +37,9 @@ final class Wc_Mail_Hold
     /** @var string[] Email ids whose enabled filter the hold added. */
     private static array $held = [];
 
+    /** @var array<int, array{email_id: string, title: string, object_id: int}> Customer emails the last hold kept from going out. */
+    private static array $kept = [];
+
     /** @var array<string, int> Action => priority of a deferral swapped for a send. */
     private static array $swapped = [];
 
@@ -50,6 +53,9 @@ final class Wc_Mail_Hold
     public static function run(callable $write, bool $notify = false)
     {
         if ($notify || ! function_exists('WC') || ! class_exists('WC_Emails')) {
+            if (0 === self::$depth) {
+                self::$kept = [];
+            }
             return $write();
         }
 
@@ -72,18 +78,49 @@ final class Wc_Mail_Hold
     {
         return $notify
             ? 'notify:true: WooCommerce sent its usual customer emails for this change. An undo does not unsend them.'
-            : 'No customer email was sent (notify defaults to false); store emails to the admin still go. Pass notify:true to email the customer.';
+            : 'No customer email was sent (notify defaults to false); store emails to the admin still go. Each held email is listed in follow_up: ask the user whether to send it, and make its call only if they say yes.';
     }
 
-    /** woocommerce_email_enabled_{id} while a hold is on. */
-    public static function disabled(): bool
+    /**
+     * woocommerce_email_enabled_{id} while a hold is on. An email that was
+     * enabled and had a recipient is recorded, so the tool can offer to send
+     * it later (follow_up); the address itself is never kept. $item is the
+     * email's object (the order), $email the WC_Email.
+     */
+    public static function disabled(mixed $enabled = false, mixed $item = null, mixed $email = null): bool
     {
+        if (true !== (bool) $enabled || ! is_object($email) || ! method_exists($email, 'get_recipient')) {
+            return false;
+        }
+        $recipient = $email->get_recipient();
+        if (! is_string($recipient) || '' === $recipient) {
+            return false;
+        }
+        $id    = property_exists($email, 'id') && is_string($email->id) ? $email->id : '';
+        $title = method_exists($email, 'get_title') ? $email->get_title() : $id;
+        $title = is_string($title) ? $title : $id;
+        $order = is_object($item) && method_exists($item, 'get_id') ? $item->get_id() : 0;
+        $order = is_int($order) ? $order : 0;
+        if ('' !== $id) {
+            self::$kept[] = [ 'email_id' => $id, 'title' => $title, 'object_id' => $order ];
+        }
         return false;
+    }
+
+    /**
+     * The customer emails the last finished hold kept back, oldest first.
+     *
+     * @return array<int, array{email_id: string, title: string, object_id: int}>
+     */
+    public static function kept(): array
+    {
+        return self::$kept;
     }
 
     private static function hold(): void
     {
         self::$held = [];
+        self::$kept = [];
         foreach (self::emails() as $email) {
             if (! method_exists($email, 'is_customer_email') || true !== $email->is_customer_email()) {
                 continue;
@@ -92,7 +129,7 @@ final class Wc_Mail_Hold
             if ('' === $id) {
                 continue;
             }
-            add_filter('woocommerce_email_enabled_' . $id, [ self::class, 'disabled' ], PHP_INT_MAX);
+            add_filter('woocommerce_email_enabled_' . $id, [ self::class, 'disabled' ], PHP_INT_MAX, 3);
             self::$held[] = $id;
         }
 

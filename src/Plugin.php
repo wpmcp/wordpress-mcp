@@ -2186,7 +2186,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/activate-plugin',
             'free',
-            'Activate an installed plugin. Undoable. Snippet/file-manager plugins need the PHP or fs-write opt-in',
+            'Activate an installed plugin. Undoable. Snippet/file-manager plugins need the PHP/fs-write opt-in',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -2222,7 +2222,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/install-plugin',
             'free',
-            'Install a plugin from wordpress.org by slug. activate:true needs activate_plugins and wpmcp_enable_install_activation',
+            'Install a plugin from wordpress.org by slug. activate:true needs wpmcp_enable_install_activation',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -2309,7 +2309,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/install-theme',
             'free',
-            'Install a theme from wordpress.org by slug. activate:true needs switch_themes and wpmcp_enable_install_activation; undoable',
+            'Install a theme from wordpress.org by slug. activate:true needs wpmcp_enable_install_activation; undoable',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -3580,7 +3580,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/schedule-event',
             'free',
-            'Schedule a recurring (wp_get_schedules()) or single event. Only re-queues existing events (stored args) unless the hook is in wpmcp_schedule_event_allowed_hooks or wpmcp_enable_run_cron_event is on. Undoable',
+            'Schedule a recurring or single event. Re-queues existing events only, unless the hook is in wpmcp_schedule_event_allowed_hooks or wpmcp_enable_run_cron_event is on. Undoable',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5918,7 +5918,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/update-order-status',
             'free',
-            'Change a WooCommerce order\'s status. Customer email only with notify:true; processing, completed, cancelled or refunded need confirm:true. Undo: status only, HPOS/CPT-safe',
+            'Change a WooCommerce order\'s status. Customer email only with notify:true, else follow_up: ask the user. processing/completed/cancelled/refunded need confirm:true. Undo: status only',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5926,9 +5926,10 @@ final class Plugin
                     'status'     => [ 'type' => 'string' ],
                     'notify'     => [ 'type' => 'boolean' ], // central-list-ok: wpmcp-pro#353 the handler reads it
                     'confirm'    => [ 'type' => 'boolean' ], // central-list-ok: wpmcp-pro#353 the handler reads it
+                    'send_held_email' => [ 'type' => 'string' ], // central-list-ok: wpmcp-pro#353 follow-up send, the handler reads it
                     'session_id' => [ 'type' => 'string' ],
                 ],
-                'required'   => [ 'id', 'status' ],
+                'required'   => [ 'id' ],
             ],
             [$update_order_status, 'handle'],
             'edit_shop_orders',
@@ -5938,7 +5939,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/add-order-note',
             'free',
-            'Add an internal or customer-facing note to a WooCommerce order. Customer notes email only with notify:true. Additive',
+            'Add a private or customer note to a WooCommerce order. Customer notes email only with notify:true, else follow_up: ask the user',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5946,8 +5947,9 @@ final class Plugin
                     'note'          => [ 'type' => 'string' ],
                     'customer_note' => [ 'type' => 'boolean' ],
                     'notify'        => [ 'type' => 'boolean' ], // central-list-ok: wpmcp-pro#353 the handler reads it
+                    'resend_note'   => [ 'type' => 'integer' ], // central-list-ok: wpmcp-pro#353 follow-up send, the handler reads it
                 ],
-                'required'   => [ 'id', 'note' ],
+                'required'   => [ 'id' ],
             ],
             [$add_order_note, 'handle'],
             'edit_shop_orders',

@@ -31,7 +31,9 @@ if (! defined('ABSPATH')) {
  *    confirm:true in the call's own arguments, because what a gateway does
  *    on it is not undone;
  *  - the reply's side_effects says which emails went and what an undo
- *    cannot reverse. The undo restores the status only, and sends no
+ *    cannot reverse, and follow_up lists each held customer email with the
+ *    question the AI asks the user and the call that sends it
+ *    (send_held_email, Held_Customer_Email). The undo restores the status only, and sends no
  *    customer email itself.
  */
 class Update_Order_Status
@@ -44,6 +46,14 @@ class Update_Order_Status
         $id = (int) ($args['id'] ?? 0);
         if ($id <= 0) {
             throw new \InvalidArgumentException('An order id is required.');
+        }
+
+        // The follow-up send of a held customer email. No status change:
+        // status here is the one the order must still be in.
+        if (isset($args['send_held_email'])) {
+            $email_id = is_string($args['send_held_email']) ? $args['send_held_email'] : '';
+            $in       = $args['status'] ?? '';
+            return Held_Customer_Email::send_status_email($id, $email_id, is_string($in) ? $in : '');
         }
 
         $status = (string) ($args['status'] ?? '');
@@ -96,15 +106,19 @@ class Update_Order_Status
             }
         ), $notify);
 
+        // @phpstan-ignore class.notFound, cast.string (WooCommerce is not in the analysis stubs.)
+        $now = (string) $order->get_status();
+
         return [
             'id'           => $id,
-            'status'       => wc_get_order($id)->get_status(),
+            'status'       => $now,
             'operation_id' => $out['operation_id'],
             'recoverable'  => true,
             'side_effects' => [
                 'customer_email' => $notify,
                 'note'           => Wc_Mail_Hold::note($notify) . ' WooCommerce may also have changed stock, and a payment gateway may have acted on the new status; rollback-operation restores the status only and does not reverse those.',
             ],
+            'follow_up'    => $notify ? [] : Held_Customer_Email::follow_ups(Wc_Mail_Hold::kept(), $id, $now),
         ];
     }
 }

@@ -25,6 +25,11 @@ class Add_Order_Note
             throw new \InvalidArgumentException('An order id is required.');
         }
 
+        // The follow-up send of a customer note that was stored, not emailed.
+        if (isset($args['resend_note'])) {
+            return Held_Customer_Email::resend_note($id, is_numeric($args['resend_note']) ? (int) $args['resend_note'] : 0);
+        }
+
         $note = trim((string) ($args['note'] ?? ''));
         if ('' === $note) {
             throw new \InvalidArgumentException('Note text is required.');
@@ -49,6 +54,7 @@ class Add_Order_Note
                 'customer_email' => $notify,
                 'note'           => $is_customer_note ? Wc_Mail_Hold::note($notify) : 'A private note: nothing is sent.',
             ],
+            'follow_up'     => $is_customer_note && ! $notify && in_array('customer_note', array_column(Wc_Mail_Hold::kept(), 'email_id'), true) ? [ Held_Customer_Email::note_follow_up($id, is_int($note_id) ? $note_id : 0) ] : [],
         ];
     }
 }
