@@ -74,7 +74,8 @@ final class Definition_Service
         $all    = $this->store->raw_all($kind);
         $items  = [];
         foreach (array_slice($all, $offset, $limit, true) as $id => $raw) {
-            $items[] = $this->summary($kind, (string) $id, $raw);
+            // array_slice() hands numeric string keys back as ints.
+            $items[] = $this->summary($kind, $id, $raw);
         }
         return [ 'kind' => $kind->value, 'total' => count($all), 'offset' => $offset, 'items' => $items ];
     }
@@ -419,8 +420,9 @@ final class Definition_Service
      * @param array<string, mixed> $raw
      * @return array<string, mixed>
      */
-    private function summary(Definition_Kind $kind, string $id, array $raw): array
+    private function summary(Definition_Kind $kind, int|string $key, array $raw): array
     {
+        $id = (string) $key;
         if (Definition_Kind::Meta_Box === $kind) {
             $args = self::group($raw, 'args');
             return [
