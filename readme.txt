@@ -4,7 +4,7 @@ Tags: mcp, ai, ai agent, automation, undo
 Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 2.1.0
+Stable tag: 2.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -189,6 +189,7 @@ With "Delete all WPMCP data when the plugin is deleted" on, WPMCP also removes i
 == Changelog ==
 
 = 2.2.0 =
+A fix and security release. Writes that email customers, move money, run code or switch on site-wide changes now ask first or need the site's opt-in, reads follow each post's permissions more closely, and build-page undo no longer removes a page that was published or edited after it was built. Read "Changed defaults" before upgrading a store or a site that schedules events or installs plugins through an AI app.
 
 Changed defaults:
 
@@ -210,6 +211,12 @@ Fixes:
 * The Google Site Kit report tools (get-search-console-summary, get-search-console-queries, and get-analytics-summary and get-top-pages through Site Kit) no longer return zeros as a success when the read fails. Site Kit not set up, no signed-in user, Site Kit refusing the request (401 or 403), another Site Kit error, a failed request and an answer that is not a report each return a clear error (wpmcp_sitekit_not_connected, wpmcp_sitekit_no_user, wpmcp_sitekit_unauthorized, wpmcp_sitekit_error, wpmcp_sitekit_request_failed, wpmcp_sitekit_unexpected_response). Site Kit's Search Console row list is now read, and GA4 report requests name their metrics. The wpmcp_analytics_config option returns wpmcp_analytics_configured_unsupported instead of zeros. The tool descriptions now say that Site Kit reads usually fail in this version; reading Site Kit as the signed-in user is planned.
 * find-replace-content no longer edits post_content that a page builder overwrites or ignores. Pages built with Elementor, Bricks, Beaver Builder, Breakdance, Oxygen (classic and 6), Thrive Architect, Cornerstone, BeTheme, Brizy, SiteOrigin Page Builder, Kirki or Visual Composer have their content skipped with the builder named (skipped[].builder) and stay unchanged; titles, excerpts and meta are still replaced. Divi 4, WPBakery, Avada and Flatsome pages are still replaced, but only when every shortcode tag, its order and its attribute names survive and no quote is added to or removed from a tag; otherwise that post is skipped.
 * find-replace-content is bounded. The before and after copies a scan keeps have a 32 MB budget (filter wpmcp_find_replace_max_bytes, lower only), and the scan and the apply each have a time budget of half of max_execution_time, or 30 seconds without one (filter wpmcp_find_replace_time_budget). A scan past either budget reports truncated with truncated_reason (bytes, time or max_matches) and is not applied. An apply past its time budget stops between posts and reports complete: false and remaining; the same call again with the returned session_id carries on, and one rollback-session undoes every run.
+* build-page undo: a page that was published or edited after build-page created it is no longer deleted by an undo. The undo refuses with a conflict that says what changed; preview: true shows it, and a forced undo needs a WPMCP site manager's approval in wp-admin, with a recovery point saved first. For build-page undo points recorded before 2.2.0, a draft that was published since is still detected; other edits are not (#1445).
+* build-page with spec.menu needs the same permission as adding a menu item (add-menu-item). A caller without it is refused before anything is written: no page, no snapshot, the menu unchanged (#1446).
+* Revisions and autosaves (get-revision, list-revisions, diff-revisions and get-page with a revision) need permission to edit the post they belong to, as WordPress's own revisions screens do. Reading a published post is unchanged (#1447).
+* get-builder-content with scope templates, and the other builder template reads, return only the templates the caller can read; other users' drafts, private and password-protected templates are left out (#1447).
+* WPMCP Pro: the Avada design_system read leaves out options that hold credentials or code (API keys, secrets, tracking and custom code) for a user who cannot edit theme options, and lists their names under options_withheld (#1447).
+* Meta Box get-fields and update-fields take only the fields registered for the post's type; another key is refused. A field stored under a protected key needs permission to edit the post (#1447).
 
 = 2.1.0 =
 Fixes the custom Elementor widget crash, and makes Elementor writes and undo safer: every Elementor tree write needs the page's current hash, widget settings are checked against the widget's own controls, and undo checks for later changes before it restores.
@@ -1379,6 +1386,9 @@ Admin and tooling:
 * Freemius licensing shows its stock, default-off opt-in screen on activation rather than deciding consent for you. Sites that ran a pre-release build under anonymous mode see that connect screen once after upgrading; Skip dismisses it and the plugin keeps working unchanged. The WordPress.org build ships no licensing SDK at all.
 
 == Upgrade Notice ==
+
+= 2.2.0 =
+Fix and security release. Changed defaults: order status changes and customer notes no longer email customers unless asked, paid or closing order statuses need confirmation, plugin and theme activation on install and JetElements module switches need an opt-in, and schedule-event only queues events the site already has. Read the changelog before upgrading a store.
 
 = 2.1.0 =
 Fixes the custom Elementor widget crash. Elementor writes now need the page's current hash, and undo checks for later changes first. Undo history recorded before 2.1.0 cannot be conflict-checked, so restoring it requires approval in wp-admin; a preview is available.
