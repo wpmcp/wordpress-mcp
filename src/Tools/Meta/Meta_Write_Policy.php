@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace WPMCP\Tools\Meta;
 
+use WPMCP\MCP\Opt_In_Required;
 use WPMCP\Safety\Post_Write_Refused;
+use WPMCP\Tools\Content\Content_Guard;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -43,6 +45,32 @@ final class Meta_Write_Policy
         $refusal = apply_filters('wpmcp_post_meta_write_refusal', null, $key, $post_type, $post_id);
 
         return $refusal instanceof \WP_Error ? $refusal : null;
+    }
+
+    /**
+     * The refusal a field plugin's callback returns for $key: an
+     * opt_in_required error when the key, in any form it may be stored
+     * under, is one of $fields (the plugin's field names for the post's
+     * type), or null. Callers pass only while their opt-in is off.
+     *
+     * @param array<string, mixed> $fields Field name => anything.
+     */
+    public static function field_refusal(string $key, array $fields, string $plugin, string $opt_in, string $post_type, int $post_id): ?\WP_Error
+    {
+        foreach (Content_Guard::stored_keys($key) as $stored) {
+            if (! array_key_exists($stored, $fields)) {
+                continue;
+            }
+            return Opt_In_Required::error(
+                sprintf('Meta key "%s" holds the value of the %s field "%s" of post type "%s", and %s field writes are disabled, so nothing was written.', $key, $plugin, $stored, $post_type, $plugin),
+                $opt_in,
+                '',
+                '',
+                [ 'status' => 403, 'field' => $stored, 'post_id' => $post_id ]
+            );
+        }
+
+        return null;
     }
 
     /**

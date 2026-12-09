@@ -2,6 +2,8 @@
 
 namespace WPMCP\Integrations;
 
+use WPMCP\Tools\Meta\Meta_Write_Policy;
+
 if (! defined('ABSPATH')) {
     exit;
 }
@@ -161,6 +163,23 @@ class Meta_Box_Integration extends Integration_Dispatcher
             }
         }
         return null;
+    }
+
+    /**
+     * The wpmcp_post_meta_write_refusal callback (wpmcp-pro#363): while the
+     * Meta Box write opt-in is off, the generic meta writers refuse a field
+     * Meta Box registers for the post's type; its values are plain post meta
+     * under the field id. Without Meta Box's registry nothing is refused.
+     *
+     * @param mixed $refusal A WP_Error from an earlier callback, or null.
+     */
+    public static function meta_write_refusal(mixed $refusal, string $key, string $post_type, int $post_id = 0): mixed
+    {
+        if ($refusal instanceof \WP_Error || (bool) apply_filters('wpmcp_enable_metabox_write', false)) {
+            return $refusal;
+        }
+
+        return Meta_Write_Policy::field_refusal($key, self::fields_for($post_type), 'Meta Box', 'wpmcp_enable_metabox_write', $post_type, $post_id);
     }
 
     /**
