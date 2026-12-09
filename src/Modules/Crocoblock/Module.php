@@ -22,8 +22,9 @@ if (! defined('ABSPATH')) {
  *
  * Left out of the wporg flavor for now: its writes are pro ops in the same
  * contributor as the free reads, and the wporg build ships no paid
- * predicate. Splitting the reads into their own contributor would let
- * them ship there too.
+ * predicate (the build's stage_registry drops this folder, and
+ * WporgStripTest stages the same way). Splitting the reads into their own
+ * contributor would let them ship there too.
  */
 #[Module_Declaration(
     id: 'crocoblock',

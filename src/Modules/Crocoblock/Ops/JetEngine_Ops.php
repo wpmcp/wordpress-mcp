@@ -7,7 +7,6 @@ namespace WPMCP\Modules\Crocoblock\Ops;
 use WPMCP\Api\V1\Attribute\Operations;
 use WPMCP\Api\V1\Attribute\Opt_In_Gate;
 use WPMCP\Api\V1\Contract\Operation_Provider;
-use WPMCP\Api\V1\Value\Tier;
 use WPMCP\Integrations\Support\Handler_Refusal;
 use WPMCP\Modules\Crocoblock\Value\Definition_Kind;
 use WPMCP\Safety\Plugin_Table_Rows_Snapshot;
@@ -68,7 +67,7 @@ final class JetEngine_Ops implements Operation_Provider
         $shape = 'the shape jetengine-get returns: general_settings (name, slug; object_type for a taxonomy; object_type and allowed_post_type for a meta box), labels, advanced_settings, meta_fields (each {title, name, type, options...}), admin_columns, admin_filters';
         $gate  = self::ENABLE_FILTER;
         $write = [
-            'tier'               => Tier::Pro->value,
+            'tier'               => 'pro',
             'capability'         => 'manage_options',
             'enabled_by_default' => (bool) apply_filters('wpmcp_enable_jetengine_definitions_write', false),
             'opt_in_filter'      => self::ENABLE_FILTER,
