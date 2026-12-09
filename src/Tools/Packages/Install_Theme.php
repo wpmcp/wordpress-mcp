@@ -47,9 +47,10 @@ class Install_Theme
             throw new \InvalidArgumentException('Invalid theme slug: only wordpress.org-style slugs (letters, digits, dashes) are allowed.');
         }
 
-        $activate = ! empty($args['activate']);
+        $activate = true === ($args['activate'] ?? false);
         if ($activate) {
             self::require_switch_capability();
+            Install_Plugin::require_activation_opt_in('install-theme');
             // On a network, a theme this site may not use (issue #529).
             Switch_Theme::require_allowed($slug);
         }

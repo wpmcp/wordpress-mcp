@@ -6,6 +6,7 @@
 
 namespace WPMCP\Safety;
 
+use WPMCP\Tools\WooCommerce\Wc_Mail_Hold;
 use WPMCP\Privacy\Snapshot_Redactor;
 use WPMCP\Tools\Content\Content_Guard;
 use WPMCP\Tools\Database\Database_Guard;
@@ -4010,15 +4011,17 @@ class Rollback_Service
             return;
         }
 
+        // A restored order, subscription or booking status fires the reverse
+        // transition; the undo sends the customer no email (wpmcp-pro#353).
         if ('wc_order' === $snapshot['object_type']) {
-            self::apply_wc_order_snapshot($snapshot);
+            Wc_Mail_Hold::run(static fn () => self::apply_wc_order_snapshot($snapshot));
             return;
         }
 
         // Wc_Order_Snapshot::TYPE and ::CREATE_TYPE, spelled as literals so
         // the restorable-types parity test sees them.
         if ('wc_order_full' === $snapshot['object_type']) {
-            $warning = Wc_Order_Snapshot::restore($snapshot);
+            $warning = Wc_Mail_Hold::run(static fn () => Wc_Order_Snapshot::restore($snapshot));
             if (null !== $warning) {
                 self::warn($warning);
             }
@@ -4028,14 +4031,14 @@ class Rollback_Service
         // Wc_Subscription_Snapshot::TYPE (issue #658), a literal for the
         // restorable-types parity test.
         if ('wc_subscription' === $snapshot['object_type']) {
-            self::warn_if(Wc_Subscription_Snapshot::restore($snapshot));
+            self::warn_if(Wc_Mail_Hold::run(static fn () => Wc_Subscription_Snapshot::restore($snapshot)));
             return;
         }
 
         // Wc_Booking_Snapshot::TYPE, ::CREATE_TYPE and ::RULES_TYPE (issue
         // #659), literals for the restorable-types parity test.
         if ('wc_booking' === $snapshot['object_type']) {
-            self::warn_if(Wc_Booking_Snapshot::restore($snapshot));
+            self::warn_if(Wc_Mail_Hold::run(static fn () => Wc_Booking_Snapshot::restore($snapshot)));
             return;
         }
         if ('wc_booking_create' === $snapshot['object_type']) {
@@ -4059,7 +4062,7 @@ class Rollback_Service
         }
 
         if ('wc_order_create' === $snapshot['object_type']) {
-            $warning = Wc_Order_Snapshot::undo_creation($snapshot);
+            $warning = Wc_Mail_Hold::run(static fn () => Wc_Order_Snapshot::undo_creation($snapshot));
             if (null !== $warning) {
                 self::warn($warning);
             }
