@@ -44,6 +44,10 @@ class Switch_Theme
             throw new \RuntimeException(sprintf('Theme "%s" was not found.', esc_html($stylesheet)));
         }
 
+        // A theme WPMCP installed waits for the install-activation opt-in
+        // (wpmcp-pro#370).
+        Package_Origin::assert_theme_activation_allowed($stylesheet);
+
         $operation_ids = self::snapshot_and_switch($stylesheet, 'switch-theme', $args);
 
         return ['operation_ids' => $operation_ids, 'stylesheet' => $stylesheet, 'switched' => true];
