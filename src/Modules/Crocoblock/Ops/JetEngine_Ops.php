@@ -7,6 +7,7 @@ namespace WPMCP\Modules\Crocoblock\Ops;
 use WPMCP\Api\V1\Attribute\Operations;
 use WPMCP\Api\V1\Attribute\Opt_In_Gate;
 use WPMCP\Api\V1\Contract\Operation_Provider;
+use WPMCP\Api\V1\Value\Tier;
 use WPMCP\Integrations\Support\Handler_Refusal;
 use WPMCP\Modules\Crocoblock\Value\Definition_Kind;
 use WPMCP\Safety\Plugin_Table_Rows_Snapshot;
@@ -37,7 +38,16 @@ if (! defined('ABSPATH')) {
  * Requires, so the ops stay listed while JetEngine is missing and answer
  * jetengine_inactive.
  */
-#[Operations(dispatcher: 'theme', host: 'JetEngine', summary: 'JetEngine post types, taxonomies and meta boxes')]
+#[Operations(
+    dispatcher: 'theme',
+    host: 'JetEngine',
+    summary: 'JetEngine post types, taxonomies and meta boxes',
+    not_objects: [
+        'jetengine-get:id'    => 'a JetEngine definition id (its own table row or meta box key), not a WordPress object',
+        'jetengine-update:id' => 'a JetEngine definition id (its own table row or meta box key), not a WordPress object',
+        'jetengine-delete:id' => 'a JetEngine definition id (its own table row or meta box key), not a WordPress object',
+    ],
+)]
 #[Opt_In_Gate(filter: self::ENABLE_FILTER, destructive: true, labels: 'opt_in_labels')]
 final class JetEngine_Ops implements Operation_Provider
 {
@@ -58,10 +68,10 @@ final class JetEngine_Ops implements Operation_Provider
         $shape = 'the shape jetengine-get returns: general_settings (name, slug; object_type for a taxonomy; object_type and allowed_post_type for a meta box), labels, advanced_settings, meta_fields (each {title, name, type, options...}), admin_columns, admin_filters';
         $gate  = self::ENABLE_FILTER;
         $write = [
-            'tier'               => 'pro',
+            'tier'               => Tier::Pro->value,
             'capability'         => 'manage_options',
             'enabled_by_default' => (bool) apply_filters('wpmcp_enable_jetengine_definitions_write', false),
-            'opt_in_filter'      => $gate,
+            'opt_in_filter'      => self::ENABLE_FILTER,
             'requires'           => 'requires',
         ];
         $read  = [ 'mode' => 'read', 'capability' => 'manage_options', 'requires' => 'requires' ];

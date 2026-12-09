@@ -74,7 +74,7 @@ final class Definition_Service
         $all    = $this->store->raw_all($kind);
         $items  = [];
         foreach (array_slice($all, $offset, $limit, true) as $id => $raw) {
-            $items[] = $this->summary($kind, $id, $raw);
+            $items[] = $this->summary($kind, (string) $id, $raw);
         }
         return [ 'kind' => $kind->value, 'total' => count($all), 'offset' => $offset, 'items' => $items ];
     }
@@ -105,7 +105,7 @@ final class Definition_Service
         }
         $unknown = array_diff(array_keys($definition), $kind->groups());
         if ([] !== $unknown) {
-            return self::refusal('invalid_definition', sprintf('Unknown definition groups: %s. A %s definition has %s.', implode(', ', $unknown), $kind->value, implode(', ', $kind->groups())));
+            return self::refusal('invalid_definition', sprintf('Unknown definition groups: %s. Definitions of kind "%s" have %s.', implode(', ', $unknown), $kind->value, implode(', ', $kind->groups())));
         }
         $general = self::group($definition, 'general_settings');
         $name    = self::text($general['name'] ?? null);
@@ -123,7 +123,7 @@ final class Definition_Service
         }
         $exists = Definition_Kind::Post_Type === $kind ? post_type_exists($slug) : taxonomy_exists($slug);
         if ($exists || $this->slug_taken($kind, $slug)) {
-            return self::refusal('slug_taken', sprintf('A %s with slug "%s" already exists.', $kind->value, $slug), [ 'slug' => $slug ]);
+            return self::refusal('slug_taken', sprintf('The slug "%s" is already in use (kind "%s").', $slug, $kind->value), [ 'slug' => $slug ]);
         }
         if (Definition_Kind::Post_Type === $kind && self::on($general['custom_storage'] ?? null)) {
             return self::refusal('custom_storage_refused', 'A post type with custom_storage creates its own database table, which an undo cannot remove. Create it in JetEngine, or without custom_storage.');

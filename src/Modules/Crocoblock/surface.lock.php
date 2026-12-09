@@ -13,7 +13,9 @@ return [
     'order' => 9000,
     'tier' => 'free',
     'flavors' => [],
-    'exclude_flavors' => [],
+    'exclude_flavors' => [
+        'wporg',
+    ],
     'abilities' => [],
     'operations' => [
         'theme' => [
