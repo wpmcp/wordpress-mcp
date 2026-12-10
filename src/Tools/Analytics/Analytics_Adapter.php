@@ -29,18 +29,16 @@ if (! defined('ABSPATH')) {
  * documents network_info()/list_sites()/site_details() and how I18n_Adapter
  * documents its WPML paths as untested against a real install.
  *
- * Concretely: fetch_ga4_report() and fetch_gsc_data() are the two methods
- * that make a real outbound wp_remote_get() call (routed through Google Site
- * Kit's own authenticated REST proxy, since Site Kit already holds the
- * Google OAuth credentials this plugin does not want to manage itself).
- * Neither is exercised by any test in this codebase: doing so would require
- * either a live Site Kit connection (not available here) or mocking
- * pre_http_request with an invented "Google response", which would risk
- * being mistaken for a verified-real response shape. Only the pure
- * normalize_ga4_summary(), normalize_ga4_top_pages(), normalize_gsc_summary(),
- * and normalize_gsc_queries() methods that consume this raw payload are
- * unit-tested, against hand-built fixtures that approximate (but are not
- * verified against) the real Google API response shapes.
+ * Concretely: fetch_ga4_report() and fetch_gsc_data() read Site Kit's REST
+ * datapoints through site_kit_get(), an HTTP request from this server to
+ * Site Kit's REST API. That request carries no WordPress login, so Site Kit
+ * usually refuses it. Every failure (Site Kit not set up, no signed-in user,
+ * a refusal, an error status, a failed request, a body that is not a report)
+ * is a WP_Error, never a zeroed report. The tests
+ * serve those answers through pre_http_request, with success bodies shaped
+ * the way Site Kit's own datapoints return them; no live Site Kit is
+ * exercised here. Reading Site Kit in process as the calling user is the
+ * 2.3.0 follow-up.
  *
  * To keep active_provider()'s Site Kit detection unit-testable without
  * installing the real plugin or permanently declaring a throwaway
@@ -113,15 +111,13 @@ class Analytics_Adapter
      * a caller can always discover state before deciding whether to use the
      * rest of the tool group (compare wpmcp/is-multisite and get-seo-status).
      *
-     * 'connected' is reported conservatively: for 'configured' it is true
-     * only when the stored config actually has usable values (mirroring
-     * active_provider()'s own check). For 'site-kit', presence of the
-     * plugin constant/class is NOT the same as being authenticated against
-     * Google, and this adapter has no safe way to verify Site Kit's actual
-     * OAuth/token state without calling into a booted Site Kit instance
-     * (which is production-only here); rather than assert a certainty this
-     * code cannot verify, 'connected' is left false for 'site-kit' and
-     * 'detail' says plainly that authentication could not be confirmed.
+     * 'connected' is true only when a report can be read (wpmcp-pro#338).
+     * For 'configured' it is false: the option holds no
+     * Google token, so no report can be read through it. For 'site-kit' it
+     * is false too, since WPMCP cannot confirm a read without making one;
+     * 'site_kit_setup' says whether Site Kit's own setup is done, and
+     * 'detail' says what to fix and that a failed read is an error, never
+     * zeros.
      */
     public static function connection_status(): array
     {
@@ -137,7 +133,7 @@ class Analytics_Adapter
      * named.
      *
      * @param string[] $sources Active stats plugin source ids.
-     * @return array{provider:string,connected:bool,detail:string}
+     * @return array{provider:string,connected:bool,detail:string,site_kit_setup?:bool}
      */
     private static function provider_status(array $sources): array
     {
@@ -153,20 +149,25 @@ class Analytics_Adapter
         }
 
         if ('site-kit' === $provider) {
+            $setup = self::site_kit_setup();
             return [
-                'provider'  => 'site-kit',
-                'connected' => false,
-                'detail'    => 'Google Site Kit is active, but this adapter cannot verify its '
-                    . 'authentication state without a live, booted Site Kit instance. Treat as '
-                    . 'unconfirmed until a real report call succeeds.',
+                'provider'       => 'site-kit',
+                'connected'      => false,
+                'site_kit_setup' => $setup,
+                'detail'         => ($setup
+                    ? 'Google Site Kit is active and set up, but WPMCP cannot confirm that it can read Site Kit reports without making one. '
+                        . 'Reports are read through a server-side request to Site Kit\'s REST API as the signed-in user, which Site Kit may refuse. '
+                    : 'Google Site Kit is active but not set up: finish its setup in wp-admin (Site Kit > Dashboard) and connect Search Console and Analytics. ')
+                    . 'The report tools return an error when a read fails, never zeros.',
             ];
         }
 
         if ('configured' === $provider) {
             return [
                 'provider'  => 'configured',
-                'connected' => true,
-                'detail'    => 'Analytics credentials are configured via the ' . self::CONFIG_OPTION . ' option.',
+                'connected' => false,
+                'detail'    => 'The ' . self::CONFIG_OPTION . ' option is set, but it holds no Google token, so no report can be read through it. '
+                    . 'Use Google Site Kit, or name a stats plugin source.',
             ];
         }
 
@@ -337,7 +338,7 @@ class Analytics_Adapter
      */
     public static function normalize_gsc_summary(array $raw, string $start_date, string $end_date): array
     {
-        $row = $raw['rows'][0] ?? [];
+        $row = self::gsc_rows($raw)[0] ?? [];
 
         return [
             'start_date'  => $start_date,
@@ -360,7 +361,7 @@ class Analytics_Adapter
      */
     public static function normalize_gsc_queries(array $raw): array
     {
-        $rows = $raw['rows'] ?? [];
+        $rows = self::gsc_rows($raw);
         $out  = [];
 
         foreach ($rows as $row) {
@@ -372,6 +373,28 @@ class Analytics_Adapter
         }
 
         return $out;
+    }
+
+    /**
+     * The row list of a Search Console answer: Site Kit's searchanalytics
+     * datapoint returns $response->getRows(), a bare list; the raw API
+     * shape is {rows: [...]}. Both are read.
+     *
+     * @param array<mixed> $raw
+     * @return list<array<mixed>>
+     */
+    private static function gsc_rows(array $raw): array
+    {
+        $rows = array_key_exists('rows', $raw) ? $raw['rows'] : (self::is_list($raw) ? $raw : []);
+        return is_array($rows) ? array_values(array_filter($rows, 'is_array')) : [];
+    }
+
+    /**
+     * Whether a decoded JSON value is a list (an empty array counts).
+     */
+    private static function is_list(mixed $value): bool
+    {
+        return is_array($value) && array_is_list($value);
     }
 
     /**
@@ -388,7 +411,10 @@ class Analytics_Adapter
             return $plugin instanceof \WP_Error ? $plugin : Analytics_Plugin_Sources::summary($plugin, $start_date, $end_date);
         }
 
-        $raw = self::fetch_ga4_report($start_date, $end_date, []);
+        $raw = self::fetch_ga4_report($start_date, $end_date, ['metrics' => 'sessions,activeUsers,screenPageViews']);
+        if ($raw instanceof \WP_Error) {
+            return $raw;
+        }
 
         return self::normalize_ga4_summary($raw, $start_date, $end_date);
     }
@@ -408,7 +434,10 @@ class Analytics_Adapter
             return $plugin instanceof \WP_Error ? $plugin : Analytics_Plugin_Sources::top_pages($plugin, $start_date, $end_date, $limit);
         }
 
-        $raw = self::fetch_ga4_report($start_date, $end_date, ['dimensions' => ['pagePath'], 'limit' => $limit]);
+        $raw = self::fetch_ga4_report($start_date, $end_date, ['metrics' => 'screenPageViews', 'dimensions' => 'pagePath', 'limit' => $limit]);
+        if ($raw instanceof \WP_Error) {
+            return $raw;
+        }
 
         return self::normalize_ga4_top_pages($raw);
     }
@@ -428,6 +457,9 @@ class Analytics_Adapter
         }
 
         $raw = self::fetch_gsc_data($start_date, $end_date, []);
+        if ($raw instanceof \WP_Error) {
+            return $raw;
+        }
 
         return self::normalize_gsc_summary($raw, $start_date, $end_date);
     }
@@ -446,7 +478,10 @@ class Analytics_Adapter
         }
 
         $limit = self::clamp_limit($limit);
-        $raw   = self::fetch_gsc_data($start_date, $end_date, ['dimensions' => ['query'], 'limit' => $limit]);
+        $raw   = self::fetch_gsc_data($start_date, $end_date, ['dimensions' => 'query', 'limit' => $limit]);
+        if ($raw instanceof \WP_Error) {
+            return $raw;
+        }
 
         return self::normalize_gsc_queries($raw);
     }
@@ -498,106 +533,166 @@ class Analytics_Adapter
     }
 
     /**
-     * Fetch a raw GA4 Data API runReport-shaped payload for the given date
-     * range and options (dimensions, limit). This is the one method in this
-     * adapter that would make a real outbound call in production: when Site
-     * Kit is active, via its authenticated REST proxy (roughly
-     * rest_url('google-site-kit/v1/modules/analytics-4/data/report'), which
-     * carries Site Kit's own stored Google OAuth credentials so this plugin
-     * never has to handle them directly); when only 'configured' credentials
-     * are present, there is no token available for a direct Google API call
-     * without also implementing an OAuth flow, which is out of scope here.
-     *
-     * PRODUCTION-ONLY / UNTESTED: this unit-test harness has neither Site Kit
-     * installed nor real Google credentials nor network access, so this
-     * method cannot be exercised end to end in CI, matching how
-     * Multisite_Adapter documents network_info()/list_sites()/site_details()
-     * as production-only. Only the pure normalize_ga4_summary()/
-     * normalize_ga4_top_pages() methods that consume this method's output
-     * are unit-tested, against hand-built fixtures.
-     *
-     * Every call is guarded so a missing Site Kit install can never fatal:
-     * function_exists()/class_exists() checks gate any Site-Kit-specific
-     * call, and wp_remote_get()/wp_remote_post() failures are treated as an
-     * empty report rather than thrown, so a caller always gets back a
-     * "zeroed" summary rather than an uncaught exception when the live
-     * round-trip cannot complete.
+     * Whether Site Kit's site setup is done: it stores the OAuth client
+     * credentials it got from its setup service in this option
+     * (Google\Site_Kit\Core\Authentication\Credentials::OPTION), encrypted.
      */
-    private static function fetch_ga4_report(string $start_date, string $end_date, array $options): array
+    public static function site_kit_setup(): bool
     {
-        if ('site-kit' !== self::active_provider() || ! function_exists('rest_url') || ! function_exists('wp_remote_get')) {
-            return [];
-        }
+        $credentials = get_option('googlesitekit_credentials');
 
-        $args = [
-            'startDate' => $start_date,
-            'endDate'   => $end_date,
-        ];
-        if (! empty($options['dimensions'])) {
-            $args['dimensions'] = $options['dimensions'];
-        }
-        if (! empty($options['limit'])) {
-            $args['limit'] = $options['limit'];
-        }
-
-        $response = wp_remote_get(
-            add_query_arg(
-                $args,
-                rest_url('google-site-kit/v1/modules/analytics-4/data/report')
-            )
-        );
-
-        if (is_wp_error($response) || ! function_exists('wp_remote_retrieve_body')) {
-            return [];
-        }
-
-        $body = json_decode(wp_remote_retrieve_body($response), true);
-
-        return is_array($body) ? $body : [];
+        return false !== $credentials && '' !== $credentials && [] !== $credentials && null !== $credentials;
     }
 
     /**
-     * Fetch a raw Search Console searchanalytics.query-shaped payload for
-     * the given date range and options (dimensions, limit). Same production
-     * -only status and honesty caveats as fetch_ga4_report(): this cannot be
-     * exercised end to end in this harness (no Site Kit, no credentials, no
-     * network access), so only the pure normalize_gsc_summary()/
-     * normalize_gsc_queries() methods that consume its output are tested.
+     * A raw GA4 report from Site Kit's analytics-4 report datapoint, or the
+     * reason it could not be read (see site_kit_get()). Site Kit returns the
+     * RunReportResponse: a rows list, or no rows key at all for an empty
+     * report (rowCount 0, the metric headers present).
      *
-     * Routed through Site Kit's Search Console module REST proxy for the
-     * same reason as fetch_ga4_report(): Site Kit already holds the
-     * authenticated Google credentials, so this plugin never has to.
+     * @param array<string, string|int> $options metrics, dimensions, limit
+     * @return array<mixed>|\WP_Error
      */
-    private static function fetch_gsc_data(string $start_date, string $end_date, array $options): array
+    private static function fetch_ga4_report(string $start_date, string $end_date, array $options): array|\WP_Error
     {
-        if ('site-kit' !== self::active_provider() || ! function_exists('rest_url') || ! function_exists('wp_remote_get')) {
-            return [];
+        $body = self::site_kit_get('modules/analytics-4/data/report', $start_date, $end_date, $options);
+        if ($body instanceof \WP_Error) {
+            return $body;
+        }
+
+        $has_rows = array_key_exists('rows', $body) && self::is_list($body['rows']);
+        $empty    = ! array_key_exists('rows', $body) && (array_key_exists('rowCount', $body) || array_key_exists('metricHeaders', $body));
+        if (! $has_rows && ! $empty) {
+            return self::unexpected_response('modules/analytics-4/data/report');
+        }
+
+        return $body;
+    }
+
+    /**
+     * Raw Search Console rows from Site Kit's searchanalytics datapoint, or
+     * the reason they could not be read (see site_kit_get()). Site Kit
+     * returns a bare list of rows; {rows: [...]} is read too.
+     *
+     * @param array<string, string|int> $options dimensions, limit
+     * @return array<mixed>|\WP_Error
+     */
+    private static function fetch_gsc_data(string $start_date, string $end_date, array $options): array|\WP_Error
+    {
+        $body = self::site_kit_get('modules/search-console/data/searchanalytics', $start_date, $end_date, $options);
+        if ($body instanceof \WP_Error) {
+            return $body;
+        }
+
+        $list = self::is_list($body);
+        $rows = array_key_exists('rows', $body) && self::is_list($body['rows']);
+        if (! $list && ! $rows) {
+            return self::unexpected_response('modules/search-console/data/searchanalytics');
+        }
+
+        return $body;
+    }
+
+    /**
+     * GET one Site Kit REST datapoint and return its decoded body, or a
+     * WP_Error naming why not. Never an empty array
+     * standing in for a failure, so no caller can turn a failure into a
+     * zeroed report.
+     *
+     * The read is an HTTP request from this server to Site Kit's REST API,
+     * which carries no login cookie, so Site Kit usually answers 401; that
+     * is reported as wpmcp_sitekit_unauthorized. Reading Site Kit in process
+     * as the calling user replaces this in 2.3.0.
+     *
+     * @param array<string, string|int> $options metrics, dimensions, limit
+     * @return array<mixed>|\WP_Error
+     */
+    private static function site_kit_get(string $route, string $start_date, string $end_date, array $options): array|\WP_Error
+    {
+        if ('configured' === self::active_provider()) {
+            return new \WP_Error(
+                'wpmcp_analytics_configured_unsupported',
+                'The ' . self::CONFIG_OPTION . ' option is set, but it holds no Google token, so no report can be read through it. '
+                    . 'Use Google Site Kit, or name a stats plugin source (source: ' . implode(', ', array_keys(Analytics_Plugin_Sources::SOURCES)) . ').',
+                [ 'status' => 501 ]
+            );
+        }
+        if ('site-kit' !== self::active_provider()) {
+            return self::not_connected_error();
+        }
+        if (! self::site_kit_setup()) {
+            return new \WP_Error(
+                'wpmcp_sitekit_not_connected',
+                'Google Site Kit is active but not set up, so it has no Google data to report. Finish its setup in wp-admin (Site Kit > Dashboard) and connect Search Console and Analytics.',
+                [ 'status' => 424 ]
+            );
+        }
+        if (0 === get_current_user_id()) {
+            return new \WP_Error(
+                'wpmcp_sitekit_no_user',
+                'Site Kit reports are read as the signed-in WordPress user, and this request has none. Call the tool through an authenticated MCP connection.',
+                [ 'status' => 401 ]
+            );
         }
 
         $args = [
             'startDate' => $start_date,
             'endDate'   => $end_date,
         ];
-        if (! empty($options['dimensions'])) {
-            $args['dimensions'] = $options['dimensions'];
-        }
-        if (! empty($options['limit'])) {
-            $args['limit'] = $options['limit'];
+        foreach (['metrics', 'dimensions', 'limit'] as $key) {
+            $value = (string) ($options[ $key ] ?? '');
+            if ('' !== $value) {
+                $args[ $key ] = $value;
+            }
         }
 
-        $response = wp_remote_get(
-            add_query_arg(
-                $args,
-                rest_url('google-site-kit/v1/modules/search-console/data/searchanalytics')
-            )
+        $response = wp_remote_get(add_query_arg(array_map('rawurlencode', $args), rest_url('google-site-kit/v1/' . $route)));
+        if (is_wp_error($response)) {
+            return new \WP_Error(
+                'wpmcp_sitekit_request_failed',
+                'The request to Google Site Kit failed: ' . $response->get_error_message(),
+                [ 'status' => 502, 'route' => $route ]
+            );
+        }
+
+        $status = (int) wp_remote_retrieve_response_code($response);
+        $body   = json_decode(wp_remote_retrieve_body($response), true);
+
+        if ($status >= 400) {
+            $site_kit_code    = is_array($body) && isset($body['code']) && is_string($body['code']) ? $body['code'] : '';
+            $site_kit_message = is_array($body) && isset($body['message']) && is_string($body['message']) ? $body['message'] : '';
+            $data             = [ 'status' => $status, 'http_status' => $status, 'site_kit_code' => $site_kit_code, 'route' => $route ];
+            if (401 === $status || 403 === $status) {
+                return new \WP_Error(
+                    'wpmcp_sitekit_unauthorized',
+                    sprintf(
+                        'Google Site Kit refused the report request (HTTP %d%s). WPMCP reads Site Kit through a server-side request that carries no WordPress login, which Site Kit does not accept; reading Site Kit as the signed-in user is planned. No numbers were returned.',
+                        $status,
+                        '' === $site_kit_code ? '' : ', ' . $site_kit_code
+                    ),
+                    $data
+                );
+            }
+            return new \WP_Error(
+                'wpmcp_sitekit_error',
+                sprintf('Google Site Kit answered HTTP %d%s%s', $status, '' === $site_kit_code ? '' : ' (' . $site_kit_code . ')', '' === $site_kit_message ? '.' : ': ' . $site_kit_message),
+                $data
+            );
+        }
+
+        if (! is_array($body)) {
+            return self::unexpected_response($route);
+        }
+
+        return $body;
+    }
+
+    private static function unexpected_response(string $route): \WP_Error
+    {
+        return new \WP_Error(
+            'wpmcp_sitekit_unexpected_response',
+            'Google Site Kit answered with something that is not a report, so no numbers were returned.',
+            [ 'status' => 502, 'route' => $route ]
         );
-
-        if (is_wp_error($response) || ! function_exists('wp_remote_retrieve_body')) {
-            return [];
-        }
-
-        $body = json_decode(wp_remote_retrieve_body($response), true);
-
-        return is_array($body) ? $body : [];
     }
 }

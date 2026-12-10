@@ -18,6 +18,8 @@ class Set_Post_Terms
         if (! $post) {
             throw new \InvalidArgumentException('Post not found');
         }
+        // A snippet's code type is a term: switching it would change how its code runs (wpmcp-pro#349).
+        Content_Guard::assert_not_code_store($post);
 
         $mode  = $args['mode'] ?? 'replace';
         $mode  = in_array($mode, ['replace', 'append', 'remove'], true) ? $mode : 'replace';

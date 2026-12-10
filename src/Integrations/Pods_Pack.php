@@ -3,6 +3,7 @@
 namespace WPMCP\Integrations;
 
 use WPMCP\Safety\Plugin_Table_Rows_Snapshot;
+use WPMCP\Tools\Meta\Meta_Write_Policy;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -46,6 +47,28 @@ final class Pods_Pack
     public static function requirement()
     {
         return self::active() ? true : Plugin_Refusal::make('pods_inactive', 'Pods');
+    }
+
+    /**
+     * The wpmcp_post_meta_write_refusal callback (wpmcp-pro#363): while the
+     * Pods write opt-in is off, the generic meta writers refuse a field of
+     * the post type's pod when the pod keeps its values in post meta. A
+     * table-storage pod keeps them in its own table, so a meta row of the
+     * same name is not the field and stays writable.
+     *
+     * @param mixed $refusal A WP_Error from an earlier callback, or null.
+     */
+    public static function meta_write_refusal(mixed $refusal, string $key, string $post_type, int $post_id = 0): mixed
+    {
+        if ($refusal instanceof \WP_Error || ! self::active() || (bool) apply_filters('wpmcp_enable_pods_write', false)) {
+            return $refusal;
+        }
+        $pod = self::pod($post_type);
+        if (null === $pod || 'meta' !== $pod['storage']) {
+            return $refusal;
+        }
+
+        return Meta_Write_Policy::field_refusal($key, $pod['fields'], 'Pods', 'wpmcp_enable_pods_write', $post_type, $post_id);
     }
 
     /**

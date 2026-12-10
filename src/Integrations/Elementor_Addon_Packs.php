@@ -184,6 +184,9 @@ final class Elementor_Addon_Packs
     /** Royal Elementor Addons' master switch, which decides its all-off fallback. */
     private const ROYAL_TOGGLE_ALL = 'wpr-element-toggle-all';
 
+    /** The opt-in of set-jet-elements-modules. */
+    private const JET_ELEMENTS_OPT_IN = 'wpmcp_enable_jet_elements_write';
+
     /** The two module maps inside the JetElements settings option. */
     private const JET_WIDGETS    = 'avaliable_widgets';
     private const JET_EXTENSIONS = 'avaliable_extensions';
@@ -233,7 +236,8 @@ final class Elementor_Addon_Packs
                 'mode'         => 'write',
                 'tier'         => 'pro',
                 'capability'   => 'manage_options',
-                'description'  => sprintf('Switch %1$s modules on (true) or off (false) in the suite\'s own settings option (%2$s). A module switched off disappears from every page using its widgets. An unknown module refuses the whole batch before any write. Snapshotted for rollback-operation', $label, $def['option']),
+                'description'  => sprintf('Switch %1$s modules on (true) or off (false) in the suite\'s own settings option (%2$s). A module switched off disappears from every page using its widgets. An unknown module refuses the whole batch before any write. Snapshotted for rollback-operation', $label, $def['option'])
+                    . ('jet-elements' === $suite ? '. Off until the site opts in' : ''),
                 'input_schema' => [
                     'type'       => 'object',
                     'properties' => [
@@ -265,6 +269,14 @@ final class Elementor_Addon_Packs
                 },
                 'handler'      => static fn (array $args): array => self::write($suite, (array) $args['modules']),
             ];
+            // A site-wide visual change, so the Jet suites ship it off like
+            // every other Jet write.
+            if ('jet-elements' === $suite) {
+                $ops[ "set-{$suite}-modules" ] += [
+                    'enabled_by_default' => (bool) apply_filters('wpmcp_enable_jet_elements_write', false),
+                    'opt_in_filter'      => self::JET_ELEMENTS_OPT_IN,
+                ];
+            }
         }
         // The Ultimate Addons header, footer and block templates with their
         // display rules (issue #651), as theme layout ops of their own family.

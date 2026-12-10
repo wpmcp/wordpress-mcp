@@ -765,6 +765,9 @@ final class Plugin
             if (class_exists(\WPMCP\Integrations\TablePress_Pack::class)) {
                 add_filter('map_meta_cap', [\WPMCP\Integrations\TablePress_Pack::class, 'map_post_caps'], 10, 4);
             }
+            if (class_exists(\WPMCP\Integrations\Field_Plugin_Meta_Refusals::class)) { // central-list-ok: JetEngine, Pods (meta storage) and Meta Box field values are plain post meta; the generic meta writers refuse them while the plugin's write opt-in is off (wpmcp-pro#330, #363). Legacy packs, not modules.
+                add_filter(\WPMCP\Tools\Meta\Meta_Write_Policy::FILTER, [\WPMCP\Integrations\Field_Plugin_Meta_Refusals::class, 'refusal'], 10, 4); // central-list-ok: see above.
+            } // central-list-ok: see above.
             // The generic redirect tools route to the active redirect plugin
             // (issue #930); the providers live with the integrations, which
             // the WooCommerce build prunes.
@@ -2186,7 +2189,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/activate-plugin',
             'free',
-            'Activate an installed plugin. Undoable',
+            'Activate an installed plugin. Undoable. Code-running plugins need their opt-in',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -2222,7 +2225,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/install-plugin',
             'free',
-            'Install a plugin from wordpress.org by slug. activate:true needs activate_plugins and is undoable',
+            'Install a plugin from wordpress.org by slug. activate:true needs an opt-in',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -2309,7 +2312,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/install-theme',
             'free',
-            'Install a theme from wordpress.org by slug. activate: true also needs switch_themes and returns rollbackable operation_ids',
+            'Install a theme from wordpress.org by slug. activate:true needs an opt-in; undoable',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -3580,7 +3583,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/schedule-event',
             'free',
-            'Schedule a recurring (recurrence checked against wp_get_schedules()) or single event. Refuses core-critical hooks (wp_version_check, wp_update_plugins/themes, wp_scheduled_delete, delete_expired_transients, wp_privacy_delete_old_export_files). Snapshots the cron option; rollback-operation restores it',
+            'Schedule a cron event. Existing events only, unless allowed by wpmcp_schedule_event_allowed_hooks or the run-cron opt-in. Undoable',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5311,7 +5314,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-analytics-connection-status',
             'free',
-            'Whether an analytics provider (Google Site Kit or configured credentials) is active and appears connected. Always registered, so it can be checked before the other analytics tools',
+            'Which analytics provider is active and whether reports can be read. Site Kit is reported connected: false (unconfirmed); site_kit_setup says if Site Kit is set up. Always registered',
             [
                 'type'       => 'object',
                 'properties' => [],
@@ -5325,7 +5328,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-analytics-summary',
             'free',
-            'Read-only sessions/users/pageviews summary over a date range (Y-m-d; default the 28 days ending yesterday) from the connected analytics provider, or the stats plugin named in source (default: first active). Errors when no provider is connected',
+            'Read-only sessions/users/pageviews summary over a date range (Y-m-d; default the 28 days ending yesterday) from the stats plugin named in source (default: first active) or Google Site Kit. A failed read, usual for Site Kit in this version, is an error, never zeros',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5343,7 +5346,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-top-pages',
             'free',
-            'Read-only list of top pages by pageviews over a date range (Y-m-d; default the 28 days ending yesterday) from the connected analytics provider or the stats plugin named in source; limit default 10, max 100. Errors when no provider is connected',
+            'Read-only top pages by pageviews over a date range (Y-m-d; default the 28 days ending yesterday) from the stats plugin named in source or Google Site Kit; limit default 10, max 100. A failed read, usual for Site Kit in this version, is an error, never an empty list',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5362,7 +5365,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-search-console-summary',
             'free',
-            'Read-only clicks/impressions/ctr/position summary over a date range (Y-m-d; default the 28 days ending yesterday) from the connected Search Console provider. Errors when no provider is connected',
+            'Attempts a clicks/impressions/ctr/position summary over a date range (Y-m-d; default the 28 days ending yesterday) from Google Site Kit Search Console. Site Kit usually refuses this version\'s request, so expect an error; a failed read is never zeros',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5379,7 +5382,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-search-console-queries',
             'free',
-            'Read-only list of top search queries by clicks over a date range (Y-m-d; default the 28 days ending yesterday) from the connected Search Console provider; limit default 10, max 100. Errors when no provider is connected',
+            'Attempts top search queries by clicks over a date range (Y-m-d; default the 28 days ending yesterday) from Google Site Kit Search Console; limit default 10, max 100. Site Kit usually refuses this version\'s request, so expect an error; a failed read is never an empty list',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5918,15 +5921,18 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/update-order-status',
             'free',
-            'Change a WooCommerce order\'s status, validated against the store\'s registered statuses. Undo: rollback-operation. HPOS- and CPT-safe',
+            'Set a WooCommerce order status. Customer email only with notify:true, else follow_up: ask the user. Paid or closing statuses need confirm:true. Undo: status only',
             [
                 'type'       => 'object',
                 'properties' => [
                     'id'         => [ 'type' => 'integer' ],
                     'status'     => [ 'type' => 'string' ],
+                    'notify'     => [ 'type' => 'boolean' ], // central-list-ok: wpmcp-pro#353 the handler reads it
+                    'confirm'    => [ 'type' => 'boolean' ], // central-list-ok: wpmcp-pro#353 the handler reads it
+                    'send_held_email' => [ 'type' => 'string' ], // central-list-ok: wpmcp-pro#353 follow-up send, the handler reads it
                     'session_id' => [ 'type' => 'string' ],
                 ],
-                'required'   => [ 'id', 'status' ],
+                'required'   => [ 'id' ],
             ],
             [$update_order_status, 'handle'],
             'edit_shop_orders',
@@ -5936,15 +5942,17 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/add-order-note',
             'free',
-            'Add an internal or customer-facing note to a WooCommerce order. Additive only; nothing to roll back',
+            'Add a private or customer note to a WooCommerce order. Emails only with notify:true, else follow_up: ask the user',
             [
                 'type'       => 'object',
                 'properties' => [
                     'id'            => [ 'type' => 'integer' ],
                     'note'          => [ 'type' => 'string' ],
                     'customer_note' => [ 'type' => 'boolean' ],
+                    'notify'        => [ 'type' => 'boolean' ], // central-list-ok: wpmcp-pro#353 the handler reads it
+                    'resend_note'   => [ 'type' => 'integer' ], // central-list-ok: wpmcp-pro#353 follow-up send, the handler reads it
                 ],
-                'required'   => [ 'id', 'note' ],
+                'required'   => [ 'id' ],
             ],
             [$add_order_note, 'handle'],
             'edit_shop_orders',

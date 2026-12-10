@@ -48,6 +48,9 @@ class Activate_Plugin
             throw new \RuntimeException(sprintf('Plugin "%s" was not found.', esc_html($plugin)));
         }
 
+        // A code runner or file manager opens a code-only gate (wpmcp-pro#351).
+        Code_Exec_Plugins::assert_activation_allowed($plugin);
+
         $network_wide = Plugin_Network_Scope::for_activation($plugin, $args);
 
         $error      = '';
