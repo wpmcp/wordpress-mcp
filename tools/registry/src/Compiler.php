@@ -288,6 +288,16 @@ final class Compiler
             if (! $ref->implementsInterface(\WPMCP\Api\V1\Contract\Snapshot_Restorer::class)) {
                 $this->errors[] = sprintf('%s declares snapshot type %s but does not implement Snapshot_Restorer.', $class, $s->type);
             }
+            // Named under the module (wpmcp-pro#377), so a module type can never
+            // shadow a core one and the undo path knows it for a module's.
+            if (strlen($s->type) > 32) {
+                $this->errors[] = sprintf('%s declares snapshot type %s, longer than the 32 characters the snapshot ledger stores.', $class, $s->type);
+                continue;
+            }
+            if (1 !== preg_match('/^' . preg_quote($module, '/') . '\/[a-z0-9_]+$/', $s->type)) {
+                $this->errors[] = sprintf('%s declares snapshot type %s; a module snapshot type is named %s/<name> (lowercase letters, digits, underscores).', $class, $s->type, $module);
+                continue;
+            }
             if (isset($this->model['snapshot_types'][ $s->type ])) {
                 $this->errors[] = sprintf('Snapshot type %s is declared twice.', $s->type);
                 continue;

@@ -83,6 +83,28 @@ final class Wp_Filter_Store implements Filter_Store
         return $out;
     }
 
+    /** @return list<int> */
+    public function created_with(string $token): array
+    {
+        if ('' === $token) {
+            return [];
+        }
+        $ids = get_posts([
+            'post_type'        => self::POST_TYPE,
+            'post_status'      => [ 'publish', 'draft', 'pending', 'private', 'future', 'trash' ],
+            'numberposts'      => 10,
+            'fields'           => 'ids',
+            'orderby'          => 'ID',
+            'order'            => 'ASC',
+            'suppress_filters' => true,
+            // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- one lookup per undo, by a unique token.
+            'meta_key'         => self::CREATE_TOKEN_META,
+            // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- as above.
+            'meta_value'       => $token,
+        ]);
+        return array_values(array_map('intval', $ids));
+    }
+
     public function status(int $id): string
     {
         $post = get_post($id);
