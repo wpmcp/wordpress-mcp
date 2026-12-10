@@ -2,6 +2,8 @@
 
 namespace WPMCP\Tools\WooCommerce;
 
+use WPMCP\MCP\Confirmation_Required;
+use WPMCP\Safety\Person_Confirmation;
 use WPMCP\Safety\Safe_Mutation;
 
 if (! defined('ABSPATH')) {
@@ -27,9 +29,10 @@ if (! defined('ABSPATH')) {
  * (cancelled). So:
  *  - customer emails go only with notify:true (Wc_Mail_Hold); store emails
  *    to the admin still go;
- *  - a move to processing, completed, cancelled or refunded needs
- *    confirm:true in the call's own arguments, because what a gateway does
- *    on it is not undone;
+ *  - a move to processing, completed, cancelled or refunded needs a
+ *    person's confirmation (Person_Confirmation, wpmcp-pro#369): the client
+ *    asks the user, or the user approves the request in wp-admin. confirm
+ *    in the arguments is not proof, because the AI writes the arguments;
  *  - the reply's side_effects says which emails went and what an undo
  *    cannot reverse, and follow_up lists each held customer email with the
  *    question the AI asks the user and the call that sends it
@@ -41,7 +44,11 @@ class Update_Order_Status
     /** Target statuses a payment gateway may act on (capture, void, refund). */
     public const PAYMENT_STATUSES = [ 'processing', 'completed', 'cancelled', 'refunded' ];
 
-    public function handle(array $args): array
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>|\WP_Error
+     */
+    public function handle(array $args): array|\WP_Error
     {
         $id = (int) ($args['id'] ?? 0);
         if ($id <= 0) {
@@ -82,14 +89,23 @@ class Update_Order_Status
         $notify  = true === ($args['notify'] ?? false);
         // @phpstan-ignore class.notFound, cast.string (WooCommerce is not in the analysis stubs.)
         $current = (string) $order->get_status();
-        if (in_array($slug, self::PAYMENT_STATUSES, true) && $slug !== $current && true !== ($args['confirm'] ?? false)) {
-            // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- an int and two escaped status slugs in a plugin literal.
-            throw \WPMCP\MCP\Confirmation_Required::in_arguments(sprintf(
-                'Moving order %1$d from %2$s to %3$s needs confirm:true: WooCommerce and the order\'s payment gateway may act on it (capture or void a payment, change stock), and rollback-operation restores the status only.',
+        if (in_array($slug, self::PAYMENT_STATUSES, true) && $slug !== $current) {
+            // A person confirms this, never an argument the AI writes
+            // (wpmcp-pro#369): the client asks the user, or the user
+            // approves the recorded request in wp-admin.
+            $refusal = Person_Confirmation::check('update-order-status', $args, sprintf(
+                'Moving order %1$d from %2$s to %3$s lets WooCommerce and the order\'s payment gateway act on it (capture or void a payment, change stock); an undo restores the status only.',
                 absint($id),
                 esc_html($current),
                 esc_html($slug)
             ));
+            if (null !== $refusal) {
+                if (Person_Confirmation::CODE_CONFIRM === $refusal['code']) {
+                    // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- an int and two escaped status slugs in a plugin literal.
+                    throw new Confirmation_Required($refusal['message']);
+                }
+                return new \WP_Error($refusal['code'], $refusal['message'], $refusal['data'] + [ 'status' => 409 ]);
+            }
         }
 
         $out = Wc_Mail_Hold::run(static fn (): array => Safe_Mutation::run(

@@ -38,6 +38,12 @@ final class Management_Access
     public const UNGUARDED_HOOKS = [
         'admin_post_' . OAuth_Consent_Page::ACTION,
         'admin_post_nopriv_' . OAuth_Consent_Page::ACTION,
+        // A person approving the money or closing action their own AI asked
+        // for (wpmcp-pro#369): the requester may be a shop manager without
+        // the management capability. Person_Confirmation lets only the
+        // requester or a site manager decide, behind the login cookie and a
+        // nonce.
+        'admin_post_' . Person_Approval_Notice::ACTION,
     ];
 
     /** options.php groups whose saves need the management capability. */

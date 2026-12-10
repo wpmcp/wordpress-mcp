@@ -50,6 +50,10 @@ class Activate_Plugin
 
         // A code runner or file manager opens a code-only gate (wpmcp-pro#351).
         Code_Exec_Plugins::assert_activation_allowed($plugin);
+        // One WPMCP installed waits for the install-activation opt-in, so
+        // installing and activating in two calls is no way around it
+        // (wpmcp-pro#370).
+        Package_Origin::assert_plugin_activation_allowed($plugin);
 
         $network_wide = Plugin_Network_Scope::for_activation($plugin, $args);
 

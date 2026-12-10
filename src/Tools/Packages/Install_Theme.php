@@ -78,6 +78,10 @@ class Install_Theme
             throw new \RuntimeException('Theme install failed: ' . esc_html($message));
         }
 
+        // WPMCP put it on disk: switch-theme holds it to the
+        // install-activation opt-in from now on (wpmcp-pro#370).
+        Package_Origin::record_theme($slug, 'install-theme');
+
         $out = ['installed' => true, 'slug' => $slug, 'activated' => false];
         if ($activate) {
             $out = array_merge($out, $this->activate_installed($slug, $args));
