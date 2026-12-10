@@ -4,7 +4,7 @@ Tags: mcp, ai, ai agent, automation, undo
 Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 2.2.0
+Stable tag: 2.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -189,12 +189,21 @@ With "Delete all WPMCP data when the plugin is deleted" on, WPMCP also removes i
 == Changelog ==
 
 = 2.3.0 =
+Order and payment changes are now confirmed by you, not by the AI, installing and then activating a plugin or theme follows the install-activation opt-in, and Crocoblock sites get JetEngine definitions, typed JetEngine field values and JetSmartFilters filters, each write snapshotted and undoable. Read "Changed defaults" before upgrading a store or a site that installs plugins through an AI app.
 
 Changed defaults:
 
 * Completing, processing, cancelling or refunding an order with update-order-status is now confirmed by you, not by the AI. confirm:true in the AI's call no longer counts. If your AI client can ask you (MCP elicitation), it shows a Confirm or Decline prompt every time, and the order changes only after you confirm. If it cannot ask, nothing changes: the reply is approval_required with an approval_id, a notice in wp-admin lists the request with Approve and Deny, and the AI repeats the same call with that approval_id within 10 minutes of your approval. An approval is used once and only for that exact call. Held customer emails still come back in follow_up and go only through send_held_email.
 * WPMCP Pro: woo-write subscriptions.update-status, subscriptions.cancel, subscriptions.update-next-payment to an earlier date or within the hour, and refunds.create are confirmed the same way. One confirmation covers one call, a batch included. Approvals in the Pro chat in wp-admin already count as yours.
 * While the install-activation opt-in (wpmcp_enable_install_activation) is off, activate-plugin and switch-theme refuse a plugin or theme that WPMCP installed with install-plugin or install-theme, with opt_in_required, so installing and then activating in a second call no longer gets around the opt-in. A plugin or theme a person installed (wp-admin, WP-CLI, an upload) activates as before. WPMCP remembers what it installed until that plugin or theme is deleted. With the opt-in on, install and then activate works.
+
+New:
+
+* JetEngine definitions, as operations on theme-read and theme-write: jetengine-get-config, jetengine-list, jetengine-get and jetengine-list-vocab read JetEngine post types, taxonomies and meta boxes. WPMCP Pro: jetengine-create, jetengine-update and jetengine-delete change them through JetEngine's own endpoints, off until the site opts in (wpmcp_enable_jetengine_definitions_write, or WPMCP > Opt-in operations). Update and delete need the definition's expected_hash, slug renames are refused, and delete removes the definition only, never its posts or terms. Each write is snapshotted and undone with rollback-operation.
+* JetEngine typed field values on posts, terms, users and options pages: jetengine-list-options-pages and jetengine-get-values (describe:true adds each field's type and accepted input). WPMCP Pro: jetengine-update-values checks each value against its field (numbers, switches, dates, options, related posts and media, repeater rows), stores it the way JetEngine's editor does, reads it back, and is undone with rollback-operation. It shares the JetEngine write opt-in (wpmcp_enable_jetengine_write).
+* JetSmartFilters filters: jetsmartfilters-list, jetsmartfilters-get, jetsmartfilters-list-vocab and jetsmartfilters-find-usage (the pages, posts and templates that use a filter). WPMCP Pro: jetsmartfilters-update (needs expected_hash) and jetsmartfilters-trash (an unconfirmed call shows where the filter is used; confirm:true trashes it through JetSmartFilters' own Move to Trash), off until the site opts in (wpmcp_enable_jetsmartfilters_write). Both are snapshotted, and rollback-operation undoes them, taking a trashed filter back out of the trash.
+* Integration modules can declare their own undo point types, which capture and rollback-operation now use, with the capability the type names. A type whose module is not active is refused on capture and on undo, so no write runs without an undo point. The first is for JetSmartFilters filter create, which ships in a later version.
+* The JetEngine and JetSmartFilters operations are not in the wordpress.org directory edition.
 
 = 2.2.0 =
 A fix and security release. Writes that email customers, move money, run code or switch on site-wide changes now ask first or need the site's opt-in, reads follow each post's permissions more closely, and build-page undo no longer removes a page that was published or edited after it was built. Read "Changed defaults" before upgrading a store or a site that schedules events or installs plugins through an AI app.
@@ -1394,6 +1403,9 @@ Admin and tooling:
 * Freemius licensing shows its stock, default-off opt-in screen on activation rather than deciding consent for you. Sites that ran a pre-release build under anonymous mode see that connect screen once after upgrading; Skip dismisses it and the plugin keeps working unchanged. The WordPress.org build ships no licensing SDK at all.
 
 == Upgrade Notice ==
+
+= 2.3.0 =
+Changed defaults: order status moves that can capture or void a payment, and WPMCP Pro subscription and refund writes, are confirmed by you through your AI app or in wp-admin, not by the AI. Activating a plugin or theme the AI installed needs the install-activation opt-in. New: JetEngine definitions and typed values, and JetSmartFilters filters.
 
 = 2.2.0 =
 Fix and security release. Changed defaults: order status changes and customer notes no longer email customers unless asked, paid or closing order statuses need confirmation, plugin and theme activation on install and JetElements module switches need an opt-in, and schedule-event only queues events the site already has. Read the changelog before upgrading a store.
