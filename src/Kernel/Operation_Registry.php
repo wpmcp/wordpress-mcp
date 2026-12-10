@@ -23,7 +23,7 @@ final class Operation_Registry
      * the contributor instead of a callable. Metadata stays static and pure
      * (the generator evaluates it); the work runs on an injected instance.
      */
-    private const METHOD_KEYS = ['handler', 'validate', 'snapshot', 'confirm_preview', 'requires'];
+    private const METHOD_KEYS = ['handler', 'validate', 'snapshot', 'confirm_preview', 'requires', 'verify'];
 
     private readonly \Closure $tier_permitted;
     private readonly ?\Closure $variant;

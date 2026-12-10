@@ -258,7 +258,7 @@ final class Rollback_Conflicts
             'status'        => 'unchecked',
             'restore_keys'  => null,
         ];
-        if (! Conflict_State::supports($type)) {
+        if (! Conflict_State::supports($type, $id)) {
             $entry['reason'] = 'no conflict fingerprint exists for this object type';
             return $entry;
         }
