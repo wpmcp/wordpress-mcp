@@ -743,10 +743,12 @@ final class Plugin
             // Management_Access::add_handler(), which refuses before they run.
             Management_Access::register();
             // A deleted plugin or theme drops its WPMCP-installed record
-            // (wpmcp-pro#370). Array callables, so the class loads only when
-            // a package is deleted (FootprintTest admin budget).
-            add_action('deleted_plugin', [\WPMCP\Tools\Packages\Package_Origin::class, 'forget_plugin'], 10, 2); // central-list-ok: wpmcp-pro#370
-            add_action('deleted_theme', [\WPMCP\Tools\Packages\Package_Origin::class, 'forget_theme'], 10, 2); // central-list-ok: wpmcp-pro#370
+            // (wpmcp-pro#370). Behind class_exists: flavors without the
+            // package tools strip the class (flavor class guard).
+            if (class_exists(\WPMCP\Tools\Packages\Package_Origin::class)) { // central-list-ok: wpmcp-pro#370
+                add_action('deleted_plugin', [\WPMCP\Tools\Packages\Package_Origin::class, 'forget_plugin'], 10, 2); // central-list-ok: wpmcp-pro#370
+                add_action('deleted_theme', [\WPMCP\Tools\Packages\Package_Origin::class, 'forget_theme'], 10, 2); // central-list-ok: wpmcp-pro#370
+            } // central-list-ok: see above.
             add_action('admin_menu', [$this, 'register_admin_menu']);
             add_action('admin_enqueue_scripts', [\WPMCP\Admin\Screen_Assets::class, 'enqueue']);
             Management_Access::add_handler('wp_ajax_wpmcp_restore', [new Restore_Controller(), 'handle']);
