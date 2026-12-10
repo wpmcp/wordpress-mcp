@@ -43,6 +43,12 @@ if (! defined('ABSPATH')) {
  *   wpmcp-pro#286). The integration's restore narrows to the same entries,
  *   and keeps anything shared (TablePress's last_id) safe on its own.
  *
+ * - plugin_table_rows, for the kinds in ROW_KINDS only: `rows`, every
+ *   captured row as it is stored now (the rows the undo would put back,
+ *   rows a create added included). A row someone edited, added or removed
+ *   under the captured ids since is a conflict. Other kinds keep no
+ *   fingerprint and stay unchecked, as before.
+ *
  * Undo points recorded before scopes existed carry only a whole-object
  * fingerprint (after_hash, format 1) or none (released 2.0.x). Format 1 is
  * compared with legacy_fingerprint(), the exact format-1 algorithm, and
@@ -107,9 +113,46 @@ final class Conflict_State
         '_uag_page_assets', '_uag_css_file_name', '_uag_js_file_name', 'stackable_optimized_css', 'stackable_optimized_css_raw',
     ];
 
-    public static function supports(string $object_type): bool
+    /** Plugin table row kinds with a fingerprint (Plugin_Table_Rows_Snapshot kinds). */
+    public const ROW_KINDS = [ 'jet_engine' ];
+
+    /**
+     * Whether this object has a fingerprint. A plugin_table_rows target has
+     * one only for a kind in ROW_KINDS, so $object_id is needed for it.
+     */
+    public static function supports(string $object_type, mixed $object_id = null): bool
     {
+        if (Plugin_Table_Rows_Snapshot::TYPE === $object_type) {
+            return is_string($object_id) && in_array(Plugin_Table_Rows_Snapshot::parse($object_id)['kind'], self::ROW_KINDS, true);
+        }
         return in_array($object_type, self::TYPES, true);
+    }
+
+    /**
+     * The hash of a row set: the captured rows of a plugin_table_rows key,
+     * as stored now (absent: null), or as a snapshot's before-image.
+     *
+     * @param array<array-key, mixed>|null $rows
+     */
+    private static function rows_hash(?array $rows): string
+    {
+        if (null === $rows) {
+            return hash('sha256', 'absent');
+        }
+        $normal = [];
+        foreach ($rows as $row) {
+            $row = self::map($row);
+            ksort($row, SORT_STRING);
+            $normal[] = array_map(static fn (mixed $v): ?string => null === $v ? null : self::text($v), $row);
+        }
+        return hash('sha256', 'rows:' . (string) wp_json_encode($normal));
+    }
+
+    /** @return array<array-key, mixed>|null the rows of a key now, or null when its table is gone. */
+    private static function rows_now(string $key): ?array
+    {
+        $data = self::map(Plugin_Table_Rows_Snapshot::capture($key)['data'] ?? []);
+        return true !== ($data['table_exists'] ?? false) ? null : self::map($data['rows'] ?? []);
     }
 
     /**
@@ -142,6 +185,9 @@ final class Conflict_State
         if ('option' === $object_type && is_string($object_id) && '' !== $object_id) {
             $value = self::option_raw($object_id);
             return hash('sha256', null === $value ? 'absent' : 'value:' . self::text($value));
+        }
+        if (self::supports($object_type, $object_id) && is_string($object_id)) {
+            return self::rows_hash(self::rows_now($object_id));
         }
 
         return null;
@@ -378,6 +424,11 @@ final class Conflict_State
             foreach ($keys as $key) {
                 $out[ $key ] = self::option_key_hash($object_id, $key, $raw);
             }
+        } elseif (self::supports($object_type, $object_id) && is_string($object_id)) {
+            $hash = self::rows_hash(self::rows_now($object_id));
+            foreach ($keys as $key) {
+                $out[ $key ] = $hash;
+            }
         }
         ksort($out, SORT_STRING);
 
@@ -406,6 +457,11 @@ final class Conflict_State
             $raw  = true === (bool) ($data['existed'] ?? false) ? self::text($data['value'] ?? '') : null;
             foreach ($keys as $key) {
                 $out[ $key ] = self::option_key_hash($name, $key, $raw);
+            }
+        } elseif (Plugin_Table_Rows_Snapshot::TYPE === $type) {
+            $hash = self::rows_hash(true !== ($data['table_exists'] ?? false) ? null : self::map($data['rows'] ?? []));
+            foreach ($keys as $key) {
+                $out[ $key ] = $hash;
             }
         }
         ksort($out, SORT_STRING);
@@ -457,7 +513,7 @@ final class Conflict_State
      */
     public static function scope_now(string $operation_id, string $object_type, mixed $object_id): ?array
     {
-        if (! self::supports($object_type)) {
+        if (! self::supports($object_type, $object_id)) {
             return null;
         }
         $row      = Snapshot_Store::get_by_operation($operation_id);
@@ -468,6 +524,8 @@ final class Conflict_State
         $data = self::map($snapshot['data'] ?? []);
         if ('post' === $object_type) {
             $keys = self::post_footprint(self::snapshot_post_state($data), self::post_state(is_numeric($object_id) ? (int) $object_id : 0));
+        } elseif (Plugin_Table_Rows_Snapshot::TYPE === $object_type) {
+            $keys = [ 'rows' ];
         } else {
             $entries = self::option_entries(self::text($object_id), $data);
             $keys    = null === $entries ? [ 'option' ] : array_map(static fn (string $e): string => 'entry:' . $e, $entries);
@@ -491,7 +549,7 @@ final class Conflict_State
      */
     public static function record_after(string $operation_id, string $object_type, mixed $object_id, ?string $fingerprint = null, ?string $before = null, ?array $scope = null): void
     {
-        if (! self::supports($object_type)) {
+        if (! self::supports($object_type, $object_id)) {
             return;
         }
         $after = $scope ?? self::scope_now($operation_id, $object_type, $object_id);
@@ -606,6 +664,9 @@ final class Conflict_State
         }
         if ('option' === $object_type && is_string($object_id) && '' !== $object_id) {
             return self::before($snapshot, [ 'option' ]) === self::current('option', $object_id, [ 'option' ]) ? [] : [ 'option' ];
+        }
+        if (self::supports($object_type, $object_id)) {
+            return self::before($snapshot, [ 'rows' ]) === self::current($object_type, $object_id, [ 'rows' ]) ? [] : [ 'rows' ];
         }
 
         return [];

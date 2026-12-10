@@ -60,6 +60,11 @@ if (! defined('ABSPATH')) {
  *                           undone (undoable:false or no snapshot); the
  *                           refusal and the catalog row then carry
  *                           confirm_in_arguments:true
+ *      'verify'             write/destructive ops with a snapshot only:
+ *                           callable(array $args, mixed $result): bool,
+ *                           run right after the handler; false restores
+ *                           the snapshot (Safe_Mutation's verify) and the
+ *                           call fails with nothing changed
  *      'undoable'           false for a write that snapshots its target but
  *                           whose effect cannot be undone (mail sent): the
  *                           response says recoverable:false
@@ -873,7 +878,17 @@ abstract class Integration_Dispatcher
             $context['extra_snapshot_data'] = (array) ($context['extra_snapshot_data'] ?? []) + [ 'restore_capability' => $this->op_capability($def) ];
         }
 
-        $out = Safe_Mutation::run($context, fn () => ($def['handler'])($op_args, [ 'session_id' => $session_id, 'target' => $target, 'operation_id' => $operation_id ]));
+        // A write that can read back what it left declares 'verify'
+        // (callable(array $args, mixed $result): bool): false makes
+        // Safe_Mutation restore the snapshot at once and report the write
+        // as failed, unless someone else wrote the object in between.
+        $check  = $def['verify'] ?? null;
+        $verify = is_callable($check)
+            ? static fn (mixed $result): bool => (bool) $check($op_args, $result)
+            : null;
+        /** @var callable $handler the dispatcher checked every op's handler when it built the catalog */
+        $handler = $def['handler'];
+        $out     = Safe_Mutation::run($context, static fn () => $handler($op_args, [ 'session_id' => $session_id, 'target' => $target, 'operation_id' => $operation_id ]), $verify);
 
         return $this->ok($op, $out['result']) + [
             'operation_id' => $out['operation_id'],
