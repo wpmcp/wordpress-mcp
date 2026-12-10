@@ -162,6 +162,9 @@ final class Filter_Service
         if ('trash' === $this->store->status($id)) {
             return self::refusal('already_trashed', sprintf('Filter %d is already in the trash.', $id), [ 'id' => $id ]);
         }
+        if ('publish' !== $this->store->status($id)) {
+            return self::refusal('not_published', sprintf('Filter %d is not published; JetSmartFilters moves only published filters to the trash.', $id), [ 'id' => $id, 'status' => $this->store->status($id) ]);
+        }
         return hash_equals(self::hash($current), $expected_hash) ? null : self::refusal('conflict', 'The filter changed since you read it. Read it again with jetsmartfilters-get and send the new expected_hash.', [ 'id' => $id ]);
     }
 

@@ -154,9 +154,22 @@ final class Wp_Filter_Store implements Filter_Store
         return is_int($result) && $result > 0;
     }
 
+    /**
+     * Through JetSmartFilters' own bulk trash (services->filters->move_to_trash,
+     * what its filter list's Move to Trash calls), which moves published
+     * filters only.
+     */
     public function trash(int $id): bool
     {
-        return wp_trash_post($id) instanceof \WP_Post;
+        $engine   = $this->engine();
+        $services = null === $engine ? null : ($engine->services ?? null);
+        $filters  = is_object($services) ? ($services->filters ?? null) : null;
+        if (! is_object($filters) || ! method_exists($filters, 'move_to_trash')) {
+            return false;
+        }
+        $moved = $filters->move_to_trash([ $id ]);
+        clean_post_cache($id);
+        return 1 === $moved;
     }
 
     /** @return list<array{id: int, title: string, type: string, status: string}> */

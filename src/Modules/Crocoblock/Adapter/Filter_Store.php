@@ -62,7 +62,7 @@ interface Filter_Store
      */
     public function update(int $id, array $changes): bool;
 
-    /** Move a filter to the trash. */
+    /** Move a published filter to the trash, as JetSmartFilters' filter list does. */
     public function trash(int $id): bool;
 
     /**
