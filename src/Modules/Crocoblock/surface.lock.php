@@ -26,6 +26,9 @@ return [
             'jetengine-create',
             'jetengine-update',
             'jetengine-delete',
+            'jetengine-list-options-pages',
+            'jetengine-get-values',
+            'jetengine-update-values',
         ],
     ],
     'opt_in_gates' => [
