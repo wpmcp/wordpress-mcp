@@ -13,7 +13,8 @@ if (! defined('ABSPATH')) {
 
 /**
  * Crocoblock (wpmcp-pro#329): module declaration only. Its ops are
- * contributed to the theme pair (Ops\JetEngine_Ops), the CMB2 and ACF
+ * contributed to the theme pair (Ops\JetEngine_Ops, Ops\JetEngine_Values_Ops,
+ * Ops\JetSmartFilters_Ops), the CMB2 and ACF
  * Extended precedent, so no top-level tool is added for any Jet plugin.
  *
  * No Requires: Plugin_Refusal already names JetEngine (the plugin-data
