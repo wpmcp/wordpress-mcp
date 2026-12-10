@@ -2296,7 +2296,8 @@ class Rollback_Service
                 $capability = function_exists('acf_get_setting') ? self::str_of(acf_get_setting('capability')) : '';
                 return [ [ '' === $capability ? 'manage_options' : $capability ] ];
         }
-        return [ [ 'manage_options' ] ];
+        // A module type takes the capability its #[Snapshot_Type] declares.
+        return [ [ Module_Snapshots::capability($type) ?? 'manage_options' ] ];
     }
 
     /**
@@ -3836,7 +3837,7 @@ class Rollback_Service
      */
     public static function restorable_object_types(): array
     {
-        return [
+        $core = [
             'post',
             'option',
             'user',
@@ -3895,6 +3896,8 @@ class Rollback_Service
             'core_files',
             'file_write',
         ];
+        // And the types active modules declare with #[Snapshot_Type] (wpmcp-pro#377).
+        return array_values(array_unique(array_merge($core, Module_Snapshots::types())));
     }
 
     /**
@@ -4325,6 +4328,13 @@ class Rollback_Service
 
         if ('option_set' === $snapshot['object_type']) {
             self::apply_option_set_snapshot($snapshot);
+            return;
+        }
+
+        // A type a module declares with #[Snapshot_Type] (wpmcp-pro#377): its
+        // own restorer puts it back, or the undo is refused.
+        if (Module_Snapshots::is_module_type(self::str_of($snapshot['object_type'] ?? ''))) {
+            Module_Snapshots::restore($snapshot);
             return;
         }
 

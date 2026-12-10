@@ -139,6 +139,10 @@ class Snapshot
         if ('option_set' === $object_type) {
             return self::capture_option_set((string) $object_id);
         }
+        // A type a module declares with #[Snapshot_Type] (wpmcp-pro#377).
+        if (Module_Snapshots::is_module_type($object_type)) {
+            return Module_Snapshots::capture($object_type, $object_id);
+        }
         return self::capture_post($object_id);
     }
 

@@ -19,6 +19,9 @@ interface Filter_Store
 {
     public const POST_TYPE = 'jet-smart-filters';
 
+    /** The meta key a filter made by a create carries its undo token under (wpmcp-pro#377). */
+    public const CREATE_TOKEN_META = '_wpmcp_create_token';
+
     /** Whether JetSmartFilters is loaded. */
     public function present(): bool;
 
@@ -36,6 +39,13 @@ interface Filter_Store
      * @return array<string, mixed>|null
      */
     public function get(int $id): ?array;
+
+    /**
+     * The filters a create saved under this undo token (any status).
+     *
+     * @return list<int>
+     */
+    public function created_with(string $token): array;
 
     /** The post status of a filter, or '' when there is none. */
     public function status(int $id): string;
