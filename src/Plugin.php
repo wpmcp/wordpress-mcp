@@ -742,9 +742,11 @@ final class Plugin
             // Management_Access::CAPABILITY. Handlers are registered through
             // Management_Access::add_handler(), which refuses before they run.
             Management_Access::register();
-            if (class_exists(\WPMCP\Tools\Packages\Package_Origin::class)) { // central-list-ok: a deleted plugin or theme drops its WPMCP-installed record (wpmcp-pro#370)
-                \WPMCP\Tools\Packages\Package_Origin::register(); // central-list-ok: see above.
-            } // central-list-ok: see above.
+            // A deleted plugin or theme drops its WPMCP-installed record
+            // (wpmcp-pro#370). Array callables, so the class loads only when
+            // a package is deleted (FootprintTest admin budget).
+            add_action('deleted_plugin', [\WPMCP\Tools\Packages\Package_Origin::class, 'forget_plugin'], 10, 2); // central-list-ok: wpmcp-pro#370
+            add_action('deleted_theme', [\WPMCP\Tools\Packages\Package_Origin::class, 'forget_theme'], 10, 2); // central-list-ok: wpmcp-pro#370
             add_action('admin_menu', [$this, 'register_admin_menu']);
             add_action('admin_enqueue_scripts', [\WPMCP\Admin\Screen_Assets::class, 'enqueue']);
             Management_Access::add_handler('wp_ajax_wpmcp_restore', [new Restore_Controller(), 'handle']);
@@ -932,7 +934,11 @@ final class Plugin
             // decides, and this is the notice that asks.
             Snapshot_Retention_Notice::register();
             \WPMCP\Admin\Rollback_Approval_Notice::register(); // central-list-ok: forced rollbacks waiting for a person (wpmcp-pro#225)
-            \WPMCP\Admin\Person_Approval_Notice::register(); // central-list-ok: money and closing actions waiting for a person (wpmcp-pro#369)
+            // Money and closing actions waiting for a person (wpmcp-pro#369).
+            // Array callables: the class loads only when a notice renders or
+            // the form posts.
+            add_action('admin_notices', [\WPMCP\Admin\Person_Approval_Notice::class, 'render']); // central-list-ok: wpmcp-pro#369
+            add_action('admin_post_wpmcp_person_approval', [\WPMCP\Admin\Person_Approval_Notice::class, 'handle']); // central-list-ok: wpmcp-pro#369
             // Backup folder served over the web (issue #846): a Dashboard
             // warning from the stored self-check, no request on page load.
             Backup_Dir_Notice::register();

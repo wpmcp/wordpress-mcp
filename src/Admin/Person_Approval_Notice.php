@@ -26,12 +26,6 @@ final class Person_Approval_Notice
     public const ACTION = 'wpmcp_person_approval';
 
     /** Both callbacks self-gate on the logged-in user. */
-    public static function register(): void
-    {
-        add_action('admin_notices', [ self::class, 'render' ]);
-        add_action('admin_post_' . self::ACTION, [ self::class, 'handle' ]);
-    }
-
     public static function render(): void
     {
         $user    = get_current_user_id();
@@ -69,8 +63,11 @@ final class Person_Approval_Notice
     /** admin_post callback: nonce, then approve or deny as the logged-in user. */
     public static function handle(): void
     {
+        // Any account that can sign in to wp-admin may get this far; who may
+        // decide (the requester or a site manager) is Person_Confirmation's
+        // check on the record itself.
         $user = get_current_user_id();
-        if ($user <= 0) {
+        if ($user <= 0 || ! current_user_can('read')) {
             wp_die(esc_html__('You must be logged in to approve AI actions.', 'wpmcp'), '', [ 'response' => 403 ]);
         }
         // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized on the next line once known to be a string.

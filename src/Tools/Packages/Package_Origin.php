@@ -34,12 +34,6 @@ final class Package_Origin
 {
     public const PREFIX = 'wpmcp_pkg_origin_';
 
-    public static function register(): void
-    {
-        add_action('deleted_plugin', [ self::class, 'forget_plugin' ], 10, 2);
-        add_action('deleted_theme', [ self::class, 'forget_theme' ], 10, 2);
-    }
-
     /** Record a plugin install-plugin just installed. */
     public static function record_plugin(string $plugin_file, string $tool): void
     {
