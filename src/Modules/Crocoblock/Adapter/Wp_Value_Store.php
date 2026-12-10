@@ -271,6 +271,7 @@ final class Wp_Value_Store implements Value_Store
         if (! in_array($config['type'] ?? '', [ 'select', 'radio', 'checkbox' ], true)) {
             return null;
         }
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- invoking JetEngine's own field-options filter, not defining one.
         $options = apply_filters('jet-engine/meta-fields/field-options', [], $config);
         if (! is_array($options) || [] === $options) {
             return null;
