@@ -44,7 +44,10 @@ class Update_Order_Status
     /** Target statuses a payment gateway may act on (capture, void, refund). */
     public const PAYMENT_STATUSES = [ 'processing', 'completed', 'cancelled', 'refunded' ];
 
-    /** @return array<string, mixed>|\WP_Error */
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>|\WP_Error
+     */
     public function handle(array $args): array|\WP_Error
     {
         $id = (int) ($args['id'] ?? 0);

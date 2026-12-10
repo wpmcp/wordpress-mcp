@@ -105,26 +105,16 @@ final class Package_Origin
         }
     }
 
-    /**
-     * deleted_plugin: the record goes with the plugin.
-     *
-     * @param mixed $plugin_file
-     * @param mixed $deleted
-     */
-    public static function forget_plugin($plugin_file, $deleted = true): void
+    /** deleted_plugin: the record goes with the plugin. */
+    public static function forget_plugin(mixed $plugin_file, mixed $deleted = true): void
     {
         if (true === (bool) $deleted && is_string($plugin_file) && '' !== $plugin_file) {
             delete_site_option(self::option('plugin', self::plugin_key($plugin_file)));
         }
     }
 
-    /**
-     * deleted_theme: the record goes with the theme.
-     *
-     * @param mixed $stylesheet
-     * @param mixed $deleted
-     */
-    public static function forget_theme($stylesheet, $deleted = true): void
+    /** deleted_theme: the record goes with the theme. */
+    public static function forget_theme(mixed $stylesheet, mixed $deleted = true): void
     {
         if (true === (bool) $deleted && is_string($stylesheet) && '' !== $stylesheet) {
             delete_site_option(self::option('theme', $stylesheet));
@@ -158,8 +148,11 @@ final class Package_Origin
     private static function find(string $kind, string $key): ?array
     {
         $record = get_site_option(self::option($kind, $key), null);
-
-        return is_array($record) ? $record : null;
+        if (! is_array($record)) {
+            return null;
+        }
+        /** @var array<string, mixed> $record */
+        return $record;
     }
 
     private static function option(string $kind, string $key): string

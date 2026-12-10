@@ -138,7 +138,7 @@ final class Person_Confirmation
     {
         $record = self::usable_record($gate, $args);
 
-        return is_array($record) && isset($record['record']) ? true : $record;
+        return isset($record['record']) ? true : $record;
     }
 
     /**
@@ -195,7 +195,7 @@ final class Person_Confirmation
                 '%1$s This needs the user\'s own approval, and this client cannot ask them, so nothing was changed. confirm:true from the AI does not count. A request was recorded: ask the user to approve it in wp-admin (%2$s, the WPMCP approval notice), then repeat this exact call with approval_id "%3$s" within %4$d minutes of approval.',
                 $what,
                 admin_url(),
-                (string) $record['id'],
+                is_string($record['id']) ? $record['id'] : '',
                 intdiv(self::APPROVED_TTL, 60)
             ),
             'data'    => [
@@ -287,7 +287,7 @@ final class Person_Confirmation
      */
     public static function find(string $id): ?array
     {
-        if ('' === $id || ! preg_match('/^[a-f0-9-]{36}$/', $id)) {
+        if ('' === $id || 1 !== preg_match('/^[a-f0-9-]{36}$/', $id)) {
             return null;
         }
         $db = self::db();
@@ -358,7 +358,7 @@ final class Person_Confirmation
             return self::error('approval_expired', 'This approval expired. Nothing was changed; repeat the call without approval_id to ask again.');
         }
         $same = $gate === $record['gate']
-            && hash_equals((string) $record['args_hash'], self::args_hash($args))
+            && is_string($record['args_hash']) && hash_equals($record['args_hash'], self::args_hash($args))
             && self::int($record['user_id']) === get_current_user_id()
             && $record['client_id'] === Bearer_Auth::current_client_id()
             && $record['site'] === self::site();

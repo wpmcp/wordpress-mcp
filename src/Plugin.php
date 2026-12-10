@@ -742,7 +742,9 @@ final class Plugin
             // Management_Access::CAPABILITY. Handlers are registered through
             // Management_Access::add_handler(), which refuses before they run.
             Management_Access::register();
-            if (class_exists(\WPMCP\Tools\Packages\Package_Origin::class)) { \WPMCP\Tools\Packages\Package_Origin::register(); } // central-list-ok: a deleted plugin or theme drops its WPMCP-installed record (wpmcp-pro#370)
+            if (class_exists(\WPMCP\Tools\Packages\Package_Origin::class)) { // central-list-ok: a deleted plugin or theme drops its WPMCP-installed record (wpmcp-pro#370)
+                \WPMCP\Tools\Packages\Package_Origin::register(); // central-list-ok: see above.
+            } // central-list-ok: see above.
             add_action('admin_menu', [$this, 'register_admin_menu']);
             add_action('admin_enqueue_scripts', [\WPMCP\Admin\Screen_Assets::class, 'enqueue']);
             Management_Access::add_handler('wp_ajax_wpmcp_restore', [new Restore_Controller(), 'handle']);

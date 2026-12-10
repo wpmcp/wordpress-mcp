@@ -646,6 +646,7 @@ final class Stdio_Transport implements Tool_Call_Handler
         // reads from Person_Confirmation whether this call can ask the
         // person and whether the person already accepted it; confirm:true
         // in the arguments never tells it either.
+        /** @var array<string, mixed> $probe */
         $outcome = Person_Confirmation::within(null !== $ask, $confirmed, static fn () => self::execute($ability, $probe));
 
         if (null !== $ask && ! $confirmed && Elicitation::is_confirmation_refusal($outcome)) {
@@ -660,6 +661,7 @@ final class Stdio_Transport implements Tool_Call_Handler
                 if (! Elicitation::accepted($reply)) {
                     return self::result_response($id, Elicitation::declined_result($tool_name));
                 }
+                /** @var array<string, mixed> $input */
                 $confirmed_input = Elicitation::with_confirm($tool_name, $input, true);
                 $outcome         = Person_Confirmation::within(true, true, static fn () => self::execute($ability, $confirmed_input));
             }
