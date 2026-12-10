@@ -45,6 +45,14 @@ if (! defined('ABSPATH')) {
  * either: a client running with permission prompts skipped can accept the
  * question without asking anyone, so those refusals are reported and only
  * confirm:true in the call's own arguments satisfies them.
+ *
+ * Money and closing actions are the exception both ways (wpmcp-pro#369):
+ * their gate (Safety\Person_Confirmation) takes no confirm argument at
+ * all, so the person is asked even when the agent passed confirm:true, and
+ * a client that cannot ask gets a wp-admin approval request instead. The
+ * transport tells that gate whether it can ask and whether the person
+ * accepted this exact call; an answer bound by requestState is the only
+ * way a client turns it into consent.
  */
 final class Elicitation
 {

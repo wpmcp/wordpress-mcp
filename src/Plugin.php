@@ -742,6 +742,13 @@ final class Plugin
             // Management_Access::CAPABILITY. Handlers are registered through
             // Management_Access::add_handler(), which refuses before they run.
             Management_Access::register();
+            // A deleted plugin or theme drops its WPMCP-installed record
+            // (wpmcp-pro#370). Behind class_exists: flavors without the
+            // package tools strip the class (flavor class guard).
+            if (class_exists(\WPMCP\Tools\Packages\Package_Origin::class)) { // central-list-ok: wpmcp-pro#370
+                add_action('deleted_plugin', [\WPMCP\Tools\Packages\Package_Origin::class, 'forget_plugin'], 10, 2); // central-list-ok: wpmcp-pro#370
+                add_action('deleted_theme', [\WPMCP\Tools\Packages\Package_Origin::class, 'forget_theme'], 10, 2); // central-list-ok: wpmcp-pro#370
+            } // central-list-ok: see above.
             add_action('admin_menu', [$this, 'register_admin_menu']);
             add_action('admin_enqueue_scripts', [\WPMCP\Admin\Screen_Assets::class, 'enqueue']);
             Management_Access::add_handler('wp_ajax_wpmcp_restore', [new Restore_Controller(), 'handle']);
@@ -929,6 +936,11 @@ final class Plugin
             // decides, and this is the notice that asks.
             Snapshot_Retention_Notice::register();
             \WPMCP\Admin\Rollback_Approval_Notice::register(); // central-list-ok: forced rollbacks waiting for a person (wpmcp-pro#225)
+            // Money and closing actions waiting for a person (wpmcp-pro#369).
+            // Array callables: the class loads only when a notice renders or
+            // the form posts.
+            add_action('admin_notices', [\WPMCP\Admin\Person_Approval_Notice::class, 'render']); // central-list-ok: wpmcp-pro#369
+            add_action('admin_post_wpmcp_person_approval', [\WPMCP\Admin\Person_Approval_Notice::class, 'handle']); // central-list-ok: wpmcp-pro#369
             // Backup folder served over the web (issue #846): a Dashboard
             // warning from the stored self-check, no request on page load.
             Backup_Dir_Notice::register();
@@ -2189,7 +2201,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/activate-plugin',
             'free',
-            'Activate an installed plugin. Undoable. Code-running plugins need their opt-in',
+            'Activate an installed plugin. Undoable. Code-running or WPMCP-installed plugins need an opt-in',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -2295,7 +2307,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/switch-theme',
             'free',
-            'Activate an installed theme. Snapshots the prior template/stylesheet options (undoable)',
+            'Activate an installed theme (undoable). WPMCP-installed themes need an opt-in',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5921,7 +5933,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/update-order-status',
             'free',
-            'Set a WooCommerce order status. Customer email only with notify:true, else follow_up: ask the user. Paid or closing statuses need confirm:true. Undo: status only',
+            'Set a WooCommerce order status. Customer email only with notify:true, else follow_up: ask the user. Paid or closing statuses ask the user (prompt or wp-admin approval_id). Undo: status only',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5930,6 +5942,7 @@ final class Plugin
                     'notify'     => [ 'type' => 'boolean' ], // central-list-ok: wpmcp-pro#353 the handler reads it
                     'confirm'    => [ 'type' => 'boolean' ], // central-list-ok: wpmcp-pro#353 the handler reads it
                     'send_held_email' => [ 'type' => 'string' ], // central-list-ok: wpmcp-pro#353 follow-up send, the handler reads it
+                    'approval_id' => [ 'type' => 'string' ], // central-list-ok: wpmcp-pro#369 a person's wp-admin approval, the handler reads it
                     'session_id' => [ 'type' => 'string' ],
                 ],
                 'required'   => [ 'id' ],
