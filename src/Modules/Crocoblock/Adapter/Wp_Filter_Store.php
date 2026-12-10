@@ -96,7 +96,6 @@ final class Wp_Filter_Store implements Filter_Store
             'fields'           => 'ids',
             'orderby'          => 'ID',
             'order'            => 'ASC',
-            'suppress_filters' => true,
             // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- one lookup per undo, by a unique token.
             'meta_key'         => self::CREATE_TOKEN_META,
             // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- as above.
