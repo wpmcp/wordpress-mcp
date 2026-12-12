@@ -308,6 +308,45 @@ No. Nothing here requires registration. Stock image search with Pexels or Unspla
 == Changelog ==
 
 = {{VERSION}} =
+A fix release: Claude Desktop connects again with the downloaded extension, and Agent History is redesigned.
+
+Fixes:
+
+* Claude Desktop could not connect with the downloaded extension; fixed. Download the extension again from WPMCP > Connection after updating. Large answers are no longer cut off, and when a connection fails the extension now says what to fix (wrong application password, no server at the address, a web page instead of the server, or the site unreachable) (#1470).
+* Sites with plain permalinks (Settings > Permalinks set to Plain): the address on the Connection screen and in the Claude Desktop extension now works there, so AI apps can connect without pretty permalinks (#1470).
+
+Improvements:
+
+* Agent History is redesigned: each change shows what changed, on which item and as which user, and the AI app when known. Changes are grouped by day with filters (all, can be restored, undone), repeated edits to one item fold into one entry with a Restore for each edit, and Restore shows its progress and reports a failure instead of reloading silently (#1468).
+
+= 2.2.1 =
+A fix for BeTheme sites on versions before 27.0: BeBuilder page data is kept where those versions read it.
+
+= 2.2.0 =
+A fix and security release. Writes that email customers, move money, run code or switch on site-wide changes now ask first or need the site's opt-in, and reads follow each post's permissions more closely.
+
+Changed defaults:
+
+* update-order-status no longer emails the customer by default. Each email it holds comes back in the reply's follow_up with the exact call that sends it (update-order-status with send_held_email), for the AI to ask you about. Pass notify:true to send WooCommerce's usual customer emails at once. Store emails to the admin still go.
+* update-order-status needs confirm:true for a move to processing, completed, cancelled or refunded, because a payment gateway may capture or void a payment on it. Undo restores the status only and sends the customer no email.
+* add-order-note with customer_note:true still shows the note to the customer, but emails it only with notify:true; otherwise follow_up offers add-order-note with resend_note.
+* schedule-event only queues again an event the site already has, with the exact args it is stored with. To schedule other hooks, list them in the wpmcp_schedule_event_allowed_hooks filter, or open the wpmcp_enable_run_cron_event opt-in.
+* install-plugin and install-theme no longer activate what they install unless the site opts in with add_filter('wpmcp_enable_install_activation', '__return_true').
+* activate-plugin refuses plugins that run PHP entered in wp-admin (Code Snippets, WPCode and similar) and file managers; sites can list more plugins with the wpmcp_code_exec_plugins filter.
+* The generic content tools no longer write WPCode snippets. Reads are unchanged. Sites can add other code-carrying post types with the wpmcp_code_store_post_types filter.
+* JetEngine, Pods and Meta Box field values are covered by their write opt-ins (wpmcp_enable_jetengine_write, wpmcp_enable_pods_write, wpmcp_enable_metabox_write) however they are written: while one is off, set-post-meta, the meta argument of create-post and update-post, and find-replace-content over meta_keys refuse that plugin's field keys with opt_in_required.
+* get-analytics-connection-status reports connected: false for the wpmcp_analytics_config option and for Google Site Kit, which WPMCP cannot confirm without a read; a new site_kit_setup field says whether Site Kit's own setup is done.
+
+Fixes:
+
+* build-page undo: a page that was published or edited after build-page created it is no longer deleted by an undo. The undo refuses with a conflict that says what changed; preview: true shows it (#1445).
+* build-page with spec.menu needs the same permission as add-menu-item; a caller without it is refused before anything is written (#1446).
+* Revisions and autosaves (get-revision, list-revisions, diff-revisions and get-page with a revision) need permission to edit the post they belong to, as WordPress's own revisions screens do (#1447).
+* The Google Site Kit report tools no longer return zeros as a success when the read fails; each failure returns a clear error (wpmcp_sitekit_not_connected, wpmcp_sitekit_no_user, wpmcp_sitekit_unauthorized, wpmcp_sitekit_error, wpmcp_sitekit_request_failed, wpmcp_sitekit_unexpected_response).
+* find-replace-content no longer edits post_content that a page builder overwrites or ignores; those posts are skipped with the builder named, and titles, excerpts and meta are still replaced. The scan and the apply are bounded in memory and time and report truncated or complete: false instead of running out.
+* Meta Box get-fields and update-fields take only the fields registered for the post's type (#1447).
+
+= 2.1.0 =
 Undo now checks for later changes before it restores, and sign-in fixes for more AI apps.
 
 Undo history from earlier versions:
@@ -403,6 +442,15 @@ Admin:
 == Upgrade Notice ==
 
 = {{VERSION}} =
+Fixes Claude Desktop connections: after updating, download the extension again from WPMCP > Connection. Also fixes connecting on plain permalinks, and redesigns Agent History.
+
+= 2.2.1 =
+Fix release for BeTheme before 27.0.
+
+= 2.2.0 =
+Fix and security release. Changed defaults: order status changes and customer notes no longer email customers unless asked, paid or closing order statuses need confirmation, and plugin and theme activation on install needs an opt-in. Read the changelog before upgrading a store.
+
+= 2.1.0 =
 Undo now checks for later changes first. Undo history recorded before 2.1.0 cannot be conflict-checked, so restoring it requires approval in wp-admin; a preview is available.
 
 = 2.0.5 =

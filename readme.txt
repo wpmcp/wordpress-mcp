@@ -4,7 +4,7 @@ Tags: mcp, ai, ai agent, automation, undo
 Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 2.2.1
+Stable tag: 2.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -195,6 +195,20 @@ Changed defaults:
 * Completing, processing, cancelling or refunding an order with update-order-status is now confirmed by you, not by the AI. confirm:true in the AI's call no longer counts. If your AI client can ask you (MCP elicitation), it shows a Confirm or Decline prompt every time, and the order changes only after you confirm. If it cannot ask, nothing changes: the reply is approval_required with an approval_id, a notice in wp-admin lists the request with Approve and Deny, and the AI repeats the same call with that approval_id within 10 minutes of your approval. An approval is used once and only for that exact call. Held customer emails still come back in follow_up and go only through send_held_email.
 * WPMCP Pro: woo-write subscriptions.update-status, subscriptions.cancel, subscriptions.update-next-payment to an earlier date or within the hour, and refunds.create are confirmed the same way. One confirmation covers one call, a batch included. Approvals in the Pro chat in wp-admin already count as yours.
 * While the install-activation opt-in (wpmcp_enable_install_activation) is off, activate-plugin and switch-theme refuse a plugin or theme that WPMCP installed with install-plugin or install-theme, with opt_in_required, so installing and then activating in a second call no longer gets around the opt-in. A plugin or theme a person installed (wp-admin, WP-CLI, an upload) activates as before. WPMCP remembers what it installed until that plugin or theme is deleted. With the opt-in on, install and then activate works.
+
+= 2.2.2 =
+A fix release: Claude Desktop connects again with the downloaded extension. The license activation, Agent History and Upgrade screens are redesigned.
+
+Fixes:
+
+* Claude Desktop could not connect with the downloaded extension; fixed. Download the extension again from WPMCP > Connection after updating. Large answers are no longer cut off, and when a connection fails the extension now says what to fix (wrong application password, no server at the address, a web page instead of the server, or the site unreachable) (#1470).
+* Sites with plain permalinks (Settings > Permalinks set to Plain): the address on the Connection screen and in the Claude Desktop extension now works there, so AI apps can connect without pretty permalinks (#1470).
+
+Improvements:
+
+* The license activation screen and its resend dialog have the WPMCP look. The fields and steps are the same.
+* Agent History is redesigned: each change shows what changed, on which item and as which user, and the AI app when known. Changes are grouped by day with filters (all, can be restored, undone), repeated edits to one item fold into one entry with a Restore for each edit, and Restore shows its progress and reports a failure instead of reloading silently (#1468).
+* The Upgrade screen has the WPMCP look. Plans, prices and offers are unchanged (#1468).
 
 = 2.2.1 =
 A fix release for BeTheme sites on versions before 27.0.
@@ -1401,6 +1415,9 @@ Admin and tooling:
 * Freemius licensing shows its stock, default-off opt-in screen on activation rather than deciding consent for you. Sites that ran a pre-release build under anonymous mode see that connect screen once after upgrading; Skip dismisses it and the plugin keeps working unchanged. The WordPress.org build ships no licensing SDK at all.
 
 == Upgrade Notice ==
+
+= 2.2.2 =
+Fixes Claude Desktop connections: after updating, download the extension again from WPMCP > Connection. Also fixes connecting on plain permalinks, and redesigns the license activation, Agent History and Upgrade screens.
 
 = 2.2.1 =
 Fix release for BeTheme before 27.0: BeBuilder pages built or edited through WPMCP now show their text and settings, and pages saved by earlier versions are repaired on the next edit.
