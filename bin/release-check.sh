@@ -13,20 +13,27 @@
 # --old=<v>       the version it replaces; default: the highest v* tag below
 #                 <new-version>
 # --published     also check what only exists after publishing: the GitHub
-#                 releases (plugin and WooCommerce mirror) and the MCP
-#                 registry, over the network with gh and curl
+#                 releases (plugin and WooCommerce mirror), the MCP
+#                 registry, and that wordpress-mcp main is not below
+#                 <new-version> (a hotfix cut from a release/x.y branch
+#                 leaves main behind until it is bumped), over the network
+#                 with gh and curl
 #
 # Plugin repository (always checked, failures exit 1):
 #   wpmcp.php Version header and WPMCP_VERSION, readme.txt Stable tag and the
 #   Changelog and Upgrade Notice entries, no em or en dash in readme.txt, the
 #   flavor templates still on {{VERSION}}, the hand-written ability counts in
 #   readme.txt and docs/reference against tools/registry/ability-manifest.php,
-#   and pro/ (no version literal, gitlink equal to the checked-out commit).
+#   the bug report template's "Plugin version" placeholder, and pro/ (no
+#   version literal, gitlink equal to the checked-out commit, on pro main or,
+#   for a hotfix tree, on a pro release/* branch).
 #
 # Optional checkouts (checked when present, skipped with a note otherwise):
 #   WPMCP_REGISTRY_JSON   MCP registry server.json
 #                         (default ../outreach/2026-11-11/registry/server.json
 #                         next to the plugin checkout's parent folder)
+#   WPMCP_MAIN_REF        the wordpress-mcp ref --published reads as main
+#                         (default main; set a SHA to check an older state)
 #   WPMCP_MARKETING_DIR   wpmcp-marketing checkout to read (default
 #                         ../wpmcp-marketing beside the plugin checkout; point
 #                         it at the release worktree of the site)
@@ -97,6 +104,7 @@ section "Plugin repository (free)"
 has wpmcp.php "^ \\* Version: $NEW_RE\$" "Version header is $NEW" '^ \* Version:'
 has wpmcp.php "^define\\( 'WPMCP_VERSION', '$NEW_RE' \\);" "WPMCP_VERSION is $NEW" "^define\\( 'WPMCP_VERSION'"
 has readme.txt "^Stable tag: $NEW_RE\$" "Stable tag is $NEW" '^Stable tag:'
+has .github/ISSUE_TEMPLATE/bug_report.yml "^[[:space:]]+placeholder: \"$NEW_RE\"\$" "Plugin version placeholder is $NEW" 'placeholder: "[0-9]+\.[0-9]+\.[0-9]+"'
 # Captured first: with pipefail, grep -q closing the pipe early kills awk with
 # SIGPIPE and the check fails on a readme that has the entry.
 changelog=$(readme_section Changelog)
@@ -175,6 +183,8 @@ if [ -e pro/.git ]; then
 	if git -C pro rev-parse -q --verify origin/main >/dev/null; then
 		if git -C pro merge-base --is-ancestor "$want" origin/main; then
 			ok "the gitlink ${want:0:8} is on pro origin/main (as last fetched)"
+		elif rel=$(git -C pro branch -r --contains "$want" --list 'origin/release/*' 2>/dev/null | head -1 | tr -d ' ') && [ -n "$rel" ]; then
+			ok "the gitlink ${want:0:8} is on pro $rel (a hotfix tree; the fix must also be on pro main)"
 		else
 			fail "the gitlink ${want:0:8} is not on pro origin/main: push and merge pro first (git -C pro fetch to refresh)"
 		fi
@@ -210,10 +220,12 @@ marketing_checks() {
 	for f in public/llms.txt public/llms-full.txt; do
 		if [ ! -f "$d/$f" ]; then
 			fail "$f missing in $d"
-		elif grep -q "^- Latest release: v$NEW_RE " "$d/$f" && ! grep -q "Latest release v$OLD_RE\b\|Latest release: v$OLD_RE " "$d/$f"; then
+		# Two formats: "- Latest release: vX.Y.Z ..." and, since the site
+		# links it, "- [Latest release vX.Y.Z](https://...)".
+		elif grep -Eq "^- \[?Latest release:? v${NEW_RE}[] ]" "$d/$f" && ! grep -Eq "Latest release:? v$OLD_RE([^0-9]|\$)" "$d/$f"; then
 			ok "$f: Latest release v$NEW"
 		else
-			fail "$f: $(grep -m1 -o 'Latest release: v[0-9.]*' "$d/$f" || echo 'no Latest release line'), not v$NEW (npm run build regenerates it)"
+			fail "$f: $(grep -m1 -Eo 'Latest release:? v[0-9.]*' "$d/$f" || echo 'no Latest release line'), not v$NEW (npm run build regenerates it)"
 		fi
 	done
 	# A minor or major release also gets a post and the header ticker.
@@ -255,6 +267,25 @@ if [ "$PUBLISHED" = 1 ]; then
 	reg_latest=$(curl -fsS "https://registry.modelcontextprotocol.io/v0/servers?search=com.wpmcp-pro/wpmcp&version=latest" 2>/dev/null \
 		| php -r '$d = json_decode(stream_get_contents(STDIN), true); foreach ($d["servers"] ?? [] as $s) { echo ($s["server"]["version"] ?? $s["version"] ?? ""), "\n"; }' 2>/dev/null | sort -V | tail -1 || true)
 	if [ "$reg_latest" = "$NEW" ]; then ok "MCP registry: com.wpmcp-pro/wpmcp latest is $NEW"; else fail "MCP registry: latest is ${reg_latest:-unknown}, not $NEW"; fi
+	# Main must never sit below the newest release: a build from it reports
+	# the older number and Freemius offers the release over it. A hotfix from
+	# a release/x.y branch leaves main behind until a PR bumps it (checklist
+	# step 11, ENG-043).
+	main_php=$(gh api -H 'Accept: application/vnd.github.raw' "repos/wpmcp/wordpress-mcp/contents/wpmcp.php?ref=${WPMCP_MAIN_REF:-main}" 2>/dev/null || true)
+	main_readme=$(gh api -H 'Accept: application/vnd.github.raw' "repos/wpmcp/wordpress-mcp/contents/readme.txt?ref=${WPMCP_MAIN_REF:-main}" 2>/dev/null || true)
+	main_ver=$(sed -n "s/^define( 'WPMCP_VERSION', '\([^']*\)' );/\1/p" <<<"$main_php" | head -1)
+	main_hdr=$(sed -n 's/^ \* Version: //p' <<<"$main_php" | head -1)
+	main_tag=$(sed -n 's/^Stable tag: //p' <<<"$main_readme" | head -1)
+	for pair in "wpmcp.php WPMCP_VERSION:$main_ver" "wpmcp.php Version header:$main_hdr" "readme.txt Stable tag:$main_tag"; do
+		label=${pair%%:*} v=${pair##*:}
+		if [ -z "$v" ]; then
+			fail "wordpress-mcp main: $label not readable (gh api)"
+		elif [ "$(printf '%s\n%s\n' "$v" "$NEW" | sort -V | head -1)" = "$NEW" ]; then
+			ok "wordpress-mcp main: $label is $v (not below $NEW)"
+		else
+			fail "wordpress-mcp main: $label is $v, below the released $NEW (bump main, checklist step 11)"
+		fi
+	done
 fi
 
 printf '\nrelease-check: %d failed, %d warning(s)\n' "$FAILS" "$WARNS"

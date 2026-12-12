@@ -50,6 +50,16 @@ class Client_Config_Generator
      */
     public static function endpoint(): string
     {
+        // Plain permalinks (Settings > Permalinks "Plain", or a server that
+        // cannot rewrite): /wp-json does not route, WordPress answers it with
+        // the home page, and every client fails on HTML (issue #1470). The
+        // REST API is then reached at index.php?rest_route=, which rest_url()
+        // builds. The OAuth resource identifier stays Mcp_Resource::canonical().
+        $structure = get_option('permalink_structure');
+        if (! is_string($structure) || '' === $structure) {
+            return rest_url(ltrim(substr(self::ROUTE, strlen('/wp-json')), '/'));
+        }
+
         return \WPMCP\Auth\Mcp_Resource::canonical();
     }
 
