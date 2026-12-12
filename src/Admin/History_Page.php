@@ -3,6 +3,10 @@
 namespace WPMCP\Admin;
 
 use WPMCP\Admin\History\Change_Summary;
+use WPMCP\Admin\History\Entry;
+use WPMCP\Admin\History\Operation;
+use WPMCP\Admin\History\State;
+use WPMCP\Admin\History\Step;
 use WPMCP\MCP\Request_Log;
 use WPMCP\Safety\Snapshot;
 use WPMCP\Safety\Snapshot_Store;
@@ -59,8 +63,8 @@ class History_Page
     public function render(): void
     {
         $result = (new List_Operations())->handle(['limit' => self::LIMIT]);
-        $ops    = is_array($result['operations'] ?? null) ? array_values($result['operations']) : [];
-        $total  = (int) ($result['total_count'] ?? count($ops));
+        $ops    = self::operations($result['operations'] ?? null);
+        $total  = is_int($result['total_count'] ?? null) ? $result['total_count'] : count($ops);
 
         echo '<div class="wrap wpmcp-history">';
         $this->render_header();
@@ -131,16 +135,16 @@ class History_Page
     }
 
     /**
-     * @param list<array<string, mixed>> $ops
+     * @param list<Operation> $ops
      */
     private function render_bar(array $ops, int $total): void
     {
         $restorable = 0;
         $undone     = 0;
         foreach ($ops as $op) {
-            if (! empty($op['rollback_available'])) {
+            if (State::Restorable === $op->state()) {
                 ++$restorable;
-            } elseif (! empty($op['rolled_back_at'])) {
+            } elseif (State::Undone === $op->state()) {
                 ++$undone;
             }
         }
@@ -167,62 +171,55 @@ class History_Page
                 esc_attr($key),
                 'all' === $key ? 'true' : 'false',
                 esc_html($label),
-                (int) $count
+                $count
             );
         }
         echo '</div></div>';
     }
 
-    /**
-     * @param array<string, mixed> $entry
-     */
-    private function render_entry(array $entry): void
+    private function render_entry(Entry $entry): void
     {
-        /** @var list<array<string, mixed>> $steps */
-        $steps  = $entry['steps'];
-        $first  = $steps[0];
-        $states = array_unique(array_map(static fn (array $s): string => (string) $s['state'], $steps));
-        $state  = in_array('restorable', $states, true) ? 'restorable' : (in_array('undone', $states, true) ? 'undone' : 'kept');
-        $group  = count($steps) > 1;
+        $steps = $entry->steps;
+        $first = $entry->newest();
+        $group = $entry->is_group();
 
         printf(
             '<li class="wpmcp-history__entry%s" data-state="%s"%s>',
             $group ? ' is-group' : '',
-            esc_attr($state),
-            $group ? '' : ' id="' . esc_attr(self::row_anchor((string) $first['op']['operation_id'])) . '"'
+            esc_attr($entry->state()->value),
+            $group ? '' : ' id="' . esc_attr(self::row_anchor($first->op->operation_id)) . '"'
         );
-        $this->render_time($first['op']);
+        $this->render_time($first->op);
 
         echo '<div class="wpmcp-history__body">';
         if ($group) {
             echo '<details class="wpmcp-history__group"><summary>';
         }
 
-        echo '<p class="wpmcp-history__action"><strong>' . esc_html(Change_Summary::action((string) $first['op']['tool_name'])) . '</strong>';
+        echo '<p class="wpmcp-history__action"><strong>' . esc_html(Change_Summary::action($first->op->tool_name)) . '</strong>';
         if ($group) {
             /* translators: %d: number of edits folded into this entry. */
             echo '<span class="wpmcp-history__count">' . esc_html(sprintf(_n('%d edit', '%d edits', count($steps), 'wpmcp'), count($steps))) . '</span>';
         }
         echo '</p>';
 
-        $this->render_target($first['op']);
+        $this->render_target($first->op);
 
         // One edit: its own change. Several: the net change from before the
         // oldest to after the newest, so the summary names each part once.
-        $details = $group ? (array) $entry['net'] : $first['details'];
-        $this->render_details(array_values(array_map('strval', $details)));
-        $this->render_meta($first['op'], $first['client']);
+        $this->render_details($group ? $entry->net : $first->details);
+        $this->render_meta($first->op, $first->client);
 
         if ($group) {
             echo '<span class="wpmcp-history__toggle" aria-hidden="true"></span></summary>';
             echo '<ol class="wpmcp-history__steps">';
             foreach ($steps as $step) {
-                printf('<li class="wpmcp-history__step" id="%s" data-state="%s">', esc_attr(self::row_anchor((string) $step['op']['operation_id'])), esc_attr((string) $step['state']));
-                $this->render_time($step['op']);
+                printf('<li class="wpmcp-history__step" id="%s" data-state="%s">', esc_attr(self::row_anchor($step->op->operation_id)), esc_attr($step->state()->value));
+                $this->render_time($step->op);
                 echo '<div class="wpmcp-history__step-body">';
-                $this->render_details($step['details'], __('No visible difference recorded', 'wpmcp'));
+                $this->render_details($step->details, __('No visible difference recorded', 'wpmcp'));
                 echo '</div>';
-                $this->render_restore($step['op']);
+                $this->render_restore($step->op);
                 echo '</li>';
             }
             echo '</ol></details>';
@@ -230,47 +227,41 @@ class History_Page
         echo '</div>';
 
         if (! $group) {
-            $this->render_restore($first['op']);
+            $this->render_restore($first->op);
         } else {
             echo '<div class="wpmcp-history__actions"></div>';
         }
         echo '</li>';
     }
 
-    /**
-     * @param array<string, mixed> $op
-     */
-    private function render_time(array $op): void
+    private function render_time(Operation $op): void
     {
-        $created = is_string($op['created_at'] ?? null) ? $op['created_at'] : '';
-        $ts      = '' === $created ? false : strtotime($created . ' UTC');
+        $ts = $op->timestamp();
         echo '<div class="wpmcp-history__time">';
-        if (false !== $ts) {
+        if (null !== $ts) {
             printf(
                 '<time datetime="%s" title="%s">%s</time>',
                 esc_attr(gmdate('c', $ts)),
-                esc_attr(Audit_Log_Page::site_time($created)),
-                esc_html(wp_date((string) get_option('time_format', 'H:i'), $ts))
+                esc_attr(Audit_Log_Page::site_time($op->created_at)),
+                esc_html((string) wp_date(self::option_text('time_format', 'H:i'), $ts))
             );
         }
         echo '</div>';
     }
 
-    /**
-     * @param array<string, mixed> $op
-     */
-    private function render_target(array $op): void
+    private function render_target(Operation $op): void
     {
-        $type = (string) ($op['object_type'] ?? '');
-        $id   = (int) ($op['object_id'] ?? 0);
-        $ref  = (string) ($op['object_ref'] ?? '');
+        $type = $op->object_type;
+        $id   = $op->object_id;
+        $ref  = $op->object_ref;
 
         echo '<p class="wpmcp-history__target">';
         if (in_array($type, [ 'post', 'post_create' ], true) && $id > 0) {
             $post = get_post($id);
             if ($post instanceof \WP_Post) {
                 $type_object = get_post_type_object($post->post_type);
-                $kind        = null !== $type_object ? (string) $type_object->labels->singular_name : $post->post_type;
+                $singular    = null !== $type_object ? ($type_object->labels->singular_name ?? null) : null;
+                $kind        = is_string($singular) ? $singular : $post->post_type;
                 $title       = wp_strip_all_tags(get_the_title($post));
                 $title       = '' === $title ? __('(no title)', 'wpmcp') : $title;
                 echo '<span class="wpmcp-history__kind">' . esc_html($kind) . '</span> ';
@@ -298,7 +289,7 @@ class History_Page
             return;
         }
 
-        $label = List_Operations::object_label($op);
+        $label = List_Operations::object_label([ 'object_id' => $id, 'object_ref' => $ref ]);
         echo '<span class="wpmcp-history__kind">' . esc_html(ucwords(str_replace([ '_', '-' ], ' ', $type))) . '</span> ' . esc_html($label);
         echo '</p>';
     }
@@ -321,12 +312,9 @@ class History_Page
         echo '</ul>';
     }
 
-    /**
-     * @param array<string, mixed> $op
-     */
-    private function render_meta(array $op, string $client): void
+    private function render_meta(Operation $op, string $client): void
     {
-        $user = get_userdata((int) ($op['user_id'] ?? 0));
+        $user = get_userdata($op->user_id);
         echo '<p class="wpmcp-history__meta">';
         if ($user instanceof \WP_User) {
             /* translators: %s: the WordPress user the AI app acted as. */
@@ -336,28 +324,25 @@ class History_Page
             /* translators: %s: the AI app's name. */
             echo '<span>' . esc_html(sprintf(__('Through %s', 'wpmcp'), $client)) . '</span>';
         }
-        echo '<span class="wpmcp-history__tool" title="' . esc_attr__('The WPMCP tool the app called', 'wpmcp') . '">' . esc_html(Change_Summary::short_tool((string) $op['tool_name'])) . '</span>';
+        echo '<span class="wpmcp-history__tool" title="' . esc_attr__('The WPMCP tool the app called', 'wpmcp') . '">' . esc_html(Change_Summary::short_tool($op->tool_name)) . '</span>';
         echo '</p>';
     }
 
-    /**
-     * @param array<string, mixed> $op
-     */
-    private function render_restore(array $op): void
+    private function render_restore(Operation $op): void
     {
         echo '<div class="wpmcp-history__actions">';
-        if (! empty($op['rollback_available'])) {
+        if ($op->rollback_available) {
             printf(
                 '<button class="button wpmcp-restore" data-op="%s" data-nonce="%s" title="%s">%s</button>',
-                esc_attr((string) $op['operation_id']),
+                esc_attr($op->operation_id),
                 esc_attr(wp_create_nonce('wpmcp_restore')),
                 esc_attr__('Put this item back the way it was before this change', 'wpmcp'),
                 esc_html__('Restore', 'wpmcp')
             );
-        } elseif (! empty($op['rolled_back_at'])) {
+        } elseif (null !== $op->rolled_back_at) {
             // Already undone (issue #593): restoring it again would
             // overwrite every change made since.
-            $at = (string) $op['rolled_back_at'];
+            $at = $op->rolled_back_at;
             $ts = strtotime($at . ' UTC');
             printf(
                 '<span class="wpmcp-history__undone" title="%s">%s</span>',
@@ -365,7 +350,7 @@ class History_Page
                 esc_html(false === $ts ? __('Undone', 'wpmcp') : sprintf(
                     /* translators: %s: date and time the change was undone. */
                     __('Undone %s', 'wpmcp'),
-                    wp_date((string) get_option('date_format', 'j F') . ' ' . (string) get_option('time_format', 'H:i'), $ts)
+                    (string) wp_date(self::option_text('date_format', 'j F') . ' ' . self::option_text('time_format', 'H:i'), $ts)
                 ))
             );
         }
@@ -373,59 +358,84 @@ class History_Page
     }
 
     /**
+     * The rows of List_Operations::handle(), typed. Mixed because handle()
+     * returns an untyped array; anything that is not a row is skipped.
+     *
+     * @return list<Operation>
+     */
+    private static function operations(mixed $rows): array
+    {
+        if (! is_array($rows)) {
+            return [];
+        }
+        $ops = [];
+        foreach ($rows as $row) {
+            $op = Operation::from_row($row);
+            if (null !== $op) {
+                $ops[] = $op;
+            }
+        }
+
+        return $ops;
+    }
+
+    /** A text option, or $fallback when it is not a string. */
+    private static function option_text(string $name, string $fallback): string
+    {
+        $value = get_option($name, $fallback);
+
+        return is_string($value) ? $value : $fallback;
+    }
+
+    /**
      * Operations, newest first, folded into entries with what each changed.
      *
-     * @param list<array<string, mixed>> $ops
-     * @return list<array{steps: list<array<string, mixed>>, net?: list<string>}>
+     * @param list<Operation> $ops
+     * @return list<Entry>
      */
     private function entries(array $ops): array
     {
         $clients   = $this->clients();
         $snapshots = [];
         foreach ($ops as $op) {
-            $row = Snapshot_Store::get_by_operation((string) $op['operation_id']);
-            $snapshots[ (string) $op['operation_id'] ] = is_array($row) && is_array($row['snapshot'] ?? null) ? $row['snapshot'] : null;
+            $row = Snapshot_Store::get_by_operation($op->operation_id);
+            $snapshots[ $op->operation_id ] = is_array($row) && is_array($row['snapshot'] ?? null) ? $row['snapshot'] : null;
         }
 
         $steps = [];
         foreach ($ops as $i => $op) {
-            $before = $snapshots[ (string) $op['operation_id'] ];
-            $after  = $this->after_state($ops, $i, $snapshots);
-            $state  = ! empty($op['rollback_available']) ? 'restorable' : (! empty($op['rolled_back_at']) ? 'undone' : 'kept');
-            $steps[] = [
-                'before'  => $before,
-                'after'   => $after,
-                'op'      => $op,
-                'details' => 'post_create' === ($op['object_type'] ?? '') ? [] : Change_Summary::details($before, $after),
-                'client'  => $clients[ (string) $op['operation_id'] ] ?? '',
-                'state'   => $state,
-            ];
+            $before  = $snapshots[ $op->operation_id ] ?? null;
+            $after   = $this->after_state($ops, $i, $snapshots);
+            $steps[] = new Step(
+                $op,
+                $before,
+                $after,
+                'post_create' === $op->object_type ? [] : Change_Summary::details($before, $after),
+                $clients[ $op->operation_id ] ?? ''
+            );
         }
 
-        $entries = [];
-        $last    = null;
+        /** @var list<non-empty-list<Step>> $groups */
+        $groups = [];
+        $last   = null;
         foreach ($steps as $step) {
-            $key = implode('|', [
-                (string) $step['op']['session_id'],
-                (string) $step['op']['tool_name'],
-                (string) $step['op']['object_type'],
-                (string) $step['op']['object_id'],
-            ]);
-            $at  = (int) strtotime((string) $step['op']['created_at'] . ' UTC');
-            if (null !== $last && $last['key'] === $key && abs($last['at'] - $at) <= self::GROUP_WINDOW) {
-                $entries[ count($entries) - 1 ]['steps'][] = $step;
+            $key = $step->op->group_key();
+            $at  = $step->op->timestamp() ?? 0;
+            if (null !== $last && [] !== $groups && $last['key'] === $key && abs($last['at'] - $at) <= self::GROUP_WINDOW) {
+                $groups[ count($groups) - 1 ][] = $step;
             } else {
-                $entries[] = [ 'steps' => [ $step ] ];
+                $groups[] = [ $step ];
             }
             $last = [ 'key' => $key, 'at' => $at ];
         }
 
-        foreach ($entries as $k => $entry) {
-            $steps = $entry['steps'];
-            $oldest = $steps[ count($steps) - 1 ];
-            $entries[ $k ]['net'] = count($steps) > 1 && 'post_create' !== ($oldest['op']['object_type'] ?? '')
-                ? Change_Summary::details($oldest['before'], $steps[0]['after'])
-                : [];
+        $entries = [];
+        foreach ($groups as $group) {
+            $entry  = new Entry($group);
+            $oldest = $entry->oldest();
+            $entries[] = $entry->is_group() && 'post_create' !== $oldest->op->object_type
+                ? new Entry($group, Change_Summary::details($oldest->before, $entry->newest()->after))
+                : $entry;
         }
 
         return $entries;
@@ -435,28 +445,26 @@ class History_Page
      * The item's state just after operation $i: the snapshot the next newer
      * change to it took, or the live item when there is none.
      *
-     * @param list<array<string, mixed>>               $ops
-     * @param array<string, array<string, mixed>|null> $snapshots
-     * @return array<string, mixed>|null
+     * @param list<Operation>                  $ops
+     * @param array<string, array<mixed>|null> $snapshots
+     * @return array<mixed>|null
      */
     private function after_state(array $ops, int $i, array $snapshots): ?array
     {
-        $type = (string) ($ops[ $i ]['object_type'] ?? '');
-        $id   = (string) ($ops[ $i ]['object_id'] ?? '');
-        $ref  = (string) ($ops[ $i ]['object_ref'] ?? '');
+        $op = $ops[ $i ];
         for ($j = $i - 1; $j >= 0; --$j) {
-            if ((string) ($ops[ $j ]['object_type'] ?? '') === $type && (string) ($ops[ $j ]['object_id'] ?? '') === $id && (string) ($ops[ $j ]['object_ref'] ?? '') === $ref) {
-                return $snapshots[ (string) $ops[ $j ]['operation_id'] ] ?? null;
+            if ($ops[ $j ]->same_item($op)) {
+                return $snapshots[ $ops[ $j ]->operation_id ] ?? null;
             }
         }
-        if (! in_array($type, self::LIVE_TYPES, true)) {
+        if (! in_array($op->object_type, self::LIVE_TYPES, true)) {
             return null;
         }
         try {
-            $live = Snapshot::capture($type, 'option' === $type && '' !== $ref ? $ref : $id);
+            $live = Snapshot::capture($op->object_type, 'option' === $op->object_type && '' !== $op->object_ref ? $op->object_ref : (string) $op->object_id);
             // An item gone since (deleted outside WPMCP, or by a change older
             // than this list) says nothing about what this change did.
-            if ('post' === $type && ! is_array($live['data']['post'] ?? null)) {
+            if ('post' === $op->object_type && ! (is_array($live['data'] ?? null) && is_array($live['data']['post'] ?? null))) {
                 return null;
             }
 
@@ -477,8 +485,8 @@ class History_Page
     {
         $map = [];
         foreach (Request_Log::list() as $row) {
-            $op     = (string) ($row['operation_id'] ?? '');
-            $client = (string) ($row['client'] ?? '');
+            $op     = is_string($row['operation_id'] ?? null) ? $row['operation_id'] : '';
+            $client = is_string($row['client'] ?? null) ? $row['client'] : '';
             if ('' === $op || '' === $client || str_starts_with($client, 'user:')) {
                 continue;
             }
@@ -491,8 +499,8 @@ class History_Page
     /**
      * Entries in site-time days, newest first.
      *
-     * @param list<array{steps: list<array<string, mixed>>}> $entries
-     * @return list<array{label: string, date: string, entries: list<array{steps: list<array<string, mixed>>}>}>
+     * @param list<Entry> $entries
+     * @return list<array{label: string, date: string, entries: list<Entry>}>
      */
     private function by_day(array $entries): array
     {
@@ -500,7 +508,7 @@ class History_Page
         $today = wp_date('Y-m-d');
         $yday  = wp_date('Y-m-d', time() - DAY_IN_SECONDS);
         foreach ($entries as $entry) {
-            $ts  = (int) strtotime((string) $entry['steps'][0]['op']['created_at'] . ' UTC');
+            $ts  = $entry->newest()->op->timestamp() ?? 0;
             $key = (string) wp_date('Y-m-d', $ts);
             if (! isset($days[ $key ])) {
                 $label = $key === $today ? __('Today', 'wpmcp') : ($key === $yday ? __('Yesterday', 'wpmcp') : (string) wp_date('l', $ts));

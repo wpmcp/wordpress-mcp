@@ -152,8 +152,8 @@ final class Change_Summary
      * short sentences. Empty when nothing nameable changed or a side is
      * unknown.
      *
-     * @param array<string, mixed>|null $before Snapshot before the change.
-     * @param array<string, mixed>|null $after  Snapshot after it.
+     * @param array<mixed>|null $before Snapshot before the change.
+     * @param array<mixed>|null $after  Snapshot after it.
      * @return list<string>
      */
     public static function details(?array $before, ?array $after): array
@@ -175,8 +175,8 @@ final class Change_Summary
     }
 
     /**
-     * @param array<string, mixed>      $before
-     * @param array<string, mixed>|null $after
+     * @param array<mixed>      $before
+     * @param array<mixed>|null $after
      * @return list<string>
      */
     private static function post_details(array $before, ?array $after): array
@@ -187,14 +187,14 @@ final class Change_Summary
         }
         $new = is_array($after['post'] ?? null) ? $after['post'] : null;
 
-        if (null !== $old && null === $new) {
+        if (null === $old && null === $new) {
+            return [];
+        }
+        if (null === $new) {
             return [ self::t('Deleted permanently') ];
         }
-        if (null === $old && null !== $new) {
+        if (null === $old) {
             return [ self::t('Brought back') ];
-        }
-        if (null === $old || null === $new) {
-            return [];
         }
 
         $out = [];
@@ -245,8 +245,8 @@ final class Change_Summary
     }
 
     /**
-     * @param array<string, mixed>      $before
-     * @param array<string, mixed>|null $after
+     * @param array<mixed>      $before
+     * @param array<mixed>|null $after
      * @return list<string>
      */
     private static function option_details(array $before, ?array $after): array
@@ -333,8 +333,8 @@ final class Change_Summary
     }
 
     /**
-     * @param array<string, mixed> $snapshot
-     * @return array<string, mixed>
+     * @param array<mixed> $snapshot
+     * @return array<mixed>
      */
     private static function data(array $snapshot): array
     {
