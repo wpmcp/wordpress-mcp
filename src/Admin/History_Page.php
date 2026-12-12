@@ -171,7 +171,7 @@ class History_Page
                 esc_attr($key),
                 'all' === $key ? 'true' : 'false',
                 esc_html($label),
-                $count
+                absint($count)
             );
         }
         echo '</div></div>';
