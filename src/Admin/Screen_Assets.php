@@ -47,7 +47,12 @@ final class Screen_Assets
             self::add(self::HISTORY_HANDLE, 'history.js', 'wpmcpHistory', [
                 'ajaxUrl'       => admin_url('admin-ajax.php'),
                 'restoreAction' => 'wpmcp_restore',
+                'i18n'          => [
+                    'restoring' => __('Restoring…', 'wpmcp'),
+                    'failed'    => __('The change could not be restored. Reload the page and try again.', 'wpmcp'),
+                ],
             ]);
+            wp_enqueue_style(self::HISTORY_HANDLE, self::url('history.css'), [], self::version());
             return;
         }
 
