@@ -409,11 +409,12 @@ function debug_log(array $env, string $message): void
  * internal newline (pretty-printed JSON, an SSE frame, a warning printed
  * ahead of the JSON) would desynchronize the stream. Returns null when the
  * body is not JSON at all, which the caller reports as an error rather than
- * forwarding.
+ * forwarding. Objects decode as objects, so an empty {} (an outputSchema's
+ * properties, for one) is written back as {}, never as [] (wpmcp-pro#570).
  */
 function one_line_response(string $body): ?string
 {
-    $decoded = json_decode(trim($body), true);
+    $decoded = json_decode(trim($body));
     if (null === $decoded && 'null' !== trim($body)) {
         return null;
     }

@@ -209,7 +209,7 @@ MARKETING_DIR=${WPMCP_MARKETING_DIR:-$PARENT/wpmcp-marketing}
 # files from scripts/generate-llms.mjs (first step of npm run build), so a
 # stale value here means a step was skipped, not a file to edit by hand.
 marketing_checks() {
-	local d=$1 v ticker minor
+	local d=$1 v minor
 	echo "      reading $d (branch $(git -C "$d" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?'))"
 	if [ -f "$d/src/data/changelog.json" ]; then
 		v=$(php -r '$d = json_decode(file_get_contents($argv[1]), true); echo $d["releases"][0]["version"] ?? "";' "$d/src/data/changelog.json" 2>/dev/null || true)
@@ -232,8 +232,9 @@ marketing_checks() {
 	if [ "${NEW##*.}" = 0 ]; then
 		minor=${NEW%.*}
 		if ls "$d"/blog/wp-mcp-"${minor//./-}"*.md >/dev/null 2>&1; then ok "blog/wp-mcp-${minor//./-}*.md: release post exists"; else warn "no release post blog/wp-mcp-${minor//./-}.md for $minor"; fi
-		ticker=$(grep -o 'New in WPMCP [0-9.]*' "$d/src/layouts/Base.astro" 2>/dev/null | head -1 || true)
-		[ "$ticker" = "New in WPMCP $minor" ] || warn "src/layouts/Base.astro ticker says '${ticker:-nothing}', not 'New in WPMCP $minor'"
+		# The header ticker follows src/data/changelog.json (checked above),
+		# and the site build fails when they drift (wpmcp-pro#567).
+		if [ -f "$d/scripts/check-ticker-release.mjs" ]; then ok "header ticker: follows src/data/changelog.json (scripts/check-ticker-release.mjs)"; else warn "scripts/check-ticker-release.mjs missing in $d: nothing checks the header ticker"; fi
 	fi
 	return 0
 }
