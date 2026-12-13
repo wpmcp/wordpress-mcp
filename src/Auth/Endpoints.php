@@ -71,6 +71,8 @@ class Endpoints
 {
     public const REST_NAMESPACE = 'wpmcp/v1';
 
+    private const MAX_REGISTRATION_BODY_BYTES = 16384;
+
     public function register(): void
     {
         if (! OAuth_Config::is_enabled()) {
@@ -286,6 +288,12 @@ class Endpoints
 
     public function register_client(\WP_REST_Request $request): \WP_REST_Response
     {
+        // A registration is a few hundred bytes; refuse an oversized body
+        // before anything decodes it.
+        if (strlen($request->get_body()) > self::MAX_REGISTRATION_BODY_BYTES) {
+            return self::error_response(new \WP_Error('invalid_client_metadata', 'The registration request body must be at most 16 KB.'), 400);
+        }
+
         $result = Client_Registration::register($request->get_params(), self::client_key());
 
         if (is_wp_error($result)) {

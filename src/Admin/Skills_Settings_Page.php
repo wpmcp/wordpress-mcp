@@ -58,6 +58,17 @@ class Skills_Settings_Page
                 );
                 ?>
             </p>
+            <p>
+                <?php
+                printf(
+                    /* translators: %s: link to the public wordpress-safety-skills repository. */
+                    esc_html__('Safety playbooks for any AI agent on any WordPress site are public in %s.', 'wpmcp'),
+                    '<a href="' . esc_url('https://github.com/wpmcp/wordpress-safety-skills') . '" target="_blank" rel="noopener noreferrer">'
+                        . esc_html__('the wordpress-safety-skills repository', 'wpmcp')
+                        . '</a>'
+                );
+                ?>
+            </p>
             <form method="post" action="options.php">
                 <?php settings_fields(self::GROUP); ?>
                 <p>

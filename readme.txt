@@ -188,14 +188,6 @@ With "Delete all WPMCP data when the plugin is deleted" on, WPMCP also removes i
 
 == Changelog ==
 
-= 2.3.0 =
-
-Changed defaults:
-
-* Completing, processing, cancelling or refunding an order with update-order-status is now confirmed by you, not by the AI. confirm:true in the AI's call no longer counts. If your AI client can ask you (MCP elicitation), it shows a Confirm or Decline prompt every time, and the order changes only after you confirm. If it cannot ask, nothing changes: the reply is approval_required with an approval_id, a notice in wp-admin lists the request with Approve and Deny, and the AI repeats the same call with that approval_id within 10 minutes of your approval. An approval is used once and only for that exact call. Held customer emails still come back in follow_up and go only through send_held_email.
-* WPMCP Pro: woo-write subscriptions.update-status, subscriptions.cancel, subscriptions.update-next-payment to an earlier date or within the hour, and refunds.create are confirmed the same way. One confirmation covers one call, a batch included. Approvals in the Pro chat in wp-admin already count as yours.
-* While the install-activation opt-in (wpmcp_enable_install_activation) is off, activate-plugin and switch-theme refuse a plugin or theme that WPMCP installed with install-plugin or install-theme, with opt_in_required, so installing and then activating in a second call no longer gets around the opt-in. A plugin or theme a person installed (wp-admin, WP-CLI, an upload) activates as before. WPMCP remembers what it installed until that plugin or theme is deleted. With the opt-in on, install and then activate works.
-
 = 2.2.2 =
 A fix release: Claude Desktop connects again with the downloaded extension. The license activation, Agent History and Upgrade screens are redesigned.
 
@@ -231,7 +223,7 @@ Changed defaults:
 * add-order-note with customer_note:true still shows the note to the customer, but emails it only with notify:true. Otherwise follow_up offers add-order-note with resend_note, which emails that note once. id is now the only required field, since these send calls need no status or note text.
 * WPMCP Pro: woo-write orders.create emails the billing address only with notify:true, and orders.add-note emails a customer note only with notify:true; both return a follow_up for what they held. subscriptions.update-next-payment needs confirm:true when the new date is earlier than the current one or within the hour, because that brings the renewal charge forward.
 * schedule-event only queues again an event the site already has, with the exact args it is stored with (see list-cron-events). To schedule other hooks, list them in the wpmcp_schedule_event_allowed_hooks filter, or open the wpmcp_enable_run_cron_event opt-in, which also allows any args.
-* install-plugin and install-theme no longer activate what they install unless the site opts in with add_filter('wpmcp_enable_install_activation', '__return_true'). Activation runs the package's code at once; an undo deactivates it but cannot take back what that code did. Without the opt-in, install without activate and activate the package with activate-plugin or switch-theme, or in wp-admin.
+* install-plugin and install-theme refuse activate: true (opt_in_required, before anything is downloaded) unless the site opts in with add_filter('wpmcp_enable_install_activation', '__return_true'); installing without activating works as before. Activation runs the package's code at once; an undo deactivates it but cannot take back what that code did. Without the opt-in, install without activate and activate the package with activate-plugin or switch-theme, or in wp-admin.
 * activate-plugin (and install-plugin's activate step) refuses plugins that run PHP entered in wp-admin (Code Snippets, WPCode and similar) while PHP execution is off, and file managers while filesystem writes are off. Open WPMCP_ALLOW_PHP_EXEC or wpmcp_enable_fs_writes first. Sites can list more plugins with the wpmcp_code_exec_plugins filter.
 * The generic tools (create-post, update-post, duplicate-post, set-post-terms, set-post-meta, insert-row and update-rows) no longer write WPCode snippets. Use the WPCode ops, which check the site's opt-ins for code. Reads are unchanged. Sites can add other code-carrying post types with the wpmcp_code_store_post_types filter.
 

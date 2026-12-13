@@ -8,7 +8,13 @@
  *
  *   phpstan ... --error-format=json | php tools/standard/diff-filter.php phpstan <base>
  *   phpcs ... --report=json         | php tools/standard/diff-filter.php phpcs <base>
+ *   ... | php tools/standard/diff-filter.php phpstan <base> --repo=pro
  *
+ * With --repo=<dir> (a nested repo under the plugin root, such as the pro/
+ * submodule; wpmcp-pro#549), <base> is a commit of that repo, and findings in
+ * files under <dir>/ are matched against that repo's diff, with the <dir>/
+ * prefix stripped for git. Files outside <dir>/ are looked up in the plugin
+ * repo as without the option.
  * Prints the kept findings as `path:line: message [code]` and exits 1 when
  * any is kept, 0 when none, 2 on bad input.
  */
@@ -16,11 +22,22 @@
 declare(strict_types=1);
 
 [$wpmcp_tool, $wpmcp_base] = [$argv[1] ?? '', $argv[2] ?? ''];
-if (! in_array($wpmcp_tool, ['phpstan', 'phpcs'], true) || '' === $wpmcp_base) {
-    fwrite(STDERR, "usage: php tools/standard/diff-filter.php phpstan|phpcs <base-sha>\n");
+$wpmcp_repo = '';
+$wpmcp_extra = array_slice($argv ?? [], 3);
+foreach ($wpmcp_extra as $wpmcp_arg) {
+    if (str_starts_with($wpmcp_arg, '--repo=')) {
+        $wpmcp_repo = trim(substr($wpmcp_arg, strlen('--repo=')), '/');
+    }
+}
+if (! in_array($wpmcp_tool, ['phpstan', 'phpcs'], true) || '' === $wpmcp_base || count($wpmcp_extra) > 1 || (1 === count($wpmcp_extra) && '' === $wpmcp_repo)) {
+    fwrite(STDERR, "usage: php tools/standard/diff-filter.php phpstan|phpcs <base-sha> [--repo=<nested repo dir>]\n");
     exit(2);
 }
 $wpmcp_root = (string) realpath(dirname(__DIR__, 2));
+if ('' !== $wpmcp_repo && ! is_dir($wpmcp_root . '/' . $wpmcp_repo)) {
+    fwrite(STDERR, "diff-filter: --repo={$wpmcp_repo} is not a directory under {$wpmcp_root}\n");
+    exit(2);
+}
 $wpmcp_report = json_decode((string) stream_get_contents(STDIN), true);
 if (! is_array($wpmcp_report)) {
     fwrite(STDERR, "diff-filter: {$wpmcp_tool} did not print a JSON report\n");
@@ -28,16 +45,17 @@ if (! is_array($wpmcp_report)) {
 }
 
 /** @return array<int, true>|null changed line numbers, null when the whole file is new */
-function wpmcp_changed(string $base, string $relative): ?array
+function wpmcp_changed(string $base, string $relative, string $git_dir = ''): ?array
 {
+    $git = '' === $git_dir ? 'git' : 'git -C ' . escapeshellarg($git_dir);
     $out = [];
-    exec('git cat-file -e ' . escapeshellarg($base . ':' . $relative) . ' 2>/dev/null', $out, $code);
+    exec($git . ' cat-file -e ' . escapeshellarg($base . ':' . $relative) . ' 2>/dev/null', $out, $code);
     if (0 !== $code) {
         return null;
     }
     $lines = [];
     $diff = [];
-    exec('git diff -U0 --no-color ' . escapeshellarg($base) . ' -- ' . escapeshellarg($relative), $diff);
+    exec($git . ' diff -U0 --no-color ' . escapeshellarg($base) . ' -- ' . escapeshellarg($relative), $diff);
     foreach ($diff as $row) {
         if (1 !== preg_match('/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/', $row, $m)) {
             continue;
@@ -91,7 +109,11 @@ foreach ($findings as [$file, $line, $message]) {
     }
     $real = (string) realpath($file);
     $relative = str_starts_with($real, $wpmcp_root . '/') ? substr($real, strlen($wpmcp_root) + 1) : $file;
-    $cache[ $relative ] ??= ['lines' => wpmcp_changed($wpmcp_base, $relative)];
+    if ('' !== $wpmcp_repo && str_starts_with($relative, $wpmcp_repo . '/')) {
+        $cache[ $relative ] ??= ['lines' => wpmcp_changed($wpmcp_base, substr($relative, strlen($wpmcp_repo) + 1), $wpmcp_root . '/' . $wpmcp_repo)];
+    } else {
+        $cache[ $relative ] ??= ['lines' => wpmcp_changed($wpmcp_base, $relative)];
+    }
     $changed = $cache[ $relative ]['lines'];
     if (null === $changed || isset($changed[ $line ])) {
         $kept[] = "{$relative}:{$line}: {$message}";

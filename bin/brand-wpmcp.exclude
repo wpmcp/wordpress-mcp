@@ -21,6 +21,7 @@ tests/support/golden/baseline/
 # Dated design specs and plans: records of what was decided at the time, in
 # the name the product had then.
 docs/superpowers/
+pro/internal-docs/docs/superpowers/
 
 # Spells the old name on purpose: it is what the guard looks for.
 tests/free/Lint/BrandNameGuardTest.php

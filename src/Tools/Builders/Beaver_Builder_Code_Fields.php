@@ -57,6 +57,7 @@ final class Beaver_Builder_Code_Fields implements Code_Fields
             if ('button' === ($node['click_action'] ?? null) && is_string($click) && '' !== trim($click)) {
                 $out[] = Code_Values::of('beaver builder button click', $click);
             }
+            array_push($out, ...$this->plain_value_code($node));
             $target = $node['link_target'] ?? null;
             if ('box' === ($node['type'] ?? null) && is_string($target) && ! in_array($target, self::LINK_TARGETS, true)) {
                 $out[] = Code_Values::of('beaver builder box link target', $target);
@@ -69,6 +70,43 @@ final class Beaver_Builder_Code_Fields implements Code_Fields
                     $out[] = Code_Values::of('beaver builder photo script value', $photo);
                 }
             }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Values Beaver Builder uses as a class name or concatenates into a
+     * shortcode or a block comment (wpmcp-pro#424): the Widget module's
+     * widget (instantiated after class_exists only), the Audio module's
+     * playlist ids and a reusable block's block_id. Only a registered widget
+     * class, a list of ids and a numeric block id are plain values.
+     *
+     * @param array<mixed> $node
+     * @return list<string>
+     */
+    private function plain_value_code(array $node): array
+    {
+        $out    = [];
+        $type   = $node['type'] ?? null;
+        $widget = $node['widget'] ?? null;
+        if ('widget' === $type && is_string($widget) && '' !== $widget) {
+            $factory = $GLOBALS['wp_widget_factory'] ?? null;
+            $widgets = $factory instanceof \WP_Widget_Factory ? $factory->widgets : [];
+            if (! array_key_exists($widget, $widgets)) {
+                $out[] = Code_Values::of('beaver builder widget class', $widget);
+            }
+        }
+        if ('audio' === $type && array_key_exists('audios', $node)) {
+            foreach (Decoded_Tree::strings($node['audios']) as $ids) {
+                if (1 !== preg_match('/^[0-9,]*$/', $ids)) {
+                    $out[] = Code_Values::of('beaver builder playlist ids', $ids);
+                }
+            }
+        }
+        $block = $node['block_id'] ?? null;
+        if (is_scalar($block) && 1 !== preg_match('/^[0-9]*$/', (string) $block)) {
+            $out[] = Code_Values::of('beaver builder block id', (string) $block);
         }
 
         return $out;

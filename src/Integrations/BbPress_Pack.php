@@ -125,7 +125,7 @@ final class BbPress_Pack
                 ],
                 'objects'      => [ 'topic_id' => [ 'type' => 'post', 'own_type' => true ] ],
                 'requires'     => $reads,
-                'validate'     => static fn (array $args): ?array => self::type_refusal((int) $args['topic_id'], 'topic'),
+                'validate'     => static fn (array $args): ?array => self::get_topic_refusal($args),
                 'handler'      => static fn (array $args): array => self::get_topic($args),
             ],
             'bbpress-create-topic'   => [
@@ -342,6 +342,35 @@ final class BbPress_Pack
             return null;
         }
         return self::refusal("not_a_{$which}", sprintf('Post %d is not a bbPress %s.', $id, $which), [ 'post_id' => $id ]);
+    }
+
+    /**
+     * A topic is published even inside a private or hidden forum, so its own
+     * read_post passes; the forum (and its ancestors) decides who may read it,
+     * as bbPress decides on the front end (wpmcp-pro#346). Without bbPress
+     * loaded, read_post on the forum stands in.
+     *
+     * @param array<array-key, mixed> $args
+     * @return array<array-key, mixed>|null
+     */
+    private static function get_topic_refusal(array $args): ?array
+    {
+        $topic_id = is_numeric($args['topic_id'] ?? null) ? (int) $args['topic_id'] : 0;
+        $refusal  = self::type_refusal($topic_id, 'topic');
+        if (null !== $refusal) {
+            return $refusal;
+        }
+        $forum_id = BbPress_Posts_Snapshot::forum_of($topic_id);
+        if ($forum_id <= 0) {
+            return null;
+        }
+        $viewable = function_exists('bbp_user_can_view_forum')
+            ? (bool) bbp_user_can_view_forum([ 'forum_id' => $forum_id, 'check_ancestors' => true ])
+            : current_user_can('read_post', $forum_id);
+        if ($viewable) {
+            return null;
+        }
+        return self::refusal('forum_not_viewable', sprintf('Topic %d is in a forum your account may not view.', $topic_id), [ 'status' => 403, 'post_id' => $topic_id ]);
     }
 
     private static function cap_refusal(string $cap, int $id = 0): ?array

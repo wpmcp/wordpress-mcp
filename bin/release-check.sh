@@ -125,12 +125,29 @@ for f in scripts/flavors/wporg/wpmcp.php scripts/flavors/woocommerce/safe-mcp-fo
 	has "$f" "^ \\* Version: \\{\\{VERSION\\}\\}\$" "Version header stays {{VERSION}}" '^ \* Version:'
 	has "$f" "^define\\( 'WPMCP_VERSION', '\\{\\{VERSION\\}\\}' \\);" "WPMCP_VERSION stays {{VERSION}}" "^define\\( 'WPMCP_VERSION'"
 done
+# The text of one entry under == Changelog == (heading line given exactly),
+# read from stdin, up to the next = x = heading or == section.
+changelog_entry() {
+	awk -v h="$1" '/^== Changelog ==/ { c = 1; next } c && /^== / { exit } c && $0 == h { on = 1; next } on && /^= .* =$/ { exit } on { print }'
+}
 for f in scripts/flavors/wporg/readme.txt scripts/flavors/woocommerce/readme.txt; do
 	has "$f" '^Stable tag: \{\{VERSION\}\}$' "Stable tag stays {{VERSION}}" '^Stable tag:'
 	# The changelog entry is a template too, so every build calls itself the
 	# first release (the WooCommerce mirror's 2.0.1 readme says "First release").
 	if awk '/^= \{\{VERSION\}\} =$/ { getline; print; exit }' "$f" | grep -qi 'first .*release'; then
 		warn "$f: the {{VERSION}} changelog entry says this is the first release; write a real entry for a listed edition"
+	fi
+	# The 2.2.0 edition zips shipped the 2.1.0 text under {{VERSION}}
+	# (wpmcp-pro#586): the entry must be new for this release.
+	cur=$(changelog_entry '= {{VERSION}} =' <"$f")
+	prev=$(changelog_entry "= $OLD =" <"$f")
+	at_old=$(git show "v$OLD:$f" 2>/dev/null | changelog_entry '= {{VERSION}} =' || true)
+	if [ -z "$cur" ]; then
+		fail "$f: no = {{VERSION}} = entry under == Changelog =="
+	elif [ "$cur" = "$prev" ] || [ "$cur" = "$at_old" ]; then
+		fail "$f: the {{VERSION}} entry is unchanged from $OLD; write the $NEW entry"
+	else
+		ok "$f: the {{VERSION}} changelog entry is new since $OLD"
 	fi
 done
 
@@ -209,7 +226,7 @@ MARKETING_DIR=${WPMCP_MARKETING_DIR:-$PARENT/wpmcp-marketing}
 # files from scripts/generate-llms.mjs (first step of npm run build), so a
 # stale value here means a step was skipped, not a file to edit by hand.
 marketing_checks() {
-	local d=$1 v ticker minor
+	local d=$1 v minor
 	echo "      reading $d (branch $(git -C "$d" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?'))"
 	if [ -f "$d/src/data/changelog.json" ]; then
 		v=$(php -r '$d = json_decode(file_get_contents($argv[1]), true); echo $d["releases"][0]["version"] ?? "";' "$d/src/data/changelog.json" 2>/dev/null || true)
@@ -232,8 +249,9 @@ marketing_checks() {
 	if [ "${NEW##*.}" = 0 ]; then
 		minor=${NEW%.*}
 		if ls "$d"/blog/wp-mcp-"${minor//./-}"*.md >/dev/null 2>&1; then ok "blog/wp-mcp-${minor//./-}*.md: release post exists"; else warn "no release post blog/wp-mcp-${minor//./-}.md for $minor"; fi
-		ticker=$(grep -o 'New in WPMCP [0-9.]*' "$d/src/layouts/Base.astro" 2>/dev/null | head -1 || true)
-		[ "$ticker" = "New in WPMCP $minor" ] || warn "src/layouts/Base.astro ticker says '${ticker:-nothing}', not 'New in WPMCP $minor'"
+		# The header ticker follows src/data/changelog.json (checked above),
+		# and the site build fails when they drift (wpmcp-pro#567).
+		if [ -f "$d/scripts/check-ticker-release.mjs" ]; then ok "header ticker: follows src/data/changelog.json (scripts/check-ticker-release.mjs)"; else warn "scripts/check-ticker-release.mjs missing in $d: nothing checks the header ticker"; fi
 	fi
 	return 0
 }
