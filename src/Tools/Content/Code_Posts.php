@@ -202,6 +202,32 @@ final class Code_Posts
         return null;
     }
 
+    /**
+     * Post type => the meta keys that hold code, switch stored code on or
+     * make the layout run it (code_meta, switch_meta, run_meta), for the raw
+     * row tools (wpmcp-pro#592).
+     *
+     * @return array<string, string[]>
+     */
+    public static function code_meta_keys(): array
+    {
+        $out = [];
+        foreach (self::rules() as $type => $rule) {
+            $keys = [];
+            foreach ([ 'code_meta', 'switch_meta', 'run_meta' ] as $field) {
+                foreach ((array) ($rule[ $field ] ?? []) as $key) {
+                    if (is_string($key) && '' !== $key) {
+                        $keys[] = $key;
+                    }
+                }
+            }
+            if ([] !== $keys) {
+                $out[ $type ] = array_values(array_unique($keys));
+            }
+        }
+        return $out;
+    }
+
     /** Whether $key holds code on a post of $post_type, so it is never read. */
     public static function is_code_meta(string $post_type, string $key): bool
     {

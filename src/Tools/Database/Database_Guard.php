@@ -2,7 +2,10 @@
 
 namespace WPMCP\Tools\Database;
 
+use WPMCP\Tools\Code\Php_Snippet_Guard;
+use WPMCP\Tools\Content\Code_Posts;
 use WPMCP\Tools\Content\Content_Guard;
+use WPMCP\Tools\CustomCode\Custom_Js_Guard;
 use WPMCP\Tools\Meta\Secret_Options;
 use WPMCP\Tools\WooCommerce\Gateway_Secrets;
 
@@ -1395,6 +1398,11 @@ class Database_Guard
     {
         global $wpdb;
 
+        $code = self::code_rows_refusal($table, $where, $data);
+        if (null !== $code) {
+            return $code;
+        }
+
         // WPCode snippets and other code-carrying posts too (wpmcp-pro#349):
         // a row write would store code in one or switch it on.
         $types = array_values(array_unique(array_merge(Content_Guard::private_post_types(), Content_Guard::code_store_types())));
@@ -1426,6 +1434,117 @@ class Database_Guard
             return 'Refusing to write rows of a code-carrying post type (' . $type . ').' . (null === $why ? '' : ' ' . $why);
         }
         return 'Refusing to write rows of a WPMCP internal store (' . $type . ').' . (null === $why ? '' : ' ' . $why);
+    }
+
+    /**
+     * The header, body and footer script options WPCode (Insert Headers and
+     * Footers) prints into every page (WPCode_Pack::HEADER_FOOTER). Listed
+     * here because this class ships in every build.
+     */
+    public const SCRIPT_OPTIONS = [ 'ihaf_insert_header', 'ihaf_insert_body', 'ihaf_insert_footer' ];
+
+    /** Whether $table is the Code Snippets plugin's {prefix}snippets table. */
+    public static function is_code_snippets_table(string $table): bool
+    {
+        /** @var \wpdb $wpdb */
+        global $wpdb;
+
+        return strtolower($table) === strtolower($wpdb->prefix . 'snippets');
+    }
+
+    /** The refusal for code the PHP execution gate keeps (wpmcp-pro#591, #592). */
+    public static function php_gate_refusal(string $what): string
+    {
+        return 'Refusing to write ' . $what . ': it is code the site runs and PHP execution is off. Turn it on with WPMCP_ALLOW_PHP_EXEC (or the wpmcp_allow_php_exec filter) first. Nothing was written.';
+    }
+
+    /** The refusal for scripts the code injection gate keeps (wpmcp-pro#592). */
+    public static function js_gate_refusal(string $what): string
+    {
+        return 'Refusing to write ' . $what . ': it is code printed into every page and custom code injection is off. Turn it on with WPMCP_ALLOW_JS_INJECTION (or the wpmcp_allow_js_injection filter) first. Nothing was written.';
+    }
+
+    /**
+     * Why a raw row write may not run because it reaches code the site runs
+     * while the gate that code's own tools check is off, or null
+     * (wpmcp-pro#591, #592): the Code Snippets table (PHP execution), the
+     * header, body and footer script options (code injection) and the meta
+     * keys that hold or switch on code-layout code (PHP execution). The
+     * match runs against every row $where selects.
+     *
+     * @param array<string, mixed> $where
+     * @param array<string, mixed> $data
+     */
+    public static function code_rows_refusal(string $table, array $where, array $data): ?string
+    {
+        /** @var \wpdb $wpdb */
+        global $wpdb;
+
+        $name = strtolower($table);
+        if (self::is_code_snippets_table($table) && ! Php_Snippet_Guard::is_enabled()) {
+            return self::php_gate_refusal('rows of the Code Snippets table (' . $table . ')');
+        }
+        if (strtolower($wpdb->options) === $name && ! Custom_Js_Guard::is_enabled()) {
+            $names   = self::SCRIPT_OPTIONS;
+            $written = isset($data['option_name']) && is_scalar($data['option_name']) ? (string) $data['option_name'] : '';
+            if (in_array($written, $names, true) || self::where_selects($table, $where, 'option_name', $names, null)) {
+                return self::js_gate_refusal('the header, body or footer script options');
+            }
+        }
+        if (strtolower($wpdb->postmeta) === $name && ! Php_Snippet_Guard::is_enabled()) {
+            $key     = isset($data['meta_key']) && is_scalar($data['meta_key']) ? (string) $data['meta_key'] : '';
+            $post_id = isset($data['post_id']) && is_numeric($data['post_id']) ? (int) $data['post_id'] : 0;
+            foreach (Code_Posts::code_meta_keys() as $type => $keys) {
+                $writes_key = in_array($key, $keys, true)
+                    && (($post_id > 0 && get_post_type($post_id) === $type) || self::where_selects($table, $where, null, [], $type));
+                if ($writes_key || self::where_selects($table, $where, 'meta_key', $keys, $type)) {
+                    return self::php_gate_refusal('the code meta of a ' . $type . ' post');
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Whether $where selects a row of $table whose $column is one of
+     * $values (any row when $column is null) and, when $post_type is given,
+     * whose post (wp_postmeta joined on post_id) is of that type.
+     *
+     * @param array<string, mixed> $where
+     * @param string[]             $values
+     */
+    private static function where_selects(string $table, array $where, ?string $column, array $values, ?string $post_type): bool
+    {
+        /** @var \wpdb $wpdb */
+        global $wpdb;
+
+        if ([] === $where || (null !== $column && [] === $values)) {
+            return false;
+        }
+        $conditions = [];
+        $binds      = null === $post_type ? [ $table ] : [ $table, $wpdb->posts ];
+        foreach ($where as $where_column => $value) {
+            if (null === $value) {
+                $conditions[] = '%i.%i IS NULL';
+                array_push($binds, 't', $where_column);
+                continue;
+            }
+            $conditions[] = '%i.%i = %s';
+            array_push($binds, 't', $where_column, is_scalar($value) ? (string) $value : '');
+        }
+        if (null !== $column) {
+            $conditions[] = '%i.%i IN (' . implode(', ', array_fill(0, count($values), '%s')) . ')';
+            array_push($binds, 't', $column, ...$values);
+        }
+        if (null !== $post_type) {
+            $conditions[] = 'p.post_type = %s';
+            $binds[]      = $post_type;
+        }
+        $from = null === $post_type ? '%i AS t' : '%i AS t INNER JOIN %i AS p ON p.ID = t.post_id';
+        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- the format string is assembled only from literal fragments ('%i AS t', '%i.%i = %s', a run of '%s'); every identifier and value is bound through $binds.
+        $sql = (string) $wpdb->prepare('SELECT 1 FROM ' . $from . ' WHERE ' . implode(' AND ', $conditions) . ' LIMIT 1', $binds);
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- a guard read of the live rows the imminent raw write will touch; $sql is prepared on the line above.
+        return null !== $wpdb->get_var($sql);
     }
 
     /**
