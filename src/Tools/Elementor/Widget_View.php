@@ -33,15 +33,18 @@ class Widget_View
      * Free Elementor also registers PROMOTION placeholders under Pro widget
      * names (Elementor\Modules\Promotions\...): those represent pro widgets
      * that are not installed, so they report as 'pro' - never as free
-     * widgets a caller could insert.
+     * widgets a caller could insert. A widget from any other namespace comes
+     * from an addon plugin whose licence this cannot see, so it reports
+     * 'unknown' rather than claiming free (wpmcp-pro#477).
      */
     public static function tier(\Elementor\Widget_Base $widget): string
     {
-        if (0 === strpos(get_class($widget), 'ElementorPro\\') || self::is_promotion($widget)) {
+        $class = get_class($widget);
+        if (0 === strpos($class, 'ElementorPro\\') || self::is_promotion($widget)) {
             return 'pro';
         }
 
-        return 'free';
+        return 0 === strpos($class, 'Elementor\\') ? 'free' : 'unknown';
     }
 
     /** Whether this registration is a Pro-promotion placeholder, not a real widget. */
