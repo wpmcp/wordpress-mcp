@@ -26,10 +26,10 @@ class Content_Extractor
 {
     /**
      * @return array{
-     *   post_id:int, headings:array<int,array{level:int,text:string}>,
-     *   links:array<int,array{url:string,text:string,internal:bool}>,
-     *   images:array<int,array{src:string,alt:string,location:string}>,
-     *   form_fields:array<int,array{label:string,type:string,location:string}>,
+     *   post_id:int, headings:array<int,array{level:int,text:string,element_id:?string}>,
+     *   links:array<int,array{url:string,text:string,internal:bool,element_id:?string}>,
+     *   images:array<int,array{src:string,alt:string,location:string,element_id:?string}>,
+     *   form_fields:array<int,array{label:string,type:string,location:string,element_id:?string}>,
      *   text:string, word_count:int, source:string
      * }
      */
@@ -133,7 +133,7 @@ class Content_Extractor
      * Seo_Analyzer compare each heading against the previous one, so a
      * tag-grouped list would score a structure the page does not have.
      *
-     * @return array<int,array{level:int,text:string}>
+     * @return array<int,array{level:int,text:string,element_id:?string}>
      */
     private static function headings(\DOMDocument $dom): array
     {
@@ -149,15 +149,16 @@ class Content_Extractor
                 continue;
             }
             $out[] = [
-                'level' => (int) substr(strtolower($node->nodeName), 1),
-                'text'  => $text,
+                'level'      => (int) substr(strtolower($node->nodeName), 1),
+                'text'       => $text,
+                'element_id' => $node instanceof \DOMNode ? self::element_id($node) : null,
             ];
         }
         return $out;
     }
 
     /**
-     * @return array<int,array{url:string,text:string,internal:bool}>
+     * @return array<int,array{url:string,text:string,internal:bool,element_id:?string}>
      */
     private static function links(\DOMDocument $dom, string $home_host): array
     {
@@ -168,9 +169,10 @@ class Content_Extractor
                 continue;
             }
             $out[] = [
-                'url'      => $href,
-                'text'     => trim((string) $node->textContent),
-                'internal' => self::is_internal($href, $home_host),
+                'url'        => $href,
+                'text'       => trim($node->textContent),
+                'internal'   => self::is_internal($href, $home_host),
+                'element_id' => self::element_id($node),
             ];
         }
         return $out;
@@ -192,7 +194,7 @@ class Content_Extractor
     }
 
     /**
-     * @return array<int,array{src:string,alt:string,location:string}>
+     * @return array<int,array{src:string,alt:string,location:string,element_id:?string}>
      */
     private static function images(\DOMDocument $dom): array
     {
@@ -203,7 +205,8 @@ class Content_Extractor
             $out[] = [
                 'src'      => trim((string) $node->getAttribute('src')),
                 'alt'      => $node->hasAttribute('alt') ? trim((string) $node->getAttribute('alt')) : '',
-                'location' => 'img[' . $index . ']',
+                'location'   => 'img[' . $index . ']',
+                'element_id' => self::element_id($node),
             ];
         }
         return $out;
@@ -215,7 +218,7 @@ class Content_Extractor
      * <label>. Otherwise the label is an empty string, which the accessibility
      * audit flags.
      *
-     * @return array<int,array{label:string,type:string,location:string}>
+     * @return array<int,array{label:string,type:string,location:string,element_id:?string}>
      */
     private static function form_fields(\DOMDocument $dom): array
     {
@@ -248,11 +251,30 @@ class Content_Extractor
                 $out[] = [
                     'label'    => $label,
                     'type'     => '' !== $type ? $type : $tag,
-                    'location' => $tag . '[' . $index . ']',
+                    'location'   => $tag . '[' . $index . ']',
+                    'element_id' => self::element_id($node),
                 ];
             }
         }
         return $out;
+    }
+
+    /**
+     * The id of the Elementor element the node sits in: the nearest
+     * data-id on the node or an ancestor, as Elementor renders every
+     * element wrapper. Null outside Elementor markup (issue #464).
+     */
+    private static function element_id(\DOMNode $node): ?string
+    {
+        for ($p = $node; null !== $p; $p = $p->parentNode) {
+            if ($p instanceof \DOMElement && $p->hasAttribute('data-id')) {
+                $id = trim($p->getAttribute('data-id'));
+                if ('' !== $id) {
+                    return $id;
+                }
+            }
+        }
+        return null;
     }
 
     private static function wrapped_by_label(\DOMNode $node): bool
