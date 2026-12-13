@@ -72,6 +72,9 @@ class Build_Page
      */
     public const MENU_ABILITY = 'wpmcp/add-menu-item';
 
+    /** Filter that reports problems with a widget node's settings. */
+    public const WIDGET_SETTINGS_FILTER = 'wpmcp_build_page_widget_settings_problems';
+
     public function handle(array $args): array
     {
         $spec = Page_Spec::validate($args['spec'] ?? null);
@@ -260,6 +263,12 @@ class Build_Page
                     $problems[] = $path . ': ' . $problem;
                 }
             }
+            if ('widget' !== $node['type']) {
+                return;
+            }
+            foreach (self::widget_settings_problems($node, $path) as $message) {
+                $problems[] = $path . ': ' . $message;
+            }
         });
 
         return $problems;
@@ -363,6 +372,34 @@ class Build_Page
         }
 
         return sprintf('unknown Elementor widget type "%s"', esc_html($widget));
+    }
+
+    /**
+     * Problems with a widget node's widget_settings, from the
+     * wpmcp_build_page_widget_settings_problems filter (args: problems so
+     * far, widget type, widget_settings, node path). Free adds no callback;
+     * Pro checks the settings against the live widget schema, as add-widget
+     * and update-widget do (wpmcp-pro#481, #483). Every message refuses the
+     * real build and is listed by dry_run.
+     *
+     * @param array<mixed> $node
+     * @return list<string>
+     */
+    private static function widget_settings_problems(array $node, string $path): array
+    {
+        $settings = is_array($node['settings'] ?? null) ? $node['settings'] : [];
+        $widget   = is_string($settings['widget'] ?? null) ? $settings['widget'] : '';
+        $values   = is_array($settings['widget_settings'] ?? null) ? $settings['widget_settings'] : [];
+
+        $found = apply_filters(self::WIDGET_SETTINGS_FILTER, [], $widget, $values, $path);
+        $out   = [];
+        foreach (is_array($found) ? $found : [] as $message) {
+            if (is_string($message) && '' !== trim($message)) {
+                $out[] = $message;
+            }
+        }
+
+        return $out;
     }
 
     /** Depth-first walk over normalized nodes with spec paths. */
