@@ -5649,11 +5649,13 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/list-widgets',
             'free',
-            'List Elementor registered widget types (name, title, categories, icon, tier, availability), annotated from the curated catalog (purpose, cataloged flag). Filter by tier (free/pro/unknown), category or case-insensitive search (name, title, catalog keywords)',
+            'List Elementor widgets (name, title, tier, source, atomic, catalog purpose). Filter by tier (free/pro/unknown), source, plugin, category or search (name, title, catalog keywords); counts_by_source',
             [
                 'type'       => 'object',
                 'properties' => [
                     'tier'     => [ 'type' => 'string' ],
+                    'source'   => [ 'type' => 'string' ],
+                    'plugin'   => [ 'type' => 'string' ],
                     'category' => [ 'type' => 'string' ],
                     'search'   => [ 'type' => 'string' ],
                 ],

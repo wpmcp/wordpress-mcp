@@ -174,6 +174,6 @@ final class Widget_Schema
 
     private function is_atomic(object $widget): bool
     {
-        return method_exists($widget, 'get_props_schema') || is_a($widget, '\\Elementor\\Modules\\AtomicWidgets\\Elements\\Atomic_Widget_Base');
+        return Widget_View::is_atomic($widget);
     }
 }
