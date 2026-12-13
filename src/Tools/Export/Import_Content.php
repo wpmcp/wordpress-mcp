@@ -3,6 +3,7 @@
 namespace WPMCP\Tools\Export;
 
 use WPMCP\Safety\Kses_Safety;
+use WPMCP\Tools\Builders\Builder_Meta_Keys;
 use WPMCP\Tools\Content\Content_Guard;
 use WPMCP\Tools\Filesystem\Filesystem_Guard;
 
@@ -81,6 +82,7 @@ class Import_Content
         $sanitized = [] === $removed ? [] : ['sanitized' => true, 'removed' => array_values(array_unique($removed))];
 
         $created_post_ids = [];
+        $meta_refused     = [];
         foreach ($items as $item) {
             $post_type = $item['post_type'] ?? 'post';
             if (! Content_Guard::is_writable_post_type($post_type)) {
@@ -100,6 +102,11 @@ class Import_Content
             $post_id = (int) $post_id;
 
             foreach ($item['meta'] as $key => $value) {
+                $why = $this->meta_refusal($key, $value);
+                if (null !== $why) {
+                    $meta_refused[] = [ 'post_id' => $post_id, 'meta_key' => $key, 'reason' => $why ];
+                    continue;
+                }
                 update_post_meta($post_id, $key, wp_slash($value));
             }
 
@@ -111,7 +118,30 @@ class Import_Content
             'created_post_ids'  => $created_post_ids,
             'recoverable'       => false,
             'note'              => 'Content creation is not automatically reversible. Use delete-post with each id in created_post_ids to undo.',
-        ] + $sanitized;
+        ] + $sanitized + ([] === $meta_refused ? [] : [ 'meta_refused' => $meta_refused ]);
+    }
+
+    /**
+     * Why a WXR meta row is not imported, or null: the checks set-post-meta
+     * applies (wpmcp-pro#490). A protected key is refused for everyone; for a
+     * user without unfiltered_html also a page builder's row, a value kses
+     * would change and a value holding serialized data.
+     */
+    private function meta_refusal(string $key, string $value): ?string
+    {
+        if (true !== Content_Guard::check_meta([ $key => $value ])) {
+            return 'protected meta key';
+        }
+        if (current_user_can('unfiltered_html')) {
+            return null;
+        }
+        if ((new Builder_Meta_Keys())->owns($key)) {
+            return 'page builder key, needs unfiltered_html';
+        }
+        if (null !== $this->kses->values_refusal('', $value, 'meta value') || null !== $this->kses->serialized_refusal('', $value, 'meta value')) {
+            return 'value needs unfiltered_html';
+        }
+        return null;
     }
 
     /**
