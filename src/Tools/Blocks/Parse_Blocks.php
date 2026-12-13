@@ -17,6 +17,16 @@ class Parse_Blocks
 {
     public function handle(array $args): array
     {
+        // A theme layout's code is withheld with a note, as get-post
+        // withholds it (wpmcp-pro#565).
+        if (! isset($args['blocks']) && is_numeric($args['id'] ?? null)) {
+            $post      = get_post((int) $args['id']);
+            $code_note = $post instanceof \WP_Post ? \WPMCP\Tools\Content\Code_Posts::content_note($post) : null;
+            if (null !== $code_note) {
+                return ['blocks' => [], 'code_withheld' => true, 'note' => $code_note];
+            }
+        }
+
         $markup = $this->resolve_markup($args);
 
         $parsed = parse_blocks($markup);
