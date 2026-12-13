@@ -217,7 +217,7 @@ final class Search_Replace_Pack
                 'confirm_in_arguments' => true,
                 'description'          => 'Run a serialization-safe search and replace over the named tables. Needs the dry_run_token of a searchreplace-dry-run with the same arguments and confirm:true; refuses when the data now has more matching rows than the dry run. Never touches users, usermeta, WPMCP tables, salts, keys or active_plugins. Each row is snapshotted: rollback-session with the returned session_id undoes the run. Off unless ' . self::OPT_IN_FILTER,
                 'input_schema'         => [ 'type' => 'object', 'properties' => $run_args, 'required' => [ 'search', 'replace', 'tables', 'dry_run_token' ] ],
-                'validate'             => static fn (array $a): ?array => self::args_refusal($a) ?? self::token_refusal($a),
+                'validate'             => static fn (array $a): ?array => self::args_refusal($a) ?? self::capability_refusal() ?? self::token_refusal($a),
                 'confirm_preview'      => static fn (array $a): array => self::run_preview($a),
                 'handler'              => static fn (array $a, array $context): array => self::run($a, $context),
             ],
@@ -231,6 +231,22 @@ final class Search_Replace_Pack
     private static function refusal(string $code, string $message, array $data = []): array
     {
         return [ 'code' => $code, 'message' => $message, 'data' => $data ];
+    }
+
+    /**
+     * Refusal for a run by a caller without unfiltered_html, or null
+     * (wpmcp-pro#451): the run rewrites builder meta and options through raw
+     * SQL, which kses cannot judge. The dry run stays open to them.
+     *
+     * @return array<mixed>|null
+     */
+    private static function capability_refusal(): ?array
+    {
+        return current_user_can('unfiltered_html') ? null : self::refusal(
+            \WPMCP\Safety\Kses_Safety::CODE,
+            'searchreplace-run needs the unfiltered_html capability (a super admin on a network): it rewrites stored builder data and options as raw SQL, so nothing was written.',
+            [ 'status' => 403 ]
+        );
     }
 
     /** Refusal for the search and the tables, or null. */
