@@ -10,6 +10,7 @@ use WPMCP\Safety\Save_Filters;
 use WPMCP\Safety\Snapshot;
 use WPMCP\Safety\Snapshot_Store;
 use WPMCP\Tools\Builders\Builder_Meta_Keys;
+use WPMCP\Plugin;
 use WPMCP\Tools\Content\Content_Guard;
 use WPMCP\Tools\Elementor\Global_Classes_Store;
 use WPMCP\Tools\Media\Media_Import_Snapshot;
@@ -110,7 +111,7 @@ class Change_Set_Applier
      */
     private const PLAIN_PROTECTED_META = [ '_thumbnail_id', '_wp_page_template', '_wp_attached_file', '_wp_attachment_metadata', '_wp_attachment_image_alt', '_wp_old_slug' ];
 
-    /** @var list<array{key: string, meta_key: string, code: string}> carried meta keys refused to this caller (wpmcp-pro#485, #487) */
+    /** @var list<array<string, string>> carried meta keys (wpmcp-pro#485, #487) and entries whose owning tool (wpmcp-pro#504, #507) this caller may not run */
     private array $refused = [];
 
     /**
@@ -487,6 +488,17 @@ class Change_Set_Applier
             return;
         }
 
+        $why = $this->tool_refusal('wpmcp/create-global-class', []);
+        if (null !== $why) {
+            foreach (array_keys($add) as $id) {
+                $key                     = 'global_class:' . $id;
+                $this->available[ $key ] = false;
+                $this->refused[]         = [ 'key' => $key, 'code' => 'operation_denied', 'requires' => 'wpmcp/create-global-class' ];
+                $this->dep($key, 'skipped', 'none', $why);
+            }
+            return;
+        }
+
         if ($this->dry) {
             foreach (array_keys($add) as $id) {
                 $this->available[ 'global_class:' . $id ] = true;
@@ -666,6 +678,11 @@ class Change_Set_Applier
             ? $this->attachment_map[ $src ]
             : $this->find_target($entry);
 
+        $tool = self::post_tool($post_type, $target);
+        if (null !== $tool && $this->tool_refused($entry, $tool[0], $tool[1])) {
+            return;
+        }
+
         if (null === $target) {
             if ('attachment' === $post_type) {
                 if ($this->dry && true === ($this->available[ 'attachment:' . $src ] ?? false)) {
@@ -763,6 +780,9 @@ class Change_Set_Applier
         $data     = (array) ($entry['data'] ?? []);
         $existing = get_term_by('slug', $slug, $taxonomy);
         $forced   = isset($this->force[ $key ]);
+        if ($this->tool_refused($entry, $existing instanceof \WP_Term ? 'wpmcp/update-term' : 'wpmcp/create-term', [ 'taxonomy' => $taxonomy ])) {
+            return;
+        }
         $parent   = 0;
         if (null !== ($data['parent'] ?? null)) {
             $p      = get_term_by('slug', (string) $data['parent'], $taxonomy);
@@ -853,6 +873,10 @@ class Change_Set_Applier
         $missing = $this->missing_requires($entry);
         if ([] !== $missing && ! $forced) {
             $this->obj($entry, 'skipped', 'none', 'dependency unavailable on the target: ' . implode(', ', $missing));
+            return;
+        }
+
+        if ($this->tool_refused($entry, 'wpmcp/update-option', [ 'name' => $name ])) {
             return;
         }
 
@@ -1278,6 +1302,74 @@ class Change_Set_Applier
             return 'its value holds serialized data.';
         }
         return null;
+    }
+
+    /**
+     * The tool that owns a post entry's write and the input it would get,
+     * or null for media (placed from the change set's own bytes).
+     *
+     * @return array{0: string, 1: array<string, mixed>}|null
+     */
+    private static function post_tool(string $post_type, ?int $target): ?array
+    {
+        if ('attachment' === $post_type) {
+            return null;
+        }
+        if ('nav_menu_item' === $post_type) {
+            return null === $target ? [ 'wpmcp/add-menu-item', [] ] : [ 'wpmcp/update-menu-item', [ 'menu_item_id' => $target ] ];
+        }
+        if (in_array($post_type, [ 'wp_template', 'wp_template_part' ], true)) {
+            return [ 'wpmcp/site-templates-write', [] ];
+        }
+        if ('elementor_library' === $post_type) {
+            return [ 'wpmcp/update-element', [] ];
+        }
+        return null === $target ? [ 'wpmcp/create-post', [ 'post_type' => $post_type ] ] : [ 'wpmcp/update-post', [ 'post_id' => $target ] ];
+    }
+
+    /**
+     * Why the caller may not run the tool that owns a write, or null: each
+     * entry asks the tool that would make it alone, as the Registrar decides
+     * it (wpmcp-pro#504, #507), so a site that switched a tool or domain off
+     * gets no such write through a sync. A tool this build does not have is
+     * not asked. No user: server-side code.
+     *
+     * @param array<string, mixed> $input
+     */
+    private function tool_refusal(string $name, array $input): ?string
+    {
+        if (0 === get_current_user_id()) {
+            return null;
+        }
+        $registrar = Plugin::instance()->registrar();
+        $ability   = $registrar->get($name);
+        foreach (null === $ability ? $registrar->declared() : [] as $declared) {
+            if ($name === $declared->name) {
+                $ability = $declared;
+                break;
+            }
+        }
+        if (null === $ability || $registrar->would_permit($ability, $input)) {
+            return null;
+        }
+        return sprintf('%s is switched off on this site or not open to this user, so the sync may not make this write (operation_denied)', $name);
+    }
+
+    /**
+     * Refuse an entry whose owning tool the caller may not run, and say so.
+     *
+     * @param array<mixed>         $entry
+     * @param array<string, mixed> $input
+     */
+    private function tool_refused(array $entry, string $name, array $input): bool
+    {
+        $why = $this->tool_refusal($name, $input);
+        if (null === $why) {
+            return false;
+        }
+        $this->refused[] = [ 'key' => is_scalar($entry['key'] ?? null) ? (string) $entry['key'] : '', 'code' => 'operation_denied', 'requires' => $name ];
+        $this->obj($entry, 'skipped', 'none', $why);
+        return true;
     }
 
     private function write_terms(int $target, array $entry): void
