@@ -660,7 +660,7 @@ final class Search_Replace_Pack
         if (strtolower((string) $wpdb->options) === $name) {
             $option = (string) ($row['option_name'] ?? '');
             // The header, body and footer scripts need the code injection gate (wpmcp-pro#592).
-            $script = in_array($option, WPCode_Pack::HEADER_FOOTER, true) && ! Custom_Js_Guard::is_enabled();
+            $script = in_array($option, Database_Guard::SCRIPT_OPTIONS, true) && ! Custom_Js_Guard::is_enabled();
             return $script || 1 === preg_match(self::PROTECTED_OPTION_PATTERN, $option) || 1 === preg_match(self::OWN_OPTION_PATTERN, $option);
         }
         // WPCode snippet posts are code the site runs (wpmcp-pro#590).

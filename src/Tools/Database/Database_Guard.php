@@ -2,7 +2,6 @@
 
 namespace WPMCP\Tools\Database;
 
-use WPMCP\Integrations\WPCode_Pack;
 use WPMCP\Tools\Code\Php_Snippet_Guard;
 use WPMCP\Tools\Content\Code_Posts;
 use WPMCP\Tools\Content\Content_Guard;
@@ -1437,6 +1436,13 @@ class Database_Guard
         return 'Refusing to write rows of a WPMCP internal store (' . $type . ').' . (null === $why ? '' : ' ' . $why);
     }
 
+    /**
+     * The header, body and footer script options WPCode (Insert Headers and
+     * Footers) prints into every page (WPCode_Pack::HEADER_FOOTER). Listed
+     * here because this class ships in every build.
+     */
+    public const SCRIPT_OPTIONS = [ 'ihaf_insert_header', 'ihaf_insert_body', 'ihaf_insert_footer' ];
+
     /** Whether $table is the Code Snippets plugin's {prefix}snippets table. */
     public static function is_code_snippets_table(string $table): bool
     {
@@ -1479,7 +1485,7 @@ class Database_Guard
             return self::php_gate_refusal('rows of the Code Snippets table (' . $table . ')');
         }
         if (strtolower($wpdb->options) === $name && ! Custom_Js_Guard::is_enabled()) {
-            $names   = array_values(WPCode_Pack::HEADER_FOOTER);
+            $names   = self::SCRIPT_OPTIONS;
             $written = isset($data['option_name']) && is_scalar($data['option_name']) ? (string) $data['option_name'] : '';
             if (in_array($written, $names, true) || self::where_selects($table, $where, 'option_name', $names, null)) {
                 return self::js_gate_refusal('the header, body or footer script options');
