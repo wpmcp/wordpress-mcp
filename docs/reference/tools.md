@@ -8,6 +8,7 @@ The table covers the core tools. The full reference for all 407 is at [wpmcp-pro
 
 | Tool | Type | What it does |
 | --- | --- | --- |
+| `call-rest` | read or opt-in write | Sends a local REST request as the current user. Tool and domain switches on the Tools screen do not apply here: any REST route the user can call is reachable. The route still checks permissions. GET and HEAD are enabled by default. Writes require the `wpmcp_enable_rest_writes` filter and `confirm:true`. WPMCP cannot undo these writes. |
 | `get-page` | read | Read a page's title, content, and whether it is an Elementor page |
 | `update-blocks` | write (safe) | Replace a page's Gutenberg block markup, snapshotted and verified |
 | `list-operations` | safety | List recent agent operations (no snapshot payload leaked); an undone one reports `rollback_available: false` and its `rolled_back_at` |

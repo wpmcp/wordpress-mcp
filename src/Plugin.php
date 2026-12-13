@@ -3859,7 +3859,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/call-rest',
             'free',
-            'Run an internal REST request on any local route; returns status and body. The route\'s permission_callback runs as the current user, so access cannot widen. GET/HEAD always run; writes need the wpmcp_enable_rest_writes filter (default off) and confirm:true, and are not snapshotted (recoverable:false)',
+            'Local REST as current user. Returns status and body. Tool and domain switches on the Tools screen do not apply here: any REST route the user can call is reachable. GET/HEAD allowed. Writes need wpmcp_enable_rest_writes (off by default) and confirm:true. No snapshot (recoverable:false).',
             [
                 'type'       => 'object',
                 'properties' => [
