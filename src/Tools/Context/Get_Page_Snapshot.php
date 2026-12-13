@@ -121,6 +121,9 @@ class Get_Page_Snapshot
      */
     private const CONTENT_SECTIONS = ['outline', 'media', 'links', 'seo_lite', 'structure.word_count'];
 
+    /** Sections an Elementor page has read from its stored tree (Elementor_Snapshot_Walk). */
+    private const ELEMENTOR_MEASURED = ['outline', 'media', 'links', 'seo_lite', 'structure.word_count'];
+
     public function handle(array $args): array
     {
         $post_id = (int) ($args['post_id'] ?? 0);
@@ -177,7 +180,29 @@ class Get_Page_Snapshot
         // outline is read from the builder's own data (issue #447).
         $extract = $locked ? self::empty_extract($post_id) : Content_Extractor::extract($post_id, false);
 
-        $coverage  = $this->content_coverage($builder, $locked, $extract);
+        // Elementor keeps the page body in _elementor_data, so the sections
+        // Elementor_Snapshot_Walk can read come from that tree instead of
+        // leftover post_content (wpmcp-pro#20). Coverage is judged on the
+        // post_content extract first, so stale_post_content still says
+        // whether leftover markup exists.
+        $tree     = null;
+        $measured = [];
+        if ('elementor' === $builder && ! $locked) {
+            $tree = $this->builder_tree_raw($post_id, $builder);
+            $tree = is_string($tree) ? json_decode($tree, true) : $tree;
+            $tree = is_array($tree) ? $tree : [];
+            $measured = self::ELEMENTOR_MEASURED;
+        }
+        $coverage = $this->content_coverage($builder, $locked, $extract, $measured);
+        if (null !== $tree) {
+            $elements            = Elementor_Snapshot_Walk::elements($tree);
+            $extract['headings'] = Elementor_Snapshot_Walk::headings($elements);
+            $extract['images']   = Elementor_Snapshot_Walk::images($elements);
+            $extract['links']    = Elementor_Snapshot_Walk::links($elements, (string) wp_parse_url(home_url(), PHP_URL_HOST));
+            $extract['word_count'] = Elementor_Snapshot_Walk::word_count($elements);
+        }
+        $from_tree = static fn (string $section): bool => in_array($section, $measured, true);
+
         $truncated = false;
         $headings  = $this->cap($extract['headings'], $truncated);
         $links     = $this->cap($extract['links'], $truncated);
@@ -192,7 +217,7 @@ class Get_Page_Snapshot
                 fn (array $h): array => [
                     'level' => (int) $h['level'],
                     'text'  => $this->clip((string) $h['text'], self::MAX_TEXT),
-                ],
+                ] + ($from_tree('outline') ? self::element_id_of($h) : []),
                 $headings
             ),
             'media'            => [
@@ -202,7 +227,7 @@ class Get_Page_Snapshot
                         'src'      => $this->clip((string) ($i['src'] ?? ''), self::MAX_URL),
                         'alt'      => $this->clip((string) ($i['alt'] ?? ''), self::MAX_TEXT),
                         'location' => (string) ($i['location'] ?? ''),
-                    ],
+                    ] + ($from_tree('media') ? self::element_id_of($i) : []),
                     $images
                 ),
             ],
@@ -215,7 +240,7 @@ class Get_Page_Snapshot
                         'url'      => $this->clip((string) ($l['url'] ?? ''), self::MAX_URL),
                         'text'     => $this->clip((string) ($l['text'] ?? ''), self::MAX_TEXT),
                         'internal' => ! empty($l['internal']),
-                    ],
+                    ] + ($from_tree('links') ? self::element_id_of($l) : []),
                     $links
                 ),
             ],
@@ -233,8 +258,6 @@ class Get_Page_Snapshot
             // Widgets that cannot render here (wpmcp-pro#457). "In this
             // request": a plugin may register a widget only on the pages
             // that render it, so absence now is not proof it never renders.
-            $tree = $this->builder_tree_raw($post_id, $builder);
-            $tree = is_string($tree) ? json_decode($tree, true) : $tree;
             $manager = self::elementor_widgets_manager();
             if (is_array($tree) && null !== $manager) {
                 $warnings = [];
@@ -332,10 +355,11 @@ class Get_Page_Snapshot
      * tell "no images on this page" apart from "images not extractable from
      * this storage".
      *
-     * @param array<string,mixed> $extract
+     * @param array<string,mixed> $extract  The post_content extract.
+     * @param list<string>        $measured Sections read from the builder's own data instead.
      * @return array<string,mixed>
      */
-    private function content_coverage(string $builder, bool $locked, array $extract): array
+    private function content_coverage(string $builder, bool $locked, array $extract, array $measured = []): array
     {
         if ($locked) {
             return [
@@ -356,6 +380,19 @@ class Get_Page_Snapshot
         // reported as stale rather than as measurements.
         if (in_array($builder, self::OFF_CONTENT_BUILDERS, true)) {
             $stale = [] !== $extract['headings'] || [] !== $extract['images'] || [] !== $extract['links'] || 0 < (int) $extract['word_count'];
+
+            // Elementor: the sections were read from the stored tree
+            // (wpmcp-pro#447, #449, #450), so leftover post_content no longer
+            // feeds them; stale_post_content still says whether it exists.
+            if ([] !== $measured) {
+                return [
+                    'source'             => 'elementor_data',
+                    'complete'           => false,
+                    'unmeasured'         => array_values(array_diff(self::CONTENT_SECTIONS, $measured)),
+                    'stale_post_content' => $stale,
+                    'note'               => 'Read from the stored Elementor data (_elementor_data), core and atomic widgets only: copy, images and links a third-party widget renders are not counted.',
+                ];
+            }
 
             return [
                 'source'             => 'post_content',
@@ -436,6 +473,17 @@ class Get_Page_Snapshot
         ];
     }
 
+    /**
+     * The element id a row read from a builder tree carries.
+     *
+     * @param array<array-key,mixed> $row
+     * @return array{element_id?:string}
+     */
+    private static function element_id_of(array $row): array
+    {
+        return is_string($row['element_id'] ?? null) ? ['element_id' => $row['element_id']] : [];
+    }
+
     /** The shape Content_Extractor returns for an unreadable body. */
     /** sha256 over the raw `_elementor_data` meta, as Pro Element_Tree::data_hash() computes it. */
     private static function elementor_data_hash(int $post_id): string
@@ -447,6 +495,7 @@ class Get_Page_Snapshot
         return hash('sha256', is_string($raw) ? $raw : '');
     }
 
+    /** @return array<string,mixed> */
     private static function empty_extract(int $post_id): array
     {
         return [
