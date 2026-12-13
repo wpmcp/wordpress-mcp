@@ -254,12 +254,21 @@ class OAuth_Consent_Page
                 '<code>' . esc_html((string) wp_parse_url($request['client_id'], PHP_URL_HOST)) . '</code>'
             ) . '</p>';
         }
+        // A private-use scheme redirect (com.example.app:/cb) has no host:
+        // name the scheme and say it goes to an app on this device.
+        $back_to = '' !== $host
+            ? '<code>' . esc_html($host) . '</code>'
+            : sprintf(
+                /* translators: %s: redirect URI scheme, such as com.example.app: */
+                esc_html__('%s, an app on this device', 'wpmcp'),
+                '<code>' . esc_html(strtolower((string) wp_parse_url($request['redirect_uri'], PHP_URL_SCHEME)) . ':') . '</code>'
+            );
         $body .= '<p>' . sprintf(
             /* translators: 1: user display name, 2: site name, 3: redirect host. */
             esc_html__('Signed in as %1$s on %2$s. After you decide, you will be sent back to %3$s.', 'wpmcp'),
             '<strong>' . esc_html($user->display_name) . '</strong>',
             '<strong>' . esc_html(get_bloginfo('name')) . '</strong>',
-            '<code>' . esc_html($host) . '</code>'
+            $back_to
         ) . '</p>';
         $body .= '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
         $body .= '<input type="hidden" name="action" value="' . esc_attr(self::ACTION) . '">';
