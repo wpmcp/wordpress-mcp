@@ -47,4 +47,63 @@ final class Code_Values
     {
         return '<' . $tag . '></' . $tag . '>';
     }
+
+    /**
+     * A structured style value (a colour, a size, a background) as code, for
+     * Code_Fields::code(), when it does more than set its property: it closes
+     * its rule or opens a new one, closes the style element, imports a
+     * stylesheet, runs an expression or loads a file from another host. A
+     * value that only sets its property gives null and stays editable.
+     */
+    public static function css_value(string $kind, string $value): ?string
+    {
+        return self::css_breaks_out($value) ? self::of($kind, $value) : null;
+    }
+
+    private static function css_breaks_out(string $value): bool
+    {
+        // The HTML parser ends a style element at "</" whatever CSS says.
+        if (false !== strpos($value, '</')) {
+            return true;
+        }
+        // CSS escapes and comments hide a function name from a plain search.
+        $css = (string) preg_replace('~/\*.*?(\*/|$)~s', '', $value);
+        $css = (string) preg_replace_callback(
+            '~\\\\([0-9a-fA-F]{1,6})\s?|\\\\(.)~s',
+            // Only ASCII can spell a function name or a brace; anything else reads as a letter.
+            static fn (array $m): string => '' === $m[1] ? $m[2] : (hexdec($m[1]) < 0x80 ? chr((int) hexdec($m[1])) : 'x'),
+            $css
+        );
+        $css = strtolower($css);
+        if (strpbrk($css, '{}') !== false || false !== strpos($css, '@import') || false !== strpos($css, 'expression(')) {
+            return true;
+        }
+        preg_match_all('~\b(?:url|src)\(\s*([\'"]?)(.*?)\1\s*\)~s', $css, $calls);
+        $targets = $calls[2];
+        if (false !== strpos($css, 'image-set(')) {
+            preg_match_all('~([\'"])(.*?)\1~s', $css, $strings);
+            $targets = array_merge($targets, $strings[2]);
+        }
+        foreach ($targets as $target) {
+            if (! self::local_url(trim($target))) {
+                return true;
+            }
+        }
+
+        // A url( the pattern above could not read (unbalanced quotes) is not trusted.
+        return preg_match_all('~\b(?:url|src)\(~', $css) > count($calls[0]);
+    }
+
+    /** A relative path, a fragment, or a URL on this site's own host. */
+    private static function local_url(string $url): bool
+    {
+        if (1 !== preg_match('~^([a-z][a-z0-9+.-]*:|//)~', $url)) {
+            return true;
+        }
+        $host = wp_parse_url(0 === strpos($url, '//') ? 'https:' . $url : $url, PHP_URL_HOST);
+        $home = wp_parse_url(home_url(), PHP_URL_HOST);
+
+        return (str_starts_with($url, 'http://') || str_starts_with($url, 'https://') || str_starts_with($url, '//'))
+            && is_string($host) && is_string($home) && strtolower($host) === strtolower($home);
+    }
 }

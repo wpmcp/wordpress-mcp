@@ -53,7 +53,8 @@ class List_Media
             $query_args['date_query'] = [ $date_query ];
         }
 
-        $query = new \WP_Query($query_args);
+        // Media on a post the caller may not read is not listed (wpmcp-pro#555).
+        $query = \WPMCP\Tools\Content\Readable_Posts::query($query_args);
 
         $items        = [];
         $with_missing = 0;
