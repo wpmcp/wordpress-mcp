@@ -80,6 +80,15 @@ class Receive_Site_Archive
         }
 
         $action = (string) ($args['action'] ?? '');
+        // Everything but status and a dry-run start stores or applies the
+        // archive, which replaces the whole database (wpmcp-pro#454).
+        $reads_only = 'status' === $action || ('start' === $action && false !== ($args['dry_run'] ?? false));
+        if (! $reads_only) {
+            $refusal = Network_Scope::unfiltered_html_refusal('Receiving a site archive');
+            if (null !== $refusal) {
+                return $refusal;
+            }
+        }
 
         try {
             switch ($action) {
