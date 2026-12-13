@@ -35,7 +35,7 @@ class Widget_View
      * of the plugin whose directory holds the class, theme:<slug> for a
      * theme, or custom (anything else, such as a class loaded from mu-plugins).
      */
-    public static function source(\Elementor\Widget_Base $widget): string
+    public static function source(object $widget): string
     {
         $class = get_class($widget);
         if (0 === strpos($class, 'ElementorPro\\')) {
