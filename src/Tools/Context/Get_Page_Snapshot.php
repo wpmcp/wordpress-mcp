@@ -650,6 +650,8 @@ class Get_Page_Snapshot
                 'builder_globals' => new \stdClass(),
                 'classes'         => new \stdClass(),
                 'variables'       => new \stdClass(),
+                'hard_coded'      => [],
+                'hard_coded_count' => 0,
                 'has_theme_json'  => function_exists('wp_theme_has_theme_json') ? (bool) wp_theme_has_theme_json() : null,
                 'note'            => 'The post is password protected, so its stored content was not read.',
             ];
@@ -705,13 +707,16 @@ class Get_Page_Snapshot
         // Elementor 4: global class ids (settings.classes) and global
         // variable ids (e-gv-, in props and styles), each with the elements
         // that use them (wpmcp-pro#453).
-        $classes   = [];
-        $variables = [];
+        $classes    = [];
+        $variables  = [];
+        $hard_coded = [];
         if ('elementor' === $builder) {
             $tree = $this->builder_tree_raw($post->ID, $builder);
             $tree = is_string($tree) ? json_decode($tree, true) : $tree;
             if (is_array($tree)) {
                 $this->collect_v4_tokens($tree, $classes, $variables);
+                // Colours and fonts set as literals, not kit globals (wpmcp-pro#455).
+                $hard_coded = Elementor_Token_Scan::hard_coded(Elementor_Snapshot_Walk::elements($tree));
             }
         }
 
@@ -722,6 +727,8 @@ class Get_Page_Snapshot
             'builder_globals'  => [] === $globals ? new \stdClass() : $globals,
             'classes'          => [] === $classes ? new \stdClass() : $classes,
             'variables'        => [] === $variables ? new \stdClass() : $variables,
+            'hard_coded'       => array_slice($hard_coded, 0, self::MAX_ITEMS),
+            'hard_coded_count' => count($hard_coded),
             'has_theme_json'   => function_exists('wp_theme_has_theme_json') ? (bool) wp_theme_has_theme_json() : null,
             'note'             => '',
         ];
