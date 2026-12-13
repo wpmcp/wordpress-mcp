@@ -20,7 +20,11 @@ if (! defined('ABSPATH')) {
  *    by exact value, not a human-chosen password being brute-force-resisted.
  *  - total registered clients is capped at MAX_CLIENTS so a registration
  *    flood (even one that gets past Client_Registration's rate limit) cannot
- *    grow the store without bound.
+ *    grow the store without bound. At the cap, create() drops the oldest
+ *    tokenless, unprotected client whose created_at is strictly older than
+ *    CAP_ORPHAN_GRACE (10 minutes), and that client's authorization codes.
+ *    A live access or refresh token, a protected row, or a newer registration
+ *    is kept. The cap still throws when no such orphan exists.
  *
  * Issue #133 adds the two pieces of housekeeping that cap needs to stay
  * survivable in production: registration dedup (MCP clients re-run DCR on
@@ -43,15 +47,36 @@ class Client_Store
     /** Hard cap on total registered clients, filterable via wpmcp_oauth_max_clients. */
     public const MAX_CLIENTS = 100;
 
+    /**
+     * How old a tokenless client must be before create() may evict it to
+     * make room at the cap (wpmcp-pro#523). Strictly older than this.
+     * Shorter than Oauth_Gc's one-day orphan grace: the daily sweep is
+     * unchanged, and a caller still on the consent screen is not the row
+     * a full store gives away.
+     */
+    public const CAP_ORPHAN_GRACE = 600;
+
     private static function max_clients(): int
     {
         return (int) apply_filters('wpmcp_oauth_max_clients', self::MAX_CLIENTS);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private static function load(): array
     {
         $stored = get_option(self::OPTION, []);
-        return is_array($stored) ? $stored : [];
+        if (! is_array($stored)) {
+            return [];
+        }
+
+        $clients = [];
+        foreach ($stored as $key => $record) {
+            $clients[ (string) $key ] = $record;
+        }
+
+        return $clients;
     }
 
     private static function save(array $stored): void
@@ -76,7 +101,8 @@ class Client_Store
      * @return array{client_id: string, client_secret: string} The plaintext
      *               secret, returned exactly once.
      *
-     * @throws Client_Cap_Reached When the client cap (MAX_CLIENTS) is reached.
+     * @throws Client_Cap_Reached When the client cap is reached and no orphan
+     *                            older than CAP_ORPHAN_GRACE can be evicted.
      */
     public static function create(array $client_name, array $redirect_uris, string $registrar_key = ''): array
     {
@@ -100,7 +126,7 @@ class Client_Store
             ];
         }
 
-        if (count($stored) >= self::max_clients()) {
+        if (count($stored) >= self::max_clients() && null === self::evict_oldest_orphan($stored)) {
             throw new Client_Cap_Reached('OAuth client registration cap reached.');
         }
 
@@ -180,6 +206,57 @@ class Client_Store
         }
 
         return null;
+    }
+
+    /**
+     * Drop the oldest client create() may give away, and its authorization
+     * codes (wpmcp-pro#523). Eligible: not protected, no live access or
+     * refresh token, and created_at strictly older than CAP_ORPHAN_GRACE.
+     *
+     * @param array<string, mixed> $stored Client id => record, the loaded store.
+     */
+    private static function evict_oldest_orphan(array &$stored): ?string
+    {
+        $cutoff    = time() - self::CAP_ORPHAN_GRACE;
+        $oldest_id = null;
+        $oldest_at = null;
+
+        foreach ($stored as $client_id => $record) {
+            if (! is_array($record)) {
+                continue;
+            }
+            if (($record['protected'] ?? false) === true) {
+                continue;
+            }
+            $created_raw = $record['created_at'] ?? null;
+            if (! is_int($created_raw) && ! (is_string($created_raw) && is_numeric($created_raw))) {
+                continue;
+            }
+            $created = (int) $created_raw;
+            if ($created >= $cutoff) {
+                continue;
+            }
+            if (Token_Store::has_tokens_for_client($client_id)) {
+                continue;
+            }
+            if (Refresh_Token_Store::has_tokens_for_client($client_id)) {
+                continue;
+            }
+            if (null !== $oldest_at && $created >= $oldest_at) {
+                continue;
+            }
+            $oldest_at = $created;
+            $oldest_id = $client_id;
+        }
+
+        if (null === $oldest_id) {
+            return null;
+        }
+
+        unset($stored[ $oldest_id ]);
+        Code_Store::delete_for_client($oldest_id);
+
+        return $oldest_id;
     }
 
     /**
