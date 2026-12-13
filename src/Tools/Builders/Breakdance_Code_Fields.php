@@ -28,8 +28,10 @@ if (! defined('ABSPATH')) {
  *   phpreturn, process_value or code]) in any value;
  * - interactions that call a JavaScript function or set an attribute
  *   (javascript_function, set_attribute);
- * - attributes (advanced.attributes, name and value) and the element tag
- *   (advanced.tag), printed as given: judged as the markup they become.
+ * - attributes (advanced.attributes, name and value), the element tag
+ *   (advanced.tag), advanced.id and advanced.classes, printed as given:
+ *   judged as the markup they become; a tree node id that is not a plain
+ *   token is code, since it is printed into selectors and script.
  */
 final class Breakdance_Code_Fields implements Code_Fields
 {
@@ -53,6 +55,12 @@ final class Breakdance_Code_Fields implements Code_Fields
         $out = [];
         foreach (Decoded_Tree::nodes($value) as $node) {
             array_push($out, ...$this->element_code($node), ...$this->query_code($node), ...$this->action_code($node));
+            // A tree node's id goes into class names, selectors and inline
+            // script placeholders unescaped (wpmcp-pro#420).
+            $id = $node['id'] ?? null;
+            if (array_key_exists('data', $node) && is_scalar($id) && 1 !== preg_match('/^[A-Za-z0-9_-]+$/', (string) $id)) {
+                $out[] = Code_Values::of("{$this->builder} node id", (string) $id);
+            }
         }
         foreach (Decoded_Tree::strings($value) as $string) {
             if (false === stripos($string, '[breakdance_dynamic') || 0 === (int) preg_match_all('/\[breakdance_dynamic\s[^\]]*\]/i', $string, $tags)) {
@@ -76,6 +84,20 @@ final class Breakdance_Code_Fields implements Code_Fields
             $tag = $node['tag'] ?? null;
             if (is_string($tag) && '' !== $tag) {
                 $out[] = Code_Values::element($tag);
+            }
+            // advanced.id and advanced.classes are printed into id="" and
+            // class="" without escaping (wpmcp-pro#420).
+            $id = $node['id'] ?? null;
+            if (is_string($id) && '' !== $id) {
+                $out[] = Code_Values::raw_attribute('id', $id);
+            }
+            $classes = $node['classes'] ?? null;
+            if (is_array($classes)) {
+                foreach ($classes as $class) {
+                    if (is_string($class) && '' !== $class) {
+                        $out[] = Code_Values::raw_attribute('class', $class);
+                    }
+                }
             }
             $attributes = $node['attributes'] ?? null;
             if (! is_array($attributes) || ! array_is_list($attributes)) {
