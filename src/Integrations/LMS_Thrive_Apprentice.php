@@ -2,6 +2,7 @@
 
 namespace WPMCP\Integrations;
 
+use WPMCP\Safety\Kses_Safety;
 use WPMCP\Safety\Post_Creation_Snapshot;
 use WPMCP\Safety\Safe_Mutation;
 use WPMCP\Safety\Save_Filters;
@@ -147,7 +148,7 @@ final class LMS_Thrive_Apprentice
                     ],
                     'required'   => [ 'title' ],
                 ],
-                'validate'     => fn (array $args): ?array => $this->create_course_refusal((string) $args['title']),
+                'validate'     => fn (array $args): ?array => $this->create_course_validate($args),
                 'snapshot'     => static fn (array $args): array => [ 'object_type' => 'term', 'object_id' => Snapshot::term_key(self::TAXONOMY, self::free_slug((string) $args['title'])) ],
                 'handler'      => fn (array $args, array $context): array => $this->create_course($args, $context),
             ],
@@ -471,7 +472,52 @@ final class LMS_Thrive_Apprentice
         if (null === $refusal && [] === array_intersect_key($args, array_flip([ 'title', 'description', 'excerpt', 'status' ]))) {
             $refusal = self::refusal('nothing_to_update', 'Pass at least one of title, description, excerpt or status.');
         }
-        return $refusal;
+        $id = is_numeric($args['id'] ?? null) ? (int) $args['id'] : 0;
+        return $refusal ?? self::course_kses_refusal($args, $id);
+    }
+
+    /**
+     * create-course's checks: the course refusals, then the kses check.
+     *
+     * @param array<mixed> $args
+     * @return array<mixed>|null
+     */
+    private function create_course_validate(array $args): ?array
+    {
+        $title = is_string($args['title'] ?? null) ? $args['title'] : '';
+        return $this->create_course_refusal($title) ?? self::course_kses_refusal($args, 0);
+    }
+
+    /**
+     * The course description and excerpt go into the tva_description and
+     * tva_excerpt term meta, which the course pages print and core does not
+     * filter, so a user without unfiltered_html may store only what kses
+     * keeps (wpmcp-pro#459). Values already stored are not judged again.
+     *
+     * @param array<mixed> $args
+     * @return array<mixed>|null
+     */
+    private static function course_kses_refusal(array $args, int $id): ?array
+    {
+        $before = [];
+        $after  = [];
+        foreach ([ 'description' => 'tva_description', 'excerpt' => 'tva_excerpt' ] as $arg => $key) {
+            if (! isset($args[ $arg ])) {
+                continue;
+            }
+            $after[] = is_scalar($args[ $arg ]) ? (string) $args[ $arg ] : '';
+            if ($id <= 0) {
+                continue;
+            }
+            $stored   = get_term_meta($id, $key, true);
+            $before[] = is_string($stored) ? $stored : '';
+        }
+        $error = (new Kses_Safety())->values_refusal($before, $after, 'Thrive Apprentice course');
+        if (null === $error) {
+            return null;
+        }
+        $data = $error->get_error_data();
+        return self::refusal((string) $error->get_error_code(), $error->get_error_message(), is_array($data) ? $data : []);
     }
 
     /** Refusal for adding a lesson under $args' parent, or null. */
