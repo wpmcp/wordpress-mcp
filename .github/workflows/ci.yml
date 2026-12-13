@@ -55,6 +55,9 @@ jobs:
       - run: composer install --no-interaction --prefer-dist --no-progress
       - run: composer lint
       - run: composer drift:check
+      # The free API Pro uses (wpmcp-pro#559); needs the WordPress stubs of tools/standard.
+      - run: composer install --working-dir=tools/standard --no-interaction --prefer-dist --no-progress
+      - run: composer check:pro-api
       # Last and always, so a PHP 8.1 break never hides lint or drift. Every
       # file is checked (exit 1 per file keeps xargs going) and each failing
       # one is named.
