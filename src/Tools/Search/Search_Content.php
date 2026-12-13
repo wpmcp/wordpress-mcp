@@ -85,7 +85,12 @@ class Search_Content
         foreach ($resolved as $group) {
             $subject = $this->subject($group);
             if (null === $subject) {
-                ++$skipped;
+                // Only rows whose object is gone count as hidden. A count of
+                // matches the caller may not read would tell it that a post
+                // it cannot open holds the words (wpmcp-pro#345).
+                if ($this->is_stale($group)) {
+                    ++$skipped;
+                }
                 continue;
             }
             ++$matched;
@@ -223,6 +228,21 @@ class Search_Content
             return [$b['score'], $a['object_id']] <=> [$a['score'], $b['object_id']];
         });
         return $ranked;
+    }
+
+    /**
+     * Whether a matched row's object no longer exists, so the row outlived
+     * its source and will be dropped from the index.
+     *
+     * @param array<string,mixed> $group
+     */
+    private function is_stale(array $group): bool
+    {
+        $id = is_numeric($group['object_id'] ?? null) ? (int) $group['object_id'] : 0;
+        if ('menu' === ($group['object_type'] ?? null)) {
+            return false === wp_get_nav_menu_object($id);
+        }
+        return ! get_post($id) instanceof \WP_Post;
     }
 
     /**

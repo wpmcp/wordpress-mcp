@@ -12,7 +12,9 @@
 #                                       baseline gate (below)
 #   bin/release.sh bump <version>       branch release/<version>; Version header
 #                                       and WPMCP_VERSION in wpmcp.php, Stable
-#                                       tag in readme.txt; refuses a changelog
+#                                       tag in readme.txt, the Plugin version
+#                                       placeholder in the bug report template;
+#                                       refuses a changelog
 #                                       without a <version> entry or with an em
 #                                       or en dash; fast checks
 #   bin/release.sh pr <version>         commit, push, open the PR, wait for its
@@ -197,13 +199,15 @@ phase_bump() {
 	if [ "$(current_version)" = "$VER" ]; then
 		info "wpmcp.php already at $VER"
 	elif [ "$DRYRUN" = 1 ]; then
-		echo "  DRY: set Version and WPMCP_VERSION in wpmcp.php and Stable tag in readme.txt to $VER"
+		echo "  DRY: set Version and WPMCP_VERSION in wpmcp.php, Stable tag in readme.txt and the bug report placeholder to $VER"
 	else
 		perl -0pi -e "s/^( \\* Version: )[0-9.]+/\${1}$VER/m; s/(define\\( 'WPMCP_VERSION', ')[0-9.]+(' \\);)/\${1}$VER\${2}/" wpmcp.php
 		perl -0pi -e "s/^(Stable tag: )[0-9.]+/\${1}$VER/m" readme.txt
+		perl -0pi -e "s/^(\s+placeholder: \")[0-9]+\.[0-9]+\.[0-9]+(\")\$/\${1}$VER\${2}/m" .github/ISSUE_TEMPLATE/bug_report.yml
 		[ "$(current_version)" = "$VER" ] || die "could not set WPMCP_VERSION in wpmcp.php"
 		grep -q "^ \* Version: $VER\$" wpmcp.php || die "could not set the Version header in wpmcp.php"
 		grep -q "^Stable tag: $VER\$" readme.txt || die "could not set Stable tag in readme.txt"
+		grep -q "^ *placeholder: \"$VER\"\$" .github/ISSUE_TEMPLATE/bug_report.yml || die "could not set the Plugin version placeholder in .github/ISSUE_TEMPLATE/bug_report.yml"
 	fi
 	# The changelog prose is written by hand (or by the release skill) before
 	# this phase; the script only checks it is there and clean.

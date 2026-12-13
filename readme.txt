@@ -4,7 +4,7 @@ Tags: mcp, ai, ai agent, automation, undo
 Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 2.3.0
+Stable tag: 2.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -204,6 +204,27 @@ New:
 * JetSmartFilters filters: jetsmartfilters-list, jetsmartfilters-get, jetsmartfilters-list-vocab and jetsmartfilters-find-usage (the pages, posts and templates that use a filter). WPMCP Pro: jetsmartfilters-update (needs expected_hash) and jetsmartfilters-trash (an unconfirmed call shows where the filter is used; confirm:true trashes it through JetSmartFilters' own Move to Trash), off until the site opts in (wpmcp_enable_jetsmartfilters_write). Both are snapshotted, and rollback-operation undoes them, taking a trashed filter back out of the trash.
 * Integration modules can declare their own undo point types, which capture and rollback-operation now use, with the capability the type names. A type whose module is not active is refused on capture and on undo, so no write runs without an undo point. The first is for JetSmartFilters filter create, which ships in a later version.
 * The JetEngine and JetSmartFilters operations are not in the wordpress.org directory edition.
+
+= 2.2.2 =
+A fix release: Claude Desktop connects again with the downloaded extension. The license activation, Agent History and Upgrade screens are redesigned.
+
+Fixes:
+
+* Claude Desktop could not connect with the downloaded extension; fixed. Download the extension again from WPMCP > Connection after updating. Large answers are no longer cut off, and when a connection fails the extension now says what to fix (wrong application password, no server at the address, a web page instead of the server, or the site unreachable) (#1470).
+* Sites with plain permalinks (Settings > Permalinks set to Plain): the address on the Connection screen and in the Claude Desktop extension now works there, so AI apps can connect without pretty permalinks (#1470).
+
+Improvements:
+
+* The license activation screen and its resend dialog have the WPMCP look. The fields and steps are the same.
+* Agent History is redesigned: each change shows what changed, on which item and as which user, and the AI app when known. Changes are grouped by day with filters (all, can be restored, undone), repeated edits to one item fold into one entry with a Restore for each edit, and Restore shows its progress and reports a failure instead of reloading silently (#1468).
+* The Upgrade screen has the WPMCP look. Plans, prices and offers are unchanged (#1468).
+
+= 2.2.1 =
+A fix release for BeTheme sites on versions before 27.0.
+
+Fixes:
+
+* BeTheme versions before 27.0: BeBuilder pages built or edited through WPMCP now keep their text and settings where the theme reads them; pages saved by earlier versions are repaired on the next edit.
 
 = 2.2.0 =
 A fix and security release. Writes that email customers, move money, run code or switch on site-wide changes now ask first or need the site's opt-in, reads follow each post's permissions more closely, and build-page undo no longer removes a page that was published or edited after it was built. Read "Changed defaults" before upgrading a store or a site that schedules events or installs plugins through an AI app.
@@ -1406,6 +1427,12 @@ Admin and tooling:
 
 = 2.3.0 =
 Changed defaults: order status moves that can capture or void a payment, and WPMCP Pro subscription and refund writes, are confirmed by you through your AI app or in wp-admin, not by the AI. Activating a plugin or theme the AI installed needs the install-activation opt-in. New: JetEngine definitions and typed values, and JetSmartFilters filters.
+
+= 2.2.2 =
+Fixes Claude Desktop connections: after updating, download the extension again from WPMCP > Connection. Also fixes connecting on plain permalinks, and redesigns the license activation, Agent History and Upgrade screens.
+
+= 2.2.1 =
+Fix release for BeTheme before 27.0: BeBuilder pages built or edited through WPMCP now show their text and settings, and pages saved by earlier versions are repaired on the next edit.
 
 = 2.2.0 =
 Fix and security release. Changed defaults: order status changes and customer notes no longer email customers unless asked, paid or closing order statuses need confirmation, plugin and theme activation on install and JetElements module switches need an opt-in, and schedule-event only queues events the site already has. Read the changelog before upgrading a store.

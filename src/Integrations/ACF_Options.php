@@ -36,7 +36,8 @@ class ACF_Options
     {
         if (! isset($args['page'])) {
             $pages = [];
-            foreach ((array) acf_get_options_pages() as $slug => $page) {
+            // @phpstan-ignore function.notFound (ACF Pro is not in the analysis stubs; requirement() checked it.)
+            foreach (self::visible((array) acf_get_options_pages()) as $slug => $page) {
                 $pages[] = [
                     'page'       => (string) $slug,
                     'page_title' => (string) ($page['page_title'] ?? ''),
@@ -46,6 +47,11 @@ class ACF_Options
             return [ 'pages' => $pages ];
         }
 
+        // A named page needs its own capability (wpmcp-pro#344).
+        $refusal = self::validate($args);
+        if (null !== $refusal) {
+            throw new Operation_Refused($refusal['code'], $refusal['message'], $refusal['data'] ?? []);
+        }
         $post_id = self::post_id((string) $args['page']);
         $fields  = get_fields($post_id);
         return [
@@ -55,14 +61,69 @@ class ACF_Options
         ];
     }
 
-    /** Refuse an unknown page before any snapshot is written. */
+    /**
+     * Refuse an unknown page, or one the caller may not open, before any
+     * read or snapshot (wpmcp-pro#344).
+     *
+     * @param array<array-key, mixed> $args
+     * @return array{code: string, message: string, data?: array<string, mixed>}|null
+     */
     public static function validate(array $args): ?array
     {
-        $page = acf_get_options_page((string) ($args['page'] ?? ''));
-        return is_array($page) ? null : [
-            'code'    => 'not_found',
-            'message' => sprintf('No ACF options page has the menu slug "%s".', (string) ($args['page'] ?? '')),
+        $slug = isset($args['page']) && is_scalar($args['page']) ? (string) $args['page'] : '';
+        // @phpstan-ignore function.notFound (ACF Pro is not in the analysis stubs; requirement() checked it.)
+        return self::refusal_for(acf_get_options_page($slug), $slug);
+    }
+
+    /**
+     * The refusal for an options page as acf_get_options_page() returns it:
+     * not_found when there is no such page, capability_missing when the
+     * caller lacks the page's own capability (what ACF asks before it shows
+     * the page; edit_posts when the page names none), else null.
+     *
+     * @return array{code: string, message: string, data?: array<string, mixed>}|null
+     */
+    public static function refusal_for(mixed $page, string $slug): ?array
+    {
+        if (! is_array($page)) {
+            return [
+                'code'    => 'not_found',
+                'message' => sprintf('No ACF options page has the menu slug "%s".', $slug),
+            ];
+        }
+        $capability = self::page_capability($page);
+        if (current_user_can($capability)) {
+            return null;
+        }
+        return [
+            'code'    => 'capability_missing',
+            'message' => sprintf('The ACF options page "%s" needs the %s capability, which your account does not have.', $slug, $capability),
+            'data'    => [ 'status' => 403, 'capability' => $capability, 'page' => $slug ],
         ];
+    }
+
+    /**
+     * The options pages the caller may open, keyed as given.
+     *
+     * @param array<array-key, mixed> $pages
+     * @return array<array-key, array<array-key, mixed>>
+     */
+    public static function visible(array $pages): array
+    {
+        $out = [];
+        foreach ($pages as $slug => $page) {
+            if (is_array($page) && current_user_can(self::page_capability($page))) {
+                $out[ $slug ] = $page;
+            }
+        }
+        return $out;
+    }
+
+    /** @param array<array-key, mixed> $page */
+    private static function page_capability(array $page): string
+    {
+        $capability = isset($page['capability']) && is_string($page['capability']) ? $page['capability'] : '';
+        return '' === $capability ? 'edit_posts' : $capability;
     }
 
     /** The 'acf_options' snapshot target: the page's post_id and the field names the write touches. */

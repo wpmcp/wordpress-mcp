@@ -242,6 +242,10 @@ class Bootstrap
         // not happen. Returning a path short-circuits that whole branch.
         wpmcp_fs()->add_filter('plugin_icon', static fn () => WPMCP_DIR . 'assets/wpmcp-icon.svg');
 
+        // The WPMCP look for the connect screen and its resend-key dialog
+        // (presentation only; see Connect_Screen).
+        Connect_Screen::register();
+
         // The SDK's Contact Us link doubles wp-admin in its parent_url; see
         // Contact_Link_Fix for the cause and the scoped correction.
         Contact_Link_Fix::register();

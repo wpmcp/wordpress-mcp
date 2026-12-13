@@ -1,0 +1,698 @@
+/*
+ * WPMCP look for the licensing SDK's connect screen and its "Send license
+ * key" dialog. Loaded by WPMCP\Freemius\Connect_Screen on the activation
+ * screen only. The SDK prints its own connect.css inline in the body, after
+ * this file, so every rule is scoped under .wpmcp-connect or the
+ * .wpmcp-connect-screen body class to win on specificity.
+ */
+
+.wpmcp-connect-screen {
+	--wpmcp-night: #0c1620;
+	--wpmcp-night-raised: #17293a;
+	--wpmcp-arc: #22d3ee;
+	--wpmcp-teal: #0a7286;
+	--wpmcp-ink: #13212c;
+	--wpmcp-slate: #55636f;
+	--wpmcp-quiet: #6b7883;
+	--wpmcp-line: #dce3e8;
+	--wpmcp-mist: #f3f6f8;
+	--wpmcp-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+	--wpmcp-key-font: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+/* Layout: one card, brand panel and form side by side. */
+
+.wpmcp-connect {
+	box-sizing: border-box;
+	margin: 56px auto 32px;
+	max-width: 940px;
+	padding: 0 20px;
+	font-family: var(--wpmcp-font);
+}
+
+.wpmcp-connect *,
+.wpmcp-connect *::before,
+.wpmcp-connect *::after {
+	box-sizing: border-box;
+}
+
+.wpmcp-connect__card {
+	display: grid;
+	grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+	overflow: hidden;
+	background: #fff;
+	border-radius: 20px;
+	box-shadow:
+		0 1px 2px rgba(12, 22, 32, 0.06),
+		0 24px 48px -24px rgba(12, 22, 32, 0.28);
+}
+
+/* Brand panel. */
+
+.wpmcp-connect__brand {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	min-height: 540px;
+	overflow: hidden;
+	padding: 40px 36px;
+	background: var(--wpmcp-night);
+	color: #e6eef3;
+	isolation: isolate;
+}
+
+.wpmcp-connect__brand-text {
+	position: relative;
+	z-index: 1;
+}
+
+.wpmcp-connect .wpmcp-connect__product {
+	margin: 0 0 12px;
+	color: #fff;
+	font-size: 24px;
+	font-weight: 600;
+	letter-spacing: -0.01em;
+	line-height: 1.2;
+}
+
+.wpmcp-connect .wpmcp-connect__tagline {
+	max-width: 27ch;
+	margin: 0;
+	color: #a9bac6;
+	font-size: 15px;
+	line-height: 1.55;
+}
+
+.wpmcp-connect .wpmcp-connect__hint {
+	position: relative;
+	z-index: 1;
+	margin: auto 0 0;
+	padding-left: 14px;
+	border-left: 2px solid var(--wpmcp-arc);
+	color: #a9bac6;
+	font-size: 13px;
+	line-height: 1.5;
+}
+
+.wpmcp-connect__arc {
+	position: absolute;
+	z-index: 0;
+	top: calc(50% + 34px);
+	right: -112px;
+	width: 330px;
+	height: 330px;
+	transform: translateY(-50%);
+	overflow: visible;
+}
+
+.wpmcp-connect__arc-track {
+	fill: none;
+	stroke: rgba(34, 211, 238, 0.1);
+	stroke-width: 1.5;
+}
+
+.wpmcp-connect__arc-line {
+	fill: none;
+	stroke: var(--wpmcp-arc);
+	stroke-linecap: round;
+	stroke-width: 9;
+	stroke-dasharray: 560;
+	stroke-dashoffset: 0;
+	animation: wpmcp-connect-draw 1.1s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+.wpmcp-connect__arc-head {
+	fill: var(--wpmcp-arc);
+	animation: wpmcp-connect-head 0.35s ease-out 0.95s both;
+}
+
+@keyframes wpmcp-connect-draw {
+	from {
+		stroke-dashoffset: 560;
+	}
+	to {
+		stroke-dashoffset: 0;
+	}
+}
+
+@keyframes wpmcp-connect-head {
+	from {
+		opacity: 0;
+		transform: translateX(-6px);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.wpmcp-connect__arc-line,
+	.wpmcp-connect__arc-head {
+		animation: none;
+	}
+}
+
+/* Form side: the SDK's #fs_connect box, stripped of its own chrome. */
+
+.wpmcp-connect__form {
+	padding: 48px 48px 28px;
+}
+
+.wpmcp-connect #fs_connect {
+	width: auto;
+	max-width: none;
+	margin: 0;
+	padding: 0;
+	color: var(--wpmcp-slate);
+	font-family: var(--wpmcp-font);
+}
+
+.wpmcp-connect #fs_connect .fs-header {
+	display: none;
+}
+
+.wpmcp-connect #fs_connect .fs-box-container {
+	overflow: visible;
+	padding: 0;
+	background: transparent;
+	border-radius: 0;
+	box-shadow: none;
+}
+
+.wpmcp-connect #fs_connect .fs-content {
+	padding: 0;
+	background: transparent;
+}
+
+.wpmcp-connect #fs_connect .fs-content p {
+	margin: 0 0 28px;
+	color: var(--wpmcp-slate);
+	font-size: 15px;
+	line-height: 1.6;
+}
+
+.wpmcp-connect .wpmcp-connect__title {
+	display: block;
+	margin-bottom: 10px;
+	color: var(--wpmcp-ink);
+	font-size: 30px;
+	font-weight: 600;
+	letter-spacing: -0.02em;
+	line-height: 1.15;
+}
+
+.wpmcp-connect .wpmcp-connect__lead {
+	display: block;
+	max-width: 44ch;
+}
+
+.wpmcp-connect #fs_connect .fs-content .fs-error {
+	margin: 0 0 20px;
+	padding: 12px 14px;
+	background: #fdf1f2;
+	border: 1px solid #f1b5bc;
+	border-radius: 12px;
+	box-shadow: none;
+	color: #a11a2e;
+	font-size: 14px;
+	text-align: left;
+}
+
+.wpmcp-connect #fs_connect a {
+	color: var(--wpmcp-teal);
+}
+
+.wpmcp-connect #fs_connect a:not(.button) {
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 3px;
+}
+
+.wpmcp-connect #fs_connect a:focus-visible {
+	border-radius: 4px;
+	box-shadow: none;
+	outline: 2px solid var(--wpmcp-teal);
+	outline-offset: 2px;
+}
+
+/* License key field. */
+
+.wpmcp-connect #fs_connect .fs-license-key-container {
+	width: auto;
+	margin: 0;
+}
+
+.wpmcp-connect #fs_connect .fs-license-key-container input#fs_license_key {
+	display: block;
+	width: 100%;
+	height: 54px;
+	margin: 0;
+	padding: 0 18px;
+	background: #fbfcfd;
+	border: 1px solid var(--wpmcp-line);
+	border-radius: 12px;
+	box-shadow: none;
+	color: var(--wpmcp-ink);
+	font-family: var(--wpmcp-key-font);
+	font-size: 16px;
+	letter-spacing: 0.02em;
+	transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.wpmcp-connect #fs_connect .fs-license-key-container input#fs_license_key::placeholder {
+	color: #8794a0;
+	font-family: var(--wpmcp-font);
+	letter-spacing: 0;
+}
+
+.wpmcp-connect #fs_connect .fs-license-key-container input#fs_license_key:focus {
+	background: #fff;
+	border-color: var(--wpmcp-teal);
+	box-shadow: 0 0 0 4px rgba(10, 114, 134, 0.16);
+	outline: 2px solid transparent;
+}
+
+.wpmcp-connect #fs_connect .fs-license-key-container .dashicons {
+	display: none;
+}
+
+.wpmcp-connect #fs_connect a.show-license-resend-modal {
+	margin-top: 12px;
+	font-size: 13px;
+}
+
+/* Marketing and orphan-license questions the SDK reveals after a key check. */
+
+.wpmcp-connect #fs_marketing_optin,
+.wpmcp-connect #fs_orphan_license_message {
+	margin-top: 18px;
+	padding: 14px 16px;
+	border: 1px solid var(--wpmcp-line);
+	border-radius: 12px;
+	color: var(--wpmcp-slate);
+	font-size: 13px;
+}
+
+.wpmcp-connect #fs_marketing_optin .fs-message,
+.wpmcp-connect #fs_orphan_license_message .fs-message {
+	color: var(--wpmcp-ink);
+	font-size: 13px;
+}
+
+.wpmcp-connect #fs_marketing_optin.error,
+.wpmcp-connect #fs_orphan_license_message.error {
+	background: #fdf1f2;
+	border-color: #f1b5bc;
+}
+
+/* Actions. */
+
+.wpmcp-connect #fs_connect .fs-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+	padding: 24px 0 0;
+	background: transparent;
+	border: 0;
+}
+
+.wpmcp-connect #fs_connect .fs-actions form {
+	flex: 1 1 auto;
+	margin: 0;
+}
+
+.wpmcp-connect #fs_connect .fs-actions .button.button-primary {
+	width: 100%;
+	height: 54px;
+	margin: 0;
+	padding: 0 24px;
+	background: var(--wpmcp-night);
+	border: 0;
+	border-radius: 12px;
+	box-shadow: none;
+	color: #fff;
+	font-size: 15px;
+	font-weight: 600;
+	letter-spacing: 0.01em;
+	line-height: 54px;
+	text-shadow: none;
+	transition: background-color 0.15s ease;
+}
+
+.wpmcp-connect #fs_connect .fs-actions .button.button-primary::after {
+	content: none;
+}
+
+.wpmcp-connect #fs_connect .fs-actions .button.button-primary:hover {
+	background: var(--wpmcp-night-raised);
+	color: #fff;
+}
+
+.wpmcp-connect #fs_connect .fs-actions .button.button-primary:focus-visible {
+	box-shadow: none;
+	outline: 3px solid var(--wpmcp-teal);
+	outline-offset: 3px;
+}
+
+body.wpmcp-connect-screen .wpmcp-connect #fs_connect .fs-actions .button.button-primary[disabled],
+body.wpmcp-connect-screen .wpmcp-connect #fs_connect .fs-actions .button.button-primary.disabled {
+	background: var(--wpmcp-mist) !important;
+	border: 0 !important;
+	color: #7c8994 !important;
+	cursor: not-allowed;
+}
+
+.wpmcp-connect #fs_connect .fs-actions #skip_activation {
+	order: 2;
+	height: 54px;
+	margin: 0;
+	padding: 0 20px;
+	background: transparent;
+	border: 1px solid var(--wpmcp-line);
+	border-radius: 12px;
+	box-shadow: none;
+	color: var(--wpmcp-ink);
+	font-size: 15px;
+	line-height: 52px;
+}
+
+.wpmcp-connect #fs_connect .fs-actions #skip_activation:hover {
+	background: var(--wpmcp-mist);
+}
+
+.wpmcp-connect #fs_connect #license_issues_link {
+	flex-basis: 100%;
+	margin: 2px 0 0;
+	color: var(--wpmcp-quiet);
+	font-size: 13px;
+	text-align: left;
+}
+
+/* "This plugin needs to" disclosure. */
+
+.wpmcp-connect #fs_connect .fs-permissions {
+	margin-top: 28px;
+	padding: 20px 0 0;
+	background: transparent;
+	border-top: 1px solid var(--wpmcp-line);
+}
+
+.wpmcp-connect #fs_connect .fs-permissions > .fs-trigger {
+	color: var(--wpmcp-quiet) !important;
+	font-size: 13px;
+	line-height: 1.5;
+	text-align: left;
+	text-decoration: none;
+}
+
+.wpmcp-connect #fs_connect .fs-permissions > .fs-trigger .fs-arrow {
+	margin-left: 4px;
+}
+
+.wpmcp-connect #fs_connect .fs-permissions > .fs-trigger .button-link {
+	color: var(--wpmcp-quiet) !important;
+	text-decoration: none;
+	white-space: normal;
+}
+
+.wpmcp-connect #fs_connect .fs-permissions.fs-open ul {
+	margin: 16px 0 0;
+}
+
+.wpmcp-connect #fs_connect .fs-permissions ul li {
+	padding: 12px 0;
+	border-top: 1px solid var(--wpmcp-mist);
+}
+
+.wpmcp-connect #fs_connect .fs-permissions ul li > i.dashicons {
+	color: var(--wpmcp-teal);
+}
+
+.wpmcp-connect #fs_connect .fs-permissions ul li .fs-permission-description span {
+	color: var(--wpmcp-ink);
+}
+
+/* "Don't have a license key? Activate Free Version" */
+
+.wpmcp-connect #fs_connect .fs-freemium-licensing {
+	margin-top: 16px;
+	padding: 0;
+	background: transparent;
+	color: var(--wpmcp-slate);
+}
+
+.wpmcp-connect #fs_connect .fs-freemium-licensing p {
+	font-size: 13px;
+	text-align: left;
+}
+
+.wpmcp-connect #fs_connect .fs-freemium-licensing a {
+	color: var(--wpmcp-teal);
+	cursor: pointer;
+	font-weight: 600;
+}
+
+/* Footer links. The SDK separates them with bare "-" text, which the zero
+   font size hides; each link sets its own size back. */
+
+.wpmcp-connect #fs_connect .fs-terms {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 18px;
+	padding: 28px 0 0;
+	font-size: 0;
+	text-align: left;
+}
+
+.wpmcp-connect #fs_connect .fs-terms a {
+	color: var(--wpmcp-quiet);
+	font-size: 12px;
+	text-decoration: none;
+}
+
+.wpmcp-connect #fs_connect .fs-terms a:hover {
+	color: var(--wpmcp-ink);
+	text-decoration: underline;
+}
+
+.wpmcp-connect #fs_connect .fs-terms .fs-tooltip {
+	font-family: var(--wpmcp-font);
+	font-weight: 500;
+}
+
+/* Narrow screens: the brand panel becomes a band above the form. */
+
+@media (max-width: 860px) {
+	.wpmcp-connect {
+		margin-top: 24px;
+		padding: 0 10px 0 0;
+	}
+
+	.wpmcp-connect__card {
+		grid-template-columns: minmax(0, 1fr);
+		border-radius: 16px;
+	}
+
+	.wpmcp-connect__brand {
+		min-height: 0;
+		padding: 28px 24px;
+	}
+
+	.wpmcp-connect__arc {
+		top: -70px;
+		right: -95px;
+		width: 220px;
+		height: 220px;
+		transform: none;
+		opacity: 0.55;
+	}
+
+	.wpmcp-connect .wpmcp-connect__tagline,
+	.wpmcp-connect .wpmcp-connect__hint {
+		max-width: 30ch;
+	}
+
+	.wpmcp-connect .wpmcp-connect__hint {
+		margin-top: 24px;
+	}
+
+	.wpmcp-connect__form {
+		padding: 32px 24px 24px;
+	}
+
+	.wpmcp-connect .wpmcp-connect__title {
+		font-size: 26px;
+	}
+}
+
+/* "Send license key" dialog, appended by the SDK to <body>. */
+
+body.wpmcp-connect-screen .fs-modal.fs-modal-license-key-resend {
+	background: rgba(9, 18, 26, 0.55);
+	-webkit-backdrop-filter: blur(3px);
+	backdrop-filter: blur(3px);
+	font-family: var(--wpmcp-font);
+}
+
+body.wpmcp-connect-screen .fs-modal.fs-modal-license-key-resend .fs-modal-dialog {
+	width: 520px;
+	max-width: calc(100% - 32px);
+	margin-left: -260px;
+	padding-bottom: 0;
+	overflow: hidden;
+	border-radius: 18px;
+	box-shadow: 0 30px 60px -20px rgba(9, 18, 26, 0.45);
+}
+
+body.wpmcp-connect-screen .fs-modal.fs-modal-license-key-resend .fs-modal-header {
+	margin: 0;
+	padding: 24px 64px 20px 28px;
+	background: #fff;
+	border-bottom: 1px solid var(--wpmcp-line);
+}
+
+body.wpmcp-connect-screen .fs-modal.fs-modal-license-key-resend .fs-modal-header h4 {
+	color: var(--wpmcp-ink);
+	font-size: 19px;
+	font-weight: 600;
+	letter-spacing: -0.01em;
+	line-height: 1.3;
+	text-shadow: none;
+	text-transform: none;
+}
+
+body.wpmcp-connect-screen .fs-modal.fs-modal-license-key-resend .fs-modal-header .fs-close {
+	display: grid;
+	place-items: center;
+	top: 18px;
+	right: 18px;
+	width: 36px;
+	height: 36px;
+	padding: 0;
+	border-radius: 10px;
+	color: var(--wpmcp-slate);
+	text-decoration: none;
+}
+
+body.wpmcp-connect-screen .fs-modal.fs-modal-license-key-resend .fs-modal-header .fs-close:hover,
+body.wpmcp-connect-screen .fs-modal.fs-modal-license-key-resend .fs-modal-header .fs-close:focus-visible {
+	background: var(--wpmcp-mist);
+	color: var(--wpmcp-ink);
+}
+
+body.wpmcp-connect-screen .fs-modal.fs-modal-license-key-resend .fs-modal-body {
+	padding: 24px 28px 28px;
+	background: #fff;
+}
+
+body.wpmcp-connect-screen .fs-modal.fs-modal-license-key-resend .fs-modal-body > div {
+	margin-top: 0;
+}
+
+body.wpmcp-connect-screen .fs-modal.fs-modal-license-key-resend .fs-modal-body p {
+	margin: 0 0 20px;
+	color: var(--wpmcp-slate);
+	font-size: 14px;
+	line-height: 1.6;
+}
+
+body.wpmcp-connect-screen .fs-modal.fs-modal-license-key-resend .license-resend-message {
+	margin: 0 0 16px;
+	border-radius: 10px;
+}
+
+body.wpmcp-connect-screen .fs-modal.fs-modal-license-key-resend label {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 0 0 12px;
+	color: var(--wpmcp-ink);
+	font-size: 14px;
+}
+
+body.wpmcp-connect-screen .fs-modal.fs-modal-license-key-resend input[type="radio"] {
+	margin: 0;
+	border-color: #9aa6b0;
+}
+
+body.wpmcp-connect-screen .fs-modal.fs-modal-license-key-resend input[type="radio"]:checked {
+	background-color: #fff !important;
+	border-color: var(--wpmcp-teal);
+}
+
+body.wpmcp-connect-screen .fs-modal.fs-modal-license-key-resend input[type="radio"]:checked::before {
+	background-color: var(--wpmcp-teal) !important;
+}
+
+body.wpmcp-connect-screen .fs-modal.fs-modal-license-key-resend input[type="radio"]:focus {
+	border-color: var(--wpmcp-teal);
+	box-shadow: 0 0 0 3px rgba(10, 114, 134, 0.18);
+}
+
+body.wpmcp-connect-screen .fs-modal.fs-modal-license-key-resend input.email-address {
+	flex: 1 1 auto;
+	width: auto;
+	min-width: 0;
+	height: 42px;
+	padding: 0 14px;
+	background: #fbfcfd;
+	border: 1px solid var(--wpmcp-line);
+	border-radius: 10px;
+	box-shadow: none;
+	color: var(--wpmcp-ink);
+	font-size: 14px;
+}
+
+body.wpmcp-connect-screen .fs-modal.fs-modal-license-key-resend input.email-address:focus {
+	background: #fff;
+	border-color: var(--wpmcp-teal);
+	box-shadow: 0 0 0 4px rgba(10, 114, 134, 0.16);
+	outline: 2px solid transparent;
+}
+
+body.wpmcp-connect-screen .fs-modal.fs-modal-license-key-resend .button-container {
+	float: none;
+	margin: 8px 0 0;
+}
+
+body.wpmcp-connect-screen .fs-modal.fs-modal-license-key-resend .button-send-license-key {
+	height: 46px;
+	padding: 0 22px;
+	background: var(--wpmcp-night);
+	border: 0;
+	border-radius: 12px;
+	box-shadow: none;
+	color: #fff;
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 46px;
+	text-shadow: none;
+}
+
+body.wpmcp-connect-screen .fs-modal.fs-modal-license-key-resend .button-send-license-key:hover {
+	background: var(--wpmcp-night-raised);
+	color: #fff;
+}
+
+body.wpmcp-connect-screen .fs-modal.fs-modal-license-key-resend .button-send-license-key:focus-visible {
+	box-shadow: none;
+	outline: 3px solid var(--wpmcp-teal);
+	outline-offset: 3px;
+}
+
+body.wpmcp-connect-screen .fs-modal.fs-modal-license-key-resend .button-send-license-key.disabled {
+	background: var(--wpmcp-mist) !important;
+	color: #7c8994 !important;
+}
+
+@media (max-width: 650px) {
+	body.wpmcp-connect-screen .fs-modal.fs-modal-license-key-resend .fs-modal-dialog {
+		left: 16px;
+		width: auto;
+		max-width: none;
+		margin-left: 0;
+		right: 16px;
+	}
+}

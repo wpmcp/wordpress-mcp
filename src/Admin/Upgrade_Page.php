@@ -434,8 +434,8 @@ final class Upgrade_Page
             return;
         }
         echo '<div class="wrap wpmcp-upgrade">';
-        echo '<h1>' . esc_html__('WPMCP Pro', 'wpmcp') . '</h1>';
         if (Gate::is_pro()) {
+            echo '<h1>' . esc_html__('WPMCP Pro', 'wpmcp') . '</h1>';
             echo '<p>' . esc_html__('Your Pro licence is active on this site.', 'wpmcp') . '</p></div>';
             return;
         }
@@ -451,6 +451,7 @@ final class Upgrade_Page
 
         $view = self::view(Pro_Pricing::get(), self::clock(), $query);
         $this->print_styles();
+        echo '<hr class="wp-header-end">';
         $this->print_intro();
         $this->print_offers($view);
         if ($view['available']) {
@@ -471,9 +472,19 @@ final class Upgrade_Page
             Rate_Limiter::DEFAULT_LIMIT
         );
         ?>
-        <p class="wpmcp-upgrade__headline"><?php esc_html_e('Let your AI assistant do the site work for you, and undo any of it.', 'wpmcp'); ?></p>
-        <p class="wpmcp-upgrade__lead"><?php esc_html_e('Pro takes the assistant you already use past posts and blocks: it builds and edits in your page builder, works with your forms, courses, memberships and funnels, and keeps every snapshot, so nothing it changes is permanent.', 'wpmcp'); ?></p>
-        <p class="wpmcp-upgrade__lead"><?php echo esc_html($usage); ?></p>
+        <header class="wpmcp-upgrade__hero">
+            <svg class="wpmcp-upgrade__arc" viewBox="0 0 400 400" aria-hidden="true" focusable="false">
+                <circle cx="200" cy="200" r="172" fill="none" stroke="rgba(34,211,238,.12)" stroke-width="1.5" />
+                <path d="M212 372 A172 172 0 0 1 188 28" fill="none" stroke="#22d3ee" stroke-width="9" stroke-linecap="round" />
+                <path d="M186 11 L236 39 L186 68 Z" fill="#22d3ee" />
+            </svg>
+            <div class="wpmcp-upgrade__hero-text">
+                <h1 class="wpmcp-upgrade__product"><?php esc_html_e('WPMCP Pro', 'wpmcp'); ?></h1>
+                <p class="wpmcp-upgrade__headline"><?php esc_html_e('Let your AI assistant do the site work for you, and undo any of it.', 'wpmcp'); ?></p>
+                <p class="wpmcp-upgrade__lead"><?php esc_html_e('Pro takes the assistant you already use past posts and blocks: it builds and edits in your page builder, works with your forms, courses, memberships and funnels, and keeps every snapshot, so nothing it changes is permanent.', 'wpmcp'); ?></p>
+                <p class="wpmcp-upgrade__lead"><?php echo esc_html($usage); ?></p>
+            </div>
+        </header>
         <?php
     }
 
@@ -731,43 +742,63 @@ final class Upgrade_Page
     {
         ?>
         <style>
-            .wpmcp-upgrade { max-width: 1080px; }
-            .wpmcp-upgrade__headline { margin: 16px 0 8px; font-size: 22px; line-height: 1.35; font-weight: 600; color: #1d2327; }
-            .wpmcp-upgrade__lead { max-width: 760px; margin: 0 0 8px; font-size: 14px; color: #50575e; }
-            .wpmcp-upgrade h2 { margin: 32px 0 12px; font-size: 17px; }
-            .wpmcp-upgrade__offer { margin: 24px 0 8px; padding: 16px 20px; background: #fff; border: 1px solid #c3c4c7; border-left: 4px solid var(--wp-admin-theme-color, #2271b1); }
-            .wpmcp-upgrade__offer p { margin: 0 0 8px; }
+            .wpmcp-upgrade { --u-night: #0c1620; --u-night-2: #17293a; --u-arc: #22d3ee; --u-teal: #0a7286; --u-ink: #13212c; --u-slate: #55636f; --u-quiet: #6b7883; --u-line: #dce3e8; --u-mist: #f3f6f8; max-width: 1120px; color: var(--u-slate); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif; }
+            .wpmcp-upgrade *, .wpmcp-upgrade *::before, .wpmcp-upgrade *::after { box-sizing: border-box; }
+            .wpmcp-upgrade a { color: var(--u-teal); }
+            .wpmcp-upgrade a:focus-visible, .wpmcp-upgrade label:focus-visible { outline: 2px solid var(--u-teal); outline-offset: 2px; box-shadow: none; border-radius: 6px; }
+            .wpmcp-upgrade__hero { position: relative; overflow: hidden; margin: 18px 0 0; padding: 44px 48px; background: var(--u-night); border-radius: 20px; color: #e6eef3; isolation: isolate; }
+            .wpmcp-upgrade__arc { position: absolute; z-index: -1; top: 50%; right: -60px; width: 360px; height: 360px; transform: translateY(-50%); }
+            .wpmcp-upgrade__hero-text { max-width: 640px; }
+            .wpmcp-upgrade .wpmcp-upgrade__product { margin: 0 0 14px; padding: 0; color: var(--u-arc); font-size: 14px; font-weight: 600; line-height: 1.3; }
+            .wpmcp-upgrade__headline { margin: 0 0 16px; color: #fff; font-size: 30px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; }
+            .wpmcp-upgrade__lead { margin: 0 0 10px; color: #a9bac6; font-size: 14.5px; line-height: 1.6; }
+            .wpmcp-upgrade__lead:last-child { margin-bottom: 0; }
+            .wpmcp-upgrade h2 { margin: 44px 0 16px; color: var(--u-ink); font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+            .wpmcp-upgrade h3 { color: var(--u-ink); }
+            .wpmcp-upgrade code { padding: 1px 6px; background: var(--u-mist); border: 1px solid var(--u-line); border-radius: 6px; color: var(--u-ink); font-size: 12.5px; white-space: nowrap; }
+            .wpmcp-upgrade__offer { margin: 20px 0 0; padding: 24px 28px; background: #fff; border: 1px solid #bfe3ea; border-radius: 16px; box-shadow: 0 1px 2px rgba(12,22,32,.05); }
+            .wpmcp-upgrade__offer p { margin: 0 0 10px; }
             .wpmcp-upgrade__offer p:last-child { margin-bottom: 0; }
-            .wpmcp-upgrade__eyebrow, .wpmcp-upgrade__badge { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--wp-admin-theme-color, #2271b1); }
-            .wpmcp-upgrade__offer-line { font-size: 16px; }
-            .wpmcp-upgrade__offer-sale { color: #50575e; }
-            .wpmcp-upgrade__offer .button-hero { margin-top: 4px; }
-            .wpmcp-upgrade__toggle { display: inline-flex; margin: 0 0 16px; border: 1px solid #8c8f94; border-radius: 4px; overflow: hidden; background: #fff; }
-            .wpmcp-upgrade__toggle label { padding: 6px 16px; cursor: pointer; font-weight: 600; }
+            .wpmcp-upgrade__eyebrow { color: var(--u-teal); font-size: 13px; font-weight: 600; }
+            .wpmcp-upgrade__offer-line { color: var(--u-ink); font-size: 18px; line-height: 1.45; }
+            .wpmcp-upgrade__offer-line strong { font-size: 22px; }
+            .wpmcp-upgrade__offer-line del { color: var(--u-quiet); }
+            .wpmcp-upgrade__offer-sale { padding-top: 12px; border-top: 1px solid var(--u-mist); color: var(--u-slate); font-size: 13.5px; }
+            .wpmcp-upgrade .button.button-primary { height: auto; min-height: 44px; padding: 0 22px; background: var(--u-night); border: 0; border-radius: 12px; box-shadow: none; color: #fff; font-size: 14px; font-weight: 600; line-height: 44px; text-shadow: none; }
+            .wpmcp-upgrade .button.button-primary:hover { background: var(--u-night-2); color: #fff; }
+            .wpmcp-upgrade .button.button-primary:focus-visible { outline: 3px solid var(--u-teal); outline-offset: 3px; box-shadow: none; }
+            .wpmcp-upgrade .button.button-hero { min-height: 48px; padding: 0 26px; font-size: 15px; line-height: 48px; }
+            .wpmcp-upgrade__toggle { display: inline-flex; margin: 0 0 20px; padding: 3px; background: #e9eef2; border-radius: 10px; }
+            .wpmcp-upgrade__toggle label { padding: 7px 18px; border-radius: 8px; color: var(--u-slate); cursor: pointer; font-size: 13.5px; font-weight: 500; }
             #wpmcp-upgrade-annual:checked ~ .wpmcp-upgrade__toggle label[for="wpmcp-upgrade-annual"],
-            #wpmcp-upgrade-lifetime:checked ~ .wpmcp-upgrade__toggle label[for="wpmcp-upgrade-lifetime"] { background: var(--wp-admin-theme-color, #2271b1); color: #fff; }
+            #wpmcp-upgrade-lifetime:checked ~ .wpmcp-upgrade__toggle label[for="wpmcp-upgrade-lifetime"] { background: #fff; box-shadow: 0 1px 2px rgba(12,22,32,.12); color: var(--u-ink); }
             #wpmcp-upgrade-annual:focus-visible ~ .wpmcp-upgrade__toggle label[for="wpmcp-upgrade-annual"],
-            #wpmcp-upgrade-lifetime:focus-visible ~ .wpmcp-upgrade__toggle label[for="wpmcp-upgrade-lifetime"] { outline: 2px solid var(--wp-admin-theme-color, #2271b1); outline-offset: -4px; box-shadow: inset 0 0 0 4px #fff; }
+            #wpmcp-upgrade-lifetime:focus-visible ~ .wpmcp-upgrade__toggle label[for="wpmcp-upgrade-lifetime"] { outline: 2px solid var(--u-teal); outline-offset: 2px; }
             #wpmcp-upgrade-annual:checked ~ .wpmcp-upgrade__cards .wpmcp-upgrade__cycle--lifetime,
             #wpmcp-upgrade-lifetime:checked ~ .wpmcp-upgrade__cards .wpmcp-upgrade__cycle--annual { display: none; }
-            .wpmcp-upgrade__cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
-            .wpmcp-upgrade__card { position: relative; display: flex; flex-direction: column; margin: 0; padding: 20px; background: #fff; border: 1px solid #c3c4c7; border-radius: 4px; }
-            #wpmcp-upgrade-lifetime:checked ~ .wpmcp-upgrade__cards .is-featured { border: 2px solid var(--wp-admin-theme-color, #2271b1); padding: 19px; }
+            .wpmcp-upgrade__cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+            .wpmcp-upgrade__card { position: relative; display: flex; flex-direction: column; margin: 0; padding: 24px; background: #fff; border: 1px solid var(--u-line); border-radius: 16px; transition: border-color .15s ease, box-shadow .15s ease; }
+            .wpmcp-upgrade__card:hover { border-color: #b8c6d0; box-shadow: 0 12px 28px -18px rgba(12,22,32,.35); }
+            #wpmcp-upgrade-lifetime:checked ~ .wpmcp-upgrade__cards .is-featured { border: 2px solid var(--u-teal); padding: 23px; }
             .wpmcp-upgrade__cycle { display: flex; flex: 1; flex-direction: column; }
             .wpmcp-upgrade__cycle .button { margin-top: auto; }
-            .wpmcp-upgrade__badge { position: absolute; top: -9px; left: 14px; padding: 0 6px; background: #fff; line-height: 18px; }
-            .wpmcp-upgrade code { white-space: nowrap; }
-            .wpmcp-upgrade__sites { margin: 0 0 12px; font-size: 15px; }
+            .wpmcp-upgrade__badge { position: absolute; top: -11px; left: 18px; padding: 2px 10px; background: var(--u-teal); border-radius: 999px; color: #fff; font-size: 12px; font-weight: 600; line-height: 18px; }
+            .wpmcp-upgrade .wpmcp-upgrade__sites { margin: 0 0 14px; color: var(--u-ink); font-size: 15px; font-weight: 600; }
             .wpmcp-upgrade__price { margin: 0; }
-            .wpmcp-upgrade__amount { font-size: 30px; font-weight: 600; line-height: 1.2; color: #1d2327; }
-            .wpmcp-upgrade__unit { color: #50575e; }
-            .wpmcp-upgrade__note { min-height: 2.6em; margin: 4px 0 14px; color: #50575e; }
+            .wpmcp-upgrade__amount { color: var(--u-ink); font-size: 36px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
+            .wpmcp-upgrade__unit { margin-left: 4px; color: var(--u-quiet); font-size: 13.5px; }
+            .wpmcp-upgrade__note { min-height: 2.8em; margin: 8px 0 18px; color: var(--u-slate); font-size: 13px; line-height: 1.6; }
             .wpmcp-upgrade__card .button { width: 100%; text-align: center; }
-            .wpmcp-upgrade__features ul { margin: 0; padding: 0; list-style: none; columns: 2 320px; column-gap: 32px; }
-            .wpmcp-upgrade__features li { break-inside: avoid; margin: 0 0 8px; padding-left: 22px; position: relative; }
-            .wpmcp-upgrade__features li::before { content: "\2713"; position: absolute; left: 0; color: var(--wp-admin-theme-color, #2271b1); font-weight: 600; }
-            .wpmcp-upgrade__notes { margin: 24px 0 0; padding: 16px 0 0; border-top: 1px solid #dcdcde; color: #50575e; }
-            .wpmcp-upgrade__fallback { margin: 24px 0 0; }
+            .wpmcp-upgrade__card:not(.is-featured) .button.button-primary { background: #fff; border: 1px solid var(--u-line); color: var(--u-ink); }
+            .wpmcp-upgrade__card:not(.is-featured) .button.button-primary:hover { background: var(--u-night); border-color: var(--u-night); color: #fff; }
+            .wpmcp-upgrade__features ul { margin: 0; padding: 24px 28px; background: #fff; border: 1px solid var(--u-line); border-radius: 16px; list-style: none; columns: 2 320px; column-gap: 40px; }
+            .wpmcp-upgrade__features li { position: relative; break-inside: avoid; margin: 0 0 14px; padding-left: 30px; color: var(--u-ink); font-size: 14px; line-height: 1.55; }
+            .wpmcp-upgrade__features li::before { position: absolute; top: 1px; left: 0; width: 20px; height: 20px; background: #e3f4f7; border-radius: 50%; color: var(--u-teal); content: "\2713"; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; }
+            .wpmcp-upgrade__notes { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 28px 0 0; padding: 20px 0 0; border-top: 1px solid var(--u-line); color: var(--u-quiet); font-size: 13px; list-style: none; }
+            .wpmcp-upgrade__notes li { margin: 0; }
+            .wpmcp-upgrade__fallback { margin: 24px 0 0; border-radius: 12px; }
+            @media (max-width: 782px) { .wpmcp-upgrade__hero { padding: 28px 24px; } .wpmcp-upgrade__headline { font-size: 24px; } .wpmcp-upgrade__arc { right: -170px; opacity: .5; } .wpmcp-upgrade__offer { padding: 20px; } }
+            @media (prefers-reduced-motion: reduce) { .wpmcp-upgrade__card { transition: none; } }
         </style>
         <?php
     }
