@@ -3,6 +3,7 @@
 namespace WPMCP\Tools\Meta;
 
 use WPMCP\Safety\Kses_Safety;
+use WPMCP\Tools\Builders\Builder_Meta_Keys;
 use WPMCP\Safety\Post_Write_Refused;
 use WPMCP\Safety\Safe_Mutation;
 
@@ -52,6 +53,14 @@ class Update_Option
 
         if (! self::is_enabled()) {
             throw new \WPMCP\MCP\Opt_In_Required('Option writes are disabled.', 'wpmcp_enable_option_write');
+        }
+
+        // A builder option holds code or a layout every page prints
+        // (wpmcp-pro#446): only a user with unfiltered_html writes it.
+        $builder = (new Builder_Meta_Keys())->option_refusal($name);
+        if (null !== $builder) {
+            // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Post_Write_Refused escapes the message it is given.
+            throw new Post_Write_Refused($builder);
         }
 
         // get-option masks credentials (a payment gateway's, the secret
