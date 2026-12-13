@@ -62,6 +62,39 @@ class Database_Guard
     /** Test seam: the forced NO_BACKSLASH_ESCAPES value, when overridden. */
     private static ?bool $no_backslash_escapes_override = null;
 
+    /**
+     * The refusal for a raw row write by a caller without unfiltered_html
+     * (on a network, a site admin who turned the opt-in on for their site),
+     * or null (wpmcp-pro#448). Raw rows cannot be judged by kses, so only a
+     * user WordPress trusts with unfiltered markup may write them.
+     */
+    public static function raw_write_refusal(): ?\WP_Error
+    {
+        if (current_user_can('unfiltered_html')) {
+            return null;
+        }
+
+        return new \WP_Error(
+            \WPMCP\Safety\Kses_Safety::CODE,
+            'Raw row writes need the unfiltered_html capability (a super admin on a network), since raw rows cannot be checked for markup or code, so nothing was written.',
+            ['status' => 403]
+        );
+    }
+
+    /**
+     * Throw raw_write_refusal() when it applies.
+     *
+     * @throws \WPMCP\Safety\Post_Write_Refused
+     */
+    public static function assert_raw_write_allowed(): void
+    {
+        $refusal = self::raw_write_refusal();
+        if (null !== $refusal) {
+            // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Post_Write_Refused escapes the message it is given.
+            throw new \WPMCP\Safety\Post_Write_Refused($refusal);
+        }
+    }
+
     /** Test seam: force no_backslash_escapes_active() to a fixed value. Pass null to clear the override and resume live detection. */
     public static function set_no_backslash_escapes_override(?bool $value): void
     {
