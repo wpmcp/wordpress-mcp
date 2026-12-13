@@ -14,7 +14,13 @@
  * submodule; wpmcp-pro#549), <base> is a commit of that repo, and findings in
  * files under <dir>/ are matched against that repo's diff, with the <dir>/
  * prefix stripped for git. Files outside <dir>/ are looked up in the plugin
- * repo as without the option.
+ * repo as without the option. Git runs for the nested repo without the
+ * GIT_DIR, GIT_WORK_TREE and GIT_INDEX_FILE that git exports to hooks run in
+ * a worktree (the pre-push hook): with them, `git -C pro` reads the plugin
+ * repo, every pro file looks new and every legacy finding is kept
+ * (wpmcp-pro#552).
+ * A file renamed or moved since <base> (git's rename detection, -M) keeps
+ * only the findings on lines that differ from the file it was moved from.
  * Prints the kept findings as `path:line: message [code]` and exits 1 when
  * any is kept, 0 when none, 2 on bad input.
  */
@@ -47,15 +53,21 @@ if (! is_array($wpmcp_report)) {
 /** @return array<int, true>|null changed line numbers, null when the whole file is new */
 function wpmcp_changed(string $base, string $relative, string $git_dir = ''): ?array
 {
-    $git = '' === $git_dir ? 'git' : 'git -C ' . escapeshellarg($git_dir);
+    // A nested repo must not inherit the plugin repo's GIT_DIR from a hook.
+    $git = '' === $git_dir ? 'git' : 'env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE git -C ' . escapeshellarg($git_dir);
     $out = [];
+    $paths = escapeshellarg($relative);
     exec($git . ' cat-file -e ' . escapeshellarg($base . ':' . $relative) . ' 2>/dev/null', $out, $code);
     if (0 !== $code) {
-        return null;
+        $from = wpmcp_renamed_from($git, $base, $relative);
+        if (null === $from) {
+            return null;
+        }
+        $paths = escapeshellarg($from) . ' ' . $paths;
     }
     $lines = [];
     $diff = [];
-    exec($git . ' diff -U0 --no-color ' . escapeshellarg($base) . ' -- ' . escapeshellarg($relative), $diff);
+    exec($git . ' diff -M -U0 --no-color ' . escapeshellarg($base) . ' -- ' . $paths, $diff);
     foreach ($diff as $row) {
         if (1 !== preg_match('/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/', $row, $m)) {
             continue;
@@ -67,6 +79,24 @@ function wpmcp_changed(string $base, string $relative, string $git_dir = ''): ?a
         }
     }
     return $lines;
+}
+
+/** The path at <base> that git's rename detection pairs with $relative, or null. */
+function wpmcp_renamed_from(string $git, string $base, string $relative): ?string
+{
+    static $renames = [];
+    if (! isset($renames[ $git ])) {
+        $renames[ $git ] = [];
+        $rows = [];
+        exec($git . ' diff -M --name-status --diff-filter=R --no-color ' . escapeshellarg($base) . ' 2>/dev/null', $rows);
+        foreach ($rows as $row) {
+            $parts = explode("\t", $row);
+            if (3 === count($parts)) {
+                $renames[ $git ][ $parts[2] ] = $parts[1];
+            }
+        }
+    }
+    return $renames[ $git ][ $relative ] ?? null;
 }
 
 /**
