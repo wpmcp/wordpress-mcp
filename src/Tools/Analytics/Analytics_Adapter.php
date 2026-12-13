@@ -30,15 +30,15 @@ if (! defined('ABSPATH')) {
  * documents its WPML paths as untested against a real install.
  *
  * Concretely: fetch_ga4_report() and fetch_gsc_data() read Site Kit's REST
- * datapoints through site_kit_get(), an HTTP request from this server to
- * Site Kit's REST API. That request carries no WordPress login, so Site Kit
- * usually refuses it. Every failure (Site Kit not set up, no signed-in user,
- * a refusal, an error status, a failed request, a body that is not a report)
- * is a WP_Error, never a zeroed report. The tests
- * serve those answers through pre_http_request, with success bodies shaped
- * the way Site Kit's own datapoints return them; no live Site Kit is
- * exercised here. Reading Site Kit in process as the calling user is the
- * 2.3.0 follow-up.
+ * datapoints through site_kit_get(), which dispatches the datapoint request in
+ * process with rest_do_request() as the signed-in WordPress user
+ * (wpmcp-pro#580), so Site Kit's own permission check decides for that user
+ * and no HTTP request is made. Every failure (Site Kit not set up, no
+ * signed-in user, a refusal, an error status, a failed request, a body that
+ * is not a report) is a WP_Error, never a zeroed report. The tests serve
+ * those answers from a stand-in google-site-kit/v1 route, with success bodies
+ * shaped the way Site Kit's own datapoints return them; no live Site Kit is
+ * exercised here.
  *
  * To keep active_provider()'s Site Kit detection unit-testable without
  * installing the real plugin or permanently declaring a throwaway
@@ -156,7 +156,7 @@ class Analytics_Adapter
                 'site_kit_setup' => $setup,
                 'detail'         => ($setup
                     ? 'Google Site Kit is active and set up, but WPMCP cannot confirm that it can read Site Kit reports without making one. '
-                        . 'Reports are read through a server-side request to Site Kit\'s REST API as the signed-in user, which Site Kit may refuse. '
+                        . 'Reports are read from Site Kit\'s REST API in process as the signed-in user, which Site Kit may refuse. '
                     : 'Google Site Kit is active but not set up: finish its setup in wp-admin (Site Kit > Dashboard) and connect Search Console and Analytics. ')
                     . 'The report tools return an error when a read fails, never zeros.',
             ];
@@ -599,10 +599,11 @@ class Analytics_Adapter
      * standing in for a failure, so no caller can turn a failure into a
      * zeroed report.
      *
-     * The read is an HTTP request from this server to Site Kit's REST API,
-     * which carries no login cookie, so Site Kit usually answers 401; that
-     * is reported as wpmcp_sitekit_unauthorized. Reading Site Kit in process
-     * as the calling user replaces this in 2.3.0.
+     * The read is dispatched in process with rest_do_request() as the
+     * signed-in user (wpmcp-pro#580), so Site Kit's permission check runs
+     * for that user; a refusal (401 or 403) is wpmcp_sitekit_unauthorized.
+     * The body is JSON round-tripped, so it has the shape an HTTP client of
+     * the same route would decode (Site Kit returns Google model objects).
      *
      * @param array<string, string|int> $options metrics, dimensions, limit
      * @return array<mixed>|\WP_Error
@@ -646,17 +647,20 @@ class Analytics_Adapter
             }
         }
 
-        $response = wp_remote_get(add_query_arg(array_map('rawurlencode', $args), rest_url('google-site-kit/v1/' . $route)));
-        if (is_wp_error($response)) {
+        $request = new \WP_REST_Request('GET', '/google-site-kit/v1/' . $route);
+        $request->set_query_params($args);
+        try {
+            $response = rest_do_request($request);
+        } catch (\Throwable $e) {
             return new \WP_Error(
                 'wpmcp_sitekit_request_failed',
-                'The request to Google Site Kit failed: ' . $response->get_error_message(),
+                'The request to Google Site Kit failed: ' . $e->getMessage(),
                 [ 'status' => 502, 'route' => $route ]
             );
         }
 
-        $status = (int) wp_remote_retrieve_response_code($response);
-        $body   = json_decode(wp_remote_retrieve_body($response), true);
+        $status = $response->get_status();
+        $body   = json_decode((string) wp_json_encode($response->get_data()), true);
 
         if ($status >= 400) {
             $site_kit_code    = is_array($body) && isset($body['code']) && is_string($body['code']) ? $body['code'] : '';
@@ -666,7 +670,7 @@ class Analytics_Adapter
                 return new \WP_Error(
                     'wpmcp_sitekit_unauthorized',
                     sprintf(
-                        'Google Site Kit refused the report request (HTTP %d%s). WPMCP reads Site Kit through a server-side request that carries no WordPress login, which Site Kit does not accept; reading Site Kit as the signed-in user is planned. No numbers were returned.',
+                        'Google Site Kit refused the report request for the signed-in user (HTTP %d%s). Site Kit shows its reports only to users it gives dashboard access to: sign in to Site Kit with Google as this user, or have an administrator share the dashboard with this user\'s role. No numbers were returned.',
                         $status,
                         '' === $site_kit_code ? '' : ', ' . $site_kit_code
                     ),
