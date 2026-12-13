@@ -2,6 +2,8 @@
 
 namespace WPMCP\Tools\Code;
 
+use WPMCP\Governance\Governance;
+use WPMCP\Plugin;
 use WPMCP\Tools\Portable\Bundle_Item_Refused;
 use WPMCP\Tools\Portable\Bundle_Kind;
 
@@ -25,6 +27,9 @@ if (! defined('ABSPATH')) {
 class Php_Snippet_Bundle_Kind implements Bundle_Kind
 {
     private const MAX_RENAMES = 100;
+
+    /** The tool a snippet item is created through, and must be permitted (wpmcp-pro#493). */
+    private const ABILITY = 'wpmcp/create-php-snippet';
 
     public function type(): string
     {
@@ -79,6 +84,7 @@ class Php_Snippet_Bundle_Kind implements Bundle_Kind
         }
 
         $final = $this->free_name($name, $rename);
+        $this->assert_permitted($final, $code, $session_id);
 
         try {
             $out = (new Create_Php_Snippet())->handle(['name' => $final, 'code' => $code, 'session_id' => $session_id]);
@@ -92,6 +98,26 @@ class Php_Snippet_Bundle_Kind implements Bundle_Kind
         }
 
         return $result;
+    }
+
+    /**
+     * A snippet item is created only when create-php-snippet itself would
+     * be permitted to this caller (wpmcp-pro#493): a site that switched the
+     * tool off, or a caller it is not open to, gets no snippet through
+     * import-bundle either.
+     */
+    private function assert_permitted(string $name, string $code, string $session_id): void
+    {
+        $registrar = Plugin::instance()->registrar();
+        $ability   = $registrar->get(self::ABILITY);
+        if (null !== $ability && $registrar->would_permit($ability, [ 'name' => $name, 'code' => $code, 'session_id' => $session_id ])) {
+            return;
+        }
+        $denial = null === $ability || ! Governance::is_ability_enabled($ability) ? 'governance' : 'capability';
+        throw new Bundle_Item_Refused(
+            sprintf('Refused: %s is switched off on this site or not open to this user, so import-bundle may not create the snippet.', self::ABILITY),
+            [ 'code' => 'operation_denied', 'requires' => self::ABILITY, 'denial' => $denial ]
+        );
     }
 
     private function free_name(string $name, bool $rename): string
