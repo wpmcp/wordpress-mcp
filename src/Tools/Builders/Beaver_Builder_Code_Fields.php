@@ -44,6 +44,9 @@ final class Beaver_Builder_Code_Fields implements Code_Fields
         'bg_video_url_mp4', 'bg_video_url_webm', 'bg_video_fallback_src', 'bg_video_service_url', 'bg_video_mobile', 'bg_video_audio',
         'responsive_display', 'width', 'bg_type', 'content_alignment', 'bg_parallax_image_src', 'bg_parallax_speed', 'bg_parallax_offset',
         'bg_parallax_image_medium_src', 'bg_parallax_image_responsive_src', 'style', 'delay', 'duration',
+        // A column's size (style width), a module's type (class and data-type), the node and parent ids
+        // (data-node, data-parent) and the video play/pause flag (wpmcp-pro#425).
+        'size', 'type', 'node', 'parent', 'bg_video_play_pause',
     ];
 
     /** Setting names (one underscore-separated part) Beaver Builder prints into the layout's CSS. */
