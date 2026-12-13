@@ -5340,7 +5340,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-analytics-summary',
             'free',
-            'Read-only sessions/users/pageviews summary over a date range (Y-m-d; default the 28 days ending yesterday) from the stats plugin named in source (default: first active) or Google Site Kit. A failed read, usual for Site Kit in this version, is an error, never zeros',
+            'Read-only sessions/users/pageviews summary over a date range (Y-m-d; default the 28 days ending yesterday) from the stats plugin named in source (default: first active) or Google Site Kit. Site Kit reports are read as the signed-in user; a user who has not connected Site Kit to Google is refused unless the site allows shared-dashboard reads (wpmcp_enable_sitekit_shared_reads). A failed read is an error, never zeros',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5358,7 +5358,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-top-pages',
             'free',
-            'Read-only top pages by pageviews over a date range (Y-m-d; default the 28 days ending yesterday) from the stats plugin named in source or Google Site Kit; limit default 10, max 100. A failed read, usual for Site Kit in this version, is an error, never an empty list',
+            'Read-only top pages by pageviews over a date range (Y-m-d; default the 28 days ending yesterday) from the stats plugin named in source or Google Site Kit; limit default 10, max 100. Site Kit reports are read as the signed-in user; a user who has not connected Site Kit to Google is refused unless the site allows shared-dashboard reads (wpmcp_enable_sitekit_shared_reads). A failed read is an error, never an empty list',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5377,7 +5377,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-search-console-summary',
             'free',
-            'Attempts a clicks/impressions/ctr/position summary over a date range (Y-m-d; default the 28 days ending yesterday) from Google Site Kit Search Console. Site Kit usually refuses this version\'s request, so expect an error; a failed read is never zeros',
+            'Clicks/impressions/ctr/position summary over a date range (Y-m-d; default the 28 days ending yesterday) from Google Site Kit Search Console. Site Kit reports are read as the signed-in user; a user who has not connected Site Kit to Google is refused unless the site allows shared-dashboard reads (wpmcp_enable_sitekit_shared_reads). A failed read is an error, never zeros',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5394,7 +5394,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-search-console-queries',
             'free',
-            'Attempts top search queries by clicks over a date range (Y-m-d; default the 28 days ending yesterday) from Google Site Kit Search Console; limit default 10, max 100. Site Kit usually refuses this version\'s request, so expect an error; a failed read is never an empty list',
+            'Top search queries by clicks over a date range (Y-m-d; default the 28 days ending yesterday) from Google Site Kit Search Console; limit default 10, max 100. Site Kit reports are read as the signed-in user; a user who has not connected Site Kit to Google is refused unless the site allows shared-dashboard reads (wpmcp_enable_sitekit_shared_reads). A failed read is an error, never an empty list',
             [
                 'type'       => 'object',
                 'properties' => [
