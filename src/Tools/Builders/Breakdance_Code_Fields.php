@@ -28,6 +28,8 @@ if (! defined('ABSPATH')) {
  *   phpreturn, process_value or code]) in any value;
  * - interactions that call a JavaScript function or set an attribute
  *   (javascript_function, set_attribute);
+ * - custom CSS: settings.advanced.css on any element and a selector's
+ *   custom_css, printed as given;
  * - attributes (advanced.attributes, name and value), the element tag
  *   (advanced.tag), advanced.id and advanced.classes, printed as given:
  *   judged as the markup they become; a tree node id that is not a plain
@@ -55,6 +57,14 @@ final class Breakdance_Code_Fields implements Code_Fields
         $out = [];
         foreach (Decoded_Tree::nodes($value) as $node) {
             array_push($out, ...$this->element_code($node), ...$this->query_code($node), ...$this->action_code($node));
+            // Custom CSS the engine prints as given: an element's
+            // settings.advanced.css and a selector's custom_css (wpmcp-pro#440).
+            $advanced = Decoded_Tree::fields(Decoded_Tree::fields($node['settings'] ?? null)['advanced'] ?? null);
+            foreach ([$advanced['css'] ?? null, $node['custom_css'] ?? null] as $css) {
+                if (is_string($css) && '' !== trim($css)) {
+                    $out[] = Code_Values::of("{$this->builder} css", $css);
+                }
+            }
             // A tree node's id goes into class names, selectors and inline
             // script placeholders unescaped (wpmcp-pro#420).
             $id = $node['id'] ?? null;
