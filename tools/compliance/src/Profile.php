@@ -108,11 +108,13 @@ final class Profile
             ],
             [
                 'artifact' => false,
-                // The two audited, default-off, environment-gated execution
-                // sites. Anything else is still a blocker here.
+                // The two audited execution sites, now in pro/ (wpmcp-pro#564):
+                // both are default off, refused on a production environment
+                // and limited to manage_options. Exact file plus construct;
+                // anything else, in pro/ or not, is still a blocker here.
                 'exec_allowlist' => [
-                    'src/Tools/Code/Php_Snippet_Runner.php' => ['eval'],
-                    'src/Tools/Cli/Wp_Cli_Executor.php' => ['proc_open'],
+                    'pro/src/Tools/Code/Php_Snippet_Runner.php' => ['eval'],
+                    'pro/src/Tools/Cli/Wp_Cli_Executor.php' => ['proc_open'],
                 ],
                 // Copy that tells the user a shipped feature is paid is the
                 // user-facing face of the gating WPORG-05-TRIALWARE is
