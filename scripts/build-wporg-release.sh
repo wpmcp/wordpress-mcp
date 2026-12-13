@@ -102,7 +102,7 @@ class_ref_gates() {
     || fail "the $SLUG build names a class it does not ship"
   # 4a. The same tree through the hook scan the woo build relies on.
   php "$ROOT/scripts/lib/class-ref-gate.php" "$STAGE" src --hooks \
-    || fail "a hook in the $SLUG build names a class it does not ship"
+    || fail "a hook or a bare call in Plugin.php names a class the $SLUG build does not ship"
 }
 
 if [ "$CHECK_ONLY" = 1 ]; then
