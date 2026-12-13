@@ -34,6 +34,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/pro-api-reflect.php';
+
 $wpmcp_root   = dirname(__DIR__);
 $wpmcp_out    = $wpmcp_root . '/tools/pro-api/pro-api.json';
 $wpmcp_check  = in_array('--check', array_slice($argv, 1), true);
@@ -201,68 +203,6 @@ function wpmcp_in_class_list(array $tokens, int $i): bool
     return false;
 }
 
-/** The src/-relative path of a WPMCP class, or '' when the name is not under WPMCP\. */
-function wpmcp_class_path(string $class): string
-{
-    return str_starts_with($class, 'WPMCP\\') ? str_replace('\\', '/', substr($class, strlen('WPMCP\\'))) . '.php' : '';
-}
-
-/** @return array<string, mixed> one parameter */
-function wpmcp_parameter(ReflectionParameter $p): array
-{
-    $row = [
-        'name'     => $p->getName(),
-        'type'     => null === $p->getType() ? null : (string) $p->getType(),
-    ];
-    if ($p->isDefaultValueAvailable()) {
-        try {
-            $row['default'] = $p->isDefaultValueConstant() ? (string) $p->getDefaultValueConstantName() : var_export($p->getDefaultValue(), true);
-        } catch (Throwable $e) {
-            $row['default'] = '(an expression that needs WordPress)';
-        }
-    }
-    if ($p->isVariadic()) {
-        $row['variadic'] = true;
-    }
-    if ($p->isPassedByReference()) {
-        $row['by_reference'] = true;
-    }
-    return $row;
-}
-
-/** @return array<string, mixed> the public surface of one free class */
-function wpmcp_reflect(string $class): array
-{
-    try {
-        if (! class_exists($class) && ! interface_exists($class) && ! trait_exists($class) && ! enum_exists($class)) {
-            return [ 'loadable' => false ];
-        }
-        $r = new ReflectionClass($class);
-    } catch (Throwable $e) {
-        return [ 'loadable' => false ];
-    }
-    $kind = $r->isInterface() ? 'interface' : ($r->isTrait() ? 'trait' : ($r->isEnum() ? 'enum' : 'class'));
-    $constants = [];
-    foreach ($r->getReflectionConstants(ReflectionClassConstant::IS_PUBLIC) as $c) {
-        $constants[] = $c->getName();
-    }
-    sort($constants);
-    $methods = [];
-    foreach ($r->getMethods(ReflectionMethod::IS_PUBLIC) as $m) {
-        if (! str_starts_with($m->getDeclaringClass()->getName(), 'WPMCP\\')) {
-            continue;
-        }
-        $methods[ $m->getName() ] = [
-            'static'   => $m->isStatic(),
-            'params'   => array_map('wpmcp_parameter', $m->getParameters()),
-            'required' => $m->getNumberOfRequiredParameters(),
-            'return'   => null === $m->getReturnType() ? null : (string) $m->getReturnType(),
-        ];
-    }
-    ksort($methods);
-    return [ 'kind' => $kind, 'constants' => $constants, 'methods' => $methods ];
-}
-
 // Every WPMCP name Pro references, kept when its file is free code.
 $wpmcp_names = [];
 foreach (array_merge(wpmcp_php_files($wpmcp_root . '/pro/src'), wpmcp_php_files($wpmcp_root . '/pro/modules')) as $wpmcp_file) {
@@ -279,17 +219,7 @@ foreach (array_keys($wpmcp_names) as $wpmcp_name) {
 }
 sort($wpmcp_free);
 
-// Load free classes only: the WordPress stubs, then a src/ autoloader.
-if (! defined('ABSPATH')) {
-    define('ABSPATH', $wpmcp_root . '/');
-}
-require_once $wpmcp_stubs;
-spl_autoload_register(static function (string $class) use ($wpmcp_root): void {
-    $path = wpmcp_class_path($class);
-    if ('' !== $path && is_file($wpmcp_root . '/src/' . $path)) {
-        require_once $wpmcp_root . '/src/' . $path;
-    }
-});
+wpmcp_pro_api_load($wpmcp_root, $wpmcp_stubs);
 
 $wpmcp_manifest = [];
 foreach ($wpmcp_free as $wpmcp_class) {
