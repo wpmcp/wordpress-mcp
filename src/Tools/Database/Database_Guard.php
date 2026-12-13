@@ -6,6 +6,7 @@ use WPMCP\Tools\Code\Php_Snippet_Guard;
 use WPMCP\Tools\Content\Code_Posts;
 use WPMCP\Tools\Content\Content_Guard;
 use WPMCP\Tools\CustomCode\Custom_Js_Guard;
+use WPMCP\Tools\Meta\Option_Guard;
 use WPMCP\Tools\Meta\Secret_Options;
 use WPMCP\Tools\WooCommerce\Gateway_Secrets;
 
@@ -1402,6 +1403,10 @@ class Database_Guard
         if (null !== $code) {
             return $code;
         }
+        $own = self::own_options_refusal($table, $where, $data);
+        if (null !== $own) {
+            return $own;
+        }
 
         // WPCode snippets and other code-carrying posts too (wpmcp-pro#349):
         // a row write would store code in one or switch it on.
@@ -1500,6 +1505,52 @@ class Database_Guard
                 if ($writes_key || self::where_selects($table, $where, 'meta_key', $keys, $type)) {
                     return self::php_gate_refusal('the code meta of a ' . $type . ' post');
                 }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Refuse a row write to WP MCP's own option rows (wpmcp-pro#509): any
+     * wpmcp_ option (governance switches, opt-ins, rollback approvals) and
+     * any name the option tools lock, written or matched by $where. With
+     * database writes on, an agent could otherwise switch tools or opt-ins
+     * back on.
+     *
+     * @param array<string, mixed> $where
+     * @param array<string, mixed> $data
+     */
+    private static function own_options_refusal(string $table, array $where, array $data): ?string
+    {
+        /** @var \wpdb $wpdb */
+        global $wpdb;
+
+        if (strtolower($wpdb->options) !== strtolower($table)) {
+            return null;
+        }
+        $names = isset($data['option_name']) && is_scalar($data['option_name']) ? [ (string) $data['option_name'] ] : [];
+        if ([] !== $where) {
+            $conditions = [];
+            $binds      = [ 'option_name', $table ];
+            foreach ($where as $column => $value) {
+                if (null === $value) {
+                    $conditions[] = '%i IS NULL';
+                    $binds[]      = $column;
+                    continue;
+                }
+                $conditions[] = '%i = %s';
+                array_push($binds, $column, is_scalar($value) ? (string) $value : '');
+            }
+            // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- the format string is assembled only from literal fragments ('%i = %s', '%i IS NULL'); every identifier and value is bound through $binds.
+            $sql = (string) $wpdb->prepare('SELECT %i FROM %i WHERE ' . implode(' AND ', $conditions), $binds);
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- a guard read of the live rows the imminent raw write will touch; $sql is prepared on the line above.
+            foreach ($wpdb->get_col($sql) as $matched) {
+                $names[] = (string) $matched;
+            }
+        }
+        foreach ($names as $name) {
+            if (0 === strpos(strtolower(trim($name)), 'wpmcp_') || Option_Guard::is_write_locked($name) || Option_Guard::is_denylisted($name)) {
+                return sprintf('Refusing to write the option row "%s": WP MCP\'s own settings (tool switches, opt-ins, approvals) and locked options are never written as raw rows.', $name);
             }
         }
         return null;
