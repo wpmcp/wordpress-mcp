@@ -186,6 +186,33 @@ class Bootstrap
         return function_exists('wpmcp_fs') ? wpmcp_fs() : null;
     }
 
+    /**
+     * Whether the SDK may redirect to the WPMCP screen after activation.
+     *
+     * The SDK runs that redirect on the first admin-context load after
+     * activation. Under WP-CLI that load is a command such as `wp plugin list`:
+     * the redirect sent a status header and exited before the command ran, so
+     * it printed nothing and exited 0 (wordpress-mcp#1459). Under CLI the
+     * redirect is skipped, and the "just activated" hint, which the SDK deletes
+     * before it asks this filter, is set again with the SDK's own key and
+     * lifetime so the next wp-admin load in a browser still lands on WPMCP.
+     *
+     * @param bool $redirect The SDK's value (true by default).
+     * @param bool $cli      Whether this request is a WP-CLI process.
+     */
+    public static function redirect_on_activation(bool $redirect, bool $cli): bool
+    {
+        if (! $cli) {
+            return $redirect;
+        }
+
+        if ($redirect) {
+            set_transient('fs_plugin_wpmcp_activated', true, 60);
+        }
+
+        return false;
+    }
+
     public static function init(): void
     {
         // Exactly once: the global accessor existing means the SDK is live.
@@ -241,6 +268,15 @@ class Bootstrap
         // has consented to anything, which is exactly what readme.txt says does
         // not happen. Returning a path short-circuits that whole branch.
         wpmcp_fs()->add_filter('plugin_icon', static fn () => WPMCP_DIR . 'assets/wpmcp-icon.svg');
+
+        // No activation redirect inside a WP-CLI process: see redirect_on_activation().
+        $add_filter = [ self::fs(), 'add_filter' ];
+        if (is_callable($add_filter)) {
+            $add_filter(
+                'redirect_on_activation',
+                static fn ($redirect): bool => self::redirect_on_activation((bool) $redirect, defined('WP_CLI') && WP_CLI)
+            );
+        }
 
         // The WPMCP look for the connect screen and its resend-key dialog
         // (presentation only; see Connect_Screen).
