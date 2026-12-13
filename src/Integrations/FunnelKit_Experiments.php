@@ -37,8 +37,19 @@ if (! defined('ABSPATH')) {
  * The funnel of an experiment is its control step's _bwf_in_funnel, or for
  * an upsell offer the funnel of the upsell step it sits in, as FunnelKit's
  * own list route finds it. Without the A/B module (BWFABT_Core, filterable
- * through wpmcp_funnelkit_experiments_active) both reads answer
+ * through wpmcp_funnelkit_experiments_active) every op here answers
  * funnelkit_pro_inactive.
+ *
+ * Issue #1481 adds set-funnelkit-experiment-winner, through POST
+ * experiment/<id>/winner/<winner_id>, the route FunnelKit's own "Declare
+ * winner" button calls. FunnelKit then duplicates the old control into a
+ * new variant post, transfers the control to it, drafts every other
+ * variant, copies the winner's content and settings into the control step
+ * and completes the experiment. A funnel snapshot cannot put that back
+ * exactly (new posts, copied meta, the experiment row), so the op is
+ * destructive and not undoable: an unconfirmed call answers
+ * confirmation_required with a preview that says so, and only confirm:true
+ * in the call's own arguments runs it.
  */
 final class FunnelKit_Experiments
 {
@@ -85,6 +96,13 @@ final class FunnelKit_Experiments
                     ],
                 ],
                 'handler'      => static fn (array $args): array => self::list_experiments($args),
+            ],
+            'set-funnelkit-experiment-winner' => [ 'mode' => 'destructive', 'undoable' => false ] + $base + [
+                'description'     => 'Declare a FunnelKit A/B experiment\'s winning variant: FunnelKit copies it into the control step, drafts the other variants and completes the experiment. Cannot be undone; needs confirm:true',
+                'input_schema'    => [ 'type' => 'object', 'properties' => [ 'experiment_id' => $id, 'winner_id' => $id ], 'required' => [ 'experiment_id', 'winner_id' ] ],
+                'validate'        => static fn (array $args): ?array => self::winner_refusal($args),
+                'confirm_preview' => static fn (array $args): array => self::winner_preview($args),
+                'handler'         => static fn (array $args): array => self::set_winner($args),
             ],
             'get-funnelkit-experiment'   => $base + [
                 'description'  => 'One FunnelKit A/B experiment: title, status, dates, control step, funnel and each variant\'s title, traffic, control, winner, active and view link',
@@ -156,6 +174,96 @@ final class FunnelKit_Experiments
             return [];
         }
         return $experiment;
+    }
+
+    /**
+     * Why a winner cannot be declared: no such experiment, already completed,
+     * or a winner that is not one of its variants.
+     *
+     * @param array<string,mixed> $args
+     * @return array{code:string,message:string,data:array<string,mixed>}|null
+     */
+    private static function winner_refusal(array $args): ?array
+    {
+        $experiment_id = absint(self::text($args['experiment_id'] ?? null));
+        $winner_id     = absint(self::text($args['winner_id'] ?? null));
+        $experiment    = self::read($experiment_id);
+        if (null === $experiment) {
+            return [ 'code' => 'experiment_not_found', 'message' => 'No FunnelKit A/B experiment has that id.', 'data' => [ 'experiment_id' => $experiment_id ] ];
+        }
+        if ('completed' === $experiment['status']) {
+            return [ 'code' => 'experiment_completed', 'message' => 'This experiment is completed: FunnelKit has already declared its winner.', 'data' => [ 'experiment_id' => $experiment_id ] ];
+        }
+        $ids = array_column($experiment['variants'], 'id');
+        if (! in_array($winner_id, $ids, true)) {
+            return [
+                'code'    => 'not_a_variant',
+                'message' => sprintf('Step %d is not a variant of experiment %d.', $winner_id, $experiment_id),
+                'data'    => [ 'experiment_id' => $experiment_id, 'winner_id' => $winner_id, 'variant_ids' => $ids ],
+            ];
+        }
+        return null;
+    }
+
+    /**
+     * What declaring the winner does, for the confirmation question.
+     *
+     * @param array<string,mixed> $args
+     * @return array{message:string,data:array<string,mixed>}
+     */
+    private static function winner_preview(array $args): array
+    {
+        $experiment = (array) self::read(absint(self::text($args['experiment_id'] ?? null)));
+        $winner_id  = absint(self::text($args['winner_id'] ?? null));
+        $winner     = [];
+        $drafted    = [];
+        foreach ((array) ($experiment['variants'] ?? []) as $variant) {
+            if ($winner_id === $variant['id']) {
+                $winner = $variant;
+            } elseif (! $variant['control']) {
+                $drafted[] = $variant['id'];
+            }
+        }
+        $control = (int) ($experiment['control_step_id'] ?? 0);
+        $title   = (string) ($experiment['title'] ?? '');
+        $message = ! empty($winner['control'])
+            ? sprintf('Declares the original (step %d) the winner of "%s": FunnelKit keeps it as the control step, drafts the other variants and completes the experiment.', $control, $title)
+            : sprintf('Declares "%s" (step %d) the winner of "%s": FunnelKit copies it into the control step %d, keeps the old control as a drafted copy, drafts the other variants and completes the experiment.', (string) ($winner['title'] ?? ''), $winner_id, $title, $control);
+
+        return [
+            'message' => $message . ' This cannot be undone: no snapshot is taken and rollback-operation cannot restore it.',
+            'data'    => [
+                'experiment_id'    => (int) ($experiment['id'] ?? 0),
+                'winner_id'        => $winner_id,
+                'winner_title'     => (string) ($winner['title'] ?? ''),
+                'control_step_id'  => $control,
+                'variants_drafted' => $drafted,
+                'undoable'         => false,
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string,mixed> $args
+     * @return array<string,mixed>
+     */
+    private static function set_winner(array $args): array
+    {
+        $experiment_id = absint(self::text($args['experiment_id'] ?? null));
+        $winner_id     = absint(self::text($args['winner_id'] ?? null));
+        $data          = FunnelKit_Writes::rest('POST', sprintf('/funnelkit-app/experiment/%d/winner/%d', $experiment_id, $winner_id));
+        if (true !== ($data['status'] ?? null)) {
+            FunnelKit_Writes::refuse('funnelkit_refused', FunnelKit_Writes::message($data, 'FunnelKit did not declare the winner.'), [ 'experiment_id' => $experiment_id, 'winner_id' => $winner_id ]);
+        }
+        $after = self::read($experiment_id);
+
+        return [
+            'experiment_id' => $experiment_id,
+            'winner_id'     => $winner_id,
+            'winner_title'  => sanitize_text_field(self::text($data['winner_title'] ?? null)),
+            'status'        => null !== $after ? $after['status'] : null,
+            'recoverable'   => false,
+        ];
     }
 
     /**
