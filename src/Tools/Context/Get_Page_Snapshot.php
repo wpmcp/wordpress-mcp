@@ -104,7 +104,7 @@ class Get_Page_Snapshot
     private const CORE_KEYS = [
         'post_id', 'builder', 'content_coverage', 'structure',
         'outline', 'media', 'links', 'seo_lite', 'truncated', 'sections',
-        'elementor',
+        'elementor', 'warnings',
     ];
 
     /** Heavy sections that only render when explicitly requested. */
@@ -229,6 +229,18 @@ class Get_Page_Snapshot
         // a write (wpmcp-pro#452). Not for a withheld body.
         if ('elementor' === $builder && ! $locked) {
             $snapshot['elementor'] = ['data_hash' => self::elementor_data_hash($post_id)];
+
+            // Widgets that cannot render here (wpmcp-pro#457). "In this
+            // request": a plugin may register a widget only on the pages
+            // that render it, so absence now is not proof it never renders.
+            $tree = $this->builder_tree_raw($post_id, $builder);
+            $tree = is_string($tree) ? json_decode($tree, true) : $tree;
+            $manager = self::elementor_widgets_manager();
+            if (is_array($tree) && null !== $manager) {
+                $warnings = [];
+                $this->collect_widget_warnings($tree, $manager, $warnings);
+                $snapshot['warnings'] = $this->cap($warnings, $truncated);
+            }
         }
 
         foreach ($heavy as $section) {
@@ -708,6 +720,60 @@ class Get_Page_Snapshot
             });
             if (is_array($element['elements'] ?? null)) {
                 $this->collect_v4_tokens($element['elements'], $classes, $variables);
+            }
+        }
+    }
+
+    /**
+     * Elementor's widgets manager, without naming an Elementor class: this
+     * file ships in builds that prune the Elementor tool folder (the
+     * WooCommerce flavor), so it reaches Elementor only through calls.
+     */
+    private static function elementor_widgets_manager(): ?object
+    {
+        $instance = ['\\Elementor\\Plugin', 'instance'];
+        if (! class_exists('\\Elementor\\Plugin') || ! is_callable($instance)) {
+            return null;
+        }
+        $plugin  = $instance();
+        $manager = is_object($plugin) && isset($plugin->widgets_manager) ? $plugin->widgets_manager : null;
+        return is_object($manager) && method_exists($manager, 'get_widget_types') ? $manager : null;
+    }
+
+    /**
+     * @param array<array-key, mixed>                                                            $elements
+     * @param list<array{code: string, element_id: string, widget_type: string, message: string}> $warnings
+     */
+    private function collect_widget_warnings(array $elements, object $manager, array &$warnings): void
+    {
+        foreach ($elements as $element) {
+            if (! is_array($element)) {
+                continue;
+            }
+            $type = $element['widgetType'] ?? null;
+            if ('widget' === ($element['elType'] ?? null) && is_string($type) && '' !== $type) {
+                $lookup = [$manager, 'get_widget_types'];
+                $widget = is_callable($lookup) ? $lookup($type) : null;
+                $id     = is_string($element['id'] ?? null) ? $element['id'] : '';
+                if (! is_object($widget)) {
+                    $warnings[] = [
+                        'code'        => 'widget_not_registered_in_this_request',
+                        'element_id'  => $id,
+                        'widget_type' => $this->clip($type, self::MAX_TEXT),
+                        'message'     => 'No widget of this type is registered in this request, so Elementor would skip it here; its plugin may be inactive or may register it only on the pages that render it.',
+                    ];
+                } elseif (str_starts_with(get_class($widget), 'Elementor\\Modules\\Promotions\\')) {
+                    // The same rule as Widget_View::is_promotion().
+                    $warnings[] = [
+                        'code'        => 'widget_requires_missing_plugin',
+                        'element_id'  => $id,
+                        'widget_type' => $this->clip($type, self::MAX_TEXT),
+                        'message'     => 'This is a placeholder for a widget from a plugin that is not active (usually Elementor Pro); it does not render.',
+                    ];
+                }
+            }
+            if (is_array($element['elements'] ?? null)) {
+                $this->collect_widget_warnings($element['elements'], $manager, $warnings);
             }
         }
     }
