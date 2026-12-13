@@ -317,7 +317,8 @@ final class Elementor_Pro_Forms_Pack
             'forms'           => $forms,
             'page'            => $page,
             'per_page'        => $per_page,
-            'total_pages'     => $total,
+            'total'           => $total,
+            'total_pages'     => (int) ceil($total / max(1, $per_page)),
             'has_more'        => $page * $per_page < $total,
             'tables_present'  => null !== $counts,
         ];
