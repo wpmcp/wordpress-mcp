@@ -73,6 +73,9 @@ if (! defined('ABSPATH')) {
  */
 final class Amelia_Pack
 {
+    /** The opt-in for every Amelia write (wpmcp-pro#593). */
+    public const WRITE_FILTER = 'wpmcp_enable_amelia_write';
+
     // phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- refusals are JSON tool errors surfaced by Integration_Dispatcher, never rendered as HTML.
     // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- reads Amelia's own tables live; there is no Amelia read API to cache behind.
 
@@ -242,7 +245,7 @@ final class Amelia_Pack
             'note'       => [ 'type' => 'string' ],
         ];
 
-        return [
+        $ops = [
             'amelia-get-setup'          => $base + [
                 'mode'         => 'read',
                 'capability'   => 'amelia_read_services',
@@ -561,6 +564,16 @@ final class Amelia_Pack
             'amelia-delete-employee'    => $delete('employee', 'amelia_delete_employees', 'employee_id', 'amelia_employee_removal', 'they have appointments or events, or a connected calendar'),
             'amelia-delete-customer'    => $delete('customer', 'amelia_delete_customers', 'customer_id', 'amelia_customer_removal', 'they have bookings or packages'),
         ];
+
+        // Every write is off until the site opts in (wpmcp-pro#593): a
+        // booking or customer write reaches real people and their calendars.
+        $writes = (bool) apply_filters(self::WRITE_FILTER, false);
+        foreach ($ops as $op => $def) {
+            if ('read' !== ($def['mode'] ?? 'read')) {
+                $ops[ $op ] = $def + [ 'enabled_by_default' => $writes, 'opt_in_filter' => self::WRITE_FILTER ];
+            }
+        }
+        return $ops;
     }
 
     // ------------------------------------------------------------------
