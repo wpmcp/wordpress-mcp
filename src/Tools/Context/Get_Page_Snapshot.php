@@ -104,6 +104,7 @@ class Get_Page_Snapshot
     private const CORE_KEYS = [
         'post_id', 'builder', 'content_coverage', 'structure',
         'outline', 'media', 'links', 'seo_lite', 'truncated', 'sections',
+        'elementor',
     ];
 
     /** Heavy sections that only render when explicitly requested. */
@@ -221,6 +222,14 @@ class Get_Page_Snapshot
             'seo_lite'         => $this->seo_lite($post, $extract),
             'truncated'        => $truncated,
         ];
+
+        // Elementor pages: the hash Pro's guarded tree writes take as
+        // expected_hash, the same formula as get-elementor-data (sha256 over
+        // the raw _elementor_data meta), so a snapshot chains straight into
+        // a write (wpmcp-pro#452). Not for a withheld body.
+        if ('elementor' === $builder && ! $locked) {
+            $snapshot['elementor'] = ['data_hash' => self::elementor_data_hash($post_id)];
+        }
 
         foreach ($heavy as $section) {
             $snapshot[$section] = 'global_tokens' === $section
@@ -416,6 +425,16 @@ class Get_Page_Snapshot
     }
 
     /** The shape Content_Extractor returns for an unreadable body. */
+    /** sha256 over the raw `_elementor_data` meta, as Pro Element_Tree::data_hash() computes it. */
+    private static function elementor_data_hash(int $post_id): string
+    {
+        $raw = get_post_meta($post_id, '_elementor_data', true);
+        if (is_array($raw)) {
+            $raw = (string) wp_json_encode($raw);
+        }
+        return hash('sha256', is_string($raw) ? $raw : '');
+    }
+
     private static function empty_extract(int $post_id): array
     {
         return [
