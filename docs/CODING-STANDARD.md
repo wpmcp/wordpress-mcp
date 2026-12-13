@@ -251,9 +251,11 @@ bash bin/test-local.sh -- --group golden tests/golden
 
 This is enforced, not left to review: `bash bin/standard.sh --diff=<ref>`
 (and so the pre-push hook, which runs it even under WPMCP_SKIP_LOCAL_TESTS=1)
-runs the golden group whenever the change touches src/Plugin.php,
-src/Integrations, src/Modules, src/Tools or src/Governance (src/Modules
-stands for the generated build/registry). The gate fails when the capture
+runs the golden group whenever the change touches anything under src/ (the
+capture records the hooks every src file registers; src/Modules stands for
+the generated build/registry), moves the pro gitlink, or moves the tests
+gitlink to a commit that changes tests/golden or tests/support/golden
+(ENG-053). The gate fails when the capture
 differs from the baseline, and says whether the change left the baseline out
 or carries a stale one. The run is a targeted bin/test-local.sh run on the
 cached test install, so it takes no gate slot.
