@@ -69,7 +69,7 @@ class Import_Bundle
             try {
                 $imported[] = ['index' => $index, 'type' => $type] + $kind->import($item, 'rename' === $on_conflict, $session_id);
             } catch (Bundle_Item_Refused $e) {
-                $skipped[] = ['index' => $index, 'type' => $type, 'name' => $name, 'reason' => $e->getMessage()];
+                $skipped[] = ['index' => $index, 'type' => $type, 'name' => $name, 'reason' => $e->getMessage()] + $e->data();
             }
         }
 
