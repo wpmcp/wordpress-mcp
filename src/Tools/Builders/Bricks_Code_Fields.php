@@ -41,6 +41,12 @@ final class Bricks_Code_Fields implements Code_Fields
         $out = [];
         foreach (Decoded_Tree::nodes($value) as $node) {
             array_push($out, ...$this->element_code($node), ...$this->interaction_code($node));
+            // Custom CSS on an element or a global class, printed as given
+            // (wpmcp-pro#439). Global class writes take these code fields too.
+            $css = $node['_cssCustom'] ?? null;
+            if (is_string($css) && '' !== trim($css)) {
+                $out[] = Code_Values::of('bricks custom css', $css);
+            }
         }
         foreach (Decoded_Tree::strings($value) as $string) {
             if (false === strpos($string, '{echo:') || 0 === (int) preg_match_all('/\{echo:([^\}]+)\}/', $string, $tags)) {
