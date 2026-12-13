@@ -4365,6 +4365,14 @@ class Rollback_Service
             $restore_revisions[] = (int) $revision_id;
         };
         add_action('_wp_put_post_revision', $collect_revision);
+        // A save_post listener can render the page (an SEO plugin building
+        // its link index through the_content) and, when the builder's render
+        // throws and the listener swallows it, leave the builder's output
+        // buffers open; in a REST request their HTML would then be flushed
+        // around the JSON response. Buffers opened during the restore and
+        // still open after it hold only that half-rendered HTML, so they are
+        // discarded (wpmcp-pro#310).
+        $ob_level = ob_get_level();
         try {
             if ($snapshot['data']['post']) {
                 $current = get_post($object_id, ARRAY_A);
@@ -4385,6 +4393,9 @@ class Rollback_Service
             }
         } finally {
             remove_action('_wp_put_post_revision', $collect_revision);
+            while (ob_get_level() > $ob_level && ob_end_clean()) {
+                // Close only the buffers this restore left open.
+            }
         }
 
         $all_snapshotted = self::map_of(self::map_of($snapshot['data'] ?? [])['meta'] ?? []);
