@@ -40,6 +40,10 @@ class Client_Registration
 
     private const MAX_CLIENT_NAME_BYTES = 200;
 
+    private const MAX_REDIRECT_URIS = 10;
+
+    private const MAX_REDIRECT_URI_BYTES = 2048;
+
     /** Test seam: force the current time, mirroring Rate_Limiter's clock override. */
     private static $clock_override = null;
 
@@ -67,9 +71,15 @@ class Client_Registration
         if (! is_array($raw_redirect_uris)) {
             return self::deny('invalid_redirect_uri', 'redirect_uris must be an array of strings.');
         }
+        if (count($raw_redirect_uris) > self::MAX_REDIRECT_URIS) {
+            return self::deny('invalid_redirect_uri', 'At most 10 redirect_uris are allowed.');
+        }
         foreach ($raw_redirect_uris as $uri) {
             if (! is_string($uri) && ! is_numeric($uri)) {
                 return self::deny('invalid_redirect_uri', 'Every redirect_uri must be a string.');
+            }
+            if (strlen((string) $uri) > self::MAX_REDIRECT_URI_BYTES) {
+                return self::deny('invalid_redirect_uri', 'Every redirect_uri must be at most 2048 bytes.');
             }
         }
 
