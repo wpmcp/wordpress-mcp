@@ -545,6 +545,22 @@ class Analytics_Adapter
     }
 
     /**
+     * Whether the user connected Site Kit to Google themselves: Site Kit
+     * keeps each user's access token in this user option
+     * (Google\Site_Kit\Core\Authentication\Clients\OAuth_Client_Base::OPTION_ACCESS_TOKEN,
+     * stored through its User_Options: a per-site user option, or plain user
+     * meta in network mode, which get_user_option() also reads), encrypted.
+     * A user without one reads reports only through dashboard sharing, with
+     * the module owner's token (wpmcp-pro#582).
+     */
+    private static function site_kit_user_connected(int $user_id): bool
+    {
+        $token = get_user_option('googlesitekit_access_token', $user_id);
+
+        return false !== $token && '' !== $token && [] !== $token && null !== $token;
+    }
+
+    /**
      * A raw GA4 report from Site Kit's analytics-4 report datapoint, or the
      * reason it could not be read (see site_kit_get()). Site Kit returns the
      * RunReportResponse: a rows list, or no rows key at all for an empty
@@ -633,6 +649,14 @@ class Analytics_Adapter
                 'wpmcp_sitekit_no_user',
                 'Site Kit reports are read as the signed-in WordPress user, and this request has none. Call the tool through an authenticated MCP connection.',
                 [ 'status' => 401 ]
+            );
+        }
+        if (! self::site_kit_user_connected(get_current_user_id()) && ! (bool) apply_filters('wpmcp_enable_sitekit_shared_reads', false)) {
+            return new \WP_Error(
+                'wpmcp_sitekit_shared_refused',
+                'This WordPress user has not connected Site Kit to Google, so the report would be read with another user\'s Google access through Site Kit\'s dashboard sharing, and WPMCP refuses that by default. '
+                    . 'Sign in to Site Kit with Google as this user, or allow shared-dashboard reads: switch on "Google Site Kit: reports through dashboard sharing" on the Opt-in operations screen, or return true from the wpmcp_enable_sitekit_shared_reads filter. No numbers were returned.',
+                [ 'status' => 403 ]
             );
         }
 
