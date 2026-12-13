@@ -9,4 +9,15 @@ if (! defined('ABSPATH')) {
 /** One bundle item a store refused; the import reports it and moves on. */
 class Bundle_Item_Refused extends \RuntimeException
 {
+    /** @param array<string, mixed> $data merged into the item's skipped entry (a code, what it requires) */
+    public function __construct(string $message, private readonly array $data = [])
+    {
+        parent::__construct($message);
+    }
+
+    /** @return array<string, mixed> */
+    public function data(): array
+    {
+        return $this->data;
+    }
 }

@@ -474,10 +474,42 @@ class Endpoints
         return untrailingslashit(home_url());
     }
 
-    /** Caller identity key for the DCR rate limiter: remote IP, matching Rate_Limiter's anonymous-caller convention. */
+    /**
+     * Caller identity key for the DCR rate limiter. The socket address by
+     * default, so a client-supplied header cannot choose its own budget.
+     * A site whose proxy rewrites every connection to one address can name
+     * one $_SERVER key with wpmcp_oauth_client_ip_header (for example
+     * HTTP_CF_CONNECTING_IP). That value is used only when it is a single
+     * valid IP. A missing filter, a bad name, or a value that is not an IP
+     * leaves the key on REMOTE_ADDR.
+     */
     private static function client_key(): string
     {
-        $ip = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])) : 'unknown';
-        return 'ip:' . $ip;
+        $header_ip = self::proxy_header_ip();
+        $remote = self::validated_ip($_SERVER['REMOTE_ADDR'] ?? null);
+        $ip = '' !== $header_ip ? $header_ip : $remote;
+
+        return 'ip:' . ('' !== $ip ? $ip : 'unknown');
+    }
+
+    /** The opt-in proxy header when it names one valid IP, otherwise nothing. */
+    private static function proxy_header_ip(): string
+    {
+        $name = apply_filters('wpmcp_oauth_client_ip_header', '');
+        if (! is_string($name) || 1 !== preg_match('/\AHTTP_[A-Z0-9_]+\z/', $name) || ! isset($_SERVER[ $name ])) {
+            return '';
+        }
+
+        return self::validated_ip($_SERVER[ $name ]);
+    }
+
+    private static function validated_ip(mixed $raw): string
+    {
+        if (! is_string($raw)) {
+            return '';
+        }
+        $ip = filter_var(wp_unslash($raw), FILTER_VALIDATE_IP);
+
+        return is_string($ip) ? $ip : '';
     }
 }
