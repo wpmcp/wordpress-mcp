@@ -30,6 +30,8 @@ class Content_Extractor
      *   links:array<int,array{url:string,text:string,internal:bool,element_id:?string}>,
      *   images:array<int,array{src:string,alt:string,location:string,element_id:?string}>,
      *   form_fields:array<int,array{label:string,type:string,location:string,element_id:?string}>,
+     *   controls:array<int,array{tag:string,name:string,location:string,element_id:?string}>,
+     *   hidden_on_mobile:array<int,array{location:string,element_id:?string,has_h1:bool}>,
      *   text:string, word_count:int, source:string
      * }
      */
@@ -56,6 +58,8 @@ class Content_Extractor
                 'links'       => [],
                 'images'      => [],
                 'form_fields' => [],
+                'controls'    => [],
+                'hidden_on_mobile' => [],
                 'text'        => '',
                 'word_count'  => 0,
                 'source'      => $source,
@@ -71,6 +75,8 @@ class Content_Extractor
             'links'       => self::links($dom, $home_host),
             'images'      => self::images($dom),
             'form_fields' => self::form_fields($dom),
+            'controls'    => self::controls($dom),
+            'hidden_on_mobile' => self::hidden_on_mobile($dom),
             'text'        => $text,
             'word_count'  => self::word_count($text),
             'source'      => $source,
@@ -257,6 +263,106 @@ class Content_Extractor
             }
         }
         return $out;
+    }
+
+    /**
+     * Links (<a href>) and buttons with their accessible name, so the
+     * accessibility audit can flag icon-only controls a screen reader
+     * announces as nothing (issue #467). The name follows the usual order:
+     * aria-labelledby, aria-label, the text content plus the alt of images
+     * inside, then title.
+     *
+     * @return array<int,array{tag:string,name:string,location:string,element_id:?string}>
+     */
+    private static function controls(\DOMDocument $dom): array
+    {
+        $out = [];
+        foreach (['a', 'button'] as $tag) {
+            $index = 0;
+            foreach ($dom->getElementsByTagName($tag) as $node) {
+                if ('a' === $tag && '' === trim($node->getAttribute('href'))) {
+                    continue;
+                }
+                $index++;
+                $out[] = [
+                    'tag'        => $tag,
+                    'name'       => self::accessible_name($dom, $node),
+                    'location'   => $tag . '[' . $index . ']',
+                    'element_id' => self::element_id($node),
+                ];
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Elements Elementor hides on mobile (Advanced > Responsive > Hide On
+     * Mobile renders the elementor-hidden-mobile class), so the audit can
+     * report content mobile visitors never see, such as the only H1
+     * (issue #469).
+     *
+     * @return array<int,array{location:string,element_id:?string,has_h1:bool}>
+     */
+    private static function hidden_on_mobile(\DOMDocument $dom): array
+    {
+        $xpath = new \DOMXPath($dom);
+        $nodes = $xpath->query("//*[contains(concat(' ', normalize-space(@class), ' '), ' elementor-hidden-mobile ')]");
+        if (false === $nodes) {
+            return [];
+        }
+        $out   = [];
+        $index = 0;
+        foreach ($nodes as $node) {
+            if (! $node instanceof \DOMElement) {
+                continue;
+            }
+            $index++;
+            $out[] = [
+                'location'   => 'hidden[' . $index . ']',
+                'element_id' => self::element_id($node),
+                'has_h1'     => 'h1' === strtolower($node->nodeName) || $node->getElementsByTagName('h1')->length > 0,
+            ];
+        }
+        return $out;
+    }
+
+    private static function accessible_name(\DOMDocument $dom, \DOMElement $node): string
+    {
+        $labelledby = trim($node->getAttribute('aria-labelledby'));
+        if ('' !== $labelledby) {
+            $parts = [];
+            $xpath = new \DOMXPath($dom);
+            $refs  = preg_split('/\s+/', $labelledby);
+            foreach (false !== $refs ? $refs : [] as $ref) {
+                if (1 !== preg_match('/^[A-Za-z0-9_:.-]+$/', $ref)) {
+                    continue;
+                }
+                $found  = $xpath->query("//*[@id='" . $ref . "']");
+                $target = false !== $found ? $found->item(0) : null;
+                if ($target instanceof \DOMNode) {
+                    $parts[] = trim($target->textContent);
+                }
+            }
+            $name = trim(implode(' ', $parts));
+            if ('' !== $name) {
+                return (string) preg_replace('/\s+/', ' ', $name);
+            }
+        }
+
+        $aria = trim($node->getAttribute('aria-label'));
+        if ('' !== $aria) {
+            return $aria;
+        }
+
+        $text = trim((string) preg_replace('/\s+/', ' ', $node->textContent));
+        foreach ($node->getElementsByTagName('img') as $img) {
+            $text = trim($text . ' ' . trim($img->getAttribute('alt')));
+        }
+        if ('' !== $text) {
+            return $text;
+        }
+
+        return trim($node->getAttribute('title'));
     }
 
     /**
