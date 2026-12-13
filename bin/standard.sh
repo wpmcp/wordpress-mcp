@@ -143,12 +143,16 @@ else
 	# from the pro gitlink at the merge base, filtered to their changed lines
 	# in the pro repo's own diff (diff-filter.php --repo=pro).
 	if [ -e pro/.git ]; then
+		# git exports GIT_DIR (and friends) to hooks run in a worktree; with
+		# them `git -C pro` reads the plugin repo and lists every pro file as
+		# new, so the pro repo is always read without them.
+		pro_git() { env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE git -C pro "$@"; }
 		pro_base="$(git rev-parse "$base:pro" 2>/dev/null || true)"
 		pro_changed=()
 		if [ -n "$pro_base" ]; then
 			while IFS= read -r file; do
 				[ -f "pro/$file" ] && pro_changed+=("pro/$file")
-			done < <({ git -C pro diff --name-only --diff-filter=AMR "$pro_base" -- 'src/*.php' 'modules/*.php'; git -C pro ls-files --others --exclude-standard -- 'src/*.php' 'modules/*.php'; } | sort -u)
+			done < <({ pro_git diff --name-only --diff-filter=AMR "$pro_base" -- 'src/*.php' 'modules/*.php'; pro_git ls-files --others --exclude-standard -- 'src/*.php' 'modules/*.php'; } | sort -u)
 		fi
 		say "${#pro_changed[@]} changed PHP file(s) under pro/src and pro/modules against pro ${pro_base:-(no pro gitlink at the merge base)}"
 		if [ "${#pro_changed[@]}" -gt 0 ]; then
