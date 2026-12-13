@@ -31,12 +31,18 @@ if (! defined('ABSPATH')) {
  * production) via its own filters (wpmcp_oauth_registration_rate_limit and
  * _window) so site owners can tune DCR abuse resistance independently of
  * tool-call throttling.
+ *
+ * A second counter, keyed global, shares that same window. Its default is
+ * 30 new registrations an hour for the whole site, tunable with
+ * wpmcp_oauth_registration_global_limit. Rotating the caller key cannot
+ * spend past it. Either budget being spent denies registration_rate_limited.
  */
 class Client_Registration
 {
-    private const DEFAULT_LIMIT  = 5;
-    private const DEFAULT_WINDOW = 3600;
-    private const KEY_PREFIX     = 'wpmcp_oauth_dcr_';
+    private const DEFAULT_LIMIT        = 5;
+    private const DEFAULT_GLOBAL_LIMIT = 30;
+    private const DEFAULT_WINDOW       = 3600;
+    private const KEY_PREFIX           = 'wpmcp_oauth_dcr_';
 
     private const MAX_CLIENT_NAME_BYTES = 200;
 
@@ -211,6 +217,18 @@ class Client_Registration
     }
 
     /**
+     * Site-wide new registrations allowed in the current window. A filtered
+     * value that is not numeric falls back to the default of 30; zero or a
+     * negative number refuses every new registration.
+     */
+    private static function global_limit(): int
+    {
+        $limit = apply_filters('wpmcp_oauth_registration_global_limit', self::DEFAULT_GLOBAL_LIMIT);
+
+        return is_numeric($limit) ? (int) $limit : self::DEFAULT_GLOBAL_LIMIT;
+    }
+
+    /**
      * The registration window in seconds: 1 to Transients::MAX_TTL (7 days);
      * a filtered value that is not a positive number falls back to the
      * default hour.
@@ -228,16 +246,27 @@ class Client_Registration
         return $window > 0 ? min(\WPMCP\Transients::MAX_TTL, $window) : self::DEFAULT_WINDOW;
     }
 
-    /** True iff $client_key is still within its registration budget for the current window. */
+    /**
+     * True when both the per-key budget and the site-wide budget still have
+     * room. Both counters advance together, so a refused attempt is spent
+     * against each of them.
+     */
     private static function rate_limit_check(string $client_key): bool
     {
         $window = self::window();
-        $limit  = self::limit();
-        $now    = self::now();
-        $bucket = (int) floor($now / $window);
+        $bucket = (int) floor(self::now() / $window);
 
-        $transient = self::KEY_PREFIX . md5($client_key . ':' . $bucket);
-        $count     = (int) get_transient($transient);
+        $per_key = self::charge(self::KEY_PREFIX . md5($client_key . ':' . $bucket), self::limit(), $window);
+        $global  = self::charge(self::KEY_PREFIX . 'global:' . $bucket, self::global_limit(), $window);
+
+        return $per_key && $global;
+    }
+
+    /** Increments one fixed-window counter and reports whether it is still within $limit. */
+    private static function charge(string $transient, int $limit, int $window): bool
+    {
+        $stored = get_transient($transient);
+        $count  = is_numeric($stored) ? (int) $stored : 0;
         $count++;
         \WPMCP\Transients::set($transient, $count, $window);
 
