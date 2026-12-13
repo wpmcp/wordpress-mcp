@@ -230,10 +230,11 @@ class_ref_gates() {
   # reach a pruned class only behind a runtime check.
   php "$ROOT/scripts/lib/class-ref-gate.php" "$STAGE" src --exclude=src/Plugin.php --allow="$CLASS_REF_ALLOW" \
     || { echo "ERROR: a file in the $SLUG build names a class the build does not ship" >&2; exit 1; }
-  # Every hook callback in the whole tree, Plugin.php included, must name a
-  # shipped class unless the branch it sits in cannot run in this flavor.
+  # Every hook callback in the whole tree, Plugin.php included, and every bare
+  # static call or `new` in Plugin.php (#1144) must name a shipped class
+  # unless the branch or ability method it sits in cannot run in this flavor.
   php "$ROOT/scripts/lib/class-ref-gate.php" "$STAGE" src --hooks --flavor=woocommerce \
-    || { echo "ERROR: a hook in the $SLUG build names a class the build does not ship" >&2; exit 1; }
+    || { echo "ERROR: a hook or a bare call in Plugin.php names a class the $SLUG build does not ship" >&2; exit 1; }
 }
 
 if [ "$CHECK_ONLY" = 1 ]; then
