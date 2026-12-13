@@ -52,7 +52,6 @@ class Update_Rows
         if (! self::is_enabled()) {
             throw new \WPMCP\MCP\Opt_In_Required('Database write tools are disabled.', 'wpmcp_enable_db_writes');
         }
-        Database_Guard::assert_raw_write_allowed();
 
         if (true !== ($args['confirm'] ?? null)) {
             throw new \WPMCP\MCP\Confirmation_Required('Updating raw table rows requires confirm:true.');
@@ -81,6 +80,10 @@ class Update_Rows
         if (null !== $store) {
             throw new \RuntimeException(esc_html($store));
         }
+
+        // Raw rows cannot be judged by kses (wpmcp-pro#448): checked after the
+        // table and store refusals so those keep their specific reason.
+        Database_Guard::assert_raw_write_allowed();
 
         $probe  = Database_Guard::recoverability_probe($table, $where);
         $before = $probe['rows'];
