@@ -682,6 +682,14 @@ class Content_Guard
         foreach ($post_types as $type) {
             $object = get_post_type_object((string) $type);
             $typed  = $wpdb->prepare('%i.post_type = %s', $table, (string) $type);
+            // A type that is not registered (its plugin switched off) is
+            // readable only with manage_options, as can_read_post_type()
+            // says (wpmcp-pro#568).
+            if (! $object instanceof \WP_Post_Type && 'attachment' !== $type && ! current_user_can('manage_options')) {
+                $narrowed  = true;
+                $clauses[] = '1=0';
+                continue;
+            }
             if (! $object instanceof \WP_Post_Type || 'attachment' === $type) {
                 $clauses[] = $typed;
                 continue;
