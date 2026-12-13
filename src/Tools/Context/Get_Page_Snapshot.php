@@ -122,7 +122,7 @@ class Get_Page_Snapshot
     private const CONTENT_SECTIONS = ['outline', 'media', 'links', 'seo_lite', 'structure.word_count'];
 
     /** Sections an Elementor page has read from its stored tree (Elementor_Snapshot_Walk). */
-    private const ELEMENTOR_MEASURED = ['outline'];
+    private const ELEMENTOR_MEASURED = ['outline', 'media', 'links'];
 
     public function handle(array $args): array
     {
@@ -197,6 +197,8 @@ class Get_Page_Snapshot
         if (null !== $tree) {
             $elements            = Elementor_Snapshot_Walk::elements($tree);
             $extract['headings'] = Elementor_Snapshot_Walk::headings($elements);
+            $extract['images']   = Elementor_Snapshot_Walk::images($elements);
+            $extract['links']    = Elementor_Snapshot_Walk::links($elements, (string) wp_parse_url(home_url(), PHP_URL_HOST));
         }
         $from_tree = static fn (string $section): bool => in_array($section, $measured, true);
 
@@ -224,7 +226,7 @@ class Get_Page_Snapshot
                         'src'      => $this->clip((string) ($i['src'] ?? ''), self::MAX_URL),
                         'alt'      => $this->clip((string) ($i['alt'] ?? ''), self::MAX_TEXT),
                         'location' => (string) ($i['location'] ?? ''),
-                    ],
+                    ] + ($from_tree('media') ? ['element_id' => (string) $i['element_id']] : []),
                     $images
                 ),
             ],
@@ -237,7 +239,7 @@ class Get_Page_Snapshot
                         'url'      => $this->clip((string) ($l['url'] ?? ''), self::MAX_URL),
                         'text'     => $this->clip((string) ($l['text'] ?? ''), self::MAX_TEXT),
                         'internal' => ! empty($l['internal']),
-                    ],
+                    ] + ($from_tree('links') ? ['element_id' => (string) $l['element_id']] : []),
                     $links
                 ),
             ],

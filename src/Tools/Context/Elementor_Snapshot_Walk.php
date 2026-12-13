@@ -71,6 +71,125 @@ final class Elementor_Snapshot_Walk
     }
 
     /**
+     * Images in document order: the classic image widget (image.url or the
+     * attachment's URL; alt from the control, else the attachment's alt, as
+     * Elementor renders it) and the Elementor 4 e-image (image.src by URL or
+     * attachment id, image.alt).
+     *
+     * @param list<array{id:string, el_type:string, widget_type:string, settings:array<array-key,mixed>}> $elements
+     * @return list<array{src:string, alt:string, location:string, element_id:string}>
+     */
+    public static function images(array $elements): array
+    {
+        $out = [];
+        foreach ($elements as $element) {
+            $image = $element['settings']['image'] ?? null;
+            if (! is_array($image)) {
+                continue;
+            }
+            if ('image' === $element['widget_type']) {
+                $id  = is_numeric($image['id'] ?? null) ? (int) $image['id'] : 0;
+                $src = is_string($image['url'] ?? null) ? $image['url'] : '';
+                $alt = is_string($image['alt'] ?? null) ? $image['alt'] : '';
+            } elseif ('e-image' === $element['widget_type']) {
+                $value  = is_array($image['value'] ?? null) ? $image['value'] : [];
+                $source = is_array($value['src']['value'] ?? null) ? $value['src']['value'] : [];
+                $id     = (int) self::prop_string($source['id'] ?? null);
+                $src    = self::prop_string($source['url'] ?? null);
+                $alt    = self::prop_string($value['alt'] ?? null);
+            } else {
+                continue;
+            }
+            if ('' === $src && $id > 0) {
+                $src = (string) wp_get_attachment_url($id);
+            }
+            if ('' === $src) {
+                continue;
+            }
+            if ('' === trim($alt) && $id > 0) {
+                $alt = (string) get_post_meta($id, '_wp_attachment_image_alt', true);
+            }
+            $out[] = ['src' => trim($src), 'alt' => trim($alt), 'location' => 'image', 'element_id' => $element['id']];
+        }
+        return $out;
+    }
+
+    /**
+     * Links in document order: button, heading and image widget links
+     * (link.url), anchors inside a text-editor's HTML, and the Elementor 4
+     * e-button, e-heading and e-image link props (link.destination).
+     * internal follows Content_Extractor: relative, or this site's host.
+     *
+     * @param list<array{id:string, el_type:string, widget_type:string, settings:array<array-key,mixed>}> $elements
+     * @return list<array{url:string, text:string, internal:bool, element_id:string}>
+     */
+    public static function links(array $elements, string $home_host): array
+    {
+        $out = [];
+        foreach ($elements as $element) {
+            $settings = $element['settings'];
+            $type     = $element['widget_type'];
+            $pairs    = [];
+            if ('text-editor' === $type) {
+                $pairs = self::anchors(self::prop_string($settings['editor'] ?? null));
+            } elseif (in_array($type, ['button', 'heading', 'image'], true)) {
+                $link = $settings['link'] ?? null;
+                $url  = is_array($link) && is_string($link['url'] ?? null) ? $link['url'] : '';
+                if ('image' === $type && 'custom' !== ($settings['link_to'] ?? '')) {
+                    $url = '';
+                }
+                $label = 'button' === $type ? ($settings['text'] ?? '') : ('heading' === $type ? ($settings['title'] ?? '') : '');
+                $pairs = [[$url, self::text(is_string($label) ? $label : '')]];
+            } elseif (in_array($type, ['e-button', 'e-heading', 'e-image'], true)) {
+                $link  = $settings['link']['value'] ?? null;
+                $url   = is_array($link) ? self::prop_string($link['destination'] ?? null) : '';
+                $label = 'e-button' === $type ? ($settings['text'] ?? null) : ('e-heading' === $type ? ($settings['title'] ?? null) : null);
+                $pairs = [[$url, self::text(self::prop_string($label))]];
+            }
+            foreach ($pairs as [$url, $text]) {
+                $url = trim($url);
+                if ('' === $url) {
+                    continue;
+                }
+                $out[] = ['url' => $url, 'text' => $text, 'internal' => self::is_internal($url, $home_host), 'element_id' => $element['id']];
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * href and text of each anchor in an HTML fragment.
+     *
+     * @return list<array{0:string,1:string}>
+     */
+    private static function anchors(string $html): array
+    {
+        if (false === stripos($html, '<a')) {
+            return [];
+        }
+        $previous = libxml_use_internal_errors(true);
+        $dom      = new \DOMDocument();
+        $dom->loadHTML('<?xml encoding="UTF-8"><div>' . $html . '</div>', LIBXML_NOWARNING | LIBXML_NOERROR);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        $out = [];
+        foreach ($dom->getElementsByTagName('a') as $node) {
+            $out[] = [(string) $node->getAttribute('href'), self::text((string) $node->textContent)];
+        }
+        return $out;
+    }
+
+    /** Content_Extractor's rule: relative (not mailto/tel), or this site's host. */
+    private static function is_internal(string $href, string $home_host): bool
+    {
+        $host = (string) wp_parse_url($href, PHP_URL_HOST);
+        if ('' === $host) {
+            return ! preg_match('#^(mailto:|tel:)#i', $href);
+        }
+        return strtolower($host) === strtolower($home_host);
+    }
+
+    /**
      * @param array<int|string,mixed> $nodes
      * @param list<array{id:string, el_type:string, widget_type:string, settings:array<array-key,mixed>}> $out
      */
