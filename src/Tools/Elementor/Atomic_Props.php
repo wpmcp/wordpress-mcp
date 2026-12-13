@@ -112,9 +112,13 @@ class Atomic_Props
         return ['$$type' => 'classes', 'value' => array_values($class_ids)];
     }
 
+    /**
+     * A Link_Prop_Type value. Elementor 4.3.4 declares destination as a union
+     * of url and query, so the URL is a url prop, not a string (wpmcp-pro#486).
+     */
     public static function link(string $url, bool $target_blank = false): array
     {
-        $value = ['destination' => self::string($url)];
+        $value = ['destination' => ['$$type' => 'url', 'value' => $url]];
         if ($target_blank) {
             $value['isTargetBlank'] = self::boolean(true);
         }
@@ -168,18 +172,26 @@ class Atomic_Props
         return ['$$type' => 'dimensions', 'value' => $sides];
     }
 
+    /**
+     * An Image_Prop_Type value in Elementor 4.3.4's shape (wpmcp-pro#488): src
+     * is an image-src holding either an image-attachment-id or a url, and the
+     * alt sits inside src. Elementor renders that alt for an external (url)
+     * image only; a media library image shows its attachment's alt.
+     */
     public static function image(int $image_id, string $image_url = '', string $alt = ''): array
     {
         $src = $image_id > 0
-            ? ['id' => self::number($image_id), 'url' => null]
-            : ['id' => null, 'url' => self::string($image_url)];
+            ? ['id' => ['$$type' => 'image-attachment-id', 'value' => $image_id], 'url' => null]
+            : ['id' => null, 'url' => ['$$type' => 'url', 'value' => $image_url]];
+        if ('' !== $alt) {
+            $src['alt'] = self::string($alt);
+        }
 
         return [
             '$$type' => 'image',
             'value'  => [
                 'src'  => ['$$type' => 'image-src', 'value' => $src],
                 'size' => self::string('full'),
-                'alt'  => '' !== $alt ? self::string($alt) : null,
             ],
         ];
     }
@@ -507,9 +519,41 @@ class Atomic_Props
                 return self::build_image($value);
             case 'size':
                 return self::build_size($value);
+            case 'attributes':
+                return self::build_attributes($value);
         }
 
         return null;
+    }
+
+    /**
+     * A plain {name: value} map as Elementor's attributes prop: a list of
+     * key-value items, each a string key and a string value
+     * (Attributes_Prop_Type, Key_Value_Prop_Type; wpmcp-pro#492). Fails
+     * closed: a non-scalar value, a name that is not a plain HTML attribute
+     * name, or an event handler (on*) drops the whole map, never part of it.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function build_attributes(mixed $value): ?array
+    {
+        if (! is_array($value) || [] === $value || array_is_list($value)) {
+            return null;
+        }
+
+        $items = [];
+        foreach ($value as $name => $attr) {
+            $name = (string) $name;
+            if (! is_scalar($attr) || 1 !== preg_match('/^[A-Za-z_][A-Za-z0-9_.:-]*$/', $name) || 0 === stripos($name, 'on')) {
+                return null;
+            }
+            $items[] = [
+                '$$type' => 'key-value',
+                'value'  => ['key' => self::string($name), 'value' => self::string(self::stringify($attr))],
+            ];
+        }
+
+        return ['$$type' => 'attributes', 'value' => $items];
     }
 
     /** @param mixed $value */
