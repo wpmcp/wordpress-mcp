@@ -39,6 +39,12 @@ if (! defined('ABSPATH')) {
  *   angle bracket, and a CSS variable override (override_variables:
  *   cssVariableName and value, plugin/variables/template/macro.twig) with a
  *   brace, semicolon, angle bracket or quote;
+ * - a Component instance's overrides (content.content.block: targets
+ *   {propertyKey, controlPath} and properties), which the engine writes
+ *   into the component's own node at controlPath
+ *   (plugin/breakdance-oxygen/components.php): each override is judged as
+ *   the property it sets, and one that sets a code element's code property
+ *   is code;
  * - a tree node's data.type, which the renderer uses as the element class
  *   whatever it names (plugin/render/renderer.php getElementFromNodeType()):
  *   anything but an engine element class is code.
@@ -54,6 +60,9 @@ final class Breakdance_Code_Fields implements Code_Fields
     /** The engine's own element class namespaces. */
     private const ELEMENT_CLASS = '/^(EssentialElements|OxygenElements|BreakdanceElements)(\\\\[A-Za-z0-9_]+)+$/';
 
+    /** Code element properties an override may set (the last part of its controlPath). */
+    private const CODE_PROPERTIES = ['javascript_code', 'php_code', 'css_code', 'html_code', 'code'];
+
     /** Interaction actions that run script in the browser. */
     private const SCRIPT_ACTIONS = ['javascript_function', 'set_attribute'];
 
@@ -66,6 +75,14 @@ final class Breakdance_Code_Fields implements Code_Fields
     public function code(mixed $value): array
     {
         $out = [];
+        foreach (self::overrides($value) as [$path, $override, $properties]) {
+            if (in_array(substr((string) strrchr('.' . $path, '.'), 1), self::CODE_PROPERTIES, true)) {
+                foreach (Decoded_Tree::strings($override) as $code) {
+                    $out[] = Code_Values::of("{$this->builder} component override {$path}", $code);
+                }
+            }
+            array_push($out, ...$this->code($properties));
+        }
         foreach (Decoded_Tree::nodes($value) as $node) {
             array_push($out, ...$this->element_code($node), ...$this->query_code($node), ...$this->action_code($node));
             // Custom CSS the engine prints as given: an element's
@@ -107,6 +124,9 @@ final class Breakdance_Code_Fields implements Code_Fields
     public function markup(mixed $value): array
     {
         $out = [];
+        foreach (self::overrides($value) as [, , $properties]) {
+            array_push($out, ...$this->markup($properties));
+        }
         foreach (Decoded_Tree::nodes($value) as $node) {
             $tag = $node['tag'] ?? null;
             if (is_string($tag) && '' !== $tag) {
@@ -138,6 +158,41 @@ final class Breakdance_Code_Fields implements Code_Fields
                 }
                 $text  = $attribute['value'] ?? '';
                 $out[] = Code_Values::attribute($name, is_scalar($text) ? (string) $text : '');
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Each Component instance override in $value: its controlPath, its value,
+     * and the properties it gives the component's node (the value placed at
+     * controlPath), to be judged like that node's own (wpmcp-pro#423).
+     *
+     * @return list<array{0: string, 1: mixed, 2: array<string, mixed>}>
+     */
+    private static function overrides(mixed $value): array
+    {
+        $out = [];
+        foreach (Decoded_Tree::nodes($value) as $node) {
+            $block = Decoded_Tree::fields($node['block'] ?? null);
+            if (! array_key_exists('targets', $block)) {
+                continue;
+            }
+            $properties = Decoded_Tree::fields($block['properties'] ?? null);
+            foreach (Decoded_Tree::fields($block['targets']) as $target) {
+                $target = Decoded_Tree::fields($target);
+                $path   = $target['controlPath'] ?? null;
+                $key    = $target['propertyKey'] ?? null;
+                if (! is_string($path) || '' === $path || ! is_scalar($key) || ! array_key_exists((string) $key, $properties)) {
+                    continue;
+                }
+                $override = $properties[ (string) $key ];
+                $placed   = $override;
+                foreach (array_reverse(explode('.', $path)) as $part) {
+                    $placed = [$part => $placed];
+                }
+                $out[] = [$path, $override, $placed];
             }
         }
 
