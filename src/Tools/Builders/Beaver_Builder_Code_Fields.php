@@ -18,7 +18,11 @@ if (! defined('ABSPATH')) {
  * not trust with them:
  *
  * - the layout settings' JavaScript (js) and a node's own (bb_js_code),
- *   added to the layout's script;
+ *   added to the layout's script, and their CSS (css, bb_css_code), added
+ *   to the layout's stylesheet as given;
+ * - style settings (colours, spacing, borders, typography, backgrounds,
+ *   sizes) printed into that stylesheet (classes/class-fl-builder-css.php):
+ *   a value that breaks out of its rule (Code_Values::css_value());
  * - a button's click handler (button, when click_action is button), in the
  *   button and button group modules;
  * - a box's link_target, printed inside its script, when it is not one of
@@ -42,12 +46,16 @@ final class Beaver_Builder_Code_Fields implements Code_Fields
         'bg_parallax_image_medium_src', 'bg_parallax_image_responsive_src', 'style', 'delay', 'duration',
     ];
 
+    /** Setting names (one underscore-separated part) Beaver Builder prints into the layout's CSS. */
+    private const STYLE_SETTING = '/(^|_)(color\d?|bg|gradient|border|typography|font|shadow|padding|margin|spacing|width|height|size|radius|position|align|repeat|attachment|overlay|opacity|unit|gap|src)(_|$)/';
+
     /** @return list<string> */
     public function code(mixed $value): array
     {
         $out = [];
         foreach (Decoded_Tree::nodes($value) as $node) {
-            foreach (['js' => 'beaver builder js', 'bb_js_code' => 'beaver builder node js'] as $key => $kind) {
+            array_push($out, ...self::style_code($node));
+            foreach (['js' => 'beaver builder js', 'bb_js_code' => 'beaver builder node js', 'css' => 'beaver builder css', 'bb_css_code' => 'beaver builder node css'] as $key => $kind) {
                 $js = $node[ $key ] ?? null;
                 if (is_string($js) && '' !== trim($js)) {
                     $out[] = Code_Values::of($kind, $js);
@@ -68,6 +76,30 @@ final class Beaver_Builder_Code_Fields implements Code_Fields
             foreach (Decoded_Tree::strings(Decoded_Tree::fields($node['data'])['sizes'] ?? null) as $photo) {
                 if (false !== strpbrk($photo, '\'"\\<>')) {
                     $out[] = Code_Values::of('beaver builder photo script value', $photo);
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Style setting values that break out of their CSS rule (wpmcp-pro#438).
+     *
+     * @param array<mixed> $node
+     * @return list<string>
+     */
+    private static function style_code(array $node): array
+    {
+        $out = [];
+        foreach ($node as $key => $setting) {
+            if (! is_string($key) || 1 !== preg_match(self::STYLE_SETTING, $key)) {
+                continue;
+            }
+            foreach (Decoded_Tree::strings($setting) as $css) {
+                $code = Code_Values::css_value('beaver builder style ' . $key, $css);
+                if (null !== $code) {
+                    $out[] = $code;
                 }
             }
         }
