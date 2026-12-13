@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace WPMCP\Tools\Context;
 
 if (! defined('ABSPATH')) {
@@ -58,7 +60,7 @@ final class Elementor_Snapshot_Walk
             } else {
                 continue;
             }
-            if (! preg_match('/^h([1-6])$/i', $tag, $m)) {
+            if (1 !== preg_match('/^h([1-6])$/i', $tag, $m)) {
                 continue;
             }
             $text = self::text(self::prop_string($settings['title'] ?? null));
@@ -93,7 +95,8 @@ final class Elementor_Snapshot_Walk
                 $alt = is_string($image['alt'] ?? null) ? $image['alt'] : '';
             } elseif ('e-image' === $element['widget_type']) {
                 $value  = is_array($image['value'] ?? null) ? $image['value'] : [];
-                $source = is_array($value['src']['value'] ?? null) ? $value['src']['value'] : [];
+                $prop   = $value['src'] ?? null;
+                $source = is_array($prop) && is_array($prop['value'] ?? null) ? $prop['value'] : [];
                 $id     = (int) self::prop_string($source['id'] ?? null);
                 $src    = self::prop_string($source['url'] ?? null);
                 $alt    = self::prop_string($value['alt'] ?? null);
@@ -101,13 +104,15 @@ final class Elementor_Snapshot_Walk
                 continue;
             }
             if ('' === $src && $id > 0) {
-                $src = (string) wp_get_attachment_url($id);
+                $url = wp_get_attachment_url($id);
+                $src = is_string($url) ? $url : '';
             }
             if ('' === $src) {
                 continue;
             }
             if ('' === trim($alt) && $id > 0) {
-                $alt = (string) get_post_meta($id, '_wp_attachment_image_alt', true);
+                $meta = get_post_meta($id, '_wp_attachment_image_alt', true);
+                $alt  = is_string($meta) ? $meta : '';
             }
             $out[] = ['src' => trim($src), 'alt' => trim($alt), 'location' => 'image', 'element_id' => $element['id']];
         }
@@ -141,7 +146,8 @@ final class Elementor_Snapshot_Walk
                 $label = 'button' === $type ? ($settings['text'] ?? '') : ('heading' === $type ? ($settings['title'] ?? '') : '');
                 $pairs = [[$url, self::text(is_string($label) ? $label : '')]];
             } elseif (in_array($type, ['e-button', 'e-heading', 'e-image'], true)) {
-                $link  = $settings['link']['value'] ?? null;
+                $prop  = $settings['link'] ?? null;
+                $link  = is_array($prop) ? ($prop['value'] ?? null) : null;
                 $url   = is_array($link) ? self::prop_string($link['destination'] ?? null) : '';
                 $label = 'e-button' === $type ? ($settings['text'] ?? null) : ('e-heading' === $type ? ($settings['title'] ?? null) : null);
                 $pairs = [[$url, self::text(self::prop_string($label))]];
@@ -181,9 +187,11 @@ final class Elementor_Snapshot_Walk
         foreach ($elements as $element) {
             foreach (self::TEXT_SETTINGS[ $element['widget_type'] ] ?? [] as $key) {
                 $text = self::text(self::prop_string($element['settings'][ $key ] ?? null));
-                if ('' !== $text) {
-                    $words += count(preg_split('/\s+/u', $text) ?: []);
+                if ('' === $text) {
+                    continue;
                 }
+                $parts  = preg_split('/\s+/u', $text);
+                $words += is_array($parts) ? count($parts) : 0;
             }
         }
         return $words;
@@ -206,7 +214,7 @@ final class Elementor_Snapshot_Walk
         libxml_use_internal_errors($previous);
         $out = [];
         foreach ($dom->getElementsByTagName('a') as $node) {
-            $out[] = [(string) $node->getAttribute('href'), self::text((string) $node->textContent)];
+            $out[] = [$node->getAttribute('href'), self::text($node->textContent)];
         }
         return $out;
     }
@@ -216,7 +224,7 @@ final class Elementor_Snapshot_Walk
     {
         $host = (string) wp_parse_url($href, PHP_URL_HOST);
         if ('' === $host) {
-            return ! preg_match('#^(mailto:|tel:)#i', $href);
+            return 1 !== preg_match('#^(mailto:|tel:)#i', $href);
         }
         return strtolower($host) === strtolower($home_host);
     }

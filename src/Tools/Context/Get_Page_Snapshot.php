@@ -217,7 +217,7 @@ class Get_Page_Snapshot
                 fn (array $h): array => [
                     'level' => (int) $h['level'],
                     'text'  => $this->clip((string) $h['text'], self::MAX_TEXT),
-                ] + ($from_tree('outline') ? ['element_id' => (string) $h['element_id']] : []),
+                ] + ($from_tree('outline') ? self::element_id_of($h) : []),
                 $headings
             ),
             'media'            => [
@@ -227,7 +227,7 @@ class Get_Page_Snapshot
                         'src'      => $this->clip((string) ($i['src'] ?? ''), self::MAX_URL),
                         'alt'      => $this->clip((string) ($i['alt'] ?? ''), self::MAX_TEXT),
                         'location' => (string) ($i['location'] ?? ''),
-                    ] + ($from_tree('media') ? ['element_id' => (string) $i['element_id']] : []),
+                    ] + ($from_tree('media') ? self::element_id_of($i) : []),
                     $images
                 ),
             ],
@@ -240,7 +240,7 @@ class Get_Page_Snapshot
                         'url'      => $this->clip((string) ($l['url'] ?? ''), self::MAX_URL),
                         'text'     => $this->clip((string) ($l['text'] ?? ''), self::MAX_TEXT),
                         'internal' => ! empty($l['internal']),
-                    ] + ($from_tree('links') ? ['element_id' => (string) $l['element_id']] : []),
+                    ] + ($from_tree('links') ? self::element_id_of($l) : []),
                     $links
                 ),
             ],
@@ -473,6 +473,17 @@ class Get_Page_Snapshot
         ];
     }
 
+    /**
+     * The element id a row read from a builder tree carries.
+     *
+     * @param array<array-key,mixed> $row
+     * @return array{element_id?:string}
+     */
+    private static function element_id_of(array $row): array
+    {
+        return is_string($row['element_id'] ?? null) ? ['element_id' => $row['element_id']] : [];
+    }
+
     /** The shape Content_Extractor returns for an unreadable body. */
     /** sha256 over the raw `_elementor_data` meta, as Pro Element_Tree::data_hash() computes it. */
     private static function elementor_data_hash(int $post_id): string
@@ -484,6 +495,7 @@ class Get_Page_Snapshot
         return hash('sha256', is_string($raw) ? $raw : '');
     }
 
+    /** @return array<string,mixed> */
     private static function empty_extract(int $post_id): array
     {
         return [
