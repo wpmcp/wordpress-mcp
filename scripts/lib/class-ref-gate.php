@@ -30,6 +30,12 @@
  * the flavor never enables (--flavor=<name> reads that list from the staged
  * Plugin::FLAVOR_GROUPS).
  *
+ * The --hooks mode also scans src/Plugin.php for bare static calls and
+ * `new` (issue #1144), with the same guards, and skips the
+ * register_*_abilities() methods whose group the flavor turns off, from the
+ * declared ABILITY_METHOD_GROUPS table (checked against Plugin.php so it
+ * cannot drift).
+ *
  * Kept dependency-free for the same reason as exec-gate.php: the build runs it
  * with plain `php <file>` against the staged tree it is checking.
  *
@@ -222,6 +228,127 @@ final class Class_Ref_Gate
         }
 
         return array_values(array_unique($missing));
+    }
+
+    /**
+     * Bare static calls (`X::method(`) and `new X(` in $plugin_file that name
+     * a class missing from the stage's classmap and can run in this build, as
+     * "path:line -> Class" lines (issue #1144). Plugin.php is kept whole by
+     * the flavor builds, so the plain scan skips it; but a bare call in boot()
+     * to a class the build prunes (#1142: Query_Monitor_Status::register())
+     * fatals every request. A reference is excused by the same enclosing
+     * `if` checks as a hook callback (class_exists() on the class, or a group
+     * the flavor never enables), by a `class_exists(X) &&` earlier in its own
+     * statement, or by sitting in a method $unreachable_methods names.
+     *
+     * @param string[]|null $live_groups
+     * @param string[]      $unreachable_methods
+     * @return string[]
+     */
+    public static function dangling_calls(string $stage, string $plugin_file, ?array $live_groups, array $unreachable_methods): array
+    {
+        $known = self::known_classes($stage, 'src');
+        $src   = (string) file_get_contents($plugin_file);
+        $spans = [];
+        foreach (self::methods($src) as $name => $method) {
+            if (in_array($name, $unreachable_methods, true)) {
+                $spans[] = [$method['start'], $method['end']];
+            }
+        }
+
+        $missing = [];
+        foreach (self::bare_references($src) as [$line, $class, $conditions]) {
+            if (isset($known[strtolower($class)]) || self::unreachable($class, $conditions, $live_groups)) {
+                continue;
+            }
+            foreach ($spans as [$start, $end]) {
+                if ($line >= $start && $line <= $end) {
+                    continue 2;
+                }
+            }
+            $missing[] = $plugin_file . ':' . $line . ' -> ' . $class;
+        }
+
+        return array_values(array_unique($missing));
+    }
+
+    /**
+     * Every WPMCP class $src names in a static call or `new`, with its line
+     * and the conditions around it: the `if` blocks it sits in, plus the part
+     * of its own statement before it (so `class_exists(X) && X::go()` counts
+     * as guarded).
+     *
+     * @return array<int,array{0:int,1:string,2:array<int,array>}>
+     */
+    public static function bare_references(string $src): array
+    {
+        $tokens    = token_get_all($src);
+        $namespace = '';
+        $imports   = self::import_map($src);
+        $stack     = [];
+        $pending   = null;
+        $statement = [];   // tokens of the current statement so far
+        $out       = [];
+        $count     = count($tokens);
+
+        for ($i = 0; $i < $count; $i++) {
+            $t = $tokens[ $i ];
+            if (is_array($t) && T_NAMESPACE === $t[0]) {
+                $namespace = '';
+                for ($j = $i + 1; $j < $count && ! in_array($tokens[ $j ], [';', '{'], true); $j++) {
+                    if (is_array($tokens[ $j ]) && T_WHITESPACE !== $tokens[ $j ][0]) {
+                        $namespace .= $tokens[ $j ][1];
+                    }
+                }
+                continue;
+            }
+            if (is_array($t) && in_array($t[0], [T_IF, T_ELSEIF], true)) {
+                [$pending, $i] = self::balanced($tokens, $i + 1, '(', ')');
+                $statement     = [];
+                continue;
+            }
+            if ('{' === $t || (is_array($t) && in_array($t[0], [T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES], true))) {
+                $stack[]   = $pending;
+                $pending   = null;
+                $statement = [];
+                continue;
+            }
+            if ('}' === $t) {
+                array_pop($stack);
+                $statement = [];
+                continue;
+            }
+            if (';' === $t) {
+                $pending   = null;
+                $statement = [];
+                continue;
+            }
+            $statement[] = $t;
+            if (! self::is_name($t)) {
+                continue;
+            }
+            $prev  = self::previous_code_token($tokens, $i);
+            $next  = self::next_code_index($tokens, $i);
+            $after = null === $next ? null : self::next_code_index($tokens, $next);
+            $is_new    = is_array($prev) && T_NEW === $prev[0];
+            $is_static = null !== $next && is_array($tokens[ $next ]) && T_DOUBLE_COLON === $tokens[ $next ][0]
+                && null !== $after && is_array($tokens[ $after ]) && T_STRING === $tokens[ $after ][0] && 'class' !== strtolower($tokens[ $after ][1])
+                && '(' === ($tokens[ (int) self::next_code_index($tokens, $after) ] ?? null);
+            if (! $is_new && ! $is_static) {
+                continue;
+            }
+            $class = ltrim(self::resolve($t, $namespace, $imports), '\\');
+            if (0 !== strpos($class, 'WPMCP\\')) {
+                continue;
+            }
+            $conditions = array_values(array_filter(array_merge($stack, [$pending, array_slice($statement, 0, -1)])));
+            $out[]      = [$t[2], $class, array_map(
+                static fn (array $c): array => ['text' => self::text($c), 'classes' => self::classes_in($c, $namespace, $imports)],
+                $conditions
+            )];
+        }
+
+        return $out;
     }
 
     /**
@@ -735,6 +862,19 @@ final class Class_Ref_Gate
     }
 
     /** @param array<int,mixed> $tokens */
+    private static function next_code_index(array $tokens, int $i): ?int
+    {
+        $count = count($tokens);
+        for ($k = $i + 1; $k < $count; $k++) {
+            if (! is_array($tokens[ $k ]) || ! in_array($tokens[ $k ][0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
+                return $k;
+            }
+        }
+
+        return null;
+    }
+
+    /** @param array<int,mixed> $tokens */
     private static function text(array $tokens): string
     {
         $text = '';
@@ -807,7 +947,12 @@ if (PHP_SAPI === 'cli' && isset($argv[0]) && realpath($argv[0]) === realpath(__F
             // staged Plugin.php (issue #1144).
             $plugin = $args[0] . '/src/Plugin.php';
             if (is_file($plugin)) {
-                $missing = array_merge($missing, Class_Ref_Gate::method_map_drift((string) file_get_contents($plugin), true));
+                $plugin_src = (string) file_get_contents($plugin);
+                $missing    = array_merge($missing, Class_Ref_Gate::method_map_drift($plugin_src, true));
+                // Bare static calls and `new` in Plugin.php, outside the
+                // methods and branches this flavor never runs.
+                $unreachable = null === $flavor ? [] : Class_Ref_Gate::unreachable_methods($plugin_src, $flavor);
+                $missing     = array_merge($missing, Class_Ref_Gate::dangling_calls($args[0], $plugin, $live, $unreachable));
             }
         } else {
             $missing = Class_Ref_Gate::missing($args[0], $args[1], $strings, $exclude, $allow);
