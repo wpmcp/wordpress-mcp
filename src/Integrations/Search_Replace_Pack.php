@@ -10,7 +10,10 @@ use WPMCP\Safety\Mutation_Failed;
 use WPMCP\Safety\Safe_Mutation;
 use WPMCP\Safety\Snapshot_Store;
 use WPMCP\Tools\Backup\Url_Rewriter;
+use WPMCP\Tools\Code\Php_Snippet_Guard;
+use WPMCP\Tools\Content\Code_Posts;
 use WPMCP\Tools\Content\Content_Guard;
+use WPMCP\Tools\CustomCode\Custom_Js_Guard;
 use WPMCP\Tools\Database\Database_Guard;
 
 if (! defined('ABSPATH')) {
@@ -285,6 +288,9 @@ final class Search_Replace_Pack
         }
         if (Database_Guard::is_protected($table)) {
             return 'it is protected (users, user meta and network options are never rewritten)';
+        }
+        if (Database_Guard::is_code_snippets_table($table) && ! Php_Snippet_Guard::is_enabled()) {
+            return 'it holds Code Snippets code the site runs, and PHP execution is off (WPMCP_ALLOW_PHP_EXEC or the wpmcp_allow_php_exec filter)';
         }
         if ([] === Database_Guard::primary_key($table)) {
             return 'it has no primary key, so a changed row could not be restored';
@@ -653,15 +659,25 @@ final class Search_Replace_Pack
         $name = strtolower($table);
         if (strtolower((string) $wpdb->options) === $name) {
             $option = (string) ($row['option_name'] ?? '');
-            return 1 === preg_match(self::PROTECTED_OPTION_PATTERN, $option) || 1 === preg_match(self::OWN_OPTION_PATTERN, $option);
+            // The header, body and footer scripts need the code injection gate (wpmcp-pro#592).
+            $script = in_array($option, WPCode_Pack::HEADER_FOOTER, true) && ! Custom_Js_Guard::is_enabled();
+            return $script || 1 === preg_match(self::PROTECTED_OPTION_PATTERN, $option) || 1 === preg_match(self::OWN_OPTION_PATTERN, $option);
         }
-        $private = Content_Guard::private_post_types();
+        // WPCode snippet posts are code the site runs (wpmcp-pro#590).
+        $private = array_merge(Content_Guard::private_post_types(), Content_Guard::code_store_types());
         if (strtolower((string) $wpdb->posts) === $name) {
             return in_array((string) ($row['post_type'] ?? ''), $private, true);
         }
         if (strtolower((string) $wpdb->postmeta) === $name) {
             $post_id = (int) ($row['post_id'] ?? 0);
-            return $post_id > 0 && in_array((string) get_post_type($post_id), $private, true);
+            $type    = $post_id > 0 ? (string) get_post_type($post_id) : '';
+            if (in_array($type, $private, true)) {
+                return true;
+            }
+            // Code-layout code and its switches need the PHP execution gate (wpmcp-pro#592).
+            $keys = Code_Posts::code_meta_keys()[ $type ] ?? [];
+            $key  = $row['meta_key'] ?? '';
+            return is_string($key) && in_array($key, $keys, true) && ! Php_Snippet_Guard::is_enabled();
         }
         return false;
     }
