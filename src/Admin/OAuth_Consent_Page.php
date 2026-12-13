@@ -4,6 +4,7 @@ namespace WPMCP\Admin;
 
 use WPMCP\Auth\Authorization_Grant;
 use WPMCP\Auth\Client_Access;
+use WPMCP\Auth\Client_Metadata_Document;
 use WPMCP\Auth\Client_Store;
 use WPMCP\Auth\OAuth_Config;
 use WPMCP\Identity\Identity_Store;
@@ -48,6 +49,9 @@ class OAuth_Consent_Page
 {
     public const ACTION       = 'wpmcp_oauth_authorize';
     public const NONCE_ACTION = 'wpmcp_oauth_consent';
+
+    /** A client first seen less than this long ago gets a warning. */
+    private const RECENT_CLIENT_SECONDS = 900;
 
     /** The authorization request parameters carried through the screen. */
     private const PARAMS = ['response_type', 'client_id', 'redirect_uri', 'code_challenge', 'code_challenge_method', 'scope', 'state', 'resource'];
@@ -199,6 +203,10 @@ class OAuth_Consent_Page
         // A client in the store registered itself (DCR) and chose its own
         // name; any other client here was read from a metadata document.
         $registered = Client_Store::get($request['client_id']);
+        $since      = null !== $registered
+            ? ($registered['created_at'] ?? 0)
+            : (Client_Metadata_Document::clients()[ $request['client_id'] ]['first_seen'] ?? 0);
+        $since      = is_numeric($since) ? (int) $since : 0;
         $read_only = Client_Access::is_read_only_scope($request['scope']);
 
         // Issue #505: a level a site owner set on this user's connection to
@@ -261,6 +269,11 @@ class OAuth_Consent_Page
         }
         if ('' !== $notice) {
             $body .= '<p class="limit" role="status">' . esc_html($notice) . '</p>';
+        }
+        // A client that appeared moments ago may be one an attacker just
+        // registered to phish this approval.
+        if ($since > 0 && time() - $since < self::RECENT_CLIENT_SECONDS) {
+            $body .= '<p class="limit" role="alert">' . esc_html__('This app was registered a few minutes ago. Connect only if you just started this connection yourself.', 'wpmcp') . '</p>';
         }
         $body .= '<fieldset><legend>' . esc_html__('What may it do?', 'wpmcp') . '</legend>';
         $first = true;
