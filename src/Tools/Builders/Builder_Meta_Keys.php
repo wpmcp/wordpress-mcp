@@ -28,6 +28,13 @@ if (! defined('ABSPATH')) {
  * rows, revisions included), Breakdance 1.x (breakdance_data and its
  * breakdance_ rows), classic Oxygen before 4.8.3 (ct_builder_ rows and
  * ct_page_settings) and Visual Composer (vcv- rows).
+ *
+ * The options a builder keeps site-wide code, CSS or layouts in, which every
+ * page prints, are refused to update-option the same way (wpmcp-pro#446):
+ * Avada (fusion_options), BeTheme (betheme), Divi (et_divi), SiteOrigin
+ * (siteorigin_panels_settings), classic Oxygen (ct_global_settings,
+ * ct_style_sheets), and the bricks_, breakdance_, oxygen_, tve_ and
+ * _fl_builder_ (Beaver Builder) options.
  */
 final class Builder_Meta_Keys
 {
@@ -36,6 +43,12 @@ final class Builder_Meta_Keys
 
     /** Prefixes of the rows a builder owns. */
     private const PREFIXES = ['mfn-', 'brizy-', 'brizy_', 'kirki_', 'tve_', 'tcb_', 'tcb2_', 'thrive_', 'thrv_', 'breakdance_', 'ct_builder_', 'vcv-'];
+
+    /** Options a builder owns outright. */
+    private const OPTION_KEYS = ['fusion_options', 'betheme', 'et_divi', 'siteorigin_panels_settings', 'ct_global_settings', 'ct_style_sheets'];
+
+    /** Prefixes of the options a builder owns. */
+    private const OPTION_PREFIXES = ['bricks_', 'breakdance_', 'oxygen_', 'tve_', '_fl_builder_'];
 
     /** Whether a builder renders a page from, or keeps code in, the row this key may be stored as. */
     public function owns(string $key): bool
@@ -78,5 +91,38 @@ final class Builder_Meta_Keys
             // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Post_Write_Refused escapes the message it is given.
             throw new Post_Write_Refused(new \WP_Error(Kses_Safety::CODE, $message, ['status' => 403, 'post_id' => $post_id]));
         }
+    }
+
+    /** Whether a builder keeps site-wide code, CSS or layouts in this option (names match case-insensitively, as MySQL does). */
+    public function owns_option(string $name): bool
+    {
+        $name = strtolower(trim($name));
+        if (in_array($name, self::OPTION_KEYS, true)) {
+            return true;
+        }
+        foreach (self::OPTION_PREFIXES as $prefix) {
+            if (str_starts_with($name, $prefix)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** The refusal for a builder option written by a user without unfiltered_html, or null. */
+    public function option_refusal(string $name): ?\WP_Error
+    {
+        if (! $this->owns_option($name) || current_user_can('unfiltered_html')) {
+            return null;
+        }
+
+        return new \WP_Error(
+            Kses_Safety::CODE,
+            sprintf(
+                'Option "%s" holds a page builder\'s site-wide code or layout, which only users with the unfiltered_html capability (on a network, super admins) may write, so nothing was written.',
+                trim($name)
+            ),
+            ['status' => 403]
+        );
     }
 }
