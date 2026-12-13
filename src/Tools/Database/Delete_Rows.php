@@ -47,6 +47,7 @@ class Delete_Rows
         if (! self::is_enabled()) {
             throw new \WPMCP\MCP\Opt_In_Required('Database write tools are disabled.', 'wpmcp_enable_db_writes');
         }
+        Database_Guard::assert_raw_write_allowed();
 
         if (true !== ($args['confirm'] ?? null)) {
             throw new \WPMCP\MCP\Confirmation_Required('Deleting rows requires confirm:true.');

@@ -29,6 +29,7 @@ class Insert_Row
         if (! self::is_enabled()) {
             throw new \WPMCP\MCP\Opt_In_Required('Database write tools are disabled.', 'wpmcp_enable_db_writes');
         }
+        Database_Guard::assert_raw_write_allowed();
 
         $data = (array) ($args['data'] ?? []);
         if ([] === $data) {
