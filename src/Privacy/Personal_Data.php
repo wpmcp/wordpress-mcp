@@ -338,6 +338,15 @@ class Personal_Data
         return Snapshot_Redactor::contains_email($row, $email);
     }
 
+    /** @param array<array-key, mixed> $entry */
+    private static function rollback_actor(array $entry, int $user_id): bool
+    {
+        return $user_id > 0
+            && 'wpmcp/rollback-force' === ($entry['ability'] ?? null)
+            && is_string($entry['reason'] ?? null)
+            && str_ends_with($entry['reason'], ' user=' . $user_id);
+    }
+
     public static function export_logs($email, $page = 1): array
     {
         unset($page);
@@ -370,7 +379,12 @@ class Personal_Data
             if (! is_array($entry)) {
                 continue;
             }
-            if (! in_array((string) ($entry['identity'] ?? ''), $identities, true) && ! Snapshot_Redactor::contains_email($entry, $email)) {
+            $actor = $user_id > 0 && in_array($entry['user'] ?? null, [$user_id, (string) $user_id], true);
+            if (
+                ! $actor && ! self::rollback_actor($entry, $user_id)
+                && ! in_array($entry['identity'] ?? null, $identities, true)
+                && ! Snapshot_Redactor::contains_email($entry, $email)
+            ) {
                 continue;
             }
             $items[] = self::item('wpmcp-activity-logs', $label, $description, 'wpmcp-audit-log-' . $i, [
@@ -378,6 +392,8 @@ class Personal_Data
                 __('Time (UTC)', 'wpmcp') => gmdate('Y-m-d H:i:s', (int) ($entry['timestamp'] ?? 0)),
                 __('Ability', 'wpmcp')    => (string) ($entry['ability'] ?? ''),
                 __('Identity', 'wpmcp')   => (string) ($entry['identity'] ?? ''),
+                __('User ID', 'wpmcp')    => $actor ? (string) $user_id : null,
+                __('Authentication', 'wpmcp') => $actor && is_string($entry['auth'] ?? null) ? $entry['auth'] : null,
                 __('Allowed', 'wpmcp')    => empty($entry['allowed']) ? 'no' : 'yes',
                 __('Reason', 'wpmcp')     => (string) ($entry['reason'] ?? ''),
                 __('Source', 'wpmcp')     => (string) ($entry['source'] ?? ''),
@@ -439,7 +455,14 @@ class Personal_Data
             if ($own) {
                 $entry['identity'] = 'erased';
             }
+            if ($user_id > 0 && in_array($entry['user'] ?? null, [$user_id, (string) $user_id], true)) {
+                $entry['user'] = 0;
+                $own = true;
+            }
             $reason = (string) ($entry['reason'] ?? '');
+            if (self::rollback_actor($entry, $user_id)) {
+                $entry['reason'] = substr($reason, 0, -strlen((string) $user_id)) . '0';
+            }
             if (1 === preg_match('/^(.*client:)(.+)$/', $reason, $m)) {
                 $ip = $m[2];
                 if (false !== filter_var($ip, FILTER_VALIDATE_IP) && ($own || in_array($ip, $ips, true))) {
