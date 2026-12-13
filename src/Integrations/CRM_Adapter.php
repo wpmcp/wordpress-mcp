@@ -64,6 +64,9 @@ if (! defined('ABSPATH')) {
  */
 abstract class CRM_Adapter
 {
+    /** The opt-in for contact, list, tag and automation writes (wpmcp-pro#595). */
+    public const WRITE_FILTER = 'wpmcp_enable_crm_write';
+
     // phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- refusals are JSON tool errors surfaced by Integration_Dispatcher, never rendered as HTML.
     public const MAX_PER_PAGE = 100;
 
@@ -268,6 +271,12 @@ abstract class CRM_Adapter
             }
         }
         return null;
+    }
+
+    /** Whether the site lets an agent add contacts, change their lists and tags, and switch automations (wpmcp-pro#595). */
+    protected function contact_writes_enabled(): bool
+    {
+        return (bool) apply_filters(self::WRITE_FILTER, false, $this->slug());
     }
 
     /** Whether the site lets an agent send campaigns to real recipients. */
@@ -497,6 +506,15 @@ abstract class CRM_Adapter
                 'snapshot'     => fn (array $args): array => $this->target($this->group_kind($kind), (int) $args['id']),
                 'handler'      => fn (array $args, array $context = []): array => $this->delete_group($kind, (int) $args['id'], $context),
             ];
+        }
+
+        // Writes that start double opt-in mail or automations are off until
+        // the site opts in (wpmcp-pro#595).
+        $writes = $this->contact_writes_enabled();
+        foreach ([ 'create-contact', 'import-contacts', 'update-contact-lists', 'update-contact-tags', 'set-automation-status' ] as $op) {
+            if (isset($ops[ "{$p}-{$op}" ])) {
+                $ops[ "{$p}-{$op}" ] += [ 'enabled_by_default' => $writes, 'opt_in_filter' => self::WRITE_FILTER ];
+            }
         }
 
         return $ops;
