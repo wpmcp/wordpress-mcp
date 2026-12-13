@@ -9,6 +9,8 @@ use WPMCP\Safety\Safe_Mutation;
 use WPMCP\Safety\Save_Filters;
 use WPMCP\Safety\Snapshot;
 use WPMCP\Safety\Snapshot_Store;
+use WPMCP\Tools\Builders\Builder_Meta_Keys;
+use WPMCP\Tools\Content\Content_Guard;
 use WPMCP\Tools\Elementor\Global_Classes_Store;
 use WPMCP\Tools\Media\Media_Import_Snapshot;
 
@@ -101,6 +103,15 @@ class Change_Set_Applier
     private array $obj_results = [];
 
     private array $warnings = [];
+
+    /**
+     * Protected core keys that hold plain data, not code: a caller without
+     * unfiltered_html still carries them, through the value checks.
+     */
+    private const PLAIN_PROTECTED_META = [ '_thumbnail_id', '_wp_page_template', '_wp_attached_file', '_wp_attachment_metadata', '_wp_attachment_image_alt', '_wp_old_slug' ];
+
+    /** @var list<array{key: string, meta_key: string, code: string}> carried meta keys refused to this caller (wpmcp-pro#485, #487) */
+    private array $refused = [];
 
     /**
      * @param array $set  A change-set artifact (validated here, never trusted).
@@ -1215,6 +1226,13 @@ class Change_Set_Applier
                 }
                 $decoded[] = $value;
             }
+            $why = $this->meta_refusal($target, $key, $decoded);
+            if (null !== $why) {
+                $label            = is_scalar($entry['key'] ?? null) ? (string) $entry['key'] : '';
+                $this->refused[]  = [ 'key' => $label, 'meta_key' => $key, 'code' => Kses_Safety::CODE ];
+                $this->warnings[] = sprintf('%s: meta "%s" was not written: %s Only users with the unfiltered_html capability (on a network, super admins) may carry it.', $label, $key, $why);
+                continue;
+            }
             delete_post_meta($target, $key);
             foreach ($decoded as $value) {
                 add_post_meta($target, $key, wp_slash($value));
@@ -1231,6 +1249,35 @@ class Change_Set_Applier
         if (isset($entry['meta']['_elementor_data'])) {
             delete_post_meta($target, '_elementor_css');
         }
+    }
+
+    /**
+     * Why a caller without unfiltered_html may not carry this meta key, or
+     * null: a protected key (builder layouts such as _elementor_data among
+     * them) or a builder's row (wpmcp-pro#485), or a value kses would change
+     * or that holds serialized data the row did not (wpmcp-pro#487), the
+     * checks set-post-meta applies.
+     *
+     * @param list<mixed> $decoded
+     */
+    private function meta_refusal(int $target, string $key, array $decoded): ?string
+    {
+        if (current_user_can('unfiltered_html')) {
+            return null;
+        }
+        $plain = in_array($key, self::PLAIN_PROTECTED_META, true);
+        if ((! $plain && true !== Content_Guard::check_meta([ $key => '' ])) || (new Builder_Meta_Keys())->owns($key)) {
+            return 'it is a protected or page builder key.';
+        }
+        $stored = get_post_meta($target, $key);
+        $kses   = new Kses_Safety();
+        if (null !== $kses->values_refusal($stored, $decoded, 'meta value')) {
+            return 'its value holds markup that WordPress would strip.';
+        }
+        if (null !== $kses->serialized_refusal([ $stored, maybe_serialize($stored) ], $decoded, 'meta value')) {
+            return 'its value holds serialized data.';
+        }
+        return null;
     }
 
     private function write_terms(int $target, array $entry): void
@@ -1460,6 +1507,7 @@ class Change_Set_Applier
             'excluded'     => count((array) ($set['excluded'] ?? [])),
             'truncated'    => $set['truncated'] ?? null,
             'warnings'     => $this->warnings,
+        ] + ([] !== $this->refused ? [ 'refused' => $this->refused ] : []) + [
             'rollback'     => $wrote ? sprintf('rollback-session with session_id "%s" undoes every write this sync made.', $this->session) : null,
         ];
     }
