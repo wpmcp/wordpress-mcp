@@ -113,13 +113,14 @@ final class FunnelKit_Experiments
     }
 
     /**
-     * @param array<string,mixed> $args
+     * @param array<array-key,mixed> $args
      * @return array<string,mixed>
      */
     private static function list_experiments(array $args): array
     {
         $page      = max(1, absint(self::text($args['page'] ?? null)));
-        $per_page  = min(self::MAX_PER_PAGE, max(1, absint(self::text($args['per_page'] ?? null)) ?: self::DEFAULT_PER_PAGE));
+        $asked     = absint(self::text($args['per_page'] ?? null));
+        $per_page  = min(self::MAX_PER_PAGE, $asked > 0 ? $asked : self::DEFAULT_PER_PAGE);
         $funnel_id = absint(self::text($args['funnel_id'] ?? null));
         $status    = self::text($args['status'] ?? null);
 
@@ -135,7 +136,7 @@ final class FunnelKit_Experiments
         }
         rsort($ids);
 
-        $out = [ 'experiments' => [], 'total' => 0, 'page' => $page, 'per_page' => $per_page ];
+        $out = [ 'experiments' => [], 'page' => $page, 'per_page' => $per_page ];
         if ($funnel_id > 0) {
             $out['funnel_id'] = $funnel_id;
             $scanned          = array_slice($ids, 0, self::MAX_SCAN);
@@ -180,7 +181,7 @@ final class FunnelKit_Experiments
      * Why a winner cannot be declared: no such experiment, already completed,
      * or a winner that is not one of its variants.
      *
-     * @param array<string,mixed> $args
+     * @param array<array-key,mixed> $args
      * @return array{code:string,message:string,data:array<string,mixed>}|null
      */
     private static function winner_refusal(array $args): ?array
@@ -208,34 +209,35 @@ final class FunnelKit_Experiments
     /**
      * What declaring the winner does, for the confirmation question.
      *
-     * @param array<string,mixed> $args
+     * @param array<array-key,mixed> $args
      * @return array{message:string,data:array<string,mixed>}
      */
     private static function winner_preview(array $args): array
     {
-        $experiment = (array) self::read(absint(self::text($args['experiment_id'] ?? null)));
+        $experiment = self::read(absint(self::text($args['experiment_id'] ?? null)));
         $winner_id  = absint(self::text($args['winner_id'] ?? null));
-        $winner     = [];
+        $winner     = null;
         $drafted    = [];
-        foreach ((array) ($experiment['variants'] ?? []) as $variant) {
+        foreach (null !== $experiment ? $experiment['variants'] : [] as $variant) {
             if ($winner_id === $variant['id']) {
                 $winner = $variant;
             } elseif (! $variant['control']) {
                 $drafted[] = $variant['id'];
             }
         }
-        $control = (int) ($experiment['control_step_id'] ?? 0);
-        $title   = (string) ($experiment['title'] ?? '');
-        $message = ! empty($winner['control'])
+        $control      = null !== $experiment ? (int) $experiment['control_step_id'] : 0;
+        $title        = null !== $experiment ? $experiment['title'] : '';
+        $winner_title = null !== $winner ? $winner['title'] : '';
+        $message      = null !== $winner && $winner['control']
             ? sprintf('Declares the original (step %d) the winner of "%s": FunnelKit keeps it as the control step, drafts the other variants and completes the experiment.', $control, $title)
-            : sprintf('Declares "%s" (step %d) the winner of "%s": FunnelKit copies it into the control step %d, keeps the old control as a drafted copy, drafts the other variants and completes the experiment.', (string) ($winner['title'] ?? ''), $winner_id, $title, $control);
+            : sprintf('Declares "%s" (step %d) the winner of "%s": FunnelKit copies it into the control step %d, keeps the old control as a drafted copy, drafts the other variants and completes the experiment.', $winner_title, $winner_id, $title, $control);
 
         return [
             'message' => $message . ' This cannot be undone: no snapshot is taken and rollback-operation cannot restore it.',
             'data'    => [
-                'experiment_id'    => (int) ($experiment['id'] ?? 0),
+                'experiment_id'    => null !== $experiment ? $experiment['id'] : 0,
                 'winner_id'        => $winner_id,
-                'winner_title'     => (string) ($winner['title'] ?? ''),
+                'winner_title'     => $winner_title,
                 'control_step_id'  => $control,
                 'variants_drafted' => $drafted,
                 'undoable'         => false,
@@ -244,7 +246,7 @@ final class FunnelKit_Experiments
     }
 
     /**
-     * @param array<string,mixed> $args
+     * @param array<array-key,mixed> $args
      * @return array<string,mixed>
      */
     private static function set_winner(array $args): array
@@ -270,7 +272,7 @@ final class FunnelKit_Experiments
      * One experiment from FunnelKit's single route, built from chosen fields,
      * or null when FunnelKit has none with that id.
      *
-     * @return array<string,mixed>|null
+     * @return array{id:int,title:string,status:string,type:string,date_added:?string,date_started:?string,date_completed:?string,control_step_id:?int,funnel_id:?int,variant_count:int,variants:list<array{id:int,title:string,traffic:?float,control:bool,winner:bool,active:bool,view_url?:?string}>,description?:string}|null
      */
     private static function read(int $experiment_id, bool $detail = false): ?array
     {
