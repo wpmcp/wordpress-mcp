@@ -17,13 +17,14 @@
 #
 # Skip it for one push with WPMCP_SKIP_LOCAL_TESTS=1 git push, or git push --no-verify.
 #
-# Three checks are exceptions and run even when WPMCP_SKIP_LOCAL_TESTS=1 is set,
+# Four checks are exceptions and run even when WPMCP_SKIP_LOCAL_TESTS=1 is set,
 # since each takes seconds: the public-tree guard (bin/check-public-tree.sh,
 # `composer check:public-tree`: no plans, specs, wip notes or denylisted terms
 # in this public repo), the release-flavor class guard (bin/check-flavors.sh,
 # `composer check:flavors`; bypass with WPMCP_SKIP_FLAVOR_CHECK=1) and the
 # coding standard on changed lines (bin/standard.sh --diff, `composer
-# standard:diff`; only --no-verify bypasses them).
+# standard:diff`) and the free API Pro uses (bin/check-pro-api.php, `composer
+# check:pro-api`); only --no-verify bypasses them.
 
 set -euo pipefail
 
@@ -64,6 +65,18 @@ if [ -x bin/standard.sh ]; then
 	echo "[pre-push] coding standard on changed lines (composer standard:diff)..." >&2
 	if ! bash bin/standard.sh --diff=origin/main </dev/null; then
 		echo "[pre-push] push blocked: fix the coding standard findings above." >&2
+		exit 1
+	fi
+fi
+
+# The free API Pro uses (bin/check-pro-api.php, `composer check:pro-api`,
+# wpmcp-pro#559): a free symbol in tools/pro-api/pro-api.json that is gone or
+# changed its signature would break Pro. Seconds, after the standard step has
+# installed the WordPress stubs; like it, only --no-verify bypasses it.
+if [ -f bin/check-pro-api.php ] && [ -f tools/pro-api/pro-api.json ]; then
+	echo "[pre-push] free API Pro uses (composer check:pro-api)..." >&2
+	if ! php bin/check-pro-api.php </dev/null; then
+		echo "[pre-push] push blocked: a free symbol Pro uses is gone or changed (see above)." >&2
 		exit 1
 	fi
 fi
