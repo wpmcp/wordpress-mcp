@@ -687,11 +687,13 @@ final class Router // phpcs:ignore PSR1.Classes.ClassDeclaration.MultipleClasses
             try {
                 $this->ensure_session($alias);
                 $body    = $this->send($alias, (string) json_encode($leg, JSON_UNESCAPED_SLASHES), $this->sessions[ $alias ]->headers())['body'];
-                $decoded = json_decode(trim($body), true);
-                if (is_array($decoded) && array_key_exists('result', $decoded)) {
-                    $statuses[ $alias ] = [ 'site' => $alias, 'status' => 'ok', 'result' => $decoded['result'] ];
-                } elseif (is_array($decoded) && array_key_exists('error', $decoded)) {
-                    $statuses[ $alias ] = [ 'site' => $alias, 'status' => 'error', 'error' => $decoded['error'] ];
+                // Objects stay objects, so a {} in a site's result is not
+                // written back as [] (wpmcp-pro#572).
+                $decoded = json_decode(trim($body));
+                if ($decoded instanceof \stdClass && property_exists($decoded, 'result')) {
+                    $statuses[ $alias ] = [ 'site' => $alias, 'status' => 'ok', 'result' => $decoded->result ];
+                } elseif ($decoded instanceof \stdClass && property_exists($decoded, 'error')) {
+                    $statuses[ $alias ] = [ 'site' => $alias, 'status' => 'error', 'error' => $decoded->error ];
                 } else {
                     $statuses[ $alias ] = [ 'site' => $alias, 'status' => 'site_unavailable', 'message' => 'The site returned a body that is not JSON-RPC.' ];
                 }
@@ -722,39 +724,45 @@ final class Router // phpcs:ignore PSR1.Classes.ClassDeclaration.MultipleClasses
 
     /**
      * The default site's tools/list, with the routing argument advertised on
-     * every tool and the proxy's own list-sites tool appended.
+     * every tool and the proxy's own list-sites tool appended. The body is
+     * decoded as objects, so every {} in it (an outputSchema's properties,
+     * for one) is written back as {}, never as [] (wpmcp-pro#572).
      */
     private function tools_list(string $line): string
     {
         $body    = $this->send($this->default, $line, $this->sessions[ $this->default ]->headers())['body'];
-        $decoded = json_decode(trim($body), true);
-        if (! is_array($decoded) || ! isset($decoded['result']['tools']) || ! is_array($decoded['result']['tools'])) {
+        $decoded = json_decode(trim($body));
+        if (! $decoded instanceof \stdClass || ! ( $decoded->result ?? null ) instanceof \stdClass || ! is_array($decoded->result->tools ?? null)) {
             return $body;
         }
 
         $aliases = implode(', ', array_keys($this->sites));
-        foreach ($decoded['result']['tools'] as $i => $tool) {
-            if (! is_array($tool)) {
+        foreach ($decoded->result->tools as $tool) {
+            if (! $tool instanceof \stdClass) {
                 continue;
             }
-            $schema = is_array($tool['inputSchema'] ?? null) ? $tool['inputSchema'] : [ 'type' => 'object' ];
-            $props  = is_array($schema['properties'] ?? null) ? $schema['properties'] : [];
+            if (! ( $tool->inputSchema ?? null ) instanceof \stdClass) {
+                $tool->inputSchema = (object) [ 'type' => 'object' ];
+            }
+            $props = $tool->inputSchema->properties ?? null;
+            if (! $props instanceof \stdClass) {
+                $props = is_array($props) ? (object) $props : new \stdClass();
+            }
 
-            $props['site']         = [
+            $props->site                    = (object) [
                 'type'        => 'string',
                 'description' => 'Proxy routing: run on this configured site (' . $aliases . ') instead of the default "'
                     . $this->default . '", or "all" to run on every site. Broadcast writes need the workspace opt-in and confirm: true.',
             ];
-            $schema['properties']  = $props;
-            $decoded['result']['tools'][ $i ]['inputSchema'] = $schema;
+            $tool->inputSchema->properties = $props;
         }
 
-        if (! isset($decoded['result']['nextCursor'])) {
-            $decoded['result']['tools'][] = [
+        if (! isset($decoded->result->nextCursor)) {
+            $decoded->result->tools[] = (object) [
                 'name'        => self::LIST_SITES_TOOL,
                 'description' => 'List the WordPress sites this proxy can route to (names and URLs only). Pass one as "site" on any tool call, or "all".',
-                'inputSchema' => [ 'type' => 'object', 'properties' => new \stdClass() ],
-                'annotations' => [ 'readOnlyHint' => true ],
+                'inputSchema' => (object) [ 'type' => 'object', 'properties' => new \stdClass() ],
+                'annotations' => (object) [ 'readOnlyHint' => true ],
             ];
         }
 
