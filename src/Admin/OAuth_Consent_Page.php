@@ -4,6 +4,7 @@ namespace WPMCP\Admin;
 
 use WPMCP\Auth\Authorization_Grant;
 use WPMCP\Auth\Client_Access;
+use WPMCP\Auth\Client_Store;
 use WPMCP\Auth\OAuth_Config;
 use WPMCP\Identity\Identity_Store;
 
@@ -195,6 +196,9 @@ class OAuth_Consent_Page
         $user      = wp_get_current_user();
         $name      = '' !== $request['client_name'] ? $request['client_name'] : __('An application', 'wpmcp');
         $host      = (string) wp_parse_url($request['redirect_uri'], PHP_URL_HOST);
+        // A client in the store registered itself (DCR) and chose its own
+        // name; any other client here was read from a metadata document.
+        $registered = Client_Store::get($request['client_id']);
         $read_only = Client_Access::is_read_only_scope($request['scope']);
 
         // Issue #505: a level a site owner set on this user's connection to
@@ -233,6 +237,9 @@ class OAuth_Consent_Page
         }
 
         $body  = '<h1>' . esc_html(sprintf(/* translators: %s: application name. */ __('%s wants to connect to this site', 'wpmcp'), $name)) . '</h1>';
+        if (null !== $registered) {
+            $body .= '<p class="note">' . esc_html__('(name chosen by the app, not verified)', 'wpmcp') . '</p>';
+        }
         $body .= '<p>' . sprintf(
             /* translators: 1: user display name, 2: site name, 3: redirect host. */
             esc_html__('Signed in as %1$s on %2$s. After you decide, you will be sent back to %3$s.', 'wpmcp'),
