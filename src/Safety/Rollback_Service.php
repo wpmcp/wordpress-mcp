@@ -3427,9 +3427,37 @@ class Rollback_Service
             unset($snapshotted_meta[ $key ], $current_meta[ $key ]);
         }
 
-        // Purge any usermeta key that didn't exist at snapshot time.
+        // The meta keys the write itself owns (wpmcp-pro#465), when its
+        // snapshot names them; a snapshot without the list is an older one
+        // or a pack's, and keeps the full reconcile below.
+        $data    = (array) $snapshot['data'];
+        $written = isset($data['written_meta']) && is_array($data['written_meta'])
+            ? array_map(static fn ($key): string => is_scalar($key) ? (string) $key : '', $data['written_meta'])
+            : null;
+
+        // Role keys ({prefix}capabilities, {prefix}user_level, every site's
+        // on a network) keep their current values unless the write itself
+        // set them (wpmcp-pro#462), so an undo never brings back a role
+        // removed since.
+        $roles_kept = [];
+        foreach (array_keys($snapshotted_meta + $current_meta) as $key) {
+            $key = (string) $key;
+            if (! self::is_role_meta_key($key) || (null !== $written && in_array($key, $written, true))) {
+                continue;
+            }
+            if (($snapshotted_meta[ $key ] ?? null) !== ($current_meta[ $key ] ?? null)) {
+                $roles_kept[] = $key;
+            }
+            unset($snapshotted_meta[ $key ], $current_meta[ $key ]);
+        }
+
+        // Purge a usermeta key that didn't exist at snapshot time: only one
+        // the write owns when the snapshot names them, so a key another
+        // plugin added since survives the undo.
         foreach (array_keys(array_diff_key($current_meta, $snapshotted_meta)) as $key) {
-            delete_user_meta($user_id, $key);
+            if (null === $written || in_array((string) $key, $written, true)) {
+                delete_user_meta($user_id, (string) $key);
+            }
         }
 
         // Restore snapshotted keys/values exactly as captured.
@@ -3448,6 +3476,22 @@ class Rollback_Service
                 self::USER_CREDENTIAL_OPT_IN
             ));
         }
+        if ([] !== $roles_kept) {
+            self::warn(sprintf(
+                'user %d: %s kept their current values, so an undo never brings back a role changed since the snapshot.',
+                $user_id,
+                implode(' and ', $roles_kept)
+            ));
+        }
+    }
+
+    /** Whether a usermeta key holds a site's roles or user level ({prefix}capabilities, {prefix}N_user_level). */
+    private static function is_role_meta_key(string $key): bool
+    {
+        $db     = $GLOBALS['wpdb'] ?? null;
+        $prefix = $db instanceof \wpdb ? $db->base_prefix : 'wp_';
+
+        return 1 === preg_match('/^' . preg_quote($prefix, '/') . '(\d+_)?(capabilities|user_level)$/', $key);
     }
 
     /** Usermeta keys a user restore leaves as they are, unless the site opts in. */
