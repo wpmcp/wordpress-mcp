@@ -139,6 +139,32 @@ else
 		gate "phpstan (level max, changed lines)" phpstan_diff
 		gate "phpcs (changed lines)" phpcs_diff
 	fi
+	# Pro PHP the change touched (wpmcp-pro#552): the pro/ files that differ
+	# from the pro gitlink at the merge base, filtered to their changed lines
+	# in the pro repo's own diff (diff-filter.php --repo=pro).
+	if [ -e pro/.git ]; then
+		pro_base="$(git rev-parse "$base:pro" 2>/dev/null || true)"
+		pro_changed=()
+		if [ -n "$pro_base" ]; then
+			while IFS= read -r file; do
+				[ -f "pro/$file" ] && pro_changed+=("pro/$file")
+			done < <({ git -C pro diff --name-only --diff-filter=AMR "$pro_base" -- 'src/*.php' 'modules/*.php'; git -C pro ls-files --others --exclude-standard -- 'src/*.php' 'modules/*.php'; } | sort -u)
+		fi
+		say "${#pro_changed[@]} changed PHP file(s) under pro/src and pro/modules against pro ${pro_base:-(no pro gitlink at the merge base)}"
+		if [ "${#pro_changed[@]}" -gt 0 ]; then
+			pro_phpstan_diff() {
+				{ "${PHPSTAN[@]}" analyse -c phpstan.neon.dist -a tools/phpstan/autoload.php --no-progress --memory-limit=1G --error-format=json "${pro_changed[@]}" 2>/dev/null || true; } \
+					| php tools/standard/diff-filter.php phpstan "$pro_base" --repo=pro
+			}
+			pro_phpcs_diff() {
+				{ "${PHPCS[@]}" -q --report=json "${pro_changed[@]}" || true; } | php tools/standard/diff-filter.php phpcs "$pro_base" --repo=pro
+			}
+			gate "phpstan (level max, changed pro lines)" pro_phpstan_diff
+			gate "phpcs (changed pro lines)" pro_phpcs_diff
+		fi
+	else
+		say "pro/ is not checked out: changed pro lines are not analysed"
+	fi
 	if touched tools/phpstan tests/kernel/PHPStan; then
 		gate "gate rule tests" vendor/bin/phpunit --no-configuration --bootstrap tools/phpstan/test-bootstrap.php tests/kernel/PHPStan
 	fi
