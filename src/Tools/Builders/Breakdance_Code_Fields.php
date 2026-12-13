@@ -33,7 +33,10 @@ if (! defined('ABSPATH')) {
  * - attributes (advanced.attributes, name and value), the element tag
  *   (advanced.tag), advanced.id and advanced.classes, printed as given:
  *   judged as the markup they become; a tree node id that is not a plain
- *   token is code, since it is printed into selectors and script.
+ *   token is code, since it is printed into selectors and script;
+ * - a tree node's data.type, which the renderer uses as the element class
+ *   whatever it names (plugin/render/renderer.php getElementFromNodeType()):
+ *   anything but an engine element class is code.
  */
 final class Breakdance_Code_Fields implements Code_Fields
 {
@@ -42,6 +45,9 @@ final class Breakdance_Code_Fields implements Code_Fields
         'OxygenElements\\PhpCode', 'OxygenElements\\JavaScriptCode', 'OxygenElements\\CssCode', 'OxygenElements\\HtmlCode',
         'EssentialElements\\CodeBlock', 'EssentialElements\\PhpCode', 'EssentialElements\\JavaScriptCode', 'EssentialElements\\CssCode', 'EssentialElements\\HtmlCode',
     ];
+
+    /** The engine's own element class namespaces. */
+    private const ELEMENT_CLASS = '/^(EssentialElements|OxygenElements|BreakdanceElements)(\\\\[A-Za-z0-9_]+)+$/';
 
     /** Interaction actions that run script in the browser. */
     private const SCRIPT_ACTIONS = ['javascript_function', 'set_attribute'];
@@ -64,6 +70,11 @@ final class Breakdance_Code_Fields implements Code_Fields
                 if (is_string($css) && '' !== trim($css)) {
                     $out[] = Code_Values::of("{$this->builder} css", $css);
                 }
+            }
+            // The renderer instantiates data.type as the element class (wpmcp-pro#422).
+            $type = Decoded_Tree::fields($node['data'] ?? null)['type'] ?? null;
+            if (array_key_exists('data', $node) && is_string($type) && ! self::element_class($type)) {
+                $out[] = Code_Values::of("{$this->builder} element class", $type);
             }
             // A tree node's id goes into class names, selectors and inline
             // script placeholders unescaped (wpmcp-pro#420).
@@ -125,6 +136,15 @@ final class Breakdance_Code_Fields implements Code_Fields
         }
 
         return $out;
+    }
+
+    /** The root node, an engine element class, or a loaded class extending the engine's element base class. */
+    private static function element_class(string $type): bool
+    {
+        // 'root' is the document's root node, which the renderer never instantiates.
+        return 'root' === $type
+            || 1 === preg_match(self::ELEMENT_CLASS, $type)
+            || (class_exists($type, false) && is_subclass_of($type, '\\Breakdance\\Elements\\Element'));
     }
 
     /**
