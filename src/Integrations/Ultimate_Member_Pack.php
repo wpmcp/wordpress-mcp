@@ -176,7 +176,8 @@ final class Ultimate_Member_Pack
                 'objects'            => [ 'user_id' => [ 'type' => 'user' ] ],
                 'validate'           => static fn (array $args): ?array => self::role_refusal((int) $args['user_id'], (string) $args['role']),
                 'confirm_preview'    => static fn (array $args): array => self::role_preview((int) $args['user_id'], (string) $args['role']),
-                'snapshot'           => static fn (array $args): array => [ 'object_type' => 'user', 'object_id' => (int) $args['user_id'] ],
+                // The role keys are this write's own, so its undo puts them back (wpmcp-pro#462).
+                'snapshot'           => static fn (array $args): array => self::role_snapshot($args),
                 'handler'            => static fn (array $args): array => self::set_role((int) $args['user_id'], (string) $args['role']),
             ],
         ];
@@ -185,6 +186,28 @@ final class Ultimate_Member_Pack
     // ------------------------------------------------------------------
     // Roles
     // ------------------------------------------------------------------
+
+    /**
+     * The user snapshot of a role change, naming the role keys as the
+     * write's own.
+     *
+     * @param array<mixed> $args
+     * @return array{object_type: string, object_id: int, extra_snapshot_data: array{written_meta: list<string>}}
+     */
+    private static function role_snapshot(array $args): array
+    {
+        $user_id = is_numeric($args['user_id'] ?? null) ? (int) $args['user_id'] : 0;
+        return [ 'object_type' => 'user', 'object_id' => $user_id, 'extra_snapshot_data' => [ 'written_meta' => self::role_meta_keys() ] ];
+    }
+
+    /** @return list<string> the usermeta keys that hold this site's roles and user level */
+    private static function role_meta_keys(): array
+    {
+        $db     = $GLOBALS['wpdb'] ?? null;
+        $prefix = $db instanceof \wpdb ? $db->get_blog_prefix() : 'wp_';
+
+        return [ $prefix . 'capabilities', $prefix . 'user_level' ];
+    }
 
     /** The UM custom role ids (um_<key>). @return string[] */
     private static function custom_roles(): array

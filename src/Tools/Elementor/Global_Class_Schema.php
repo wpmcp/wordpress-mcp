@@ -172,6 +172,34 @@ class Global_Class_Schema
     }
 
     /**
+     * Desktop plus the breakpoints Elementor reports active, in BREAKPOINTS
+     * order. Every known breakpoint when Elementor cannot say.
+     *
+     * @return array<int,string>
+     */
+    public static function active_breakpoints(): array
+    {
+        if (! class_exists('\\Elementor\\Plugin')) {
+            return self::BREAKPOINTS;
+        }
+        $plugin  = \Elementor\Plugin::$instance;
+        $manager = is_object($plugin) && isset($plugin->breakpoints) ? $plugin->breakpoints : null;
+        if (! is_object($manager) || ! method_exists($manager, 'get_active_breakpoints')) {
+            return self::BREAKPOINTS;
+        }
+        $reported = $manager->get_active_breakpoints();
+        if (! is_array($reported)) {
+            return self::BREAKPOINTS;
+        }
+        $names = array_map('strval', array_keys($reported));
+
+        return array_values(array_filter(
+            self::BREAKPOINTS,
+            static fn (string $id): bool => 'desktop' === $id || in_array($id, $names, true)
+        ));
+    }
+
+    /**
      * The { breakpoint, state } meta a variant targets.
      *
      * Rather than silently coercing an unknown breakpoint to desktop, an
@@ -188,6 +216,15 @@ class Global_Class_Schema
             return new \WP_Error(
                 'invalid_breakpoint',
                 sprintf('"%s" is not an Elementor breakpoint. Use one of: %s.', $breakpoint, implode(', ', self::BREAKPOINTS))
+            );
+        }
+        $active = self::active_breakpoints();
+        if (! in_array($breakpoint, $active, true)) {
+            // A variant for a breakpoint the site has not turned on is stored
+            // but never applies (wpmcp-pro#505).
+            return new \WP_Error(
+                'inactive_breakpoint',
+                sprintf('"%s" is not active on this site, so its styles would never apply. Active breakpoints: %s (turn more on in Elementor > Site Settings > Layout > Breakpoints).', $breakpoint, implode(', ', $active))
             );
         }
 

@@ -64,6 +64,10 @@ class Update_User
                 'session_id'  => (string) ($args['session_id'] ?? 'default'),
                 'tool_name'   => 'update-user',
                 'args'        => $args,
+                // The usermeta wp_update_user() writes; an undo removes only
+                // these if they are new, never a key another plugin added
+                // since (wpmcp-pro#465).
+                'extra_snapshot_data' => [ 'written_meta' => self::written_meta($user) ],
             ],
             function () use ($id, $changes): void {
                 $result = wp_update_user(wp_slash(array_merge(['ID' => $id], $changes)));
@@ -78,6 +82,18 @@ class Update_User
             'updated'      => array_keys($changes),
             'operation_id' => $out['operation_id'],
         ];
+    }
+
+    /**
+     * The usermeta keys wp_update_user() writes for this user (core's
+     * _get_additional_user_keys(): the profile keys and contact methods).
+     *
+     * @return list<string>
+     */
+    private static function written_meta(\WP_User $user): array
+    {
+        $keys = [ 'nickname', 'first_name', 'last_name', 'description', 'rich_editing', 'syntax_highlighting', 'comment_shortcuts', 'admin_color', 'use_ssl', 'show_admin_bar_front', 'locale' ];
+        return array_values(array_unique(array_merge($keys, array_map('strval', array_keys(wp_get_user_contact_methods($user))))));
     }
 
     /**
