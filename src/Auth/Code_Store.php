@@ -194,6 +194,37 @@ class Code_Store
         return $removed;
     }
 
+    /**
+     * Drop every authorization code bound to a client (wpmcp-pro#523).
+     * Called when that client is evicted from a full store, so a code for
+     * a client_id that no longer exists cannot be redeemed.
+     *
+     * @return int Number of codes removed.
+     */
+    public static function delete_for_client(string $client_id): int
+    {
+        $stored  = self::load();
+        $removed = 0;
+
+        foreach ($stored as $key => $record) {
+            if (! is_array($record)) {
+                continue;
+            }
+            $bound = $record['client_id'] ?? '';
+            if (! is_string($bound) || $bound !== $client_id) {
+                continue;
+            }
+            unset($stored[ $key ]);
+            $removed++;
+        }
+
+        if ($removed > 0) {
+            self::save($stored);
+        }
+
+        return $removed;
+    }
+
     private static function hash(string $code): string
     {
         return hash('sha256', $code);
