@@ -168,7 +168,7 @@ Changed defaults:
 * update-order-status needs confirm:true for a move to processing, completed, cancelled or refunded, because a payment gateway may capture or void a payment on it. Undo restores the status only and sends the customer no email.
 * add-order-note with customer_note:true still shows the note to the customer, but emails it only with notify:true; otherwise follow_up offers add-order-note with resend_note.
 * schedule-event only queues again an event the site already has, with the exact args it is stored with. To schedule other hooks, list them in the wpmcp_schedule_event_allowed_hooks filter, or open the wpmcp_enable_run_cron_event opt-in.
-* install-plugin and install-theme no longer activate what they install unless the site opts in with add_filter('wpmcp_enable_install_activation', '__return_true').
+* install-plugin and install-theme refuse activate: true (opt_in_required, before anything is downloaded) unless the site opts in with add_filter('wpmcp_enable_install_activation', '__return_true'); installing without activating works as before.
 * activate-plugin refuses plugins that run PHP entered in wp-admin (Code Snippets, WPCode and similar) and file managers; sites can list more plugins with the wpmcp_code_exec_plugins filter.
 * The generic content tools no longer write WPCode snippets. Reads are unchanged. Sites can add other code-carrying post types with the wpmcp_code_store_post_types filter.
 
