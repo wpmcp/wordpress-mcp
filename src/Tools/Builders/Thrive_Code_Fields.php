@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace WPMCP\Tools\Builders;
 
 use WPMCP\Safety\Code_Fields;
+use WPMCP\Safety\Code_Values;
 use WPMCP\Safety\Decoded_Tree;
 
 if (! defined('ABSPATH')) {
@@ -19,14 +20,30 @@ if (! defined('ABSPATH')) {
  * body decoded; and a WordPress Content element's markup, stored between
  * ___TVE_SHORTCODE_RAW__ markers with its entities encoded, which Thrive
  * decodes into the page. Both are handed to kses as the markup Thrive
- * prints. The rest of a layout is HTML, which kses judges as it is.
+ * prints. The rest of a layout is HTML, which kses judges as it is. The
+ * custom CSS rows (tve_custom_css, tve_user_custom_css) are code.
  */
 final class Thrive_Code_Fields implements Code_Fields
 {
+    /** Layout rows that hold custom CSS. */
+    private const CSS_ROWS = ['tve_custom_css', 'tve_user_custom_css'];
+
     /** @return list<string> */
     public function code(mixed $value): array
     {
-        return [];
+        // The page's custom CSS rows (layout rows keyed by base key), which
+        // Thrive prints as given, neutralising only </style and <!--
+        // (wpmcp-pro#444).
+        $out  = [];
+        $rows = Decoded_Tree::fields($value);
+        foreach (self::CSS_ROWS as $row) {
+            $css = $rows[ $row ] ?? null;
+            if (is_string($css) && '' !== trim($css)) {
+                $out[] = Code_Values::of("thrive {$row}", $css);
+            }
+        }
+
+        return $out;
     }
 
     /** @return list<string> */
