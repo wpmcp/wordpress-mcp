@@ -125,12 +125,29 @@ for f in scripts/flavors/wporg/wpmcp.php scripts/flavors/woocommerce/safe-mcp-fo
 	has "$f" "^ \\* Version: \\{\\{VERSION\\}\\}\$" "Version header stays {{VERSION}}" '^ \* Version:'
 	has "$f" "^define\\( 'WPMCP_VERSION', '\\{\\{VERSION\\}\\}' \\);" "WPMCP_VERSION stays {{VERSION}}" "^define\\( 'WPMCP_VERSION'"
 done
+# The text of one entry under == Changelog == (heading line given exactly),
+# read from stdin, up to the next = x = heading or == section.
+changelog_entry() {
+	awk -v h="$1" '/^== Changelog ==/ { c = 1; next } c && /^== / { exit } c && $0 == h { on = 1; next } on && /^= .* =$/ { exit } on { print }'
+}
 for f in scripts/flavors/wporg/readme.txt scripts/flavors/woocommerce/readme.txt; do
 	has "$f" '^Stable tag: \{\{VERSION\}\}$' "Stable tag stays {{VERSION}}" '^Stable tag:'
 	# The changelog entry is a template too, so every build calls itself the
 	# first release (the WooCommerce mirror's 2.0.1 readme says "First release").
 	if awk '/^= \{\{VERSION\}\} =$/ { getline; print; exit }' "$f" | grep -qi 'first .*release'; then
 		warn "$f: the {{VERSION}} changelog entry says this is the first release; write a real entry for a listed edition"
+	fi
+	# The 2.2.0 edition zips shipped the 2.1.0 text under {{VERSION}}
+	# (wpmcp-pro#586): the entry must be new for this release.
+	cur=$(changelog_entry '= {{VERSION}} =' <"$f")
+	prev=$(changelog_entry "= $OLD =" <"$f")
+	at_old=$(git show "v$OLD:$f" 2>/dev/null | changelog_entry '= {{VERSION}} =' || true)
+	if [ -z "$cur" ]; then
+		fail "$f: no = {{VERSION}} = entry under == Changelog =="
+	elif [ "$cur" = "$prev" ] || [ "$cur" = "$at_old" ]; then
+		fail "$f: the {{VERSION}} entry is unchanged from $OLD; write the $NEW entry"
+	else
+		ok "$f: the {{VERSION}} changelog entry is new since $OLD"
 	fi
 done
 
