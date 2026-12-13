@@ -2,6 +2,8 @@
 
 namespace WPMCP\Tools\ACF;
 
+use WPMCP\Integrations\ACF_Schema;
+use WPMCP\Safety\Post_Write_Refused;
 use WPMCP\Safety\Safe_Mutation;
 
 if (! defined('ABSPATH')) {
@@ -27,7 +29,10 @@ if (! defined('ABSPATH')) {
  * update_field($selector, ...) accepts either a field name or a field key and
  * resolves it against the field registered for the given post through ACF's
  * own field-resolution logic, so field names given here reach the correct
- * stored key without this tool re-implementing that lookup.
+ * stored key without this tool re-implementing that lookup. For a selector
+ * that is no ACF field it falls back to writing raw post meta under that
+ * name, so each selector must resolve to a field for the post first
+ * (wpmcp-pro#456); otherwise nothing is written.
  */
 class Update_Fields
 {
@@ -50,6 +55,17 @@ class Update_Fields
         $fields = $args['fields'] ?? null;
         if (! is_array($fields) || [] === $fields) {
             throw new \InvalidArgumentException('One or more fields are required.');
+        }
+
+        foreach (array_keys($fields) as $selector) {
+            if (null === ACF_Schema::resolve_field((string) $selector, $post_id)) {
+                // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Post_Write_Refused escapes the message it is given.
+                throw new Post_Write_Refused(new \WP_Error(
+                    'field_not_found',
+                    sprintf('"%s" is not an ACF field for post %d (a field name or key from list-field-groups), so nothing was written.', (string) $selector, $post_id),
+                    ['status' => 400]
+                ));
+            }
         }
 
         $out = Safe_Mutation::run(
