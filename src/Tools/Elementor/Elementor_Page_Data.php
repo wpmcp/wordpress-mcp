@@ -110,8 +110,12 @@ class Elementor_Page_Data
      *        when the caller already changed the meta on the way (a raw
      *        fallback after Elementor's own save dropped elements); the
      *        stored tree otherwise.
+     * @param array<string, list<list<string>>>|null $empty_objects Where the
+     *        stored page held empty JSON objects (Elementor_Empty_Objects),
+     *        when the caller read them before changing the meta; read from
+     *        the stored meta otherwise.
      */
-    public static function save(int $post_id, array $elements, ?array $before = null): void
+    public static function save(int $post_id, array $elements, ?array $before = null, ?array $empty_objects = null): void
     {
         // A container this Elementor cannot render is refused before
         // anything is written (wpmcp-pro#322). The tools ask it earlier,
@@ -131,6 +135,9 @@ class Elementor_Page_Data
         // value, which would strip the backslashes JSON adds to escape any
         // embedded double quote (e.g. a dynamic-tag "[elementor-tag id=\"..\"]"
         // value), corrupting the stored JSON. Slashing here makes the two cancel.
+        // Decoding into arrays turned every stored {} into [], so a write
+        // would have stored it back as a list (wpmcp-pro#561): keep them.
+        $elements = Elementor_Empty_Objects::restore($elements, $empty_objects ?? Elementor_Empty_Objects::stored_paths($post_id));
         update_post_meta($post_id, '_elementor_data', wp_slash(wp_json_encode($elements)));
 
         // The render cache and generated CSS still describe the old tree;
