@@ -4,7 +4,7 @@ Tags: mcp, ai, ai agent, automation, undo
 Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 2.1.0
+Stable tag: 2.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -46,7 +46,7 @@ The difference: **every supported write takes a snapshot first.** If the agent g
 * Action Scheduler (WooCommerce and many plugins use it): queue actions listed by hook, group, status and date with emails, IPs and tokens masked, read one at a time with their log, and pending actions canceled (undoable) or run now (not undoable, asks for confirmation); both writes are off until the site turns them on
 * Email logs (read): WP Mail Logging, Check and Log Email and Email Log emails listed with recipients masked and no bodies, and read one at a time with the body cut and reset or login links removed
 * WP All Import and WP All Export (read): saved imports and exports with their source, post type, schedule, mapping and last run, FTP and feed credentials and custom export code never returned, and each import run's warnings and errors with emails masked
-* Analytics (read): visits summary and top pages from Google Site Kit or the stats plugin the site runs (Independent Analytics, Burst Statistics, WP Statistics, MonsterInsights, Jetpack Stats), counts and page paths only
+* Analytics (read): visits summary and top pages from the stats plugin the site runs (Independent Analytics, Burst Statistics, WP Statistics, MonsterInsights, Jetpack Stats), counts and page paths only. Google Site Kit (Analytics and Search Console) reports are attempted when Site Kit is active, but this version usually cannot read them and returns a clear error instead of numbers
 * Site operations status (read): UpdraftPlus, Duplicator, Solid Security, Sucuri Security, All In One WP Security, Limit Login Attempts Reloaded, MonsterInsights and W3 Total Cache, plus W3 Total Cache purge
 * Query Monitor (read): a profile of one page as a logged-out visitor sees it, with page time and memory, slowest, duplicate and failed queries, outgoing HTTP calls, PHP errors and the busiest hooks, SQL values masked
 * Image optimization: Smush, ShortPixel, EWWW Image Optimizer and Imagify status (compression level, WebP and AVIF, images optimized and pending, cached quota, API keys never returned), and one image optimized through the plugin itself, undoable (off until the site turns it on)
@@ -182,17 +182,82 @@ No usage caps or credits: use your own Claude, ChatGPT, Cursor or any MCP client
 
 Yes. The safety core and the MCP server are free and GPL. Pro adds convenience and depth (Elementor deep editing, builders, cloud sync), not safety. Snapshot retention is not part of that: it is the same flat, filterable number on every install.
 
+= What does deleting the plugin remove on a site with Redis or Memcached? =
+
+With "Delete all WPMCP data when the plugin is deleted" on, WPMCP also removes its cached entries from a persistent object cache (Redis, Memcached), where they have no database row. It deletes every entry it can identify from its own stored data: its fixed cache names, the Elementor widget schema cache, the personal data export and erase caches for the privacy requests on the site, and the abandoned plugin checks. It never empties the shared object cache, and with the setting off nothing is removed. Other cache entries are keyed by a URL, a client or a one-time token that nothing stored lists; they hold no credentials and expire on their own. WPMCP asks for a lifetime of seven days at most for anything this version writes (a filter that asked for longer now gets seven days; this includes the OAuth client registration rate limit window, which now has a seven day maximum by design, and a window that is not a positive number uses the default hour), and rate limit counters last one rate limit window; another plugin's filter or the object cache drop-in can still change the expiry the cache actually keeps. Some can hold personal or user-supplied data and keep their short original lifetimes, which this version does not lengthen: the IP addresses and the Amelia customer IDs cached for a privacy request, which are removed only while that request still exists on the site, so a request deleted before the plugin leaves them to expire (one hour); and the copy of a memory form that failed to save, which can include text that was submitted but never stored (ten minutes). Pro chat approvals issued before the deletion stop working, because the key they are signed with is deleted. Entries written by older versions that cannot be identified keep the expiry they were written with.
+
 == Changelog ==
+
+= 2.3.0 =
+
+Changed defaults:
+
+* Completing, processing, cancelling or refunding an order with update-order-status is now confirmed by you, not by the AI. confirm:true in the AI's call no longer counts. If your AI client can ask you (MCP elicitation), it shows a Confirm or Decline prompt every time, and the order changes only after you confirm. If it cannot ask, nothing changes: the reply is approval_required with an approval_id, a notice in wp-admin lists the request with Approve and Deny, and the AI repeats the same call with that approval_id within 10 minutes of your approval. An approval is used once and only for that exact call. Held customer emails still come back in follow_up and go only through send_held_email.
+* WPMCP Pro: woo-write subscriptions.update-status, subscriptions.cancel, subscriptions.update-next-payment to an earlier date or within the hour, and refunds.create are confirmed the same way. One confirmation covers one call, a batch included. Approvals in the Pro chat in wp-admin already count as yours.
+* While the install-activation opt-in (wpmcp_enable_install_activation) is off, activate-plugin and switch-theme refuse a plugin or theme that WPMCP installed with install-plugin or install-theme, with opt_in_required, so installing and then activating in a second call no longer gets around the opt-in. A plugin or theme a person installed (wp-admin, WP-CLI, an upload) activates as before. WPMCP remembers what it installed until that plugin or theme is deleted. With the opt-in on, install and then activate works.
+
+= 2.2.2 =
+A fix release: Claude Desktop connects again with the downloaded extension. The license activation, Agent History and Upgrade screens are redesigned.
+
+Fixes:
+
+* Claude Desktop could not connect with the downloaded extension; fixed. Download the extension again from WPMCP > Connection after updating. Large answers are no longer cut off, and when a connection fails the extension now says what to fix (wrong application password, no server at the address, a web page instead of the server, or the site unreachable) (#1470).
+* Sites with plain permalinks (Settings > Permalinks set to Plain): the address on the Connection screen and in the Claude Desktop extension now works there, so AI apps can connect without pretty permalinks (#1470).
+
+Improvements:
+
+* The license activation screen and its resend dialog have the WPMCP look. The fields and steps are the same.
+* Agent History is redesigned: each change shows what changed, on which item and as which user, and the AI app when known. Changes are grouped by day with filters (all, can be restored, undone), repeated edits to one item fold into one entry with a Restore for each edit, and Restore shows its progress and reports a failure instead of reloading silently (#1468).
+* The Upgrade screen has the WPMCP look. Plans, prices and offers are unchanged (#1468).
+
+= 2.2.1 =
+A fix release for BeTheme sites on versions before 27.0.
+
+Fixes:
+
+* BeTheme versions before 27.0: BeBuilder pages built or edited through WPMCP now keep their text and settings where the theme reads them; pages saved by earlier versions are repaired on the next edit.
+
+= 2.2.0 =
+A fix and security release. Writes that email customers, move money, run code or switch on site-wide changes now ask first or need the site's opt-in, reads follow each post's permissions more closely, and build-page undo no longer removes a page that was published or edited after it was built. Read "Changed defaults" before upgrading a store or a site that schedules events or installs plugins through an AI app.
+
+Changed defaults:
+
+* JetEngine field values are covered by the JetEngine write opt-in (wpmcp_enable_jetengine_write) however they are written. While it is off, set-post-meta, the meta argument of create-post and update-post, and find-replace-content over meta_keys refuse a key that JetEngine registers as a field of the post's type, with opt_in_required. Other meta keys are written as before.
+* Pods and Meta Box field values are covered the same way by their write opt-ins (wpmcp_enable_pods_write, wpmcp_enable_metabox_write). While one is off, those generic meta writers refuse a key that Meta Box registers for the post's type, or a field of the post type's Pods pod when the pod stores its values in post meta, with opt_in_required. A pod with table storage keeps its values in its own table, so a meta key of the same name is still written.
+* WPMCP Pro: set-jet-elements-modules is off by default, like the other JetElements and JetEngine writes, because switching a module off removes its widgets from every page. Opt in under WPMCP > Opt-in operations, group "JetElements: switch widget modules on or off site-wide", or with the wpmcp_enable_jet_elements_write filter. get-jet-elements-modules and list-jet-elements-widgets need no opt-in.
+* get-analytics-connection-status reports connected: false for the wpmcp_analytics_config option, which holds no Google token, and for Google Site Kit, which WPMCP cannot confirm without a read. A new site_kit_setup field says whether Site Kit's own setup is done.
+* update-order-status no longer emails the customer by default. Each email it holds comes back in the reply's follow_up: which WooCommerce email it was (never the address), a question for the AI to ask you, and the exact call that sends it. The AI asks rather than decides. That call is update-order-status with send_held_email and the status the order is in: it sends that one email through WooCommerce's mailer, changes nothing else, is refused if the status has changed since, and is recorded in the audit log. Pass notify:true to send WooCommerce's usual customer emails at once. Store emails to the admin still go.
+* update-order-status needs confirm:true for a move to processing, completed, cancelled or refunded, because a payment gateway may capture or void a payment on it. Other moves need no confirm. Undo restores the status only and sends the customer no email; it does not reverse stock or gateway changes, and the reply's side_effects says so.
+* add-order-note with customer_note:true still shows the note to the customer, but emails it only with notify:true. Otherwise follow_up offers add-order-note with resend_note, which emails that note once. id is now the only required field, since these send calls need no status or note text.
+* WPMCP Pro: woo-write orders.create emails the billing address only with notify:true, and orders.add-note emails a customer note only with notify:true; both return a follow_up for what they held. subscriptions.update-next-payment needs confirm:true when the new date is earlier than the current one or within the hour, because that brings the renewal charge forward.
+* schedule-event only queues again an event the site already has, with the exact args it is stored with (see list-cron-events). To schedule other hooks, list them in the wpmcp_schedule_event_allowed_hooks filter, or open the wpmcp_enable_run_cron_event opt-in, which also allows any args.
+* install-plugin and install-theme no longer activate what they install unless the site opts in with add_filter('wpmcp_enable_install_activation', '__return_true'). Activation runs the package's code at once; an undo deactivates it but cannot take back what that code did. Without the opt-in, install without activate and activate the package with activate-plugin or switch-theme, or in wp-admin.
+* activate-plugin (and install-plugin's activate step) refuses plugins that run PHP entered in wp-admin (Code Snippets, WPCode and similar) while PHP execution is off, and file managers while filesystem writes are off. Open WPMCP_ALLOW_PHP_EXEC or wpmcp_enable_fs_writes first. Sites can list more plugins with the wpmcp_code_exec_plugins filter.
+* The generic tools (create-post, update-post, duplicate-post, set-post-terms, set-post-meta, insert-row and update-rows) no longer write WPCode snippets. Use the WPCode ops, which check the site's opt-ins for code. Reads are unchanged. Sites can add other code-carrying post types with the wpmcp_code_store_post_types filter.
+
+Fixes:
+
+* The Google Site Kit report tools (get-search-console-summary, get-search-console-queries, and get-analytics-summary and get-top-pages through Site Kit) no longer return zeros as a success when the read fails. Site Kit not set up, no signed-in user, Site Kit refusing the request (401 or 403), another Site Kit error, a failed request and an answer that is not a report each return a clear error (wpmcp_sitekit_not_connected, wpmcp_sitekit_no_user, wpmcp_sitekit_unauthorized, wpmcp_sitekit_error, wpmcp_sitekit_request_failed, wpmcp_sitekit_unexpected_response). Site Kit's Search Console row list is now read, and GA4 report requests name their metrics. The wpmcp_analytics_config option returns wpmcp_analytics_configured_unsupported instead of zeros. The tool descriptions now say that Site Kit reads usually fail in this version; reading Site Kit as the signed-in user is planned.
+* find-replace-content no longer edits post_content that a page builder overwrites or ignores. Pages built with Elementor, Bricks, Beaver Builder, Breakdance, Oxygen (classic and 6), Thrive Architect, Cornerstone, BeTheme, Brizy, SiteOrigin Page Builder, Kirki or Visual Composer have their content skipped with the builder named (skipped[].builder) and stay unchanged; titles, excerpts and meta are still replaced. Divi 4, WPBakery, Avada and Flatsome pages are still replaced, but only when every shortcode tag, its order and its attribute names survive and no quote is added to or removed from a tag; otherwise that post is skipped.
+* find-replace-content is bounded. The before and after copies a scan keeps have a 32 MB budget (filter wpmcp_find_replace_max_bytes, lower only), and the scan and the apply each have a time budget of half of max_execution_time, or 30 seconds without one (filter wpmcp_find_replace_time_budget). A scan past either budget reports truncated with truncated_reason (bytes, time or max_matches) and is not applied. An apply past its time budget stops between posts and reports complete: false and remaining; the same call again with the returned session_id carries on, and one rollback-session undoes every run.
+* build-page undo: a page that was published or edited after build-page created it is no longer deleted by an undo. The undo refuses with a conflict that says what changed; preview: true shows it, and a forced undo needs a WPMCP site manager's approval in wp-admin, with a recovery point saved first. For build-page undo points recorded before 2.2.0, a draft that was published since is still detected; other edits are not (#1445).
+* build-page with spec.menu needs the same permission as adding a menu item (add-menu-item). A caller without it is refused before anything is written: no page, no snapshot, the menu unchanged (#1446).
+* Revisions and autosaves (get-revision, list-revisions, diff-revisions and get-page with a revision) need permission to edit the post they belong to, as WordPress's own revisions screens do. Reading a published post is unchanged (#1447).
+* get-builder-content with scope templates, and the other builder template reads, return only the templates the caller can read; other users' drafts, private and password-protected templates are left out (#1447).
+* WPMCP Pro: the Avada design_system read leaves out options that hold credentials or code (API keys, secrets, tracking and custom code) for a user who cannot edit theme options, and lists their names under options_withheld (#1447).
+* Meta Box get-fields and update-fields take only the fields registered for the post's type; another key is refused. A field stored under a protected key needs permission to edit the post (#1447).
 
 = 2.1.0 =
 Fixes the custom Elementor widget crash, and makes Elementor writes and undo safer: every Elementor tree write needs the page's current hash, widget settings are checked against the widget's own controls, and undo checks for later changes before it restores.
 
 Undo history from earlier versions:
 
-* Undo points recorded by 2.0.5 and earlier carry no fingerprint for the new conflict check. They can still be undone, but the result reports them as "unchecked": a later change to the same object is not detected and is overwritten by the restore. Undo points recorded after the upgrade are conflict-checked. Use preview: true first when an old undo point might cover something edited since.
+* Undo history recorded before 2.1.0 cannot be conflict-checked, so restoring it requires approval in wp-admin; a preview is available. Undo points recorded after the upgrade are conflict-checked.
+* The same rule covers any undo point without a recorded fingerprint: a default undo refuses it, preview: true shows what a restore would change, and a WPMCP site manager can approve the restore in wp-admin, with a recovery point saved first. A forced undo that cannot be verified afterwards is reported as incomplete, never as restored (#1438).
 
 Fixes:
 
+* Improved uninstall cleanup on sites using persistent object caching. WPMCP removes identifiable cache entries when data deletion is enabled and limits newly written transients to a maximum lifetime of seven days (#1437).
 * WPMCP Pro: a published custom Elementor widget no longer breaks Elementor pages and the widget tools (list-widgets, add-widget) for every widget type on the site. The bug was present since 0.8.0. An updated custom widget spec's new controls now reach validation at once (#1429).
 
 Undo checks for later changes:
@@ -201,6 +266,9 @@ Undo checks for later changes:
 * mode: strict (the default) refuses the whole undo on any conflict with rollback_conflict, and nothing changes. preview: true restores nothing and lists each object with its conflicts. mode: non_conflicting restores only the objects without a conflict and reports partial: true with skipped_conflicts (#1421, #1425).
 * An undo holds the mutation locks of every object it restores and is refused while another user holds the WordPress edit lock on a post it would restore (#1427).
 * mode: force restores over conflicts only after a WPMCP site manager approves it in wp-admin; the approval is single use, expires after 10 minutes, and what it overwrites is saved first as a recovery session that can itself be undone (#1430).
+* Undoing a theme switch restores and verifies both theme settings together. If restoration cannot be verified, WPMCP attempts to restore the previous settings and explicitly reports whether that compensation succeeded (#1438).
+* The audit entry of a forced restore names the approval that authorized it (#1442).
+* preview: true makes the strict undo's own pre-write decision: it lists both theme settings through either half of a theme switch, and reports each refusal the undo decides before it consumes an approval, claims or writes, with the undo's message and code (refused, refusal_code), including a file write whose backup is gone, a db_rows snapshot that no longer fits its table and a created post that changed since. It never promises success: rechecked_under_lock and decided_during_write name what only the undo can find out. A rollback-operation refused with restored: false now names the reason in refusal_code too, also when another undo claimed it first or its write was kept by its own checks (#1442).
 * TablePress undo is scoped to the tables the write touched, so a table added beside it is kept. Envira Gallery and Kadence Forms undo were rechecked under the strict conflict check (#1434).
 
 Elementor (WPMCP Pro):
@@ -213,11 +281,13 @@ Elementor (WPMCP Pro):
 * Elementor 4.x: the atomic elements switch is checked before atomic work; load markers Elementor 4.x writes when it merely opens a page no longer count as conflicts; enum values follow the installed Elementor, so the span heading tag added in Elementor 4.4.2 is accepted, and an unreadable schema refuses the write (#1408, #1432, #1433). Elementor 3.x sites get clear refusals for atomic-only tools (#1424).
 * Elementor Pro documents: snippet locations, popup display settings and display conditions are written correctly, and the conditions cache is rebuilt after a restore (#1409).
 * build-page accepts widget settings keys given on the node, as its schema documents (#1429).
+* A pending chat approval is signed with a secret of its own per install, so a delete-all-data uninstall invalidates it. Chat approvals still pending during the upgrade to 2.1.0 must be requested again (#1437).
 
 Connections and sign-in:
 
 * OAuth and MCP client compatibility: dynamic client registration returns the full client information response, tokens are read on CGI and FastCGI hosts, reconnects no longer count against the registration limit, and token writes are safe under parallel requests (#1405). The consent screen refuses a registered value the sanitizer would change (#1384, #1392).
 * MCP transport hardening: Origin validation, the OpenID jwks_uri, the PKCE verifier format, the redirect scheme policy, token revocation, and call-tool on a read-only connection (#1417).
+* The OAuth client registration rate limit window is capped at 7 days, and a value that is not a positive number falls back to the default of one hour (#1437).
 
 = 2.0.5 =
 Fixes from testing: plugin activation next to old autoloaders, sign-in from desktop and terminal apps, clear messages after a connection is removed, an exact safety speed limit, and the Elementor editing skill in WPMCP Pro.
@@ -1346,8 +1416,17 @@ Admin and tooling:
 
 == Upgrade Notice ==
 
+= 2.2.2 =
+Fixes Claude Desktop connections: after updating, download the extension again from WPMCP > Connection. Also fixes connecting on plain permalinks, and redesigns the license activation, Agent History and Upgrade screens.
+
+= 2.2.1 =
+Fix release for BeTheme before 27.0: BeBuilder pages built or edited through WPMCP now show their text and settings, and pages saved by earlier versions are repaired on the next edit.
+
+= 2.2.0 =
+Fix and security release. Changed defaults: order status changes and customer notes no longer email customers unless asked, paid or closing order statuses need confirmation, plugin and theme activation on install and JetElements module switches need an opt-in, and schedule-event only queues events the site already has. Read the changelog before upgrading a store.
+
 = 2.1.0 =
-Fixes the custom Elementor widget crash. Elementor writes now need the page's current hash, and undo checks for later changes first. Undo points from 2.0.5 and earlier still restore but are reported as unchecked: a later change to the same object is overwritten.
+Fixes the custom Elementor widget crash. Elementor writes now need the page's current hash, and undo checks for later changes first. Undo history recorded before 2.1.0 cannot be conflict-checked, so restoring it requires approval in wp-admin; a preview is available.
 
 = 2.0.5 =
 Fixes: activating a plugin with an old Composer autoloader no longer takes the site down, and desktop and terminal apps such as Claude Code can sign in on their own local port. WPMCP Pro serves its Elementor editing skill.

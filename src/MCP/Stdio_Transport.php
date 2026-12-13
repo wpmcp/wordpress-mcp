@@ -5,6 +5,7 @@ namespace WPMCP\MCP;
 use WPMCP\Memory\Memory_Store;
 use WPMCP\Plugin;
 use WPMCP\Safety\Operation_Context;
+use WPMCP\Safety\Person_Confirmation;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -641,7 +642,12 @@ final class Stdio_Transport implements Tool_Call_Handler
             ? $input
             : Elicitation::probe_input($tool_name, $input, method_exists($ability, 'get_input_schema') ? (array) $ability->get_input_schema() : []);
 
-        $outcome = self::execute($ability, $probe);
+        // A gate that takes only a person's confirmation (wpmcp-pro#369)
+        // reads from Person_Confirmation whether this call can ask the
+        // person and whether the person already accepted it; confirm:true
+        // in the arguments never tells it either.
+        /** @var array<string, mixed> $probe */
+        $outcome = Person_Confirmation::within(null !== $ask, $confirmed, static fn () => self::execute($ability, $probe));
 
         if (null !== $ask && ! $confirmed && Elicitation::is_confirmation_refusal($outcome)) {
             $reason = Elicitation::refusal_message($outcome);
@@ -655,7 +661,9 @@ final class Stdio_Transport implements Tool_Call_Handler
                 if (! Elicitation::accepted($reply)) {
                     return self::result_response($id, Elicitation::declined_result($tool_name));
                 }
-                $outcome = self::execute($ability, Elicitation::with_confirm($tool_name, $input, true));
+                /** @var array<string, mixed> $input */
+                $confirmed_input = Elicitation::with_confirm($tool_name, $input, true);
+                $outcome         = Person_Confirmation::within(true, true, static fn () => self::execute($ability, $confirmed_input));
             }
         }
 

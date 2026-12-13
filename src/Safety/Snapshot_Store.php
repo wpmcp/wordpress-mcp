@@ -38,6 +38,18 @@ class Snapshot_Store
      */
     public const HISTORY_FLOOR_OPTION = 'wpmcp_snapshot_history_floor';
 
+    /**
+     * The highest ledger row id that existed when this build first set up
+     * the table (ensure_legacy_floor()). A row at or below it without a
+     * conflict fingerprint was recorded by released 2.0.x and is labelled
+     * legacy; one above it, missing_fingerprint. Either way historical
+     * conflict detection is unavailable and only an approved restore
+     * applies it (Rollback_Conflicts): the floor is a label, never a safety
+     * decision. Write-locked against the option tools (Option_Guard) all
+     * the same.
+     */
+    public const LEGACY_FLOOR_OPTION = 'wpmcp_snapshot_legacy_floor';
+
     /** Open hold_pruning() scopes; prune() is a no-op while any is open. */
     private static int $prune_holds = 0;
 
@@ -97,6 +109,62 @@ class Snapshot_Store
         // zero for a fresh install, the existing depth for a site that is
         // being reactivated after an upgrade with history already in it.
         self::ensure_retention_floor();
+        self::ensure_legacy_floor();
+    }
+
+    /**
+     * The legacy floor (LEGACY_FLOOR_OPTION), stamped once with the highest
+     * row id in the table: 0 on a fresh install, the existing history on an
+     * upgrade. Missing (never stamped, or deleted) it is stamped now, which
+     * only ever counts more rows as legacy. Null when the floor cannot be
+     * read (no database handle, or the query failed): nothing is stamped,
+     * so it is never silently taken as 0, and the next call tries again.
+     * The floor only labels undo points without a fingerprint (legacy or
+     * missing_fingerprint, Rollback_Conflicts); it never decides whether
+     * one is restored.
+     */
+    public static function ensure_legacy_floor(): ?int
+    {
+        $stored = get_option(self::LEGACY_FLOOR_OPTION, false);
+        if (is_numeric($stored)) {
+            return max(0, (int) $stored);
+        }
+        $wpdb = $GLOBALS['wpdb'] ?? null;
+        if (! $wpdb instanceof \wpdb) {
+            return null;
+        }
+        $suppressed = $wpdb->suppress_errors(true);
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wpmcp_snapshots is this plugin's own ledger; the floor must be the live maximum.
+        $max    = $wpdb->get_var($wpdb->prepare('SELECT MAX(id) FROM %i', self::table_name()));
+        $failed = '' !== $wpdb->last_error;
+        $wpdb->suppress_errors($suppressed);
+        // MAX(id) of an empty table is NULL without an error: floor 0. Any
+        // error, or a value that is not a number, leaves the floor unknown.
+        if ($failed || (null !== $max && ! is_numeric($max))) {
+            return null;
+        }
+        $floor = null === $max ? 0 : (int) $max;
+        delete_option(self::LEGACY_FLOOR_OPTION);
+        add_option(self::LEGACY_FLOOR_OPTION, $floor, '', true);
+
+        return $floor;
+    }
+
+    /**
+     * Whether a ledger row was recorded before this build set up the table
+     * (at or below the legacy floor); null when the floor is unknown.
+     *
+     * @param array<array-key, mixed> $row
+     */
+    public static function predates_legacy_floor(array $row): ?bool
+    {
+        $floor = self::ensure_legacy_floor();
+        if (null === $floor) {
+            return null;
+        }
+        $id = $row['id'] ?? 0;
+
+        return is_numeric($id) && (int) $id > 0 && (int) $id <= $floor;
     }
 
     /**

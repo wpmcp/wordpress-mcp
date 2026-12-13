@@ -194,6 +194,14 @@ if (! defined('ABSPATH')) {
  * for a dictionary row, a Pretty Links link or a WP Go Maps marker, a Restrict Content level, an EDD discount, a forum row, a booking, an Instagram Feed row or a wpDataTables or Ninja Tables row, upload_files for a FileBird row, and Wordfence's own admin capability (manage_options,
  * manage_network on a multisite network) for a Wordfence row, and Jetpack
  * CRM's admin_zerobs_customers (or manage_options) for a contact.
+ *
+ * JetEngine post type and taxonomy definitions (wpmcp-pro#329) are rows of
+ * its {prefix}jet_post_types and {prefix}jet_taxonomies tables (kind
+ * jet_engine, suffixes "post_types" and "taxonomies" only), keyed by id. A
+ * create reserves its id first. Restoring takes manage_options, as
+ * JetEngine's own editor does; after it, JetEngine's in-request copy is
+ * dropped and the rewrite rules are rebuilt on the next request. These are
+ * the kinds the undo conflict check covers (Conflict_State::ROW_KINDS).
  */
 final class Plugin_Table_Rows_Snapshot
 {
@@ -242,6 +250,7 @@ final class Plugin_Table_Rows_Snapshot
         'edd'              => 'edd_',
         'depicter_revisions' => 'depicter_',
         'depicter_meta'      => 'depicter_',
+        'jet_engine'         => 'jet_',
     ];
 
     /**
@@ -333,6 +342,7 @@ final class Plugin_Table_Rows_Snapshot
         'edd'              => [ 'adjustments' ],
         'depicter_revisions' => [ 'documents' ],
         'depicter_meta'      => [ 'meta' ],
+        'jet_engine'         => [ 'post_types', 'taxonomies' ],
     ];
 
     /** kind => suffix => the unprefixed table, for a kind whose one table is not prefix plus suffix. */
@@ -710,6 +720,9 @@ final class Plugin_Table_Rows_Snapshot
         if ('learnpress_section_items' === $kind) {
             self::refresh_learnpress_courses(self::learnpress_courses_of($ids));
         }
+        if ('jet_engine' === $kind) {
+            self::after_jet_engine_restore();
+        }
         if ('edd' === $kind) {
             self::purge_edd_cache((string) $data['suffix'], $ids);
         }
@@ -720,6 +733,23 @@ final class Plugin_Table_Rows_Snapshot
      * Drop Instagram Feed's object cache entry (sbi_feed_<feed>_1, the key
      * its cache class reads first) for every feed whose rows were restored.
      */
+    /**
+     * After a JetEngine post type or taxonomy row is put back: drop
+     * JetEngine's in-request copy of its tables and have WordPress rebuild
+     * its rewrite rules on the next request, when JetEngine registers the
+     * restored definitions again (as its own editor flushes them on save).
+     */
+    private static function after_jet_engine_restore(): void
+    {
+        if (function_exists('jet_engine')) {
+            $engine = jet_engine();
+            if (is_object($engine) && isset($engine->db) && is_object($engine->db) && property_exists($engine->db, 'query_cache')) {
+                $engine->db->query_cache = [];
+            }
+        }
+        delete_option('rewrite_rules');
+    }
+
     private static function drop_instagram_feed_cache(string $suffix, array $rows): void
     {
         foreach ($rows as $row) {
@@ -1161,6 +1191,12 @@ final class Plugin_Table_Rows_Snapshot
                 throw new Mutation_Failed('Rollback refused: restoring the items of a MasterStudy LMS section that is gone requires the manage_options capability.');
             }
             $ids = array_values(array_filter($ids));
+        }
+        if ('jet_engine' === $kind) {
+            if (! current_user_can('manage_options')) {
+                throw new Mutation_Failed('Rollback refused: restoring a JetEngine post type or taxonomy requires the manage_options capability.');
+            }
+            return;
         }
         if ('edd' === $kind) {
             if (! current_user_can('manage_options')) {

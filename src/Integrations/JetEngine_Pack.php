@@ -2,6 +2,8 @@
 
 namespace WPMCP\Integrations;
 
+use WPMCP\Tools\Meta\Meta_Write_Policy;
+
 if (! defined('ABSPATH')) {
     exit;
 }
@@ -139,6 +141,24 @@ final class JetEngine_Pack
                 },
             ],
         ];
+    }
+
+    /**
+     * The wpmcp_post_meta_write_refusal callback:
+     * while the JetEngine write opt-in is off, the generic meta writers
+     * (set-post-meta, create-post and update-post meta, find-replace-content
+     * meta) refuse a key JetEngine registers as a field of the post's type,
+     * so the opt-in covers JetEngine field values however they are written.
+     *
+     * @param mixed $refusal A WP_Error from an earlier callback, or null.
+     */
+    public static function meta_write_refusal(mixed $refusal, string $key, string $post_type, int $post_id = 0): mixed
+    {
+        if ($refusal instanceof \WP_Error || ! self::active() || (bool) apply_filters('wpmcp_enable_jetengine_write', false)) {
+            return $refusal;
+        }
+
+        return Meta_Write_Policy::field_refusal($key, self::fields($post_type), 'JetEngine', 'wpmcp_enable_jetengine_write', $post_type, $post_id);
     }
 
     /** @return array{code: string, message: string, data: array}|null */

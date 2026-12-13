@@ -106,6 +106,24 @@ class Option_Guard
         // Forced-rollback approvals (wpmcp-pro#225, Rollback_Approval):
         // writing one would let an agent approve its own forced rollback.
         'wpmcp_rollback_approval',
+        // Person approvals for money and closing actions (wpmcp-pro#369,
+        // Person_Confirmation): writing one would let an agent approve its
+        // own order completion or refund.
+        'wpmcp_person_approval',
+        // Which plugins and themes WPMCP installed (wpmcp-pro#370,
+        // Package_Origin): deleting a record would let an agent activate
+        // what it installed without the install-activation opt-in.
+        'wpmcp_pkg_origin',
+        // The Pro chat approval signing secret (wpmcp-pro#292,
+        // Approval_Gate::SECRET_OPTION). The 'secret' pattern already covers
+        // it, but a site trimming the filterable patterns must not make it
+        // readable or writable through the option tools.
+        'wpmcp_chat_approval_secret',
+        // The legacy undo point floor (Snapshot_Store::LEGACY_FLOOR_OPTION).
+        // It only labels undo points without a fingerprint (legacy or
+        // missing_fingerprint) and never decides whether one is restored,
+        // but the option tools may not rewrite it either.
+        'wpmcp_snapshot_legacy_floor',
     ];
 
     /**

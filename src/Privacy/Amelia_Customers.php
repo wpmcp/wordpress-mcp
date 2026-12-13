@@ -192,7 +192,7 @@ class Amelia_Customers
                     $retained = true;
                 }
             }
-            set_transient($key, $ids, HOUR_IN_SECONDS);
+            \WPMCP\Transients::set($key, $ids, HOUR_IN_SECONDS);
         } else {
             $ids = array_map('intval', (array) get_transient($key));
         }

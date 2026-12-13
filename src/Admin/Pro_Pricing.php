@@ -77,7 +77,7 @@ final class Pro_Pricing
         $body   = self::fetch();
         $mapped = self::map($body);
         $keep   = null === $mapped || ! is_array($body) ? null : array_intersect_key($body, ['plugin' => true, 'plans' => true]);
-        set_transient(self::TRANSIENT, ['body' => $keep], null === $mapped ? self::FAILURE_TTL : self::CACHE_TTL);
+        \WPMCP\Transients::set(self::TRANSIENT, ['body' => $keep], null === $mapped ? self::FAILURE_TTL : self::CACHE_TTL);
 
         return $mapped;
     }

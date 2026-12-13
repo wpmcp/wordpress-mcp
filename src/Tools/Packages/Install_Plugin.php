@@ -65,9 +65,10 @@ class Install_Plugin
             throw new \InvalidArgumentException('Invalid plugin slug: only wordpress.org-style slugs (letters, digits, dashes) are allowed.');
         }
 
-        $activate = ! empty($args['activate']);
+        $activate = true === ($args['activate'] ?? false);
         if ($activate) {
             self::require_activate_capability();
+            self::require_activation_opt_in('install-plugin');
             Plugin_Network_Scope::requested($args);
         }
 
@@ -110,6 +111,9 @@ class Install_Plugin
         if (! $plugin_file) {
             throw new \RuntimeException('Plugin installed but its main file could not be determined.');
         }
+        // WPMCP put it on disk: activate-plugin holds it to the
+        // install-activation opt-in from now on (wpmcp-pro#370).
+        Package_Origin::record_plugin($plugin_file, 'install-plugin');
 
         $out = ['installed' => true, 'file' => $plugin_file, 'slug' => $slug, 'activated' => false];
         if ($activate) {
@@ -154,6 +158,8 @@ class Install_Plugin
     public function activate_installed(string $plugin_file, array $args): array
     {
         self::require_activate_capability();
+        Code_Exec_Plugins::assert_activation_allowed($plugin_file);
+        Package_Origin::assert_plugin_activation_allowed($plugin_file);
         if (! function_exists('is_network_only_plugin')) {
             require_once ABSPATH . 'wp-admin/includes/plugin.php';
         }
@@ -238,6 +244,35 @@ class Install_Plugin
         $left = apply_filters('wpmcp_install_plugin_time_left', $left);
 
         return null === $left || (float) $left >= self::ACTIVATION_TIME_NEEDED;
+    }
+
+    /** The opt-in that lets install-plugin and install-theme activate what they install (wpmcp-pro#351). */
+    public const ACTIVATION_OPT_IN = 'wpmcp_enable_install_activation';
+
+    /**
+     * Whether install-plugin and install-theme may activate what they
+     * install. Off by default: activation runs the new package's code and
+     * its activation hook at once, and an undo deactivates it but cannot
+     * take back what that code already did.
+     */
+    public static function activation_enabled(): bool
+    {
+        return (bool) apply_filters('wpmcp_enable_install_activation', false);
+    }
+
+    /** @throws \WPMCP\MCP\Opt_In_Required */
+    public static function require_activation_opt_in(string $tool): void
+    {
+        if (self::activation_enabled()) {
+            return;
+        }
+        // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- the tool name is escaped; the rest is a plugin literal.
+        throw new \WPMCP\MCP\Opt_In_Required(
+            sprintf('%s with activate:true is disabled; nothing was downloaded. Install without activate, then a person reviews the package and activates it in wp-admin: while this opt-in is off, activate-plugin and switch-theme refuse what WPMCP installed.', esc_html($tool)),
+            'wpmcp_enable_install_activation',
+            '',
+            'Activation runs the package\'s code and activation hook at once, and an undo cannot take back what that code did.'
+        );
     }
 
     private static function require_activate_capability(): void

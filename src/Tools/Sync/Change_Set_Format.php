@@ -144,13 +144,15 @@ class Change_Set_Format
 
     /**
      * WPMCP meta families that are per-user, per-site or link site-local
-     * ids: chat bookkeeping, memory rule fields and staged-edit links. Like
+     * ids: chat bookkeeping, memory rule fields, staged-edit links and the
+     * undo token a module create leaves on what it made (wpmcp-pro#377). Like
      * VOLATILE_META they are never exported, hashed or written (issue #506).
      */
     private const INTERNAL_META_PREFIXES = [
         '_wpmcp_chat_',
         '_wpmcp_memory_',
         '_wpmcp_stage_',
+        '_wpmcp_create_token',
     ];
 
     /** Only these option families are syncable; everything else is site configuration. */

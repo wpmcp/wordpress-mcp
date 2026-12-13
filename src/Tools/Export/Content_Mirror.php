@@ -240,6 +240,14 @@ class Content_Mirror
                 };
             }
 
+            // A container this Elementor cannot render: refused here, before
+            // the snapshot, like any invalid file (wpmcp-pro#322).
+            $refusal = Elementor_Page_Data::container_refusal(Elementor_Page_Data::get($post_id), $assoc);
+            if (null !== $refusal) {
+                // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Post_Write_Refused carries a WP_Error, returned to the caller, never echoed.
+                throw new \WPMCP\Safety\Post_Write_Refused($refusal);
+            }
+
             return static function () use ($post_id, $data) {
                 Elementor_Page_Data::save($post_id, $data);
                 return true;

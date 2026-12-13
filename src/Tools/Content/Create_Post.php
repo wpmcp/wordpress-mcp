@@ -6,6 +6,7 @@ use WPMCP\Safety\Kses_Safety;
 use WPMCP\Safety\Post_Creation_Snapshot;
 use WPMCP\Safety\Post_Write_Refused;
 use WPMCP\Tools\Builders\Builder_Meta_Keys;
+use WPMCP\Tools\Meta\Meta_Write_Policy;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -56,6 +57,7 @@ class Create_Post
             }
             Code_Posts::assert_meta_writable($post_type, array_map('strval', array_keys($args['meta'])));
             $this->builder_keys->assert_writable(array_map('strval', array_keys($args['meta'])));
+            Meta_Write_Policy::assert_writable(array_map('strval', array_keys($args['meta'])), $post_type);
             foreach ($args['meta'] as $value) {
                 // A string that is serialized data is unserialized when the row is read.
                 $refusal = $this->kses->serialized_refusal(null, $value, 'meta value');

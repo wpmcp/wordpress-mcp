@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace WPMCP\Kernel;
 
+use WPMCP\Api\V1\Contract\Snapshot_Restorer;
+
 if (! defined('ABSPATH')) {
     exit;
 }
@@ -75,19 +77,59 @@ final class Kernel_Boot
      */
     public function attach_rollback_hooks(?callable $adder = null): int
     {
-        $registry = $this->registry();
-        $presence = new Presence();
-        $rows = array_filter($registry->hooks(), static fn (array $row): bool => 'rollback' === ($row['kind'] ?? null));
-        $active = static function (string $id) use ($registry, $presence): bool {
-            $module = $registry->module($id);
-            if (null === $module || ! self::tier_permitted(is_string($module['tier'] ?? null) ? $module['tier'] : 'free')) {
-                return false;
+        $rows = array_filter($this->registry()->hooks(), static fn (array $row): bool => 'rollback' === ($row['kind'] ?? null));
+        return (new Hook_Loader($this->container(), new Request_Context(), $adder))->attach($rows, $this->module_active(...));
+    }
+
+    /**
+     * The snapshot types modules declare with #[Snapshot_Type] (wpmcp-pro#377),
+     * for the modules this build ships, whose tier this install may run and
+     * whose Requires the site meets: type => the capability its restore takes.
+     *
+     * @return array<string, string>
+     */
+    public function snapshot_types(): array
+    {
+        $out = [];
+        foreach ($this->registry()->map('snapshot_types') as $type => $row) {
+            $module = is_array($row) && is_string($row['module'] ?? null) ? $row['module'] : '';
+            if ('' === $module || ! $this->module_active($module)) {
+                continue;
             }
-            /** @var array<string, mixed>|null $requires the generator writes a Requires as its named fields */
-            $requires = is_array($module['requires'] ?? null) ? $module['requires'] : null;
-            return $presence->satisfies($requires);
-        };
-        return (new Hook_Loader($this->container(), new Request_Context(), $adder))->attach($rows, $active);
+            $capability   = is_string($row['capability'] ?? null) && '' !== $row['capability'] ? $row['capability'] : 'manage_options';
+            $out[ $type ] = $capability;
+        }
+        return $out;
+    }
+
+    /**
+     * The restorer of a module snapshot type, resolved from the container
+     * (so the module's adapters are injected), or null when no active module
+     * declares that type.
+     */
+    public function snapshot_restorer(string $type): ?Snapshot_Restorer
+    {
+        if (! isset($this->snapshot_types()[ $type ])) {
+            return null;
+        }
+        $row   = $this->registry()->map('snapshot_types')[ $type ] ?? null;
+        $class = is_array($row) && is_string($row['class'] ?? null) ? $row['class'] : '';
+        if ('' === $class || ! is_a($class, Snapshot_Restorer::class, true)) {
+            return null;
+        }
+        return $this->container()->get($class);
+    }
+
+    /** Whether a module this build ships runs here: its tier is permitted and its Requires is met. */
+    private function module_active(string $id): bool
+    {
+        $module = $this->registry()->module($id);
+        if (null === $module || ! self::tier_permitted(is_string($module['tier'] ?? null) ? $module['tier'] : 'free')) {
+            return false;
+        }
+        /** @var array<string, mixed>|null $requires the generator writes a Requires as its named fields */
+        $requires = is_array($module['requires'] ?? null) ? $module['requires'] : null;
+        return (new Presence())->satisfies($requires);
     }
 
     /**

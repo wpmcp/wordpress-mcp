@@ -356,7 +356,7 @@ final class Block_Suite_Spectra_Library
         $answer = [ 'body' => $decoded, 'total' => '' === (string) $total ? null : (int) $total ];
         $ttl    = (int) apply_filters('wpmcp_spectra_library_cache_ttl', DAY_IN_SECONDS);
         if ($ttl > 0) {
-            set_transient($key, $answer, $ttl);
+            \WPMCP\Transients::set($key, $answer, $ttl);
         }
         return $answer;
     }

@@ -99,6 +99,14 @@ class Bundle_Builder
      * endpoint with Basic auth from the environment, and writes responses
      * back to stdout. Notifications (no id) get forwarded but produce no
      * stdout line. SSE-formatted responses are unwrapped to their JSON data.
+     *
+     * Issue #1470: it keeps the Mcp-Session-Id the server returns on
+     * initialize and sends it on every later request (the MCP adapter
+     * rejects requests without it); messages are forwarded one at a time so
+     * nothing races ahead of the session; when a /wp-json address answers
+     * with a web page (plain permalinks) it retries once at the site's
+     * ?rest_route= address and keeps using it; and its errors say what to
+     * fix (credentials, address, a page instead of the server).
      */
     public function proxy_source(): string
     {
@@ -107,10 +115,12 @@ class Bundle_Builder
 // wpmcp stdio-to-HTTP proxy. Self-contained: Node builtins only, no deps.
 'use strict';
 
-const endpoint = process.env.WPMCP_ENDPOINT;
+let endpoint = process.env.WPMCP_ENDPOINT || '';
 const auth = 'Basic ' + Buffer.from(
-  process.env.WPMCP_USERNAME + ':' + process.env.WPMCP_APP_PASSWORD
+  (process.env.WPMCP_USERNAME || '') + ':' + (process.env.WPMCP_APP_PASSWORD || '')
 ).toString('base64');
+let sessionId = null;
+let queue = Promise.resolve();
 
 let buffer = '';
 process.stdin.setEncoding('utf8');
@@ -121,11 +131,43 @@ process.stdin.on('data', (chunk) => {
     const line = buffer.slice(0, newline).trim();
     buffer = buffer.slice(newline + 1);
     if (line) {
-      forward(line);
+      // One at a time: initialize must finish (and hand back the session)
+      // before the next message goes out.
+      queue = queue.then(() => forward(line));
     }
   }
 });
-process.stdin.on('end', () => process.exit(0));
+// No process.exit(): it can cut off a large answer still being written to
+// a pipe. Node exits on its own once the queue is done and stdout drained.
+process.stdin.on('end', () => queue.then(() => { process.exitCode = 0; }));
+
+// The same REST route at the address WordPress always answers, whatever
+// the permalink setting: https://site/sub/wp-json/a/b -> https://site/sub/?rest_route=/a/b
+function restRouteAddress(url) {
+  const at = url.indexOf('/wp-json/');
+  if (at === -1) {
+    return null;
+  }
+  return url.slice(0, at) + '/?rest_route=/' + url.slice(at + '/wp-json/'.length);
+}
+
+async function post(url, message) {
+  const headers = {
+    'Content-Type': 'application/json',
+    'Accept': 'application/json, text/event-stream',
+    'Authorization': auth,
+  };
+  if (sessionId && message.method !== 'initialize') {
+    headers['Mcp-Session-Id'] = sessionId;
+  }
+  const response = await fetch(url, { method: 'POST', headers: headers, body: JSON.stringify(message) });
+  const text = await response.text();
+  return { response: response, text: text, type: response.headers.get('content-type') || '' };
+}
+
+function looksLikePage(result) {
+  return result.type.indexOf('text/html') !== -1 || /^\s*<(!doctype|html)/i.test(result.text);
+}
 
 async function forward(line) {
   let message;
@@ -136,30 +178,51 @@ async function forward(line) {
   }
   const isNotification = message.id === undefined;
   try {
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json, text/event-stream',
-        'Authorization': auth,
-      },
-      body: JSON.stringify(message),
-    });
+    let result = await post(endpoint, message);
+    if (looksLikePage(result)) {
+      const fallback = restRouteAddress(endpoint);
+      if (fallback) {
+        const retry = await post(fallback, message);
+        if (!looksLikePage(retry)) {
+          endpoint = fallback;
+          result = retry;
+        }
+      }
+    }
+    const session = result.response.headers.get('mcp-session-id');
+    if (session) {
+      sessionId = session;
+    }
     if (isNotification) {
       return;
     }
-    const text = await response.text();
-    const reply = extractJson(text, response.headers.get('content-type') || '');
-    if (reply !== null) {
+    const reply = extractJson(result.text, result.type);
+    // Only a JSON-RPC message goes back to the client; a WordPress REST
+    // error body ({"code":"rest_forbidden",...}) becomes a readable error.
+    if (reply !== null && reply.jsonrpc === '2.0') {
       process.stdout.write(JSON.stringify(reply) + '\n');
-    } else {
-      writeError(message.id, -32000, 'HTTP ' + response.status + ' from the wpmcp endpoint');
+      return;
     }
+    writeError(message.id, -32000, explain(result));
   } catch (err) {
     if (!isNotification) {
-      writeError(message.id, -32001, String(err && err.message ? err.message : err));
+      writeError(message.id, -32001, 'Could not reach ' + endpoint + ': ' + String(err && err.message ? err.message : err));
     }
   }
+}
+
+function explain(result) {
+  const status = result.response.status;
+  if (status === 401 || status === 403) {
+    return 'WordPress refused the username or application password (HTTP ' + status + '). Check both in this extension\'s settings; create a new application password on WPMCP > Connection if needed.';
+  }
+  if (status === 404) {
+    return 'No WPMCP server at ' + endpoint + ' (HTTP 404). Check that WPMCP is active and download this file again from WPMCP > Connection.';
+  }
+  if (looksLikePage(result)) {
+    return 'The address ' + endpoint + ' returned a web page instead of the WPMCP server. Download this file again from WPMCP > Connection, or check Settings > Permalinks.';
+  }
+  return 'Unexpected answer from ' + endpoint + ' (HTTP ' + status + ').';
 }
 
 function extractJson(text, contentType) {

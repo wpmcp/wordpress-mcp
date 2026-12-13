@@ -2,6 +2,7 @@
 
 namespace WPMCP\Tools\Packages;
 
+use WPMCP\Safety\Conflict_State;
 use WPMCP\Safety\Operation_Context;
 use WPMCP\Safety\Snapshot;
 use WPMCP\Safety\Snapshot_Store;
@@ -42,6 +43,10 @@ class Switch_Theme
         if (! $theme->exists()) {
             throw new \RuntimeException(sprintf('Theme "%s" was not found.', esc_html($stylesheet)));
         }
+
+        // A theme WPMCP installed waits for the install-activation opt-in
+        // (wpmcp-pro#370).
+        Package_Origin::assert_theme_activation_allowed($stylesheet);
 
         $operation_ids = self::snapshot_and_switch($stylesheet, 'switch-theme', $args);
 
@@ -89,8 +94,9 @@ class Switch_Theme
         $args_hash  = hash('sha256', wp_json_encode($args));
 
         // The two undo points are linked (issue #869): undoing either one
-        // puts both options back, so a child theme never comes apart from
-        // its parent. The operation_ids returned stay one per option.
+        // restores and verifies both options together; if that cannot be
+        // verified, the previous pair is put back and the result says
+        // whether that worked. The operation_ids returned stay one per option.
         $ids = [
             'template'   => wp_generate_uuid4(),
             'stylesheet' => wp_generate_uuid4(),
@@ -116,6 +122,13 @@ class Switch_Theme
         Snapshot_Store::prune();
 
         switch_theme($stylesheet);
+
+        // What the switch left, so undoing it is conflict-checked: an undo
+        // point of an option with no fingerprint is never restored by an
+        // ordinary rollback (wpmcp-pro#293).
+        foreach ($ids as $option_name => $operation_id) {
+            Conflict_State::record_after($operation_id, 'option', $option_name);
+        }
 
         return $operation_ids;
     }

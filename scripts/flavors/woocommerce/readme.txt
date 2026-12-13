@@ -145,11 +145,50 @@ Same safety core, same snapshot engine, scoped to what a WooCommerce store needs
 == Changelog ==
 
 = {{VERSION}} =
+A fix release: Claude Desktop connects again with the downloaded extension, and Agent History is redesigned.
+
+Fixes:
+
+* Claude Desktop could not connect with the downloaded extension; fixed. Download the extension again from WPMCP > Connection after updating. Large answers are no longer cut off, and when a connection fails the extension now says what to fix (wrong application password, no server at the address, a web page instead of the server, or the site unreachable) (#1470).
+* Sites with plain permalinks (Settings > Permalinks set to Plain): the address on the Connection screen and in the Claude Desktop extension now works there, so AI apps can connect without pretty permalinks (#1470).
+
+Improvements:
+
+* Agent History is redesigned: each change shows what changed, on which item and as which user, and the AI app when known. Changes are grouped by day with filters (all, can be restored, undone), repeated edits to one item fold into one entry with a Restore for each edit, and Restore shows its progress and reports a failure instead of reloading silently (#1468).
+
+= 2.2.1 =
+A fix for BeTheme sites on versions before 27.0: BeBuilder page data is kept where those versions read it.
+
+= 2.2.0 =
+A fix and security release. Writes that email customers, move money, run code or switch on site-wide changes now ask first or need the site's opt-in, and reads follow each post's permissions more closely.
+
+Changed defaults:
+
+* update-order-status no longer emails the customer by default. Each email it holds comes back in the reply's follow_up with the exact call that sends it (update-order-status with send_held_email), for the AI to ask you about. Pass notify:true to send WooCommerce's usual customer emails at once. Store emails to the admin still go.
+* update-order-status needs confirm:true for a move to processing, completed, cancelled or refunded, because a payment gateway may capture or void a payment on it. Undo restores the status only and sends the customer no email.
+* add-order-note with customer_note:true still shows the note to the customer, but emails it only with notify:true; otherwise follow_up offers add-order-note with resend_note.
+* schedule-event only queues again an event the site already has, with the exact args it is stored with. To schedule other hooks, list them in the wpmcp_schedule_event_allowed_hooks filter, or open the wpmcp_enable_run_cron_event opt-in.
+* install-plugin and install-theme no longer activate what they install unless the site opts in with add_filter('wpmcp_enable_install_activation', '__return_true').
+* activate-plugin refuses plugins that run PHP entered in wp-admin (Code Snippets, WPCode and similar) and file managers; sites can list more plugins with the wpmcp_code_exec_plugins filter.
+* The generic content tools no longer write WPCode snippets. Reads are unchanged. Sites can add other code-carrying post types with the wpmcp_code_store_post_types filter.
+
+Fixes:
+
+* build-page undo: a page that was published or edited after build-page created it is no longer deleted by an undo. The undo refuses with a conflict that says what changed; preview: true shows it (#1445).
+* build-page with spec.menu needs the same permission as add-menu-item; a caller without it is refused before anything is written (#1446).
+* Revisions and autosaves (get-revision, list-revisions, diff-revisions and get-page with a revision) need permission to edit the post they belong to, as WordPress's own revisions screens do (#1447).
+
+= 2.1.0 =
 Undo now checks for later changes before it restores, and sign-in fixes for more AI apps.
 
 Undo history from earlier versions:
 
-* Undo points recorded by 2.0.5 and earlier carry no fingerprint for the new conflict check. They can still be undone, but the result reports them as "unchecked": a later change to the same object is not detected and is overwritten by the restore. Undo points recorded after the upgrade are conflict-checked. Use preview: true first when an old undo point might cover something edited since.
+* Undo history recorded before 2.1.0 cannot be conflict-checked, so restoring it requires approval in wp-admin; a preview is available. Undo points recorded after the upgrade are conflict-checked.
+* The same rule covers any undo point without a recorded fingerprint: a default undo refuses it, preview: true shows what a restore would change, and a WPMCP site manager can approve the restore in wp-admin, with a recovery point saved first. A forced undo that cannot be verified afterwards is reported as incomplete, never as restored (#1438).
+
+Fixes:
+
+* Improved uninstall cleanup on sites using persistent object caching. WPMCP removes identifiable cache entries when data deletion is enabled and limits newly written transients to a maximum lifetime of seven days (#1437).
 
 Undo checks for later changes:
 
@@ -157,11 +196,13 @@ Undo checks for later changes:
 * mode: strict (the default) refuses the whole undo on any conflict with rollback_conflict, and nothing changes. preview: true restores nothing and lists each object with its conflicts. mode: non_conflicting restores only the objects without a conflict and reports partial: true with skipped_conflicts (#1421, #1425).
 * An undo holds the mutation locks of every object it restores and is refused while another user holds the WordPress edit lock on a post it would restore (#1427).
 * mode: force restores over conflicts only after a site manager approves it in wp-admin; the approval is single use, expires after 10 minutes, and what it overwrites is saved first as a recovery session that can itself be undone (#1430).
+* Undoing a theme switch restores and verifies both theme settings (the template and the stylesheet) together, so a partly restored theme is never left behind (#1438).
 
 Connections and sign-in:
 
 * OAuth and MCP client compatibility: dynamic client registration returns the full client information response, tokens are read on CGI and FastCGI hosts, reconnects no longer count against the registration limit, and token writes are safe under parallel requests (#1405). The consent screen refuses a registered value the sanitizer would change (#1384, #1392).
 * MCP transport hardening: Origin validation, the OpenID jwks_uri, the PKCE verifier format, the redirect scheme policy, token revocation, and call-tool on a read-only connection (#1417).
+* The OAuth client registration rate limit window is capped at 7 days, and a value that is not a positive number falls back to the default of one hour (#1437).
 
 = 2.0.5 =
 Fixes from testing: plugin activation next to old autoloaders, sign-in from desktop and terminal apps, clear messages after a connection is removed, and an exact safety speed limit.
@@ -219,7 +260,16 @@ Admin:
 == Upgrade Notice ==
 
 = {{VERSION}} =
-Undo now checks for later changes first. Undo points from 2.0.5 and earlier still restore but are reported as unchecked: a later change to the same object is overwritten.
+Fixes Claude Desktop connections: after updating, download the extension again from WPMCP > Connection. Also fixes connecting on plain permalinks, and redesigns Agent History.
+
+= 2.2.1 =
+Fix release for BeTheme before 27.0.
+
+= 2.2.0 =
+Fix and security release. Changed defaults: order status changes and customer notes no longer email customers unless asked, paid or closing order statuses need confirmation, and plugin and theme activation on install needs an opt-in. Read the changelog before upgrading a store.
+
+= 2.1.0 =
+Undo now checks for later changes first. Undo history recorded before 2.1.0 cannot be conflict-checked, so restoring it requires approval in wp-admin; a preview is available.
 
 = 2.0.5 =
 Fixes: activating a plugin with an old Composer autoloader no longer takes the site down, and desktop and terminal apps such as Claude Code can sign in on their own local port.

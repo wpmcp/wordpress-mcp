@@ -83,6 +83,8 @@ class Duplicate_Post
         if (! $allowed) {
             throw new \InvalidArgumentException('Post not found.');
         }
+        // A copy of a WPCode snippet is a new snippet, published as asked (wpmcp-pro#349).
+        Content_Guard::assert_not_code_store($source);
 
         if (! empty($args['stage'])) {
             return $this->stage($source, $args);

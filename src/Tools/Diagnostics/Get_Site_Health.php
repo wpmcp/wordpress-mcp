@@ -118,7 +118,7 @@ class Get_Site_Health
         ];
 
         if (null === $subset) {
-            set_transient(self::CACHE_KEY, $payload, WEEK_IN_SECONDS);
+            \WPMCP\Transients::set(self::CACHE_KEY, $payload, WEEK_IN_SECONDS);
         } else {
             $payload['unknown_tests'] = $unknown;
         }

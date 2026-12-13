@@ -131,7 +131,7 @@ final class Query_Monitor_Status
     public static function issue_token(): string
     {
         $token = wp_generate_password(32, false, false);
-        set_transient(self::TRANSIENT . self::hash($token), [ 'state' => 'pending' ], self::TTL);
+        \WPMCP\Transients::set(self::TRANSIENT . self::hash($token), [ 'state' => 'pending' ], self::TTL);
         return $token;
     }
 
@@ -233,7 +233,7 @@ final class Query_Monitor_Status
         if (! is_array($stored) || 'pending' !== ($stored['state'] ?? '')) {
             return;
         }
-        set_transient(self::TRANSIENT . $hash, [ 'state' => 'running' ], self::TTL);
+        \WPMCP\Transients::set(self::TRANSIENT . $hash, [ 'state' => 'running' ], self::TTL);
         self::$profiling = $hash;
 
         add_filter('user_has_cap', [ self::class, 'grant_view' ], 10, 3);
@@ -278,7 +278,7 @@ final class Query_Monitor_Status
         }
         self::end_profile();
         if (is_array($profile)) {
-            set_transient(self::TRANSIENT . $hash, [ 'state' => 'done', 'profile' => $profile ], self::TTL);
+            \WPMCP\Transients::set(self::TRANSIENT . $hash, [ 'state' => 'done', 'profile' => $profile ], self::TTL);
         }
     }
 

@@ -1395,7 +1395,9 @@ class Database_Guard
     {
         global $wpdb;
 
-        $types = Content_Guard::private_post_types();
+        // WPCode snippets and other code-carrying posts too (wpmcp-pro#349):
+        // a row write would store code in one or switch it on.
+        $types = array_values(array_unique(array_merge(Content_Guard::private_post_types(), Content_Guard::code_store_types())));
         $name  = strtolower($table);
         $type  = null;
 
@@ -1420,6 +1422,9 @@ class Database_Guard
             return null;
         }
         $why = Content_Guard::store_refusal($type);
+        if (Content_Guard::is_code_store_type($type)) {
+            return 'Refusing to write rows of a code-carrying post type (' . $type . ').' . (null === $why ? '' : ' ' . $why);
+        }
         return 'Refusing to write rows of a WPMCP internal store (' . $type . ').' . (null === $why ? '' : ' ' . $why);
     }
 

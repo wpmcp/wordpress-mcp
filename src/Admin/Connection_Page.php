@@ -182,7 +182,7 @@ class Connection_Page
 
         [$password, $item] = $created;
         if ('' !== $request) {
-            set_transient($request, 1, HOUR_IN_SECONDS);
+            \WPMCP\Transients::set($request, 1, HOUR_IN_SECONDS);
         }
 
         $created   = time();

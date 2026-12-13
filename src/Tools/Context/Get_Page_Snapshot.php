@@ -171,7 +171,10 @@ class Get_Page_Snapshot
         // NOTHING reads the stored body: not the extractor, not the block
         // parser, not the builder tree, not the token regexes.
         $locked  = post_password_required($post) && ! current_user_can('edit_post', $post_id);
-        $extract = $locked ? self::empty_extract($post_id) : Content_Extractor::extract($post_id);
+        // post_content only: content_coverage below reports what a builder
+        // page's post_content does and does not measure, and the builder
+        // outline is read from the builder's own data (issue #447).
+        $extract = $locked ? self::empty_extract($post_id) : Content_Extractor::extract($post_id, false);
 
         $coverage  = $this->content_coverage($builder, $locked, $extract);
         $truncated = false;

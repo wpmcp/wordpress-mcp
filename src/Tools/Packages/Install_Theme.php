@@ -47,9 +47,10 @@ class Install_Theme
             throw new \InvalidArgumentException('Invalid theme slug: only wordpress.org-style slugs (letters, digits, dashes) are allowed.');
         }
 
-        $activate = ! empty($args['activate']);
+        $activate = true === ($args['activate'] ?? false);
         if ($activate) {
             self::require_switch_capability();
+            Install_Plugin::require_activation_opt_in('install-theme');
             // On a network, a theme this site may not use (issue #529).
             Switch_Theme::require_allowed($slug);
         }
@@ -76,6 +77,10 @@ class Install_Theme
             $message = is_wp_error($result) ? $result->get_error_message() : 'unknown error';
             throw new \RuntimeException('Theme install failed: ' . esc_html($message));
         }
+
+        // WPMCP put it on disk: switch-theme holds it to the
+        // install-activation opt-in from now on (wpmcp-pro#370).
+        Package_Origin::record_theme($slug, 'install-theme');
 
         $out = ['installed' => true, 'slug' => $slug, 'activated' => false];
         if ($activate) {

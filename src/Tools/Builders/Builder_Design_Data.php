@@ -2,6 +2,8 @@
 
 namespace WPMCP\Tools\Builders;
 
+use WPMCP\Tools\Content\Content_Guard;
+
 if (! defined('ABSPATH')) {
     exit;
 }
@@ -17,8 +19,15 @@ if (! defined('ABSPATH')) {
 final class Builder_Design_Data
 {
     /**
-     * Template posts of the given types in every editable status, oldest
-     * first so the order is stable.
+     * Template posts of the given types in every editable status that the
+     * current user may read, oldest first so the order is stable.
+     *
+     * Each row goes through the content tools' per-object read rule
+     * (Content_Guard::post_object_denial(), wpmcp-pro#340): published rows,
+     * the caller's own, and other users' drafts, pending, scheduled and
+     * private rows only with the capabilities core's read_post asks for. A
+     * password-protected template is left out unless the caller can edit
+     * it. The builder's own type capabilities decide, as for its other ops.
      *
      * @param string[] $post_types
      * @return \WP_Post[]
@@ -34,7 +43,10 @@ final class Builder_Design_Data
             'no_found_rows'    => true,
         ]);
 
-        return array_values(array_filter($posts, static fn ($post) => $post instanceof \WP_Post));
+        return array_values(array_filter(
+            $posts,
+            static fn (\WP_Post $post): bool => null === Content_Guard::post_object_denial($post->ID, 'read', false)
+        ));
     }
 
     /**

@@ -7,6 +7,7 @@ use WPMCP\Safety\Post_Write_Refused;
 use WPMCP\Safety\Safe_Mutation;
 use WPMCP\Safety\Save_Filters;
 use WPMCP\Tools\Builders\Builder_Meta_Keys;
+use WPMCP\Tools\Meta\Meta_Write_Policy;
 use WPMCP\Tools\Redirects\Redirect_Store;
 use WPMCP\Tools\Redirects\Redirect_Suggestions;
 
@@ -89,6 +90,7 @@ class Update_Post
         if (isset($args['meta']) && is_array($args['meta'])) {
             Code_Posts::assert_meta_writable((string) $post->post_type, array_map('strval', array_keys($args['meta'])), $post_id);
             $this->builder_keys->assert_writable(array_map('strval', array_keys($args['meta'])), $post_id);
+            Meta_Write_Policy::assert_writable(array_map('strval', array_keys($args['meta'])), $post->post_type, $post_id);
             foreach ($args['meta'] as $key => $value) {
                 // A string that is serialized data is unserialized when the row is read.
                 $stored  = get_post_meta($post_id, sanitize_key((string) $key), true);

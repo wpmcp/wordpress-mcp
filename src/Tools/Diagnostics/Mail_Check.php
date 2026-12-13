@@ -14,8 +14,10 @@ if (! defined('ABSPATH')) {
  *
  * The report says how wp_mail() would send right now, found generically
  * rather than from a list of known mail plugins:
- *  - a plugin that replaces the pluggable wp_mail() or hooks pre_wp_mail
- *    sends by its own route (usually an HTTP API), reported as "plugin";
+ *  - a plugin that replaces the pluggable wp_mail(), or hooks pre_wp_mail
+ *    without leaving PHPMailer in SMTP mode, sends by its own route (usually
+ *    an HTTP API), reported as "plugin"; a pre_wp_mail hook whose
+ *    phpmailer_init sets SMTP is reported as "smtp";
  *  - otherwise the transport is what PHPMailer is left with after
  *    phpmailer_init runs on a scratch instance, exactly as wp_mail() runs it:
  *    mail (PHP mail()), sendmail, qmail or smtp. The scratch instance is
@@ -125,8 +127,11 @@ class Mail_Check
             ));
         }
 
+        // A pre_wp_mail hook that leaves PHPMailer in SMTP mode still sends over
+        // SMTP: WP Mail SMTP 4.11 hooks pre_wp_mail in every mailer mode
+        // (wpmcp-pro#398). An API mailer leaves Mailer unset and reads as plugin.
         $replaced  = self::wp_mail_replaced();
-        $transport = $replaced || has_filter('pre_wp_mail') ? 'plugin' : (in_array($type, self::TRANSPORTS, true) ? $type : 'mail');
+        $transport = $replaced ? 'plugin' : ('smtp' === $type ? 'smtp' : (has_filter('pre_wp_mail') ? 'plugin' : (in_array($type, self::TRANSPORTS, true) ? $type : 'mail')));
 
         return [
             'transport'   => $transport,
@@ -172,7 +177,7 @@ class Mail_Check
         }
 
         $stamps[] = $now;
-        set_transient($key, $stamps, self::WINDOW);
+        \WPMCP\Transients::set($key, $stamps, self::WINDOW);
 
         $error    = null;
         $listener = static function ($failure) use (&$error): void {

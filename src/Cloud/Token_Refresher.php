@@ -303,7 +303,7 @@ class Token_Refresher
     /** Mark a short backoff for this bundle after a transient failure; always null. */
     private function back_off(array $bundle): ?string
     {
-        set_transient(self::RETRY_TRANSIENT, self::fingerprint($bundle), self::RETRY_BACKOFF);
+        \WPMCP\Transients::set(self::RETRY_TRANSIENT, self::fingerprint($bundle), self::RETRY_BACKOFF);
         return $this->fail(self::FAILURE_UNAVAILABLE, self::RETRY_BACKOFF);
     }
 
