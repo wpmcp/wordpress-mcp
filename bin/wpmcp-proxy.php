@@ -394,6 +394,46 @@ function forward(array $site, string $body, array $extra = []): array
     return [ 'body' => $response, 'headers' => $raw ];
 }
 
+/**
+ * The request headers with the 2026-07-28 revision's HTTP headers added
+ * when the request names a protocol version in params._meta
+ * (io.modelcontextprotocol/protocolVersion), as the server reads it: that
+ * version as MCP-Protocol-Version (replacing one learned from a session),
+ * the method as Mcp-Method, and for a named method its target as Mcp-Name.
+ * Without that metadata the headers are returned unchanged. A sessionless
+ * request such as a first server/discover would otherwise get -32020
+ * (wpmcp-pro#575).
+ *
+ * @param array<int,string> $extra Headers the request would carry.
+ * @return array<int,string>
+ */
+function revision_headers(string $body, array $extra): array
+{
+    $message = json_decode($body, true);
+    $method  = is_array($message) && is_string($message['method'] ?? null) ? $message['method'] : '';
+    $params  = is_array($message) && is_array($message['params'] ?? null) ? $message['params'] : [];
+    $version = is_array($params['_meta'] ?? null) ? ($params['_meta']['io.modelcontextprotocol/protocolVersion'] ?? null) : null;
+    if ('' === $method || ! is_string($version) || '' === $version) {
+        return $extra;
+    }
+
+    $headers = array_values(array_filter(
+        $extra,
+        static fn (string $header): bool => 0 !== stripos($header, 'MCP-Protocol-Version:')
+            && 0 !== stripos($header, 'Mcp-Method:')
+            && 0 !== stripos($header, 'Mcp-Name:')
+    ));
+    $headers[] = 'MCP-Protocol-Version: ' . $version;
+    $headers[] = 'Mcp-Method: ' . $method;
+
+    $named = [ 'tools/call' => 'name', 'prompts/get' => 'name', 'resources/read' => 'uri' ];
+    if (isset($named[ $method ]) && is_string($params[ $named[ $method ] ] ?? null)) {
+        $headers[] = 'Mcp-Name: ' . $params[ $named[ $method ] ];
+    }
+
+    return $headers;
+}
+
 /** Stderr debug logging, enabled by WPMCP_PROXY_DEBUG=1. */
 function debug_log(array $env, string $message): void
 {
@@ -891,7 +931,7 @@ final class Router // phpcs:ignore PSR1.Classes.ClassDeclaration.MultipleClasses
             ? $this->sites[ $alias ]
             : validate_site($alias, $this->sites[ $alias ], $this->env);
         debug_log($this->env, '-> ' . $alias . ' ' . substr($body, 0, 200));
-        $result = ($this->transport)($site, $body, $extra);
+        $result = ($this->transport)($site, $body, revision_headers($body, $extra));
         debug_log($this->env, '<- ' . $alias . ' ' . substr((string) $result['body'], 0, 200));
 
         return $result;
