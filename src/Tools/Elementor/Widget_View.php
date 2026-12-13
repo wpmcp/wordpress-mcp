@@ -24,7 +24,58 @@ class Widget_View
             'icon'       => $widget->get_icon(),
             'tier'       => self::tier($widget),
             'available'  => ! self::is_promotion($widget),
+            'plugin'     => self::in_plugins_dir($widget) ? self::plugin_slug($widget) : '',
+            'source'     => self::source($widget),
         ];
+    }
+
+    /**
+     * Where a widget comes from (wpmcp-pro#475): elementor (the Elementor\
+     * namespace, promotion placeholders included), elementor-pro, the slug
+     * of the plugin whose directory holds the class, theme:<slug> for a
+     * theme, or custom (anything else, such as a class loaded from mu-plugins).
+     */
+    public static function source(\Elementor\Widget_Base $widget): string
+    {
+        $class = get_class($widget);
+        if (0 === strpos($class, 'ElementorPro\\')) {
+            return 'elementor-pro';
+        }
+        if (0 === strpos($class, 'Elementor\\')) {
+            return 'elementor';
+        }
+        $slug = self::plugin_slug($widget);
+        if ('' === $slug) {
+            return 'custom';
+        }
+        return self::in_plugins_dir($widget) ? $slug : 'theme:' . $slug;
+    }
+
+    /** The plugin or theme directory the widget class lives in, or '' when neither. */
+    public static function plugin_slug(object $widget): string
+    {
+        $file = self::class_file($widget);
+        foreach ([ WP_PLUGIN_DIR, get_theme_root() ] as $root) {
+            $root = trailingslashit(wp_normalize_path($root));
+            if ('' !== $file && 0 === strpos($file, $root)) {
+                $slug = strstr(substr($file, strlen($root)), '/', true);
+                return false === $slug ? '' : $slug;
+            }
+        }
+
+        return '';
+    }
+
+    private static function in_plugins_dir(object $widget): bool
+    {
+        $file = self::class_file($widget);
+        return '' !== $file && 0 === strpos($file, trailingslashit(wp_normalize_path(WP_PLUGIN_DIR)));
+    }
+
+    private static function class_file(object $widget): string
+    {
+        $file = ( new \ReflectionClass($widget) )->getFileName();
+        return is_string($file) ? wp_normalize_path($file) : '';
     }
 
     /**

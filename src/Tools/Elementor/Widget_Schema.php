@@ -77,7 +77,7 @@ final class Widget_Schema
         $schema = [
             'widget'           => $this->host->text($widget, 'get_name'),
             'title'            => $this->host->text($widget, 'get_title'),
-            'source'           => $this->source($widget),
+            'source'           => Widget_View::plugin_slug($widget),
             'atomic'           => $this->is_atomic($widget),
             'devices'          => $active,
             'inactive_devices' => $inactive,
@@ -170,26 +170,6 @@ final class Widget_Schema
         $inactive = array_values(array_diff(Widget_Schema_Builder::ALL_DEVICES, $active));
 
         return [ $active, $inactive ];
-    }
-
-    /** The plugin or theme directory the widget class lives in, or '' when neither. */
-    private function source(object $widget): string
-    {
-        $file = ( new \ReflectionClass($widget) )->getFileName();
-        if (! is_string($file)) {
-            return '';
-        }
-        $file = wp_normalize_path($file);
-        foreach ([ WP_PLUGIN_DIR, get_theme_root() ] as $root) {
-            $root = trailingslashit(wp_normalize_path($root));
-            if (0 === strpos($file, $root)) {
-                $rest = substr($file, strlen($root));
-                $slug = strstr($rest, '/', true);
-                return false === $slug ? '' : $slug;
-            }
-        }
-
-        return '';
     }
 
     private function is_atomic(object $widget): bool
