@@ -121,6 +121,9 @@ class Get_Page_Snapshot
      */
     private const CONTENT_SECTIONS = ['outline', 'media', 'links', 'seo_lite', 'structure.word_count'];
 
+    /** Sections an Elementor page has read from its stored tree (Elementor_Snapshot_Walk). */
+    private const ELEMENTOR_MEASURED = ['outline'];
+
     public function handle(array $args): array
     {
         $post_id = (int) ($args['post_id'] ?? 0);
@@ -177,7 +180,26 @@ class Get_Page_Snapshot
         // outline is read from the builder's own data (issue #447).
         $extract = $locked ? self::empty_extract($post_id) : Content_Extractor::extract($post_id, false);
 
-        $coverage  = $this->content_coverage($builder, $locked, $extract);
+        // Elementor keeps the page body in _elementor_data, so the sections
+        // Elementor_Snapshot_Walk can read come from that tree instead of
+        // leftover post_content (wpmcp-pro#20). Coverage is judged on the
+        // post_content extract first, so stale_post_content still says
+        // whether leftover markup exists.
+        $tree     = null;
+        $measured = [];
+        if ('elementor' === $builder && ! $locked) {
+            $tree = $this->builder_tree_raw($post_id, $builder);
+            $tree = is_string($tree) ? json_decode($tree, true) : $tree;
+            $tree = is_array($tree) ? $tree : [];
+            $measured = self::ELEMENTOR_MEASURED;
+        }
+        $coverage = $this->content_coverage($builder, $locked, $extract, $measured);
+        if (null !== $tree) {
+            $elements            = Elementor_Snapshot_Walk::elements($tree);
+            $extract['headings'] = Elementor_Snapshot_Walk::headings($elements);
+        }
+        $from_tree = static fn (string $section): bool => in_array($section, $measured, true);
+
         $truncated = false;
         $headings  = $this->cap($extract['headings'], $truncated);
         $links     = $this->cap($extract['links'], $truncated);
@@ -192,7 +214,7 @@ class Get_Page_Snapshot
                 fn (array $h): array => [
                     'level' => (int) $h['level'],
                     'text'  => $this->clip((string) $h['text'], self::MAX_TEXT),
-                ],
+                ] + ($from_tree('outline') ? ['element_id' => (string) $h['element_id']] : []),
                 $headings
             ),
             'media'            => [
@@ -233,8 +255,6 @@ class Get_Page_Snapshot
             // Widgets that cannot render here (wpmcp-pro#457). "In this
             // request": a plugin may register a widget only on the pages
             // that render it, so absence now is not proof it never renders.
-            $tree = $this->builder_tree_raw($post_id, $builder);
-            $tree = is_string($tree) ? json_decode($tree, true) : $tree;
             $manager = self::elementor_widgets_manager();
             if (is_array($tree) && null !== $manager) {
                 $warnings = [];
@@ -332,10 +352,11 @@ class Get_Page_Snapshot
      * tell "no images on this page" apart from "images not extractable from
      * this storage".
      *
-     * @param array<string,mixed> $extract
+     * @param array<string,mixed> $extract  The post_content extract.
+     * @param list<string>        $measured Sections read from the builder's own data instead.
      * @return array<string,mixed>
      */
-    private function content_coverage(string $builder, bool $locked, array $extract): array
+    private function content_coverage(string $builder, bool $locked, array $extract, array $measured = []): array
     {
         if ($locked) {
             return [
@@ -356,6 +377,29 @@ class Get_Page_Snapshot
         // reported as stale rather than as measurements.
         if (in_array($builder, self::OFF_CONTENT_BUILDERS, true)) {
             $stale = [] !== $extract['headings'] || [] !== $extract['images'] || [] !== $extract['links'] || 0 < (int) $extract['word_count'];
+
+            if ([] !== $measured) {
+                $unmeasured = array_values(array_diff(self::CONTENT_SECTIONS, $measured));
+                $rest       = '';
+                if ([] !== $unmeasured) {
+                    $rest = $stale
+                        ? ' The other content-derived sections were measured from leftover post_content, which is not what the page renders.'
+                        : ' The other content-derived sections were not measured: their zeros mean "not extracted", not "none present".';
+                }
+
+                return [
+                    'source'             => $builder . '_data',
+                    'complete'           => false,
+                    'unmeasured'         => $unmeasured,
+                    'stale_post_content' => $stale,
+                    'note'               => sprintf(
+                        '%s read from the stored %s data, core and atomic widgets only: content a third-party widget renders is not read.%s',
+                        implode(', ', $measured),
+                        $builder,
+                        $rest
+                    ),
+                ];
+            }
 
             return [
                 'source'             => 'post_content',
