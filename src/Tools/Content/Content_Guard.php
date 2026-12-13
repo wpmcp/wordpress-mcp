@@ -567,6 +567,29 @@ class Content_Guard
     }
 
     /**
+     * The meta keys a caller who cannot edit the post may read, or null
+     * when the caller can edit it and nothing is narrowed (wpmcp-pro#550).
+     * As in core's REST API, only meta registered with show_in_rest for the
+     * post's type (or for every type) is shown to such a caller.
+     *
+     * @return array<string, true>|null
+     */
+    public static function readable_meta_keys(\WP_Post $post): ?array
+    {
+        if (current_user_can('edit_post', $post->ID)) {
+            return null;
+        }
+        $registered = get_registered_meta_keys('post', $post->post_type) + get_registered_meta_keys('post', '');
+        $keys       = [];
+        foreach ($registered as $key => $args) {
+            if (false !== $args['show_in_rest']) {
+                $keys[ (string) $key ] = true;
+            }
+        }
+        return $keys;
+    }
+
+    /**
      * Why the current user may not act on a post an integration pack
      * operation names in its args, or null (issue #450). The rule is
      * input_denial()'s for one post:

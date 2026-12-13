@@ -28,10 +28,12 @@ class Get_Post_Meta
         }
 
         $key = isset($args['key']) ? (string) $args['key'] : null;
+        // A caller who cannot edit the post sees only show_in_rest meta.
+        $readable = Content_Guard::readable_meta_keys($post);
 
         if (null !== $key) {
             $meta = [];
-            if (! $this->is_protected($key) && ! Code_Posts::is_code_meta((string) $post->post_type, $key)) {
+            if (! $this->is_protected($key) && ! Code_Posts::is_code_meta($post->post_type, $key) && (null === $readable || isset($readable[ $key ]))) {
                 $meta[ $key ] = get_post_meta($post_id, $key, true);
             }
             return ['post_id' => $post_id, 'meta' => $meta];
@@ -41,6 +43,9 @@ class Get_Post_Meta
         $meta     = [];
         foreach ((array) $meta_raw as $meta_key => $values) {
             if ($this->is_protected((string) $meta_key) || Code_Posts::is_code_meta((string) $post->post_type, (string) $meta_key)) {
+                continue;
+            }
+            if (null !== $readable && ! isset($readable[ (string) $meta_key ])) {
                 continue;
             }
             $meta[ $meta_key ] = 1 === count($values) ? maybe_unserialize($values[0]) : array_map('maybe_unserialize', $values);
