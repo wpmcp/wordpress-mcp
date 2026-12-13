@@ -331,9 +331,16 @@ class Widget_Catalog
 
     /**
      * Map validated curated params onto Elementor's real settings array.
-     * Assumes validate() has already passed.
+     * Assumes validate() has already passed. $stored is the widget's current
+     * settings on a patch (update-widget): a repeater item keeps the _id of
+     * the stored item at the same index, so Elementor's per-item
+     * .elementor-repeater-item-{_id} CSS survives the edit (wpmcp-pro#525).
+     *
+     * @param array<mixed> $params
+     * @param array<mixed> $stored
+     * @return array<mixed>
      */
-    public static function build_settings(string $type, array $params): array
+    public static function build_settings(string $type, array $params, array $stored = []): array
     {
         $entry = self::get($type);
         if (null === $entry) {
@@ -353,23 +360,33 @@ class Widget_Catalog
             }
 
             $spec = $entry['params'][ $base ] ?? null;
-            if (null === $spec) {
+            if (! is_array($spec)) {
                 continue;
             }
 
             $control = (string) ($spec['control'] ?? $base) . $suffix;
 
-            $settings[ $control ] = self::build_value($spec, $value);
+            $settings[ $control ] = self::build_value($spec, $value, $stored[ $control ] ?? null);
         }
 
         return $settings;
     }
 
     /**
-     * @param mixed $value
-     * @return mixed
+     * The _id of a stored repeater item when it is a usable Elementor id.
+     *
      */
-    private static function build_value(array $spec, $value)
+    private static function stored_item_id(mixed $item): ?string
+    {
+        $id = is_array($item) ? ($item['_id'] ?? null) : null;
+        return is_string($id) && 1 === preg_match('/^[A-Za-z0-9]{1,32}$/', $id) ? $id : null;
+    }
+
+    /**
+     * @param array<mixed> $spec
+     * @param mixed        $stored The control's current value on a patch, else null.
+     */
+    private static function build_value(array $spec, mixed $value, mixed $stored = null): mixed
     {
         switch ($spec['type']) {
             case 'bool':
@@ -413,8 +430,9 @@ class Widget_Catalog
 
             case 'repeater':
                 $items = [];
-                foreach ($value as $item) {
-                    $built = ['_id' => Element_Id::generate()];
+                $prior = is_array($stored) ? array_values($stored) : [];
+                foreach (is_array($value) ? array_values($value) : [] as $index => $item) {
+                    $built = ['_id' => self::stored_item_id($prior[ $index ] ?? null) ?? Element_Id::generate()];
                     foreach ($item as $field_name => $field_value) {
                         $field_spec = $spec['fields'][ $field_name ] ?? null;
                         if (null === $field_spec) {
