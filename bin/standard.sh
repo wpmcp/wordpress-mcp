@@ -16,10 +16,12 @@
 # changed against the merge base with <ref> (working tree and untracked files
 # included), keeping only findings on added or modified lines
 # (tools/standard/diff-filter.php). That line filter is the legacy baseline.
-# When the change touches the tool surface (src/Plugin.php, src/Integrations,
-# src/Modules, src/Tools, src/Governance), it also runs the golden group
+# When the change touches what the golden capture reads (any file under src/,
+# the pro gitlink, build/registry, or a tests gitlink move that edits
+# tests/golden or tests/support/golden), it also runs the golden group
 # (tests/golden, a targeted bin/test-local.sh run on the cached install) and
-# fails when the capture differs from tests/support/golden/baseline (rule 13).
+# fails when the capture differs from tests/support/golden/baseline (rule 13,
+# ENG-053).
 #
 # Toolchain: vendor/bin/phpstan when the root vendor has it, else the pinned
 # phar cached in ${WPMCP_STANDARD_CACHE:-~/.cache/wpmcp-standard} (sha256
@@ -177,10 +179,27 @@ else
 	fi
 	# Rule 13: a change to the code the tool surface comes from must leave the
 	# golden capture equal to tests/support/golden/baseline, so a surface
-	# change carries its regenerated baseline. build/registry is generated
-	# (and ignored), so src/Modules stands for it.
-	surface=(src/Plugin.php src/Integrations src/Modules src/Tools src/Governance build/registry)
-	if touched "${surface[@]}"; then
+	# change carries its regenerated baseline. The capture records the hooks
+	# every file under src registers and everything pro adds, so the surface
+	# is all of src plus the pro gitlink (ENG-053: a src/Freemius-only change
+	# and pro pointer moves skipped the gate and left main red). build/registry
+	# is generated (and ignored), so src/Modules stands for it.
+	surface=(src pro build/registry)
+	# The golden test and baseline live in the tests submodule, so a change
+	# to them shows in the outer repo only as a tests gitlink move: read the
+	# tests repo's own diff from the gitlink at the merge base (paths are
+	# relative to tests/). Without GIT_DIR and friends, as for pro above.
+	tests_touched() {
+		[ -e tests/.git ] || return 1
+		local tests_base found
+		tests_base="$(git rev-parse "$base:tests" 2>/dev/null)" || return 1
+		found="$( {
+			env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE git -C tests diff --name-only "$tests_base" -- "$@"
+			env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE git -C tests ls-files --others --exclude-standard -- "$@"
+		} 2>/dev/null)"
+		[ -n "$found" ]
+	}
+	if touched "${surface[@]}" || tests_touched golden support/golden; then
 		golden_check() {
 			golden_log="$(mktemp "${TMPDIR:-/tmp}/wpmcp-standard-golden.XXXXXX")" || return 1
 			# The log goes on any exit, Ctrl-C included.
@@ -190,7 +209,7 @@ else
 			[ "$rc" = 0 ] || grep -E -A20 '^[0-9]+\) ' "$golden_log" | head -60 >&2
 			rm -f "$golden_log"
 			[ "$rc" = 0 ] && return 0
-			if touched tests/support/golden/baseline; then
+			if tests_touched support/golden/baseline; then
 				say "golden: the capture still differs from the baseline this change updates; regenerate it again"
 			else
 				say "golden: this change alters the tool surface and does not update tests/support/golden/baseline"
