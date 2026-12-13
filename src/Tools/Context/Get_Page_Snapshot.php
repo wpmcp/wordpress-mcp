@@ -587,6 +587,8 @@ class Get_Page_Snapshot
             return [
                 'theme_presets'   => new \stdClass(),
                 'builder_globals' => new \stdClass(),
+                'classes'         => new \stdClass(),
+                'variables'       => new \stdClass(),
                 'has_theme_json'  => function_exists('wp_theme_has_theme_json') ? (bool) wp_theme_has_theme_json() : null,
                 'note'            => 'The post is password protected, so its stored content was not read.',
             ];
@@ -639,11 +641,26 @@ class Get_Page_Snapshot
             }
         }
 
-        // Both are maps of group => slugs; an empty PHP array would encode
-        // as a JSON list, so send an empty object instead (issue #735).
+        // Elementor 4: global class ids (settings.classes) and global
+        // variable ids (e-gv-, in props and styles), each with the elements
+        // that use them (wpmcp-pro#453).
+        $classes   = [];
+        $variables = [];
+        if ('elementor' === $builder) {
+            $tree = $this->builder_tree_raw($post->ID, $builder);
+            $tree = is_string($tree) ? json_decode($tree, true) : $tree;
+            if (is_array($tree)) {
+                $this->collect_v4_tokens($tree, $classes, $variables);
+            }
+        }
+
+        // All are maps of group or id => list; an empty PHP array would
+        // encode as a JSON list, so send an empty object instead (issue #735).
         return [
             'theme_presets'    => [] === $presets ? new \stdClass() : $presets,
             'builder_globals'  => [] === $globals ? new \stdClass() : $globals,
+            'classes'          => [] === $classes ? new \stdClass() : $classes,
+            'variables'        => [] === $variables ? new \stdClass() : $variables,
             'has_theme_json'   => function_exists('wp_theme_has_theme_json') ? (bool) wp_theme_has_theme_json() : null,
             'note'             => '',
         ];
@@ -658,6 +675,52 @@ class Get_Page_Snapshot
      *
      * @return array<string,mixed>
      */
+    /**
+     * Global class and variable references in an Elementor 4 tree. A class
+     * id in settings.classes that names one of the element's own styles is a
+     * local style, not a global class.
+     *
+     * @param array<array-key, mixed>       $elements
+     * @param array<string, list<string>>   $classes
+     * @param array<string, list<string>>   $variables
+     */
+    private function collect_v4_tokens(array $elements, array &$classes, array &$variables): void
+    {
+        foreach ($elements as $element) {
+            if (! is_array($element)) {
+                continue;
+            }
+            $id       = is_string($element['id'] ?? null) ? $element['id'] : '';
+            $settings = is_array($element['settings'] ?? null) ? $element['settings'] : [];
+            $styles   = is_array($element['styles'] ?? null) ? $element['styles'] : [];
+            $prop     = is_array($settings['classes'] ?? null) ? $settings['classes'] : [];
+            $listed   = $prop['value'] ?? [];
+            foreach (is_array($listed) ? $listed : [] as $class) {
+                if (is_string($class) && '' !== $class && ! array_key_exists($class, $styles)) {
+                    self::add_token_use($classes, $class, $id);
+                }
+            }
+            $own = ['settings' => $settings, 'styles' => $styles];
+            array_walk_recursive($own, static function ($value) use (&$variables, $id): void {
+                if (is_string($value) && 1 === preg_match('/^e-gv-[a-z0-9]+$/i', $value)) {
+                    self::add_token_use($variables, $value, $id);
+                }
+            });
+            if (is_array($element['elements'] ?? null)) {
+                $this->collect_v4_tokens($element['elements'], $classes, $variables);
+            }
+        }
+    }
+
+    /** @param array<string, list<string>> $map */
+    private static function add_token_use(array &$map, string $token, string $element_id): void
+    {
+        $map[ $token ] ??= [];
+        if ('' !== $element_id && ! in_array($element_id, $map[ $token ], true)) {
+            $map[ $token ][] = $element_id;
+        }
+    }
+
     private function responsive_overrides(int $post_id, string $builder, bool $locked = false): array
     {
         if ($locked) {
