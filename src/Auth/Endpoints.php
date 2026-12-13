@@ -91,6 +91,8 @@ class Endpoints
             return;
         }
 
+        add_filter('rest_pre_dispatch', [self::class, 'limit_registration_body'], 1, 3);
+
         register_rest_route(self::REST_NAMESPACE, '/oauth/register', [
             'methods'             => 'POST',
             'permission_callback' => '__return_true',
@@ -253,6 +255,39 @@ class Endpoints
     }
 
     /**
+     * rest_pre_dispatch: WordPress parses a JSON body during parameter
+     * validation (has_valid_params), before the route callback runs, so the
+     * 16 KB cap on POST /oauth/register is enforced here, ahead of that
+     * decode (wpmcp-pro#520). An earlier result is kept; other routes and
+     * methods pass through untouched.
+     *
+     * @param mixed $result  Existing dispatch result.
+     * @param mixed $server  The REST server (unused).
+     * @param mixed $request The request being dispatched.
+     */
+    public static function limit_registration_body(mixed $result, mixed $server, mixed $request): mixed
+    {
+        unset($server);
+        if (null !== $result || ! $request instanceof \WP_REST_Request || 'POST' !== $request->get_method()) {
+            return $result;
+        }
+        if (0 !== strcasecmp('/' . self::REST_NAMESPACE . '/oauth/register', $request->get_route()) || ! OAuth_Config::is_enabled()) {
+            return $result;
+        }
+
+        return self::registration_size_error($request);
+    }
+
+    private static function registration_size_error(\WP_REST_Request $request): ?\WP_REST_Response
+    {
+        if (strlen($request->get_body()) <= self::MAX_REGISTRATION_BODY_BYTES) {
+            return null;
+        }
+
+        return self::error_response(new \WP_Error('invalid_client_metadata', 'The registration request body must be at most 16 KB.'), 400);
+    }
+
+    /**
      * $path relative to the site's home: the home's own path (a subdirectory
      * install or subsite) stripped, or null when $path lies outside it.
      */
@@ -288,10 +323,11 @@ class Endpoints
 
     public function register_client(\WP_REST_Request $request): \WP_REST_Response
     {
-        // A registration is a few hundred bytes; refuse an oversized body
-        // before anything decodes it.
-        if (strlen($request->get_body()) > self::MAX_REGISTRATION_BODY_BYTES) {
-            return self::error_response(new \WP_Error('invalid_client_metadata', 'The registration request body must be at most 16 KB.'), 400);
+        // Over REST the cap already ran in limit_registration_body(), before
+        // WordPress decoded the body; kept here for direct callers.
+        $error = self::registration_size_error($request);
+        if (null !== $error) {
+            return $error;
         }
 
         $result = Client_Registration::register($request->get_params(), self::client_key());
