@@ -13,10 +13,14 @@ if (! defined('ABSPATH')) {
  * readable plain text, and a word count.
  *
  * Content is parsed with DOMDocument under libxml error suppression, matching
- * the parse approach already used by Performance\Page_Audit. This reads the
- * stored post_content HTML (Gutenberg or classic markup); it deliberately does
- * NOT walk the Elementor _elementor_data element tree. Elementor-native
- * extraction is a possible future extension and is out of scope here.
+ * the parse approach already used by Performance\Page_Audit. It reads the
+ * stored post_content HTML (Gutenberg or classic markup), except on a page
+ * built with Elementor while Elementor is loaded: there post_content is a
+ * stale fallback, so the HTML is what Elementor renders from _elementor_data
+ * (element data-id attributes kept), and `source` says 'elementor' (issue
+ * #463). Every other page reports `source` 'post_content'. A caller that must
+ * stay on post_content (the page snapshot, which reports builder coverage
+ * itself) passes $render_builder false.
  */
 class Content_Extractor
 {
@@ -26,18 +30,24 @@ class Content_Extractor
      *   links:array<int,array{url:string,text:string,internal:bool}>,
      *   images:array<int,array{src:string,alt:string,location:string}>,
      *   form_fields:array<int,array{label:string,type:string,location:string}>,
-     *   text:string, word_count:int
+     *   text:string, word_count:int, source:string
      * }
      */
-    public static function extract(int $post_id): array
+    public static function extract(int $post_id, bool $render_builder = true): array
     {
         $post = $post_id > 0 ? get_post($post_id) : null;
         if (! $post) {
             throw new \InvalidArgumentException('Post not found.');
         }
 
-        $html = (string) $post->post_content;
-        $dom  = self::parse_dom($html);
+        $source   = 'post_content';
+        $html     = $post->post_content;
+        $rendered = $render_builder ? self::elementor_html($post->ID) : null;
+        if (null !== $rendered) {
+            $source = 'elementor';
+            $html   = $rendered;
+        }
+        $dom = self::parse_dom($html);
 
         if (null === $dom) {
             return [
@@ -48,6 +58,7 @@ class Content_Extractor
                 'form_fields' => [],
                 'text'        => '',
                 'word_count'  => 0,
+                'source'      => $source,
             ];
         }
 
@@ -62,7 +73,41 @@ class Content_Extractor
             'form_fields' => self::form_fields($dom),
             'text'        => $text,
             'word_count'  => self::word_count($text),
+            'source'      => $source,
         ];
+    }
+
+    /**
+     * What Elementor renders for a builder page, or null when the page is not
+     * an Elementor page or Elementor is not loaded. Scripts and styles a
+     * widget prints are dropped so they are not read as page text.
+     */
+    private static function elementor_html(int $post_id): ?string
+    {
+        if ('builder' !== get_post_meta($post_id, '_elementor_edit_mode', true)) {
+            return null;
+        }
+        if (! class_exists('\\Elementor\\Plugin')) {
+            return null;
+        }
+        $plugin   = \Elementor\Plugin::$instance;
+        $frontend = is_object($plugin) && isset($plugin->frontend) ? $plugin->frontend : null;
+        if (! is_object($frontend) || ! method_exists($frontend, 'get_builder_content_for_display')) {
+            return null;
+        }
+
+        try {
+            $html = $frontend->get_builder_content_for_display($post_id);
+        } catch (\Throwable $e) {
+            // Elementor could not render the page (a broken kit or widget):
+            // read post_content, and `source` says so.
+            return null;
+        }
+        if (! is_string($html)) {
+            return null;
+        }
+
+        return (string) preg_replace('#<(script|style)\b[^>]*>.*?</\1>#is', '', $html);
     }
 
     private static function parse_dom(string $html): ?\DOMDocument
