@@ -4,6 +4,8 @@ namespace WPMCP\Admin;
 
 use WPMCP\Auth\Authorization_Grant;
 use WPMCP\Auth\Client_Access;
+use WPMCP\Auth\Client_Metadata_Document;
+use WPMCP\Auth\Client_Store;
 use WPMCP\Auth\OAuth_Config;
 use WPMCP\Identity\Identity_Store;
 
@@ -47,6 +49,9 @@ class OAuth_Consent_Page
 {
     public const ACTION       = 'wpmcp_oauth_authorize';
     public const NONCE_ACTION = 'wpmcp_oauth_consent';
+
+    /** A client first seen less than this long ago gets a warning. */
+    private const RECENT_CLIENT_SECONDS = 900;
 
     /** The authorization request parameters carried through the screen. */
     private const PARAMS = ['response_type', 'client_id', 'redirect_uri', 'code_challenge', 'code_challenge_method', 'scope', 'state', 'resource'];
@@ -195,6 +200,13 @@ class OAuth_Consent_Page
         $user      = wp_get_current_user();
         $name      = '' !== $request['client_name'] ? $request['client_name'] : __('An application', 'wpmcp');
         $host      = (string) wp_parse_url($request['redirect_uri'], PHP_URL_HOST);
+        // A client in the store registered itself (DCR) and chose its own
+        // name; any other client here was read from a metadata document.
+        $registered = Client_Store::get($request['client_id']);
+        $since      = null !== $registered
+            ? ($registered['created_at'] ?? 0)
+            : (Client_Metadata_Document::clients()[ $request['client_id'] ]['first_seen'] ?? 0);
+        $since      = is_numeric($since) ? (int) $since : 0;
         $read_only = Client_Access::is_read_only_scope($request['scope']);
 
         // Issue #505: a level a site owner set on this user's connection to
@@ -233,12 +245,30 @@ class OAuth_Consent_Page
         }
 
         $body  = '<h1>' . esc_html(sprintf(/* translators: %s: application name. */ __('%s wants to connect to this site', 'wpmcp'), $name)) . '</h1>';
+        if (null !== $registered) {
+            $body .= '<p class="note">' . esc_html__('(name chosen by the app, not verified)', 'wpmcp') . '</p>';
+        } else {
+            $body .= '<p class="note">' . sprintf(
+                /* translators: %s: host the client metadata document is published at. */
+                esc_html__('published at %s', 'wpmcp'),
+                '<code>' . esc_html((string) wp_parse_url($request['client_id'], PHP_URL_HOST)) . '</code>'
+            ) . '</p>';
+        }
+        // A private-use scheme redirect (com.example.app:/cb) has no host:
+        // name the scheme and say it goes to an app on this device.
+        $back_to = '' !== $host
+            ? '<code>' . esc_html($host) . '</code>'
+            : sprintf(
+                /* translators: %s: redirect URI scheme, such as com.example.app: */
+                esc_html__('%s, an app on this device', 'wpmcp'),
+                '<code>' . esc_html(strtolower((string) wp_parse_url($request['redirect_uri'], PHP_URL_SCHEME)) . ':') . '</code>'
+            );
         $body .= '<p>' . sprintf(
             /* translators: 1: user display name, 2: site name, 3: redirect host. */
             esc_html__('Signed in as %1$s on %2$s. After you decide, you will be sent back to %3$s.', 'wpmcp'),
             '<strong>' . esc_html($user->display_name) . '</strong>',
             '<strong>' . esc_html(get_bloginfo('name')) . '</strong>',
-            '<code>' . esc_html($host) . '</code>'
+            $back_to
         ) . '</p>';
         $body .= '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
         $body .= '<input type="hidden" name="action" value="' . esc_attr(self::ACTION) . '">';
@@ -248,6 +278,11 @@ class OAuth_Consent_Page
         }
         if ('' !== $notice) {
             $body .= '<p class="limit" role="status">' . esc_html($notice) . '</p>';
+        }
+        // A client that appeared moments ago may be one an attacker just
+        // registered to phish this approval.
+        if ($since > 0 && time() - $since < self::RECENT_CLIENT_SECONDS) {
+            $body .= '<p class="limit" role="alert">' . esc_html__('This app was registered a few minutes ago. Connect only if you just started this connection yourself.', 'wpmcp') . '</p>';
         }
         $body .= '<fieldset><legend>' . esc_html__('What may it do?', 'wpmcp') . '</legend>';
         $first = true;
