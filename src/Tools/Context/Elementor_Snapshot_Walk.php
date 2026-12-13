@@ -157,6 +157,38 @@ final class Elementor_Snapshot_Walk
         return $out;
     }
 
+    /** Settings that hold a widget's visible copy, per widget type. */
+    private const TEXT_SETTINGS = [
+        'heading'     => ['title'],
+        'text-editor' => ['editor'],
+        'button'      => ['text'],
+        'icon-box'    => ['title_text', 'description_text'],
+        'image-box'   => ['title_text', 'description_text'],
+        'e-heading'   => ['title'],
+        'e-paragraph' => ['paragraph'],
+        'e-button'    => ['text'],
+    ];
+
+    /**
+     * Words of visible copy (TEXT_SETTINGS), counted as Content_Extractor
+     * counts post_content: whitespace-separated runs of the stripped text.
+     *
+     * @param list<array{id:string, el_type:string, widget_type:string, settings:array<array-key,mixed>}> $elements
+     */
+    public static function word_count(array $elements): int
+    {
+        $words = 0;
+        foreach ($elements as $element) {
+            foreach (self::TEXT_SETTINGS[ $element['widget_type'] ] ?? [] as $key) {
+                $text = self::text(self::prop_string($element['settings'][ $key ] ?? null));
+                if ('' !== $text) {
+                    $words += count(preg_split('/\s+/u', $text) ?: []);
+                }
+            }
+        }
+        return $words;
+    }
+
     /**
      * href and text of each anchor in an HTML fragment.
      *

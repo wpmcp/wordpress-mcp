@@ -122,7 +122,7 @@ class Get_Page_Snapshot
     private const CONTENT_SECTIONS = ['outline', 'media', 'links', 'seo_lite', 'structure.word_count'];
 
     /** Sections an Elementor page has read from its stored tree (Elementor_Snapshot_Walk). */
-    private const ELEMENTOR_MEASURED = ['outline', 'media', 'links'];
+    private const ELEMENTOR_MEASURED = ['outline', 'media', 'links', 'seo_lite', 'structure.word_count'];
 
     public function handle(array $args): array
     {
@@ -199,6 +199,7 @@ class Get_Page_Snapshot
             $extract['headings'] = Elementor_Snapshot_Walk::headings($elements);
             $extract['images']   = Elementor_Snapshot_Walk::images($elements);
             $extract['links']    = Elementor_Snapshot_Walk::links($elements, (string) wp_parse_url(home_url(), PHP_URL_HOST));
+            $extract['word_count'] = Elementor_Snapshot_Walk::word_count($elements);
         }
         $from_tree = static fn (string $section): bool => in_array($section, $measured, true);
 
@@ -380,26 +381,16 @@ class Get_Page_Snapshot
         if (in_array($builder, self::OFF_CONTENT_BUILDERS, true)) {
             $stale = [] !== $extract['headings'] || [] !== $extract['images'] || [] !== $extract['links'] || 0 < (int) $extract['word_count'];
 
+            // Elementor: the sections were read from the stored tree
+            // (wpmcp-pro#447, #449, #450), so leftover post_content no longer
+            // feeds them; stale_post_content still says whether it exists.
             if ([] !== $measured) {
-                $unmeasured = array_values(array_diff(self::CONTENT_SECTIONS, $measured));
-                $rest       = '';
-                if ([] !== $unmeasured) {
-                    $rest = $stale
-                        ? ' The other content-derived sections were measured from leftover post_content, which is not what the page renders.'
-                        : ' The other content-derived sections were not measured: their zeros mean "not extracted", not "none present".';
-                }
-
                 return [
-                    'source'             => $builder . '_data',
+                    'source'             => 'elementor_data',
                     'complete'           => false,
-                    'unmeasured'         => $unmeasured,
+                    'unmeasured'         => array_values(array_diff(self::CONTENT_SECTIONS, $measured)),
                     'stale_post_content' => $stale,
-                    'note'               => sprintf(
-                        '%s read from the stored %s data, core and atomic widgets only: content a third-party widget renders is not read.%s',
-                        implode(', ', $measured),
-                        $builder,
-                        $rest
-                    ),
+                    'note'               => 'Read from the stored Elementor data (_elementor_data), core and atomic widgets only: copy, images and links a third-party widget renders are not counted.',
                 ];
             }
 
