@@ -70,6 +70,7 @@ class Find_Unused_Media
 
     public function handle(array $args): array
     {
+        /** @var \wpdb $wpdb */
         global $wpdb;
 
         $started  = microtime(true);
@@ -84,9 +85,12 @@ class Find_Unused_Media
         $exact     = false !== strpos($type, '/');
         $mime_args = '' === $type ? [] : [ $exact ? $type : $wpdb->esc_like($type) . '/%' ];
         $mime_sql  = ('' === $type ? '' : ($exact ? ' AND post_mime_type = %s' : ' AND post_mime_type LIKE %s'));
+        // Media on a post the caller may not read is not scanned or counted
+        // (wpmcp-pro#555). The clause is built with $wpdb->prepare().
+        $readable = \WPMCP\Tools\Content\Content_Guard::readable_posts_where([ 'attachment' ], $wpdb->posts);
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- id-keyed paging over attachments; the mime clause is built from placeholders.
-        $batch = (array) $wpdb->get_results($wpdb->prepare("SELECT ID, post_title, post_mime_type, post_date, post_parent FROM {$wpdb->posts} WHERE post_type = 'attachment' AND post_status IN ('inherit', 'private') AND ID > %d{$mime_sql} ORDER BY ID ASC LIMIT %d", array_merge([ $cursor ], $mime_args, [ $per_page ])));
+        $batch = (array) $wpdb->get_results($wpdb->prepare("SELECT ID, post_title, post_mime_type, post_date, post_parent FROM %i WHERE post_type = 'attachment' AND post_status IN ('inherit', 'private') AND ID > %d{$mime_sql}", array_merge([ $wpdb->posts, $cursor ], $mime_args)) . $readable . $wpdb->prepare(' ORDER BY ID ASC LIMIT %d', $per_page));
 
         $protected = $this->site_logo_icon_ids();
         $featured  = $this->featured_ids(array_map(static fn ($row) => (int) $row->ID, $batch));
@@ -140,9 +144,9 @@ class Find_Unused_Media
         }
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- attachment count for the paging envelope; the mime clause is built from placeholders.
-        $total = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = 'attachment' AND post_status IN ('inherit', 'private') AND ID > %d{$mime_sql}", array_merge([ 0 ], $mime_args)));
+        $total = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM %i WHERE post_type = 'attachment' AND post_status IN ('inherit', 'private') AND ID > %d{$mime_sql}", array_merge([ $wpdb->posts, 0 ], $mime_args)) . $readable);
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- attachments left after the cursor; the mime clause is built from placeholders.
-        $remaining = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = 'attachment' AND post_status IN ('inherit', 'private') AND ID > %d{$mime_sql}", array_merge([ $last_id ], $mime_args)));
+        $remaining = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM %i WHERE post_type = 'attachment' AND post_status IN ('inherit', 'private') AND ID > %d{$mime_sql}", array_merge([ $wpdb->posts, $last_id ], $mime_args)) . $readable);
 
         $out = [
             'items'         => $items,
