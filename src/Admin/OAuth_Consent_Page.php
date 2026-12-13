@@ -239,6 +239,12 @@ class OAuth_Consent_Page
         $body  = '<h1>' . esc_html(sprintf(/* translators: %s: application name. */ __('%s wants to connect to this site', 'wpmcp'), $name)) . '</h1>';
         if (null !== $registered) {
             $body .= '<p class="note">' . esc_html__('(name chosen by the app, not verified)', 'wpmcp') . '</p>';
+        } else {
+            $body .= '<p class="note">' . sprintf(
+                /* translators: %s: host the client metadata document is published at. */
+                esc_html__('published at %s', 'wpmcp'),
+                '<code>' . esc_html((string) wp_parse_url($request['client_id'], PHP_URL_HOST)) . '</code>'
+            ) . '</p>';
         }
         $body .= '<p>' . sprintf(
             /* translators: 1: user display name, 2: site name, 3: redirect host. */
