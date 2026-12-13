@@ -34,6 +34,11 @@ if (! defined('ABSPATH')) {
  *   (advanced.tag), advanced.id and advanced.classes, printed as given:
  *   judged as the markup they become; a tree node id that is not a plain
  *   token is code, since it is printed into selectors and script;
+ * - a loop's design.list.layout, printed inside a script string when the
+ *   filter bar is on (Posts_Loop element.php), with a quote, backslash or
+ *   angle bracket, and a CSS variable override (override_variables:
+ *   cssVariableName and value, plugin/variables/template/macro.twig) with a
+ *   brace, semicolon, angle bracket or quote;
  * - a tree node's data.type, which the renderer uses as the element class
  *   whatever it names (plugin/render/renderer.php getElementFromNodeType()):
  *   anything but an engine element class is code.
@@ -71,6 +76,7 @@ final class Breakdance_Code_Fields implements Code_Fields
                     $out[] = Code_Values::of("{$this->builder} css", $css);
                 }
             }
+            array_push($out, ...$this->printed_value_code($node));
             // The renderer instantiates data.type as the element class (wpmcp-pro#422).
             $type = Decoded_Tree::fields($node['data'] ?? null)['type'] ?? null;
             if (array_key_exists('data', $node) && is_string($type) && ! self::element_class($type)) {
@@ -132,6 +138,33 @@ final class Breakdance_Code_Fields implements Code_Fields
                 }
                 $text  = $attribute['value'] ?? '';
                 $out[] = Code_Values::attribute($name, is_scalar($text) ? (string) $text : '');
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Values the engine prints into a script string or a CSS variable
+     * without escaping (wpmcp-pro#421).
+     *
+     * @param array<mixed> $node
+     * @return list<string>
+     */
+    private function printed_value_code(array $node): array
+    {
+        $out    = [];
+        $layout = Decoded_Tree::fields(Decoded_Tree::fields($node['design'] ?? null)['list'] ?? null)['layout'] ?? null;
+        if (is_string($layout) && false !== strpbrk($layout, '\'"\\<')) {
+            $out[] = Code_Values::of("{$this->builder} loop layout", $layout);
+        }
+        foreach (Decoded_Tree::fields($node['override_variables'] ?? null) as $variable) {
+            $variable = Decoded_Tree::fields($variable);
+            $strings  = [...Decoded_Tree::strings($variable['cssVariableName'] ?? null), ...Decoded_Tree::strings($variable['value'] ?? null)];
+            foreach ($strings as $css) {
+                if (false !== strpbrk($css, '{};<\'"')) {
+                    $out[] = Code_Values::of("{$this->builder} css variable", $css);
+                }
             }
         }
 
