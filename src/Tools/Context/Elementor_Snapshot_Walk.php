@@ -99,7 +99,9 @@ final class Elementor_Snapshot_Walk
                 $source = is_array($prop) && is_array($prop['value'] ?? null) ? $prop['value'] : [];
                 $id     = (int) self::prop_string($source['id'] ?? null);
                 $src    = self::prop_string($source['url'] ?? null);
-                $alt    = self::prop_string($value['alt'] ?? null);
+                // Elementor 4.3.4 keeps the alt inside src; pages written by
+                // older WPMCP releases have it beside src (wpmcp-pro#488).
+                $alt = self::prop_string($source['alt'] ?? $value['alt'] ?? null);
             } else {
                 continue;
             }
