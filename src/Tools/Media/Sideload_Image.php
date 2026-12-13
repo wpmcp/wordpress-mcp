@@ -75,23 +75,23 @@ class Sideload_Image
         return null !== $ai ? $out + $ai : $out;
     }
 
+    /**
+     * Fetch the url through Remote_Image_Guard, as upload-media does
+     * (wpmcp-pro#354): https on the default port, a host that is and
+     * resolves to a public address, no redirects, the remote media size
+     * cap, and bytes that must parse as an allowed image.
+     */
     private function from_url(string $url, array $args): int
     {
-        if (! function_exists('media_sideload_image')) {
-            require_once ABSPATH . 'wp-admin/includes/media.php';
-            require_once ABSPATH . 'wp-admin/includes/file.php';
-            require_once ABSPATH . 'wp-admin/includes/image.php';
-        }
+        $host = (string) wp_parse_url($url, PHP_URL_HOST);
+        Remote_Image_Guard::validate_url($url, [$host]);
+        Remote_Image_Guard::assert_public_host($host);
 
         $post_id     = (int) ($args['post_id'] ?? 0);
-        $description = isset($args['description']) ? (string) $args['description'] : null;
+        $description = isset($args['description']) && is_scalar($args['description']) ? (string) $args['description'] : '';
+        $tmp         = Remote_Image_Guard::download($url);
 
-        $media_id = media_sideload_image($url, $post_id, $description, 'id');
-        if (is_wp_error($media_id)) {
-            throw new \InvalidArgumentException(esc_html($media_id->get_error_message()));
-        }
-
-        return (int) $media_id;
+        return Remote_Image_Guard::insert($tmp, Remote_Image_Guard::safe_filename($url, 'sideloaded-image'), $post_id, '' !== $description ? ['post_title' => $description] : []);
     }
 
     /**
