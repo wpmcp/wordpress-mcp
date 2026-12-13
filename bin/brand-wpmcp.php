@@ -6,11 +6,14 @@
  * "WPMCP" (owner decision, 24 Nov 2026, for the 2.0 release), in this
  * checkout and in the pro/ submodule when it is checked out.
  *
- *   php bin/brand-wpmcp.php            # rewrite, then regenerate languages/wpmcp.pot
- *   php bin/brand-wpmcp.php --check    # change nothing; list what would change, exit 1 if anything would
+ *   php bin/brand-wpmcp.php            # check: change nothing; list what would change, exit 1 if anything would
+ *   php bin/brand-wpmcp.php --check    # the same (kept for existing callers)
+ *   php bin/brand-wpmcp.php --write    # rewrite, then regenerate languages/wpmcp.pot
  *   php bin/brand-wpmcp.php --no-pro   # leave the pro/ submodule alone
  *   php bin/brand-wpmcp.php --no-pot   # skip the .pot step
  *   php bin/brand-wpmcp.php --pot      # regenerate the .pot even when it no longer carries the old name
+ *
+ * Only --write changes files; --check and --write together is bad usage.
  *
  * Safe to run any number of times: the only edit turns the old name into
  * one that cannot match again, so a second run finds nothing and writes
@@ -44,9 +47,10 @@
  * docs/CODING-STANDARD.md) and run the gates; the script prints the
  * commands. Commit pro/ on its own branch before the submodule pointer.
  *
- * Exit status: 0 when done (with --check: when nothing is left to change),
- * 1 with --check when something would change, or when the .pot needs WP-CLI
- * and none is found (set WPMCP_WP_CLI to its path), 2 on bad usage.
+ * Exit status: in check mode (the default), 0 when nothing is left to change
+ * and 1 when something would change; with --write, 0 when done and 1 when a
+ * file cannot be written or the .pot needs WP-CLI and none is found (set
+ * WPMCP_WP_CLI to its path); 2 on bad usage.
  */
 
 declare(strict_types=1);
@@ -73,10 +77,15 @@ const WPMCP_BRAND_POT = 'languages/wpmcp.pot';
  */
 function wpmcp_brand_options(array $args): ?array
 {
-    $options = ['check' => false, 'pro' => true, 'pot' => null];
+    // Check mode is the default: rewriting needs an explicit --write.
+    $options = ['check' => true, 'pro' => true, 'pot' => null];
+    $check = false;
+    $write = false;
     foreach ($args as $arg) {
         if ('--check' === $arg) {
-            $options['check'] = true;
+            $check = true;
+        } elseif ('--write' === $arg) {
+            $write = true;
         } elseif ('--no-pro' === $arg) {
             $options['pro'] = false;
         } elseif ('--no-pot' === $arg) {
@@ -87,6 +96,10 @@ function wpmcp_brand_options(array $args): ?array
             return null;
         }
     }
+    if ($check && $write) {
+        return null;
+    }
+    $options['check'] = ! $write;
 
     return $options;
 }
@@ -333,7 +346,7 @@ function wpmcp_brand_wp_cli(): ?string
 $wpmcp_brand_root = dirname(__DIR__);
 $wpmcp_brand_options = wpmcp_brand_options(array_values(array_slice($argv, 1)));
 if (null === $wpmcp_brand_options) {
-    fwrite(STDERR, "usage: php bin/brand-wpmcp.php [--check] [--no-pro] [--no-pot | --pot]\n");
+    fwrite(STDERR, "usage: php bin/brand-wpmcp.php [--check | --write] [--no-pro] [--no-pot | --pot]\n");
     exit(2);
 }
 $wpmcp_brand_exclude = wpmcp_brand_exclusions($wpmcp_brand_root . '/bin/brand-wpmcp.exclude');
