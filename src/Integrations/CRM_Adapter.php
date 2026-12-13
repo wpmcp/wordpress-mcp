@@ -396,7 +396,7 @@ abstract class CRM_Adapter
             ],
             "{$p}-create-contact"     => $base + [
                 'mode'         => 'write',
-                'description'  => "Create a {$label} contact through {$label}, so its opt-in rules, hooks and automations run; lists and tags by id; custom_fields by key. An email that already exists is refused",
+                'description'  => "Create a {$label} contact through {$label}, so its opt-in rules, hooks and automations run: {$label} mails its double opt-in confirmation unless the site allows direct subscribes (wpmcp_crm_direct_subscribe), and automations on its lists and tags can send mail; lists and tags by id; custom_fields by key. An email that already exists is refused",
                 'input_schema' => [
                     'type'       => 'object',
                     'properties' => $create,
@@ -448,8 +448,8 @@ abstract class CRM_Adapter
             $ops[ "{$p}-update-contact-{$plural}" ] = $base + [
                 'mode'         => 'write',
                 'description'  => 'list' === $kind
-                    ? "Add a {$label} contact to lists (add) and remove it from lists (remove), by list id, through {$label} so its hooks and automations run. A contact who unsubscribed or bounced is never added"
-                    : "Tag (add) and untag (remove) a {$label} contact by tag id, through {$label} so its hooks and automations run",
+                    ? "Add a {$label} contact to lists (add) and remove it from lists (remove), by list id, through {$label} so its hooks and automations run (an automation started by a list can send mail). A contact who unsubscribed or bounced is never added"
+                    : "Tag (add) and untag (remove) a {$label} contact by tag id, through {$label} so its hooks and automations run (an automation started by a tag can send mail)",
                 'input_schema' => [
                     'type'       => 'object',
                     'properties' => [
@@ -576,7 +576,7 @@ abstract class CRM_Adapter
             "{$p}-import-contacts"       => $base + [
                 'mode'              => 'write',
                 'self_snapshotting' => true,
-                'description'       => "Import up to " . self::MAX_IMPORT . " {$label} contacts into lists and tags, each created like create-contact (double opt-in). An existing contact is skipped, or updated with update_existing; one who unsubscribed or bounced is never touched. Undo: rollback-session",
+                'description'       => "Import up to " . self::MAX_IMPORT . " {$label} contacts into lists and tags, each created like create-contact (double opt-in mail, automations run). An existing contact is skipped, or updated with update_existing; one who unsubscribed or bounced is never touched. Undo: rollback-session",
                 'input_schema'      => [
                     'type'       => 'object',
                     'properties' => $import,
@@ -654,7 +654,7 @@ abstract class CRM_Adapter
             ],
             "{$p}-set-automation-status" => $base + [
                 'mode'         => 'write',
-                'description'  => "Set a {$label} automation's status (" . implode(', ', $this->automation_statuses()) . ") through {$label}",
+                'description'  => "Set a {$label} automation's status (" . implode(', ', $this->automation_statuses()) . ") through {$label}; a running automation (active or published) sends its emails to the contacts it enrolls",
                 'input_schema' => [
                     'type'       => 'object',
                     'properties' => [

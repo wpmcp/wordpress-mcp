@@ -4834,7 +4834,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/push-site-archive',
             'free',
-            'Push a site-backup archive (job_id or path; scope all or database) to another wpmcp site at target_url as its admin (target_user + target_app_password, or target_token). dry_run (default) only checks the target; dry_run:false + confirm:true uploads resumable chunks for max_seconds (call again to continue); apply:true has the target restore it (safety archive first) and rewrite URLs. Needs the outgoing-migration opt-in here, incoming there',
+            'Push a site-backup archive (job_id or path; scope all or database) to another wpmcp site at target_url as its admin (target_user + target_app_password, or target_token). dry_run (default) only checks the target; dry_run:false + confirm:true uploads resumable chunks for max_seconds (call again to continue); apply:true has the target restore it (safety archive first) and rewrite URLs. The target needs its incoming opt-in. Off until the site enables wpmcp_allow_outgoing_migrations',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -4866,7 +4866,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/receive-site-archive',
             'free',
-            'Target side of push-site-archive. action start (sha256, bytes, manifest; checked before upload, resumes), chunk (upload_id, offset, base64 data), status, apply (verify, restore with a safety archive, rewrite URLs; dry_run default, confirm:true applies). Needs the incoming-migration opt-in',
+            'Target side of push-site-archive. action start (sha256, bytes, manifest; checked before upload, resumes), chunk (upload_id, offset, base64 data), status, apply (verify, restore with a safety archive, rewrite URLs; dry_run default, confirm:true applies). Off until the site enables wpmcp_accept_incoming_migrations',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5340,7 +5340,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-analytics-summary',
             'free',
-            'Read-only sessions/users/pageviews summary over a date range (Y-m-d; default the 28 days ending yesterday) from the stats plugin named in source (default: first active) or Google Site Kit. Site Kit reports are read as the signed-in user; a user who has not connected Site Kit to Google is refused unless the site allows shared-dashboard reads (wpmcp_enable_sitekit_shared_reads). A failed read is an error, never zeros',
+            'Read-only sessions/users/pageviews summary over a date range (Y-m-d; default the 28 days ending yesterday) from the stats plugin named in source (default: first active) or Google Site Kit. Site Kit reads run as the signed-in user; one not connected to Google needs wpmcp_enable_sitekit_shared_reads. A failed read is an error, never zeros',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5358,7 +5358,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-top-pages',
             'free',
-            'Read-only top pages by pageviews over a date range (Y-m-d; default the 28 days ending yesterday) from the stats plugin named in source or Google Site Kit; limit default 10, max 100. Site Kit reports are read as the signed-in user; a user who has not connected Site Kit to Google is refused unless the site allows shared-dashboard reads (wpmcp_enable_sitekit_shared_reads). A failed read is an error, never an empty list',
+            'Read-only top pages by pageviews over a date range (Y-m-d; default the 28 days ending yesterday) from the stats plugin named in source or Google Site Kit; limit default 10, max 100. Site Kit reads run as the signed-in user; one not connected to Google needs wpmcp_enable_sitekit_shared_reads. A failed read is an error, never an empty list',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5377,7 +5377,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-search-console-summary',
             'free',
-            'Clicks/impressions/ctr/position summary over a date range (Y-m-d; default the 28 days ending yesterday) from Google Site Kit Search Console. Site Kit reports are read as the signed-in user; a user who has not connected Site Kit to Google is refused unless the site allows shared-dashboard reads (wpmcp_enable_sitekit_shared_reads). A failed read is an error, never zeros',
+            'Clicks/impressions/ctr/position summary over a date range (Y-m-d; default the 28 days ending yesterday) from Google Site Kit Search Console, read as the signed-in user; one not connected to Google needs wpmcp_enable_sitekit_shared_reads. A failed read is an error, never zeros',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5394,7 +5394,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-search-console-queries',
             'free',
-            'Top search queries by clicks over a date range (Y-m-d; default the 28 days ending yesterday) from Google Site Kit Search Console; limit default 10, max 100. Site Kit reports are read as the signed-in user; a user who has not connected Site Kit to Google is refused unless the site allows shared-dashboard reads (wpmcp_enable_sitekit_shared_reads). A failed read is an error, never an empty list',
+            'Top search queries by clicks over a date range (Y-m-d; default the 28 days ending yesterday) from Google Site Kit Search Console, read as the signed-in user; limit default 10, max 100. One not connected to Google needs wpmcp_enable_sitekit_shared_reads. A failed read is an error, never an empty list',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5649,7 +5649,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/list-widgets',
             'free',
-            'List Elementor registered widget types (name, title, categories, icon, tier, availability), annotated from the curated catalog (purpose, cataloged flag). Filter by tier (free/pro), category or case-insensitive search (name, title, catalog keywords)',
+            'List Elementor registered widget types (name, title, categories, icon, tier, availability), annotated from the curated catalog (purpose, cataloged flag). Filter by tier (free/pro/unknown), category or case-insensitive search (name, title, catalog keywords)',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -7340,7 +7340,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/execute-site-ability',
             'free',
-            'Invoke one third-party ability by name with an arguments object. Its own permission callback always runs, plus wpmcp governance, identity scope and rate limiting. Results are reversible:false (bridged writes are outside wpmcp rollback). Refuses wpmcp\'s own abilities; needs the site bridge opt-in (default off)',
+            'Invoke one third-party ability by name with an arguments object. Its own permission callback always runs, plus wpmcp governance, identity scope and rate limiting. Results are reversible:false (bridged writes are outside wpmcp rollback). Refuses wpmcp\'s own abilities. Off until the site enables wpmcp_enable_ability_bridge',
             [
                 'type'       => 'object',
                 'properties' => [

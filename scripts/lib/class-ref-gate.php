@@ -245,6 +245,202 @@ final class Class_Ref_Gate
     }
 
     /**
+     * The ability group whose switch runs each register_*_abilities() method
+     * of src/Plugin.php (issue #1144). register_abilities_into() calls most of
+     * them from its $groups table, one closure per group behind
+     * group_enabled(); the rest are called only from another method listed
+     * here and run with its group. Plugin.php gates them at the call site, not
+     * with an `if` around each reference inside, so this table is what tells
+     * a scan of Plugin.php that code in, say, register_elementor_abilities()
+     * never runs in a build without the elementor group.
+     *
+     * method_map_drift() checks it against the staged Plugin.php on every
+     * --hooks run, so a new method, a moved call or a changed group key fails
+     * the gate by name instead of going stale.
+     */
+    public const ABILITY_METHOD_GROUPS = [
+        'register_compose_abilities'        => 'compose',
+        'register_woocommerce_abilities'    => 'woocommerce',
+        'register_menu_abilities'           => 'menu',
+        'register_elementor_abilities'      => 'elementor',
+        'register_acf_abilities'            => 'acf',
+        'register_seo_abilities'            => 'seo',
+        'register_i18n_abilities'           => 'i18n',
+        'register_linking_abilities'        => 'linking',
+        'register_redirect_abilities'       => 'redirects',
+        'register_meta_abilities'           => 'meta',
+        'register_diagnostics_abilities'    => 'diagnostics',
+        'register_cron_abilities'           => 'cron',
+        'register_maintenance_abilities'    => 'maintenance',
+        'register_context_abilities'        => 'context',
+        'register_rest_abilities'           => 'rest',
+        'register_block_abilities'          => 'block',
+        'register_surgical_block_abilities' => 'block', // from register_block_abilities()
+        'register_site_template_abilities'  => 'block', // from register_block_abilities()
+        'register_structure_abilities'      => 'structure',
+        'register_taxonomy_abilities'       => 'taxonomy',
+        'register_export_abilities'         => 'export',
+        'register_backup_abilities'         => 'backup',
+        'register_migration_abilities'      => 'migration',
+        'register_sync_abilities'           => 'sync',
+        'register_code_abilities'           => 'code',
+        'register_snippet_store_abilities'  => 'code', // from register_code_abilities()
+        'register_bundle_abilities'         => 'code', // from register_snippet_store_abilities()
+        'register_connect_abilities'        => 'connect',
+        'register_governance_abilities'     => 'governance',
+        'register_multisite_abilities'      => 'multisite',
+        'register_analytics_abilities'      => 'analytics',
+        'register_dispatch_abilities'       => 'dispatch',
+        'register_bridge_abilities'         => 'bridge',
+        'register_integration_abilities'    => 'integration',
+        'register_theme_builder_abilities'  => 'theme_builder',
+        'register_gateway_abilities'        => 'gateway',
+        'register_search_abilities'         => 'search',
+        'register_skills_abilities'         => 'skills',
+    ];
+
+    /**
+     * The register_*_abilities() methods of Plugin.php that never run in
+     * $flavor, because ABILITY_METHOD_GROUPS puts them in a group the
+     * flavor's FLAVOR_GROUPS entry leaves out. Empty for a flavor that is not
+     * listed there (it registers every group).
+     *
+     * @return string[]
+     */
+    public static function unreachable_methods(string $plugin_src, string $flavor): array
+    {
+        $live = self::flavor_groups($plugin_src, $flavor);
+        if (null === $live) {
+            return [];
+        }
+
+        $out = [];
+        foreach (self::ABILITY_METHOD_GROUPS as $method => $group) {
+            if (! in_array($group, $live, true)) {
+                $out[] = $method;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Where ABILITY_METHOD_GROUPS and $plugin_src disagree, one line each: a
+     * register_*_abilities() method the table does not list, a listed method
+     * that is gone or never called, a call outside a group switch, or a call
+     * site whose group differs from the table's.
+     *
+     * A staged tree passes $staged: a build may strip whole methods (the
+     * WooCommerce build drops register_code_abilities() and the methods it
+     * calls), and a stripped method names nothing, so only the source tree
+     * is held to listing no method that is gone or never called.
+     *
+     * @return string[]
+     */
+    public static function method_map_drift(string $plugin_src, bool $staged = false): array
+    {
+        $map     = self::ABILITY_METHOD_GROUPS;
+        $methods = self::methods($plugin_src);
+        $drift   = [];
+        $called  = [];
+
+        foreach (array_keys($methods) as $name) {
+            if (preg_match('/^register_\w+_abilities$/', $name) && ! isset($map[ $name ])) {
+                $drift[] = "Plugin::{$name}() is missing from Class_Ref_Gate::ABILITY_METHOD_GROUPS";
+            }
+        }
+        foreach ($methods as $caller => $method) {
+            preg_match_all('/(?:[\'"]([a-z0-9_]+)[\'"]\s*=>\s*fn\s*\(\s*\)\s*=>\s*)?\$this->(register_\w+_abilities)\s*\(/', $method['body'], $calls, PREG_SET_ORDER);
+            foreach ($calls as $call) {
+                $callee = $call[2];
+                if (! isset($map[ $callee ])) {
+                    continue;
+                }
+                $called[ $callee ] = true;
+                $group             = $call[1] ?? '';
+                if ('' !== $group && 'register_abilities_into' === $caller) {
+                    $expected = $group;
+                } elseif ('' === $group && isset($map[ $caller ])) {
+                    $expected = $map[ $caller ];
+                } else {
+                    $drift[] = "Plugin::{$caller}() calls {$callee}() outside a group switch, so ABILITY_METHOD_GROUPS cannot vouch for it";
+                    continue;
+                }
+                if ($map[ $callee ] !== $expected) {
+                    $drift[] = "Plugin::{$callee}() runs for group '{$expected}' (called from {$caller}()), but ABILITY_METHOD_GROUPS says '{$map[ $callee ]}'";
+                }
+            }
+        }
+        foreach (array_keys($staged ? [] : $map) as $method) {
+            if (! isset($methods[ $method ])) {
+                $drift[] = "Class_Ref_Gate::ABILITY_METHOD_GROUPS lists Plugin::{$method}(), which is gone";
+            } elseif (! isset($called[ $method ])) {
+                $drift[] = "Class_Ref_Gate::ABILITY_METHOD_GROUPS lists Plugin::{$method}(), which nothing calls through a group switch";
+            }
+        }
+
+        return $drift;
+    }
+
+    /**
+     * Each named function or method in $src with its first and last line and
+     * the source of its body (closures stay part of the method around them).
+     *
+     * @return array<string,array{start:int,end:int,body:string}>
+     */
+    public static function methods(string $src): array
+    {
+        $tokens  = token_get_all($src);
+        $count   = count($tokens);
+        $out     = [];
+        $depth   = 0;
+        $line    = 1;
+        $pending = null; // [name, line] of a function whose body has not opened yet
+        $current = null; // [name, line, depth] of the function being read
+        $body    = '';
+
+        for ($i = 0; $i < $count; $i++) {
+            $t    = $tokens[ $i ];
+            $text = is_array($t) ? $t[1] : $t;
+            if (is_array($t)) {
+                $line = $t[2];
+            }
+            if (null === $current && is_array($t) && T_FUNCTION === $t[0]) {
+                $next = $tokens[ $i + 1 ] ?? null;
+                $k    = $i + 1;
+                while (is_array($next) && T_WHITESPACE === $next[0]) {
+                    $next = $tokens[ ++$k ] ?? null;
+                }
+                if (is_array($next) && T_STRING === $next[0]) {
+                    $pending = [$next[1], $t[2]];
+                }
+            }
+            if ('{' === $t || (is_array($t) && in_array($t[0], [T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES], true))) {
+                $depth++;
+                if (null !== $pending) {
+                    $current = [$pending[0], $pending[1], $depth];
+                    $pending = null;
+                    $body    = '';
+                }
+            } elseif ('}' === $t) {
+                if (null !== $current && $depth === $current[2]) {
+                    $out[ $current[0] ] = ['start' => $current[1], 'end' => $line, 'body' => $body . '}'];
+                    $current            = null;
+                }
+                $depth--;
+            } elseif (';' === $t && null !== $pending) {
+                $pending = null; // an abstract or interface method has no body
+            }
+            if (null !== $current) {
+                $body .= $text;
+            }
+            $line += substr_count($text, "\n"); // where the next token starts
+        }
+
+        return $out;
+    }
+
+    /**
      * Every WPMCP class named by an add_action()/add_filter() callback in
      * $src, with its line and the conditions of the `if` blocks around it.
      *
@@ -607,6 +803,12 @@ if (PHP_SAPI === 'cli' && isset($argv[0]) && realpath($argv[0]) === realpath(__F
                 }
             }
             $missing = Class_Ref_Gate::dangling_hooks($args[0], $args[1], $live);
+            // The method table a Plugin.php scan relies on must match the
+            // staged Plugin.php (issue #1144).
+            $plugin = $args[0] . '/src/Plugin.php';
+            if (is_file($plugin)) {
+                $missing = array_merge($missing, Class_Ref_Gate::method_map_drift((string) file_get_contents($plugin), true));
+            }
         } else {
             $missing = Class_Ref_Gate::missing($args[0], $args[1], $strings, $exclude, $allow);
             foreach (Class_Ref_Gate::stale_allowances($args[0], $args[1], $exclude, $allow) as $stale) {

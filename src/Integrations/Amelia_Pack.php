@@ -46,7 +46,11 @@ if (! defined('ABSPATH')) {
  * Notifications: customer emails and SMS that Amelia sends during a write
  * are held unless the call says notify:true, and every write answers with
  * the notifications Amelia sent and the ones held. Employee and admin
- * notifications are Amelia's to send as configured.
+ * notifications, connected calendars, Zoom and webhooks are Amelia's to run
+ * as configured, and each write's description says so (wpmcp-pro#596). An
+ * event attendee is the exception: Amelia runs its post-booking actions
+ * (all of the above) only when the call says run_integrations:true
+ * (wpmcp-pro#594), and notify:true without it is refused.
  *
  * Every write is snapshotted first as an 'amelia_rows' image
  * (Amelia_Rows_Snapshot), so rollback-operation restores Amelia's rows
@@ -85,6 +89,13 @@ final class Amelia_Pack
 
     /** The appointment statuses a write may set. */
     public const STATUSES = [ 'approved', 'pending', 'canceled', 'rejected' ];
+
+    /**
+     * What Amelia's post-booking actions do for an event booking; they run
+     * only with run_integrations:true (or Amelia's own
+     * general.runInstantPostBookingActions setting), wpmcp-pro#594.
+     */
+    private const POST_BOOKING_ACTIONS = [ 'customer and employee notifications', 'Google, Outlook and Apple calendar events', 'Zoom and Lesson Space meetings', 'webhooks' ];
 
     /** Appointment and booking statuses that hold a place. */
     private const ACTIVE = [ 'approved', 'pending' ];
@@ -169,6 +180,9 @@ final class Amelia_Pack
         $minutes  = [ 'type' => 'integer', 'minimum' => 0, 'maximum' => 1440 ];
         $visible  = [ 'type' => 'string', 'enum' => [ 'visible', 'hidden' ] ];
         $notify   = [ 'notify' => [ 'type' => 'boolean' ] ];
+        // What each write can send or start, and the arg that controls it (wpmcp-pro#596).
+        $held     = ' Customer email and SMS held unless notify:true; employee and admin messages go out as Amelia is set up.';
+        $sync     = ' Customer email and SMS held unless notify:true; employee and admin messages, connected Google, Outlook or Apple calendars, Zoom and webhooks run as Amelia is set up.';
         $base     = [ 'tier' => 'pro', 'requires' => static fn () => Ops_Status_Packs::presence(self::active(), 'amelia_inactive', 'Amelia') ];
         $rows     = static fn (string $kind, string $key): \Closure => static fn (array $args): array => [ 'object_type' => Amelia_Rows_Snapshot::TYPE, 'object_id' => Amelia_Rows_Snapshot::key($kind, '' === $key ? 0 : (int) ($args[ $key ] ?? 0)) ];
         $service  = [
@@ -355,7 +369,7 @@ final class Amelia_Pack
             'amelia-create-category'    => $base + [
                 'mode'         => 'write',
                 'capability'   => 'amelia_write_services',
-                'description'  => 'Create an Amelia service category. Undo: rollback-operation',
+                'description'  => 'Create an Amelia service category.' . $held . ' Undo: rollback-operation',
                 'input_schema' => [
                     'type'       => 'object',
                     'properties' => [ 'name' => $service['name'], 'status' => $visible ] + $notify,
@@ -367,7 +381,7 @@ final class Amelia_Pack
             'amelia-update-category'    => $base + [
                 'mode'         => 'write',
                 'capability'   => 'amelia_write_services',
-                'description'  => 'Rename an Amelia category or set its status. Undo: rollback-operation',
+                'description'  => 'Rename an Amelia category or set its status.' . $held . ' Undo: rollback-operation',
                 'input_schema' => [
                     'type'       => 'object',
                     'properties' => [ 'category_id' => $id, 'name' => $service['name'], 'status' => $visible ] + $notify,
@@ -380,7 +394,7 @@ final class Amelia_Pack
             'amelia-create-service'     => $base + [
                 'mode'         => 'write',
                 'capability'   => 'amelia_write_services',
-                'description'  => 'Create an Amelia service: name, category_id, duration (minutes), price, employee_ids. Undo: rollback-operation',
+                'description'  => 'Create an Amelia service: name, category_id, duration (minutes), price, employee_ids.' . $held . ' Undo: rollback-operation',
                 'input_schema' => [
                     'type'       => 'object',
                     'properties' => $service + $notify,
@@ -393,7 +407,7 @@ final class Amelia_Pack
             'amelia-update-service'     => $base + [
                 'mode'         => 'write',
                 'capability'   => 'amelia_write_services',
-                'description'  => 'Change an Amelia service; employee_ids replaces its employees, apply_to_employees:true also sets their own price and capacity. Undo: rollback-operation',
+                'description'  => 'Change an Amelia service; employee_ids replaces its employees, apply_to_employees:true also sets their own price and capacity.' . $held . ' Undo: rollback-operation',
                 'input_schema' => [
                     'type'       => 'object',
                     'properties' => [ 'service_id' => $id, 'apply_to_employees' => [ 'type' => 'boolean' ] ] + $service + $notify,
@@ -406,7 +420,7 @@ final class Amelia_Pack
             'amelia-create-customer'    => $base + [
                 'mode'         => 'write',
                 'capability'   => 'amelia_write_customers',
-                'description'  => 'Create an Amelia customer: first and last name (Amelia requires both), email (one already in use is refused). Undo: rollback-operation',
+                'description'  => 'Create an Amelia customer: first and last name (Amelia requires both), email (one already in use is refused).' . $held . ' Undo: rollback-operation',
                 'input_schema' => [
                     'type'       => 'object',
                     'properties' => array_merge($customer, [ 'last_name' => $name ]) + $notify,
@@ -419,7 +433,7 @@ final class Amelia_Pack
             'amelia-update-customer'    => $base + [
                 'mode'         => 'write',
                 'capability'   => 'amelia_write_customers',
-                'description'  => 'Change an Amelia customer\'s name, email, phone or note. Undo: rollback-operation',
+                'description'  => 'Change an Amelia customer\'s name, email, phone or note.' . $held . ' Undo: rollback-operation',
                 'input_schema' => [
                     'type'       => 'object',
                     'properties' => [ 'customer_id' => $id ] + $customer + $notify,
@@ -432,7 +446,7 @@ final class Amelia_Pack
             'amelia-book-appointment'   => $base + [
                 'mode'         => 'write',
                 'capability'   => 'amelia_write_appointments',
-                'description'  => 'Book a customer on a service with an employee at start (site-local Y-m-d H:i), through Amelia\'s slot and working-hours checks. Customer messages held unless notify:true. Undo: rollback-operation',
+                'description'  => 'Book a customer on a service with an employee at start (site-local Y-m-d H:i), through Amelia\'s slot and working-hours checks.' . $sync . ' Undo: rollback-operation',
                 'input_schema' => [
                     'type'       => 'object',
                     'properties' => [
@@ -453,7 +467,7 @@ final class Amelia_Pack
             'amelia-reschedule-appointment' => $base + [
                 'mode'         => 'write',
                 'capability'   => 'amelia_write_appointments',
-                'description'  => 'Move an Amelia appointment to start (site-local Y-m-d H:i), through Amelia\'s slot and working-hours checks. Customer messages held unless notify:true. Undo: rollback-operation',
+                'description'  => 'Move an Amelia appointment to start (site-local Y-m-d H:i), through Amelia\'s slot and working-hours checks.' . $sync . ' Undo: rollback-operation',
                 'input_schema' => [
                     'type'       => 'object',
                     'properties' => [ 'appointment_id' => $id, 'start' => $time ] + $notify,
@@ -466,7 +480,7 @@ final class Amelia_Pack
             'amelia-set-appointment-status' => $base + [
                 'mode'         => 'write',
                 'capability'   => 'amelia_write_appointments',
-                'description'  => 'Approve, set pending, cancel or reject an Amelia appointment (never deleted). Customer messages held unless notify:true. Undo: rollback-operation',
+                'description'  => 'Approve, set pending, cancel or reject an Amelia appointment (never deleted).' . $sync . ' Undo: rollback-operation',
                 'input_schema' => [
                     'type'       => 'object',
                     'properties' => [ 'appointment_id' => $id, 'status' => [ 'type' => 'string', 'enum' => self::STATUSES ] ] + $notify,
@@ -479,7 +493,7 @@ final class Amelia_Pack
             'amelia-create-employee'    => $base + [
                 'mode'         => 'write',
                 'capability'   => 'amelia_write_employees',
-                'description'  => 'Create an Amelia employee (Lite: one only): names, email, working_week (day, start, end, breaks; site-local H:i), days_off. Assign services with amelia-update-service. Undo: rollback-operation',
+                'description'  => 'Create an Amelia employee (Lite: one only): names, email, working_week (day, start, end, breaks; site-local H:i), days_off. Assign services with amelia-update-service.' . $held . ' Undo: rollback-operation',
                 'input_schema' => [
                     'type'       => 'object',
                     'properties' => $employee + $notify,
@@ -492,7 +506,7 @@ final class Amelia_Pack
             'amelia-update-employee'    => $base + [
                 'mode'         => 'write',
                 'capability'   => 'amelia_write_employees',
-                'description'  => 'Change an Amelia employee. working_week replaces the whole week (days left out are off), days_off replaces the days off. Undo: rollback-operation',
+                'description'  => 'Change an Amelia employee. working_week replaces the whole week (days left out are off), days_off replaces the days off.' . $held . ' Undo: rollback-operation',
                 'input_schema' => [
                     'type'       => 'object',
                     'properties' => [ 'employee_id' => $id ] + $employee + $notify,
@@ -505,7 +519,7 @@ final class Amelia_Pack
             'amelia-create-event'       => $base + [
                 'mode'         => 'write',
                 'capability'   => 'amelia_write_events',
-                'description'  => 'Create an Amelia event: name, periods (site-local start and end), max_capacity, price, employee_ids. Undo: rollback-operation',
+                'description'  => 'Create an Amelia event: name, periods (site-local start and end), max_capacity, price, employee_ids.' . $sync . ' Undo: rollback-operation',
                 'input_schema' => [
                     'type'       => 'object',
                     'properties' => $event + $notify,
@@ -518,7 +532,7 @@ final class Amelia_Pack
             'amelia-update-event'       => $base + [
                 'mode'         => 'write',
                 'capability'   => 'amelia_write_events',
-                'description'  => 'Change an Amelia event; periods replaces its periods in order, employee_ids its employees. Attendee messages held unless notify:true. Undo: rollback-operation',
+                'description'  => 'Change an Amelia event; periods replaces its periods in order, employee_ids its employees.' . $sync . ' Undo: rollback-operation',
                 'input_schema' => [
                     'type'       => 'object',
                     'properties' => [ 'event_id' => $id ] + $event + $notify,
@@ -531,7 +545,7 @@ final class Amelia_Pack
             'amelia-set-event-status'   => $base + [
                 'mode'         => 'write',
                 'capability'   => 'amelia_write_events',
-                'description'  => 'Open or cancel an Amelia event (never deleted). Attendee messages held unless notify:true. Undo: rollback-operation',
+                'description'  => 'Open or cancel an Amelia event (never deleted).' . $sync . ' Undo: rollback-operation',
                 'input_schema' => [
                     'type'       => 'object',
                     'properties' => [ 'event_id' => $id, 'status' => [ 'type' => 'string', 'enum' => array_keys(self::EVENT_STATUSES) ] ] + $notify,
@@ -544,7 +558,7 @@ final class Amelia_Pack
             'amelia-add-event-attendee' => $base + [
                 'mode'         => 'write',
                 'capability'   => 'amelia_write_events',
-                'description'  => 'Book a customer on an open Amelia event for persons (default 1), refused when fewer places are left. Customer messages held unless notify:true. Undo: rollback-operation',
+                'description'  => 'Book a customer on an open Amelia event for persons (default 1), refused when fewer places are left. Amelia\'s post-booking actions (customer and employee messages, calendars, Zoom, webhooks) run only with run_integrations:true; customer email and SMS are then held unless notify:true too. Undo: rollback-operation',
                 'input_schema' => [
                     'type'       => 'object',
                     'properties' => [
@@ -552,6 +566,7 @@ final class Amelia_Pack
                         'customer_id' => $id,
                         'persons'     => [ 'type' => 'integer', 'minimum' => 1 ],
                         'status'      => [ 'type' => 'string', 'enum' => self::ACTIVE ],
+                        'run_integrations' => [ 'type' => 'boolean' ],
                     ] + $notify,
                     'required'   => [ 'event_id', 'customer_id' ],
                 ],
@@ -955,7 +970,7 @@ final class Amelia_Pack
                 [ 'max_capacity' => (int) $event['maxCapacity'], 'booked' => $booked, 'places_left' => $left ]
             );
         }
-        return null;
+        return self::run_integrations_refusal($args);
     }
 
     /**
@@ -2021,7 +2036,7 @@ final class Amelia_Pack
             'type'                         => 'event',
             'eventId'                      => $event_id,
             'notifyParticipants'           => 1,
-            'runInstantPostBookingActions' => true,
+            'runInstantPostBookingActions' => true === ($args['run_integrations'] ?? false),
             'isBackendOrCabinet'           => true,
             'payment'                      => [ 'gateway' => 'onSite' ],
             'bookings'                     => [
@@ -2057,6 +2072,29 @@ final class Amelia_Pack
             }
         }
         $row = self::event_row($event_id);
-        return [ 'event' => null === $row ? null : self::event_shape($row), 'attendee' => $attendee, 'notifications' => $notes ];
+        $general = (array) (self::settings()['general'] ?? []);
+        $ran     = true === ($args['run_integrations'] ?? false) || true === ($general['runInstantPostBookingActions'] ?? false);
+        return [
+            'event'                => null === $row ? null : self::event_shape($row),
+            'attendee'             => $attendee,
+            'notifications'        => $notes,
+            'post_booking_actions' => [ 'ran' => $ran, 'skipped' => $ran ? [] : self::POST_BOOKING_ACTIONS ],
+        ];
+    }
+
+    /**
+     * Amelia sends an event booking's messages with its post-booking actions
+     * (wpmcp-pro#594), so notify:true without run_integrations:true would
+     * send nothing; it is refused instead of answering as if mail went out.
+     *
+     * @param array<mixed> $args
+     * @return array{code: string, message: string, data: array<mixed>}|null
+     */
+    private static function run_integrations_refusal(array $args): ?array
+    {
+        if (true === ($args['notify'] ?? false) && true !== ($args['run_integrations'] ?? false)) {
+            return self::refusal('notify_needs_run_integrations', 'Amelia sends an event booking\'s messages with its post-booking actions (calendars, Zoom, webhooks); pass run_integrations:true with notify:true.');
+        }
+        return null;
     }
 }
