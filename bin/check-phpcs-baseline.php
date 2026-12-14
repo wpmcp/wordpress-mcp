@@ -46,7 +46,8 @@ if (! class_exists(Phpcs_Baseline::class)) {
     exit(2);
 }
 
-$cmd = escapeshellarg($phpcs)
+// Match bin/standard.sh's limit in the PHPCS child, including composer lint:wpcs.
+$cmd = escapeshellarg(PHP_BINARY) . ' -d memory_limit=1G ' . escapeshellarg($phpcs)
     . ' --standard=' . escapeshellarg($root . '/phpcs-wporg.xml.dist')
     . ' --report=json -q';
 // The parallel gate (bin/parallel-gate.php) adds its own phpcs options, such
