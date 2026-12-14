@@ -340,10 +340,17 @@ class Binding_Resolver
         // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Set for the_content, restored below.
         $GLOBALS['post'] = $post;
         setup_postdata($post);
+        // the_content runs page builders' renders (Elementor); one that throws
+        // after opening buffers must not leave them wrapping the rest of the
+        // response (wpmcp-pro#708, the pattern of #310 and #706).
+        $ob_level = ob_get_level();
         try {
             // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core's own filter, applied exactly as a theme template prints a post body.
             $html = (string) apply_filters('the_content', get_the_content(null, false, $post));
         } finally {
+            while (ob_get_level() > $ob_level && ob_end_clean()) {
+                // Close only the buffers this render left open.
+            }
             // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restoring the value saved above.
             $GLOBALS['post'] = $previous;
             if ($previous instanceof \WP_Post) {

@@ -146,8 +146,16 @@ class Classic_Adapter implements Adapter
         foreach ($fired_hooks as $hook) {
             remove_all_actions($hook);
         }
+        // A theme file that throws must not leave this buffer (or any it
+        // opened) wrapping the rest of the response (wpmcp-pro#708).
+        $ob_level = ob_get_level();
         ob_start();
-        locate_template($templates, true, true);
-        ob_end_clean();
+        try {
+            locate_template($templates, true, true);
+        } finally {
+            while (ob_get_level() > $ob_level && ob_end_clean()) {
+                // Close only the buffers opened since $ob_level.
+            }
+        }
     }
 }
