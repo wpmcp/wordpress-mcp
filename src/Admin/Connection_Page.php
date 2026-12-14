@@ -907,6 +907,22 @@ class Connection_Page
                 ))
             );
         }
+
+        // Near the OAuth client cap (80 of the default 100) the owner is
+        // told before registrations start failing (wpmcp-pro#532).
+        $clients = Client_Store::count();
+        $cap     = Client_Store::max_clients();
+        if ($cap > 0 && $clients * 5 >= $cap * 4) {
+            printf(
+                '<div class="notice notice-warning"><p>%s</p></div>',
+                esc_html(sprintf(
+                    /* translators: 1: registered OAuth clients, 2: the most this site allows */
+                    __('%1$d of %2$d OAuth clients are registered. Unused clients are removed after a day.', 'wpmcp'),
+                    $clients,
+                    $cap
+                ))
+            );
+        }
     }
 
     /** The Connections tab: the passwords this screen issued, the OAuth clients and the scoped identities. */

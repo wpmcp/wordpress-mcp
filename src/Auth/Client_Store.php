@@ -56,7 +56,8 @@ class Client_Store
      */
     public const CAP_ORPHAN_GRACE = 600;
 
-    private static function max_clients(): int
+    /** The client cap in force: MAX_CLIENTS through wpmcp_oauth_max_clients. */
+    public static function max_clients(): int
     {
         return (int) apply_filters('wpmcp_oauth_max_clients', self::MAX_CLIENTS);
     }
