@@ -37,9 +37,11 @@ if (! defined('ABSPATH')) {
  * before). If it cannot be written, the posts this call just created are
  * removed again and the error is rethrown: a creation is never left behind
  * without its undo point.
+ * @api pro
  */
 class Post_Creation_Snapshot
 {
+    /** @api pro */
     public const OBJECT_TYPE = 'post_create';
 
     /**
@@ -57,6 +59,7 @@ class Post_Creation_Snapshot
      *                                 takes the copy back out of the group.
      * @return string The operation id of the written row.
      * @throws Mutation_Failed When the row could not be written.
+     * @api pro
      */
     public static function record(string $tool_name, array $post_ids, array $args, string $session_id, bool $remove_on_rollback = false, array $translation_group = []): string
     {
@@ -114,6 +117,7 @@ class Post_Creation_Snapshot
      * The post ids a 'post_create' snapshot covers, primary first.
      *
      * @return int[]
+     * @api pro
      */
     public static function post_ids(array $snapshot): array
     {

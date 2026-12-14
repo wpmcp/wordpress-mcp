@@ -35,6 +35,7 @@ if (! defined('ABSPATH')) {
  * Inner HTML supplied for a write must be well-formed: every element it
  * opens is closed, so the edit cannot change which element later markup
  * belongs to.
+ * @api pro
  */
 class Thrive_Html
 {
@@ -69,7 +70,11 @@ class Thrive_Html
 
     private const ATTR = '/([^\s"\'>\/=]+)(?:\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'=<>`]+)))?/';
 
-    /** Public tree: nodes with path, type, kind, tag, attrs and children or text. */
+    /**
+     * Public tree: nodes with path, type, kind, tag, attrs and children or text.
+     *
+     * @api pro
+     */
     public static function tree(string $html): array
     {
         return self::export(self::parse($html), '', $html);
@@ -78,6 +83,7 @@ class Thrive_Html
     /**
      * Merge attributes into one element's opening tag (a null value removes
      * the attribute) and/or replace its inner HTML.
+     * @api pro
      */
     public static function update(string $html, string $path, ?array $attrs, ?string $text): string
     {
@@ -114,6 +120,7 @@ class Thrive_Html
      * markup. Returns the new HTML and the new element's path.
      *
      * @return array{0:string,1:string}
+     * @api pro
      */
     public static function add(string $html, string $parent_path, ?int $index, array $element): array
     {
@@ -127,7 +134,11 @@ class Thrive_Html
         return [substr($html, 0, $offset) . $markup . substr($html, $offset), $path];
     }
 
-    /** The exact stored markup of the element at $path. */
+    /**
+     * The exact stored markup of the element at $path.
+     *
+     * @api pro
+     */
     public static function markup(string $html, string $path): string
     {
         $node = self::resolve($html, $path, false);
@@ -135,6 +146,7 @@ class Thrive_Html
         return substr($html, $node['start'], $node['end'] - $node['start']);
     }
 
+    /** @api pro */
     public static function remove(string $html, string $path): string
     {
         $node = self::resolve($html, $path, false);
@@ -146,6 +158,7 @@ class Thrive_Html
      * Move an element under a container ('' is the top level). The index is
      * the element's final position among that container's children. The
      * element's bytes move unchanged.
+     * @api pro
      */
     public static function move(string $html, string $path, string $to, ?int $index): string
     {
@@ -183,6 +196,7 @@ class Thrive_Html
      * Serialize an element spec: tag (default div), attrs whose class makes
      * it an element (thrv_wrapper, or tcb-flex-col for a column), and either
      * text (inner HTML) or children (a list of specs).
+     * @api pro
      */
     public static function serialize(array $element): string
     {
@@ -235,6 +249,7 @@ class Thrive_Html
     /**
      * Refuse HTML that is not well-formed: an element left open, or a
      * closing tag that does not close the innermost open element.
+     * @api pro
      */
     public static function assert_balanced(string $html): void
     {

@@ -32,6 +32,7 @@ if (! defined('ABSPATH')) {
  * set_transient() or set_site_transient() of a WPMCP name, or of a name it
  * cannot resolve, anywhere else in src/ (the Pro half checks the Pro
  * sources).
+ * @api pro
  */
 final class Transients
 {
@@ -42,12 +43,18 @@ final class Transients
      * spec that asks for more than a week is now cut to a week; rate limit
      * windows that are enforced through a transient are limited to the same
      * week, so a window is never cut short (RateWindowCapTest).
+     * @api pro
      */
     public const MAX_TTL = WEEK_IN_SECONDS;
 
+    /** @api pro */
     public const PREFIX = 'wpmcp_';
 
-    /** set_transient() with a required lifetime of 1 second to MAX_TTL. */
+    /**
+     * set_transient() with a required lifetime of 1 second to MAX_TTL.
+     *
+     * @api pro
+     */
     public static function set(string $name, mixed $value, int $ttl): bool
     {
         $ttl = self::checked($name, $ttl, __METHOD__);
@@ -55,7 +62,11 @@ final class Transients
         return null !== $ttl && set_transient($name, $value, $ttl);
     }
 
-    /** set_site_transient() with the same rules. */
+    /**
+     * set_site_transient() with the same rules.
+     *
+     * @api pro
+     */
     public static function set_site(string $name, mixed $value, int $ttl): bool
     {
         $ttl = self::checked($name, $ttl, __METHOD__);

@@ -67,22 +67,33 @@ if (! defined('ABSPATH')) {
  * wpmcp_backup_step_limits (see step_limits()). handle() stays the
  * one-request build for callers that need the archive at once (the
  * safety archive a restore takes).
+ * @api pro
  */
 class Run_Backup_Job
 {
+    /** @api pro */
     public const HOOK = 'wpmcp_run_backup_job';
 
-    /** Job types that produce a site archive rather than a WXR export. */
+    /**
+     * Job types that produce a site archive rather than a WXR export.
+     *
+     * @api pro
+     */
     public const ARCHIVE_TYPES = ['full', 'database', 'files', 'uploads'];
 
     /**
      * Seconds a step marked running may stay silent before another delivery
      * of the event takes it over as dead. A live step heartbeats at least
      * every Backup_Job_Store::HEARTBEAT_SECONDS, including inside close().
+     * @api pro
      */
     public const STEP_IDLE_SECONDS = 90;
 
-    /** Steps in a row the host may kill before the job is failed. */
+    /**
+     * Steps in a row the host may kill before the job is failed.
+     *
+     * @api pro
+     */
     public const MAX_STEP_ATTEMPTS = 3;
 
     /** @var callable(array, callable): array */
@@ -91,6 +102,7 @@ class Run_Backup_Job
     /** Whether the producer is the default one, the only one that can chunk. */
     private bool $default_producer;
 
+    /** @api pro */
     public function __construct(?callable $producer = null)
     {
         $this->default_producer = null === $producer;
@@ -100,6 +112,7 @@ class Run_Backup_Job
     /**
      * Whether a job is built in steps: an archive job on a host with a PHP
      * time limit. Filter wpmcp_backup_chunked to force it either way.
+     * @api pro
      */
     public static function chunked(array $job): bool
     {
@@ -119,6 +132,7 @@ class Run_Backup_Job
      * rows per SELECT. Filter: wpmcp_backup_step_limits (limits, job).
      *
      * @return array{seconds: float, hard_seconds: ?float, batch_files: int, batch_bytes: int, dump_rows: int}
+     * @api pro
      */
     public static function step_limits(array $job): array
     {
@@ -157,6 +171,7 @@ class Run_Backup_Job
      * always did.
      *
      * @return callable(array, callable): array
+     * @api pro
      */
     public static function default_producer(): callable
     {
@@ -225,6 +240,7 @@ class Run_Backup_Job
      * their scope in the type itself. 'all' is the job store's default and
      * means "whatever this type implies" rather than a deliberate choice,
      * which is why it does not override the type.
+     * @api pro
      */
     public static function archive_scope(array $job): ?string
     {
@@ -267,6 +283,7 @@ class Run_Backup_Job
      * The WP-Cron entry point (Plugin::boot() hooks it to self::HOOK). A
      * job that is not chunked runs through handle() in this request; a
      * chunked one starts or continues its build by one step.
+     * @api pro
      */
     public function handle_scheduled(int $job_id): void
     {
@@ -510,6 +527,7 @@ class Run_Backup_Job
         return Backup_Job_Store::transition($job_id, 'queued', ['status' => 'running']);
     }
 
+    /** @api pro */
     public function handle(int $job_id): void
     {
         // No backup runs during another request's restore (issue #1152),

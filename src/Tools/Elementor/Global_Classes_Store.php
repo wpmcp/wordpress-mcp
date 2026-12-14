@@ -26,14 +26,22 @@ if (! defined('ABSPATH')) {
  * snapshot would not bring a deleted class back. Rollback_Service replays the
  * captured set through the same repository, so rollback-operation resurrects a
  * deleted class, its variants and its position in one step.
+ * @api pro
  */
 class Global_Classes_Store
 {
+    /** @api pro */
     public const REPOSITORY = '\\Elementor\\Modules\\GlobalClasses\\Global_Classes_Repository';
+    /** @api pro */
     public const META_KEY   = '_elementor_global_classes';
+    /** @api pro */
     public const UPDATE_CAP = 'elementor_global_classes_update_class';
 
-    /** Snapshot object type; Rollback_Service::apply_snapshot() dispatches on it. */
+    /**
+     * Snapshot object type; Rollback_Service::apply_snapshot() dispatches on it.
+     *
+     * @api pro
+     */
     public const SNAPSHOT_TYPE = 'elementor_global_classes';
 
     /**
@@ -42,6 +50,7 @@ class Global_Classes_Store
      * against, AND atomic elements turned on. Elementor only boots its global
      * classes module (the post type, the CSS output, the editor panel) when
      * atomic elements are on, so a class written without them never renders.
+     * @api pro
      */
     public static function is_supported(): bool
     {
@@ -54,6 +63,7 @@ class Global_Classes_Store
      * that has not run Elementor's capability migration still works. The
      * ability itself is registered with manage_options, so this is a
      * defence-in-depth re-check at execution time rather than the only gate.
+     * @api pro
      */
     public static function can_edit(): bool
     {
@@ -70,6 +80,7 @@ class Global_Classes_Store
      * its classes instead of looking empty.
      *
      * @return array{kit_id:int,items:array<string,array>,order:array<int,string>}|\WP_Error
+     * @api pro
      */
     public static function read()
     {
@@ -106,6 +117,7 @@ class Global_Classes_Store
      * otherwise delete a class another agent added between read and write;
      * list-global-classes hands this back as `state_hash` and the write tools
      * refuse a mismatch instead of clobbering.
+     * @api pro
      */
     public static function state_hash(array $items, array $order): string
     {
@@ -120,6 +132,7 @@ class Global_Classes_Store
      * capability, availability, and a matching expected_hash.
      *
      * @return array{kit_id:int,items:array<string,array>,order:array<int,string>}|\WP_Error
+     * @api pro
      */
     public static function guard(array $args)
     {
@@ -160,6 +173,7 @@ class Global_Classes_Store
      *
      * @param array $before the guard() state, captured for rollback.
      * @return array|\WP_Error
+     * @api pro
      */
     public static function write(array $before, array $items, array $order, string $tool_name, array $args)
     {
@@ -209,7 +223,11 @@ class Global_Classes_Store
         ];
     }
 
-    /** Write the class set through Elementor's repository. */
+    /**
+     * Write the class set through Elementor's repository.
+     *
+     * @api pro
+     */
     public static function persist(array $items, array $order): void
     {
         $repo = call_user_func([self::REPOSITORY, 'make']);

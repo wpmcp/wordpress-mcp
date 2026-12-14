@@ -36,17 +36,29 @@ if (! defined('ABSPATH')) {
  *  - 'wc_booking_rules': a bookable product's own availability rules (the
  *    _wc_booking_availability meta), restored through the product so
  *    Bookings clears its cached availability.
+ * @api pro
  */
 final class Wc_Booking_Snapshot
 {
+    /** @api pro */
     public const TYPE        = 'wc_booking';
+    /** @api pro */
     public const CREATE_TYPE = 'wc_booking_create';
+    /** @api pro */
     public const RULES_TYPE  = 'wc_booking_rules';
 
-    /** The post type Bookings stores bookings in. */
+    /**
+     * The post type Bookings stores bookings in.
+     *
+     * @api pro
+     */
     public const POST_TYPE = 'wc_booking';
 
-    /** Booking meta keys and the WC_Booking prop each holds (WC_Booking_Data_Store, Bookings 3.14.0). */
+    /**
+     * Booking meta keys and the WC_Booking prop each holds (WC_Booking_Data_Store, Bookings 3.14.0).
+     *
+     * @api pro
+     */
     public const META = [
         '_booking_all_day'                => 'all_day',
         '_booking_cost'                   => 'cost',
@@ -66,7 +78,11 @@ final class Wc_Booking_Snapshot
         '_booking_attendance_status'      => 'attendance_status',
     ];
 
-    /** The product meta key holding a bookable product's own availability rules. */
+    /**
+     * The product meta key holding a bookable product's own availability rules.
+     *
+     * @api pro
+     */
     public const RULES_META = '_wc_booking_availability';
 
     /**
@@ -88,6 +104,7 @@ final class Wc_Booking_Snapshot
      * Ignored outside the test suite.
      *
      * @param object|null $double
+     * @api pro
      */
     public static function set_double_for_tests($double): void
     {
@@ -97,7 +114,11 @@ final class Wc_Booking_Snapshot
         self::$double = $double;
     }
 
-    /** Whether WooCommerce Bookings is loaded (its main class, and its functions once WooCommerce is there). */
+    /**
+     * Whether WooCommerce Bookings is loaded (its main class, and its functions once WooCommerce is there).
+     *
+     * @api pro
+     */
     public static function is_active(): bool
     {
         if (null !== self::$double) {
@@ -113,6 +134,7 @@ final class Wc_Booking_Snapshot
      * the key is absent), or null when the id names no booking.
      *
      * @return array{id: int, status: string, order_id: int, author: int, date_created: string, meta: array<string, mixed>}|null
+     * @api pro
      */
     public static function row(int $id): ?array
     {
@@ -142,6 +164,7 @@ final class Wc_Booking_Snapshot
      * Booking statuses this site knows.
      *
      * @return string[]
+     * @api pro
      */
     public static function statuses(): array
     {
@@ -157,7 +180,11 @@ final class Wc_Booking_Snapshot
         return self::STATUSES;
     }
 
-    /** The bookable product an id names, or null (any other product included). */
+    /**
+     * The bookable product an id names, or null (any other product included).
+     *
+     * @api pro
+     */
     public static function product(int $id): ?\WC_Product
     {
         if ($id <= 0) {
@@ -178,6 +205,7 @@ final class Wc_Booking_Snapshot
      * The product types Bookings adds (wc_bookings_get_product_types()).
      *
      * @return string[]
+     * @api pro
      */
     public static function product_types(): array
     {
@@ -191,6 +219,7 @@ final class Wc_Booking_Snapshot
      * The resource ids a bookable product offers.
      *
      * @return int[]
+     * @api pro
      */
     public static function resource_ids(\WC_Product $product): array
     {
@@ -213,6 +242,7 @@ final class Wc_Booking_Snapshot
      *
      * @param array<string, mixed> $posted wc_bookings_field_* form fields.
      * @return array{data: array<string, mixed>, cost: float|int|string}|\WP_Error
+     * @api pro
      */
     public static function plan(\WC_Product $product, array $posted)
     {
@@ -239,6 +269,7 @@ final class Wc_Booking_Snapshot
      * manual booking screen does. Returns its id, or 0.
      *
      * @param array<string, mixed> $props
+     * @api pro
      */
     public static function make(array $props, string $status): int
     {
@@ -253,7 +284,11 @@ final class Wc_Booking_Snapshot
         return (int) $booking->save();
     }
 
-    /** Move a booking to a status through WC_Booking::update_status(), so its hooks and emails run. */
+    /**
+     * Move a booking to a status through WC_Booking::update_status(), so its hooks and emails run.
+     *
+     * @api pro
+     */
     public static function set_status(int $id, string $status): bool
     {
         if (null !== self::$double) {
@@ -271,6 +306,7 @@ final class Wc_Booking_Snapshot
      * product, so Bookings saves them its way and clears cached availability.
      *
      * @param array<int, array<string, mixed>> $rules
+     * @api pro
      */
     public static function set_rules(int $product_id, array $rules): void
     {
@@ -292,6 +328,7 @@ final class Wc_Booking_Snapshot
      *
      * @param array<string, mixed> $query product_ids, min_date, max_date, resource_ids, hide_unavailable, page, limit.
      * @return array{records: array<int, array<string, mixed>>, count: int}|\WP_Error
+     * @api pro
      */
     public static function slots(array $query)
     {
@@ -313,7 +350,11 @@ final class Wc_Booking_Snapshot
         ];
     }
 
-    /** Delete a booking for good, through the plugin (its delete hooks and cache flush run). */
+    /**
+     * Delete a booking for good, through the plugin (its delete hooks and cache flush run).
+     *
+     * @api pro
+     */
     public static function remove(int $id): void
     {
         if (null !== self::$double) {
@@ -334,6 +375,7 @@ final class Wc_Booking_Snapshot
      * After a booking's fields were written back directly: let Bookings
      * schedule (or clear) its reminder and completion events from them, and
      * flush the availability it cached.
+     * @api pro
      */
     public static function refresh(int $id): void
     {
@@ -356,6 +398,7 @@ final class Wc_Booking_Snapshot
 
     // ---------------------------------------------------------- snapshots
 
+    /** @api pro */
     public static function capture(int $id): array
     {
         $row = self::row($id);
@@ -385,6 +428,7 @@ final class Wc_Booking_Snapshot
     /**
      * Put a booking back to a 'wc_booking' snapshot. Returns a warning when
      * part of it could not be restored, else null.
+     * @api pro
      */
     public static function restore(array $snapshot): ?string
     {
@@ -454,6 +498,7 @@ final class Wc_Booking_Snapshot
      * cannot be written the booking is deleted again and the error rethrown.
      *
      * @param array<string, mixed> $args
+     * @api pro
      */
     public static function record_creation(int $id, string $tool_name, array $args, string $session_id): string
     {
@@ -481,7 +526,11 @@ final class Wc_Booking_Snapshot
         return $operation_id;
     }
 
-    /** Undo a 'wc_booking_create' row: delete the booking it made. Returns a warning, or null. */
+    /**
+     * Undo a 'wc_booking_create' row: delete the booking it made. Returns a warning, or null.
+     *
+     * @api pro
+     */
     public static function undo_creation(array $snapshot): ?string
     {
         $id  = (int) ($snapshot['object_id'] ?? 0);
@@ -496,7 +545,11 @@ final class Wc_Booking_Snapshot
         return null === self::row($id) ? null : "Booking {$id} created by this operation could not be deleted; it was left in place.";
     }
 
-    /** A bookable product's own availability rules as a 'wc_booking_rules' snapshot. */
+    /**
+     * A bookable product's own availability rules as a 'wc_booking_rules' snapshot.
+     *
+     * @api pro
+     */
     public static function capture_rules(int $product_id): array
     {
         $exists = $product_id > 0 && metadata_exists('post', $product_id, self::RULES_META);
@@ -510,7 +563,11 @@ final class Wc_Booking_Snapshot
         ];
     }
 
-    /** Put a bookable product's availability rules back. Returns a warning, or null. */
+    /**
+     * Put a bookable product's availability rules back. Returns a warning, or null.
+     *
+     * @api pro
+     */
     public static function restore_rules(array $snapshot): ?string
     {
         $id   = (int) ($snapshot['object_id'] ?? 0);

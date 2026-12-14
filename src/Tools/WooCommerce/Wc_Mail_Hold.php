@@ -26,6 +26,7 @@ if (! defined('ABSPATH')) {
  *
  * Undo runs inside a hold too: restoring a status fires the reverse
  * transition, and an undo must not email the customer.
+ * @api pro
  */
 final class Wc_Mail_Hold
 {
@@ -49,6 +50,7 @@ final class Wc_Mail_Hold
      * @template T
      * @param callable(): T $write
      * @return T
+     * @api pro
      */
     public static function run(callable $write, bool $notify = false)
     {
@@ -73,7 +75,11 @@ final class Wc_Mail_Hold
         }
     }
 
-    /** The side_effects note a tool returns, for a write that may email the customer. */
+    /**
+     * The side_effects note a tool returns, for a write that may email the customer.
+     *
+     * @api pro
+     */
     public static function note(bool $notify): string
     {
         return $notify
@@ -86,6 +92,7 @@ final class Wc_Mail_Hold
      * enabled and had a recipient is recorded, so the tool can offer to send
      * it later (follow_up); the address itself is never kept. $item is the
      * email's object (the order), $email the WC_Email.
+     * @api pro
      */
     public static function disabled(mixed $enabled = false, mixed $item = null, mixed $email = null): bool
     {
@@ -111,6 +118,7 @@ final class Wc_Mail_Hold
      * The customer emails the last finished hold kept back, oldest first.
      *
      * @return array<int, array{email_id: string, title: string, object_id: int}>
+     * @api pro
      */
     public static function kept(): array
     {

@@ -20,6 +20,7 @@ if (! defined('ABSPATH')) {
  * stores them as the strings '0'/'1' on the post: the adapter normalizes
  * that string-vs-bool difference on both read and write so callers only ever
  * deal with booleans.
+ * @api pro
  */
 class SEO_Adapter
 {
@@ -65,7 +66,11 @@ class SEO_Adapter
         'nofollow'      => '_genesis_nofollow',
     ];
 
-    /** Slim SEO keeps every post and term field in this one meta array. */
+    /**
+     * Slim SEO keeps every post and term field in this one meta array.
+     *
+     * @api pro
+     */
     public const SLIM_SEO_META = 'slim_seo';
 
     /**
@@ -81,6 +86,7 @@ class SEO_Adapter
     /** Test seam: force the detected plugin. Guarded by WPMCP_TESTING. */
     private static ?string $active_override = null;
 
+    /** @api pro */
     public static function set_active_plugin_for_tests(?string $plugin): void
     {
         if (defined('WPMCP_TESTING') && WPMCP_TESTING) {
@@ -91,6 +97,7 @@ class SEO_Adapter
     /**
      * Which SEO plugin is active: 'yoast', 'rankmath', 'seopress',
      * 'seoframework', 'surerank', 'aioseo', 'slimseo', or '' when none is.
+     * @api pro
      */
     public static function active_plugin(): string
     {
@@ -109,6 +116,7 @@ class SEO_Adapter
      * helper used to restate the checks and had drifted to knowing only
      * Yoast and RankMath, which makes a test skip itself on a SEOPress or
      * SureRank leg while the code it covers is live: a silent green.
+     * @api pro
      */
     public static function detect_active_plugin(): string
     {
@@ -150,13 +158,21 @@ class SEO_Adapter
         return '';
     }
 
-    /** Whether Slim SEO is loaded. Filterable, so tests need not install it. */
+    /**
+     * Whether Slim SEO is loaded. Filterable, so tests need not install it.
+     *
+     * @api pro
+     */
     public static function slim_seo_present(): bool
     {
         return (bool) apply_filters('wpmcp_seo_slim_seo_active', defined('SLIM_SEO_VER'));
     }
 
-    /** The table store class for the active plugin, or null when it keeps post meta. */
+    /**
+     * The table store class for the active plugin, or null when it keeps post meta.
+     *
+     * @api pro
+     */
     public static function table_store(): ?string
     {
         return self::TABLE_STORES[self::active_plugin()] ?? null;
@@ -168,6 +184,7 @@ class SEO_Adapter
      * its own table, the post's row there.
      *
      * @return array{object_type: string, object_id: int|string}
+     * @api pro
      */
     public static function post_snapshot_target(int $post_id): array
     {
@@ -181,6 +198,7 @@ class SEO_Adapter
     /**
      * Human-readable plugin name and version for get-seo-status, or null when
      * no supported SEO plugin is active.
+     * @api pro
      */
     public static function plugin_info(): ?array
     {
@@ -242,6 +260,7 @@ class SEO_Adapter
     /**
      * The postmeta key map for the active plugin, or an empty array when no
      * supported SEO plugin is active.
+     * @api pro
      */
     public static function meta_keys(): array
     {
@@ -322,6 +341,7 @@ class SEO_Adapter
      * noindex as 1, and empty values dropped (it stores through
      * array_filter()). Slim SEO has no focus keyword or nofollow field, so
      * those are ignored. Shared with the term path.
+     * @api pro
      */
     public static function slim_seo_apply(array $data, array $fields): array
     {
@@ -337,7 +357,11 @@ class SEO_Adapter
         return array_filter($data);
     }
 
-    /** A Slim SEO array read as the neutral field set. */
+    /**
+     * A Slim SEO array read as the neutral field set.
+     *
+     * @api pro
+     */
     public static function slim_seo_fields($data): array
     {
         $data = is_array($data) ? $data : [];
@@ -369,6 +393,7 @@ class SEO_Adapter
      * Read the neutral SEO field set for a post from the active plugin's
      * postmeta keys. noindex/nofollow are normalized to booleans regardless
      * of how the active plugin stores them on the post.
+     * @api pro
      */
     public static function get_meta(int $post_id): array
     {
@@ -432,6 +457,7 @@ class SEO_Adapter
      * left untouched. Callers are expected to route this through
      * Safe_Mutation themselves so the change is snapshotted and undoable;
      * this method performs the raw postmeta writes only.
+     * @api pro
      */
     public static function update_meta(int $post_id, array $fields): void
     {

@@ -15,11 +15,14 @@ if (! defined('ABSPATH')) {
  * Storage for custom block specs as `wpmcp_block` posts (spec in the
  * _wpmcp_block_spec meta, active/inactive via post_status). Ordinary post +
  * postmeta, reversible through the standard trash.
+ * @api pro
  */
 class Block_Spec_Store
 {
+    /** @api pro */
     public const POST_TYPE = 'wpmcp_block';
 
+    /** @api pro */
     public static function ensure_post_type(): void
     {
         if (! post_type_exists(self::POST_TYPE)) {
@@ -36,6 +39,7 @@ class Block_Spec_Store
      * @param string $status 'publish' (active) or 'draft' (inactive, e.g. a
      *                       marketplace install awaiting review).
      * @return int|\WP_Error
+     * @api pro
      */
     public static function create(array $spec, string $status = 'publish')
     {
@@ -67,6 +71,7 @@ class Block_Spec_Store
         return $id;
     }
 
+    /** @api pro */
     public static function update(int $id, array $spec): bool
     {
         if (! self::is_block($id)) {
@@ -96,6 +101,7 @@ class Block_Spec_Store
      *
      * @param callable():bool $write
      * @return string|\WP_Error the operation_id, or a WP_Error after a rollback.
+     * @api pro
      */
     public static function mutate(int $id, string $tool, array $args, callable $write)
     {
@@ -123,6 +129,7 @@ class Block_Spec_Store
         return $operation_id;
     }
 
+    /** @api pro */
     public static function get(int $id): ?array
     {
         if (! self::is_block($id)) {
@@ -132,7 +139,11 @@ class Block_Spec_Store
         return is_array($spec) ? $spec : null;
     }
 
-    /** @return array<int,array{block_id:int,name:string,title:string,status:string}> */
+    /**
+     * @return array<int,array{block_id:int,name:string,title:string,status:string}>
+     *
+     * @api pro
+     */
     public static function all(bool $active_only = false): array
     {
         self::ensure_post_type();
@@ -160,6 +171,7 @@ class Block_Spec_Store
         return $out;
     }
 
+    /** @api pro */
     public static function is_block(int $id): bool
     {
         return $id > 0 && self::POST_TYPE === get_post_type($id);
@@ -173,6 +185,7 @@ class Block_Spec_Store
      * the candidates in SQL, and each candidate is then confirmed against the
      * unserialized spec, since a control or attribute carrying the same name
      * would match the fragment too.
+     * @api pro
      */
     public static function find_by_name(string $name): ?int
     {

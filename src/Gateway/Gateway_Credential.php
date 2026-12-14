@@ -61,14 +61,24 @@ if (! defined('ABSPATH')) {
  * check, so a gateway access token authorises whatever its bound user can
  * do. Scope enforcement is tracked separately; do not read SCOPE as a
  * restriction.
+ * @api pro
  */
 class Gateway_Credential
 {
-    /** Option holding the provisioned gateway client_id. */
+    /**
+     * Option holding the provisioned gateway client_id.
+     *
+     * @api pro
+     */
     public const OPTION = 'wpmcp_gateway_client_id';
 
-    /** Registration identity of the gateway client; used for non-creating lookups. */
+    /**
+     * Registration identity of the gateway client; used for non-creating lookups.
+     *
+     * @api pro
+     */
     public const CLIENT_NAME  = 'WPMCP Gateway';
+    /** @api pro */
     public const REDIRECT_URI = 'urn:wpmcp:gateway';
 
     /**
@@ -77,10 +87,15 @@ class Gateway_Credential
      * endpoint keys registrations by remote IP, so no anonymous caller can
      * produce a row with this fingerprint and have it adopted as the site's
      * gateway client.
+     * @api pro
      */
     public const REGISTRAR_KEY = 'wpmcp-gateway-local';
 
-    /** Scope stamped on gateway refresh tokens and the access tokens they mint. */
+    /**
+     * Scope stamped on gateway refresh tokens and the access tokens they mint.
+     *
+     * @api pro
+     */
     public const SCOPE = Refresh_Token_Store::GATEWAY_SCOPE;
 
     /**
@@ -92,6 +107,7 @@ class Gateway_Credential
      *
      * @throws \RuntimeException When the clients store is full (Client_Store
      *         MAX_CLIENTS) or the just-created record cannot be read back.
+     * @api pro
      */
     public static function ensure_client(): array
     {
@@ -138,6 +154,7 @@ class Gateway_Credential
      * @return array{client_id: string, client_secret: string, refresh_token: string}
      *
      * @throws \RuntimeException When the clients store is full.
+     * @api pro
      */
     public static function issue_for_user(int $user_id): array
     {
@@ -182,13 +199,21 @@ class Gateway_Credential
         ];
     }
 
-    /** Whether a gateway client is currently provisioned. */
+    /**
+     * Whether a gateway client is currently provisioned.
+     *
+     * @api pro
+     */
     public static function is_provisioned(): bool
     {
         return null !== self::current_client();
     }
 
-    /** The provisioned gateway client record, or null. Never token material. */
+    /**
+     * The provisioned gateway client record, or null. Never token material.
+     *
+     * @api pro
+     */
     public static function current_client(): ?array
     {
         $client_id = (string) get_option(self::OPTION, '');
@@ -218,6 +243,7 @@ class Gateway_Credential
      *
      * @return bool True when this call removed something, false when there
      *              was nothing left to remove.
+     * @api pro
      */
     public static function deprovision(): bool
     {

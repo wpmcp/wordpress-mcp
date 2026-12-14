@@ -28,6 +28,7 @@ if (! defined('ABSPATH')) {
  *  - add-order-note {id, resend_note} sends one customer note again through
  *    WooCommerce's customer note email.
  * Every send and every refusal is recorded in the governance audit log.
+ * @api pro
  */
 final class Held_Customer_Email
 {
@@ -50,6 +51,7 @@ final class Held_Customer_Email
      *
      * @param array<int, array{email_id: string, title: string, object_id: int}> $kept
      * @return array<int, array<string, mixed>>
+     * @api pro
      */
     public static function follow_ups(array $kept, int $order_id, string $status): array
     {
@@ -74,6 +76,7 @@ final class Held_Customer_Email
      * The follow_up entry for a customer note that was stored but not emailed.
      *
      * @return array<string, mixed>
+     * @api pro
      */
     public static function note_follow_up(int $order_id, int $note_id): array
     {
@@ -85,6 +88,7 @@ final class Held_Customer_Email
      * change, through WooCommerce's own email class.
      *
      * @return array<string, mixed>
+     * @api pro
      */
     public static function send_status_email(int $order_id, string $email_id, string $expected_status): array
     {
@@ -134,6 +138,7 @@ final class Held_Customer_Email
      * customer note email.
      *
      * @return array<string, mixed>
+     * @api pro
      */
     public static function resend_note(int $order_id, int $note_id): array
     {

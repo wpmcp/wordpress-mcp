@@ -16,12 +16,14 @@ if (! defined('ABSPATH')) {
  * pass (null outside one), the ability group switch and the integration
  * pair registration. Passed in, so a contributor never reaches for the
  * plugin singleton.
+ * @api pro
  */
 final class Edition_Context
 {
     /**
      * @param Closure(string): bool                    $group_enabled
      * @param Closure(Registrar, list<object>): void   $register_integrations
+     * @api pro
      */
     public function __construct(
         public readonly ?Registrar $registrar,
@@ -30,12 +32,17 @@ final class Edition_Context
     ) {
     }
 
+    /** @api pro */
     public function group_enabled(string $group): bool
     {
         return ($this->group_enabled)($group);
     }
 
-    /** @param list<object> $integrations */
+    /**
+     * @param list<object> $integrations
+     *
+     * @api pro
+     */
     public function register_integrations(Registrar $registrar, array $integrations): void
     {
         ($this->register_integrations)($registrar, $integrations);

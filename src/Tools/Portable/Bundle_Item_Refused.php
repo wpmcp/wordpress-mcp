@@ -6,7 +6,11 @@ if (! defined('ABSPATH')) {
     exit;
 }
 
-/** One bundle item a store refused; the import reports it and moves on. */
+/**
+ * One bundle item a store refused; the import reports it and moves on.
+ *
+ * @api pro
+ */
 class Bundle_Item_Refused extends \RuntimeException
 {
     /** @param array<string, mixed> $data merged into the item's skipped entry (a code, what it requires) */

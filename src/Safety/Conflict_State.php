@@ -57,19 +57,36 @@ if (! defined('ABSPATH')) {
  *
  * The editor lock is not part of any of this: a post another user is
  * editing refuses the undo before anything is compared (Edit_Lock).
+ * @api pro
  */
 final class Conflict_State
 {
-    /** Object types with a fingerprint. */
+    /**
+     * Object types with a fingerprint.
+     *
+     * @api pro
+     */
     public const TYPES = [ 'post', 'option' ];
 
-    /** The snapshot data key holding an undo point's scope. */
+    /**
+     * The snapshot data key holding an undo point's scope.
+     *
+     * @api pro
+     */
     public const SCOPE_KEY = 'conflict_scope';
 
-    /** The scope format version. */
+    /**
+     * The scope format version.
+     *
+     * @api pro
+     */
     public const SCOPE_VERSION = 2;
 
-    /** The snapshot data key a rollback sets to the scope keys a post restore is limited to. */
+    /**
+     * The snapshot data key a rollback sets to the scope keys a post restore is limited to.
+     *
+     * @api pro
+     */
     public const RESTORE_KEYS = 'restore_keys';
 
     /** Post columns a post undo writes back and a person can change. */
@@ -138,12 +155,17 @@ final class Conflict_State
         '_uag_page_assets', '_uag_css_file_name', '_uag_js_file_name', 'stackable_optimized_css', 'stackable_optimized_css_raw',
     ];
 
-    /** Plugin table row kinds with a fingerprint (Plugin_Table_Rows_Snapshot kinds). */
+    /**
+     * Plugin table row kinds with a fingerprint (Plugin_Table_Rows_Snapshot kinds).
+     *
+     * @api pro
+     */
     public const ROW_KINDS = [ 'jet_engine' ];
 
     /**
      * Whether this object has a fingerprint. A plugin_table_rows target has
      * one only for a kind in ROW_KINDS, so $object_id is needed for it.
+     * @api pro
      */
     public static function supports(string $object_type, mixed $object_id = null): bool
     {
@@ -185,13 +207,18 @@ final class Conflict_State
      * volatile list), read fresh, or null for a type without one. Used where
      * a write checks its own object between two moments (Safe_Mutation's
      * recovery), never to compare against an undo point's scope.
+     * @api pro
      */
     public static function fingerprint(string $object_type, mixed $object_id): ?string
     {
         return self::whole($object_type, $object_id, null);
     }
 
-    /** The format-1 fingerprint, exactly as format-1 undo points recorded it. */
+    /**
+     * The format-1 fingerprint, exactly as format-1 undo points recorded it.
+     *
+     * @api pro
+     */
     public static function legacy_fingerprint(string $object_type, mixed $object_id): ?string
     {
         return self::whole($object_type, $object_id, self::LEGACY_VOLATILE_META);
@@ -435,6 +462,7 @@ final class Conflict_State
      *
      * @param array<int, string> $keys
      * @return array<string, string>
+     * @api pro
      */
     public static function current(string $object_type, mixed $object_id, array $keys): array
     {
@@ -466,6 +494,7 @@ final class Conflict_State
      * @param array<array-key, mixed> $snapshot
      * @param array<int, string>      $keys
      * @return array<string, string>
+     * @api pro
      */
     public static function before(array $snapshot, array $keys): array
     {
@@ -500,6 +529,7 @@ final class Conflict_State
      *
      * @param array<array-key, mixed> $snapshot
      * @return array<string, string>|null
+     * @api pro
      */
     public static function scope(array $snapshot): ?array
     {
@@ -520,6 +550,7 @@ final class Conflict_State
      * hash columns.
      *
      * @param array<string, string> $map
+     * @api pro
      */
     public static function digest(array $map): string
     {
@@ -535,6 +566,7 @@ final class Conflict_State
      * record_after() can record that moment even when it runs later.
      *
      * @return array<string, string>|null
+     * @api pro
      */
     public static function scope_now(string $operation_id, string $object_type, mixed $object_id): ?array
     {
@@ -571,6 +603,7 @@ final class Conflict_State
      * used only when the undo point cannot be read back.
      *
      * @param array<string, string>|null $scope
+     * @api pro
      */
     public static function record_after(string $operation_id, string $object_type, mixed $object_id, ?string $fingerprint = null, ?string $before = null, ?array $scope = null): void
     {
@@ -611,6 +644,7 @@ final class Conflict_State
      * @param array<array-key, mixed>  $current     Meta now.
      * @param array<int, string>|null  $keys        The scope keys the restore covers.
      * @return array{restore: array<string, mixed>, delete: array<int, string>}
+     * @api pro
      */
     public static function restore_plan(array $snapshotted, array $current, ?array $keys): array
     {
@@ -647,6 +681,7 @@ final class Conflict_State
      * @param array<array-key, mixed> $current     The row now.
      * @param array<int, string>      $keys
      * @return array<array-key, mixed>
+     * @api pro
      */
     public static function scoped_columns(array $snapshotted, array $current, array $keys): array
     {
@@ -663,6 +698,7 @@ final class Conflict_State
      * Whether a scoped post restore covers this taxonomy.
      *
      * @param array<int, string>|null $keys
+     * @api pro
      */
     public static function covers_terms(?array $keys, string $taxonomy): bool
     {
@@ -674,6 +710,7 @@ final class Conflict_State
      * post: one of DROPPED_ON_UNDO, an Elementor migration marker of
      * ELEMENTOR_MIGRATED_META, or WordPress's own oEmbed cache of the post
      * (`_oembed_<md5>`, `_oembed_time_<md5>`).
+     * @api pro
      */
     public static function dropped_on_undo(string $key): bool
     {
@@ -699,6 +736,7 @@ final class Conflict_State
      *
      * @param array<array-key, mixed> $snapshot
      * @return array<int, string>
+     * @api pro
      */
     public static function differences(array $snapshot, string $object_type, mixed $object_id): array
     {
@@ -718,6 +756,7 @@ final class Conflict_State
         return [];
     }
 
+    /** @api pro */
     public static function is_volatile(string $key): bool
     {
         $volatile = apply_filters('wpmcp_conflict_volatile_meta', self::VOLATILE_META);

@@ -29,13 +29,18 @@ if (! defined('ABSPATH')) {
  *   and the arguments they pass it.
  * - Custom attributes (settings._attributes): each name and value is
  *   printed on the element as an attribute, so they are judged as markup.
+ * @api pro
  */
 final class Bricks_Code_Fields implements Code_Fields
 {
     /** The values of a running code element. */
     private const CODE_ELEMENT_KEYS = ['code', 'cssCode', 'javascriptCode', 'useDynamicData'];
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     *
+     * @api pro
+     */
     public function code(mixed $value): array
     {
         $out = [];
@@ -60,7 +65,11 @@ final class Bricks_Code_Fields implements Code_Fields
         return $out;
     }
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     *
+     * @api pro
+     */
     public function markup(mixed $value): array
     {
         $out = [];

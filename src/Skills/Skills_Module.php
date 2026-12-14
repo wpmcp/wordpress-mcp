@@ -25,11 +25,14 @@ if (! defined('ABSPATH')) {
  * The option is read with the same loose truthiness the WordPress settings
  * API produces for a checkbox ('1'/'' or true/false), and anything
  * unexpected degrades to enabled, matching the documented default.
+ * @api pro
  */
 class Skills_Module
 {
+    /** @api pro */
     public const OPTION = 'wpmcp_skills_enabled';
 
+    /** @api pro */
     public static function is_enabled(): bool
     {
         $stored  = get_option(self::OPTION, '1');
@@ -43,7 +46,11 @@ class Skills_Module
         return (bool) apply_filters('wpmcp_skills_enabled', $enabled);
     }
 
-    /** Normalize a settings-form submission to the stored '1'/'' shape. */
+    /**
+     * Normalize a settings-form submission to the stored '1'/'' shape.
+     *
+     * @api pro
+     */
     public static function sanitize($value): string
     {
         if (is_string($value)) {

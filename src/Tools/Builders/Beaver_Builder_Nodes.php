@@ -23,9 +23,11 @@ if (! defined('ABSPATH')) {
  * tree read returns ids and every operation takes ids. An edit only touches
  * the nodes it changes plus the `position` of their siblings, and new nodes
  * are appended to the map, so every other node serializes exactly as before.
+ * @api pro
  */
 class Beaver_Builder_Nodes
 {
+    /** @api pro */
     public const TYPES = ['row', 'column-group', 'column', 'module'];
 
     /** Node properties the tree derives from its own shape. */
@@ -36,6 +38,7 @@ class Beaver_Builder_Nodes
      *
      * @param array<string,object> $nodes
      * @return array<int,array<string,mixed>>
+     * @api pro
      */
     public static function tree(array $nodes, ?string $parent = null): array
     {
@@ -68,6 +71,7 @@ class Beaver_Builder_Nodes
      *
      * @param mixed $tree
      * @return array<string,object>
+     * @api pro
      */
     public static function from_tree($tree): array
     {
@@ -89,6 +93,7 @@ class Beaver_Builder_Nodes
      * @param array<string,object> $nodes
      * @param array<string,mixed>  $settings
      * @return array<string,object>
+     * @api pro
      */
     public static function update(array $nodes, string $id, array $settings): array
     {
@@ -122,6 +127,7 @@ class Beaver_Builder_Nodes
      * @param array<string,object> $nodes
      * @param array<string,mixed>  $spec
      * @return array{0:array<string,object>,1:string} nodes, new node id
+     * @api pro
      */
     public static function add(array $nodes, string $to, ?int $index, array $spec): array
     {
@@ -141,6 +147,7 @@ class Beaver_Builder_Nodes
      *
      * @param array<string,object> $nodes
      * @return array<string,object>
+     * @api pro
      */
     public static function remove(array $nodes, string $id): array
     {
@@ -160,6 +167,7 @@ class Beaver_Builder_Nodes
      *
      * @param array<string,object> $nodes
      * @return array<string,object>
+     * @api pro
      */
     public static function move(array $nodes, string $id, string $to, ?int $index): array
     {
@@ -192,6 +200,7 @@ class Beaver_Builder_Nodes
      * @param array<string,object> $nodes
      * @param array<string,object> $source the template's stored node map
      * @return array{0:array<string,object>,1:string} nodes, first new root id
+     * @api pro
      */
     public static function graft(array $nodes, array $source, string $to, ?int $index, bool $roots_only = false): array
     {
@@ -239,6 +248,7 @@ class Beaver_Builder_Nodes
      *
      * @param array<string,object> $nodes
      * @return array<string,object>
+     * @api pro
      */
     public static function extract(array $nodes, string $id): array
     {
@@ -278,7 +288,11 @@ class Beaver_Builder_Nodes
         return $out;
     }
 
-    /** A new node id in Beaver Builder's shape, unused in $nodes. */
+    /**
+     * A new node id in Beaver Builder's shape, unused in $nodes.
+     *
+     * @api pro
+     */
     public static function fresh_id(array $nodes = []): string
     {
         return self::new_id($nodes);
@@ -289,6 +303,7 @@ class Beaver_Builder_Nodes
      *
      * @param array<string,object> $nodes
      * @return string[]
+     * @api pro
      */
     public static function child_ids(array $nodes, ?string $parent): array
     {
@@ -310,6 +325,7 @@ class Beaver_Builder_Nodes
      *
      * @param array<string,object> $nodes
      * @return array<string,object>
+     * @api pro
      */
     public static function copy(array $nodes): array
     {

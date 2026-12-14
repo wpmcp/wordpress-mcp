@@ -23,17 +23,22 @@ if (! defined('ABSPATH')) {
  * their own capability checks, identities, scopes and governance, and the
  * MCP endpoint and the OAuth flow are never gated here. This decides only
  * who manages the plugin.
+ * @api pro
  */
 final class Management_Access
 {
+    /** @api pro */
     public const CAPABILITY = 'wpmcp_manage';
+    /** @api pro */
     public const OPTION     = 'wpmcp_management_admins';
+    /** @api pro */
     public const CONSTANT   = 'WPMCP_MANAGEMENT_ADMINS';
 
     /**
      * Admin-post hooks WPMCP registers that are not plugin management: the
      * OAuth consent screen, where any user approves a connection to their
      * own account. The entry point test fails on any other unguarded one.
+     * @api pro
      */
     public const UNGUARDED_HOOKS = [
         'admin_post_' . OAuth_Consent_Page::ACTION,
@@ -57,6 +62,7 @@ final class Management_Access
     /** @var mixed */
     private static $constant_for_tests = null;
 
+    /** @api pro */
     public static function register(): void
     {
         add_filter('user_has_cap', [self::class, 'filter_user_has_cap'], 10, 4);
@@ -69,7 +75,11 @@ final class Management_Access
         }
     }
 
-    /** The capability every management entry point checks. */
+    /**
+     * The capability every management entry point checks.
+     *
+     * @api pro
+     */
     public static function capability(): string
     {
         return self::CAPABILITY;
@@ -79,12 +89,14 @@ final class Management_Access
      * Register an admin-post or AJAX handler behind the management check.
      * Every WPMCP admin handler goes through here; the entry point test
      * fails on one that does not.
+     * @api pro
      */
     public static function add_handler(string $hook, callable $handler): void
     {
         add_action($hook, new Guarded_Handler($handler));
     }
 
+    /** @api pro */
     public static function refusal_message(): string
     {
         return __('Sorry, you are not allowed to manage WPMCP on this site.', 'wpmcp');
@@ -100,6 +112,7 @@ final class Management_Access
      * @param mixed               $args
      * @param \WP_User|null       $user
      * @return array<string, bool>
+     * @api pro
      */
     public static function filter_user_has_cap($allcaps, $caps = [], $args = [], $user = null): array
     {
@@ -123,6 +136,7 @@ final class Management_Access
      * @param mixed $user_id
      * @param mixed $args
      * @return array<int, string>
+     * @api pro
      */
     public static function filter_map_meta_cap($caps, $cap = '', $user_id = 0, $args = []): array
     {
@@ -134,7 +148,11 @@ final class Management_Access
         return $caps;
     }
 
-    /** Whether $user_id may manage WPMCP. Null means the current user. */
+    /**
+     * Whether $user_id may manage WPMCP. Null means the current user.
+     *
+     * @api pro
+     */
     public static function can_manage(?int $user_id = null): bool
     {
         $user_id = null === $user_id ? get_current_user_id() : $user_id;
@@ -142,7 +160,11 @@ final class Management_Access
         return $user_id > 0 && user_can($user_id, self::CAPABILITY);
     }
 
-    /** Whether the policy admits $user_id. Says nothing about their role. */
+    /**
+     * Whether the policy admits $user_id. Says nothing about their role.
+     *
+     * @api pro
+     */
     public static function allows(int $user_id): bool
     {
         if ($user_id <= 0) {
@@ -158,6 +180,7 @@ final class Management_Access
      * The policy in force.
      *
      * @return array{source: string, mode: string, ids: int[]}
+     * @api pro
      */
     public static function policy(): array
     {
@@ -185,6 +208,7 @@ final class Management_Access
      *
      * @param mixed $value
      * @return array{mode: string, ids: int[]}|null
+     * @api pro
      */
     public static function parse_constant($value): ?array
     {
@@ -231,7 +255,11 @@ final class Management_Access
         return [] === $ids ? null : array_values(array_unique($ids));
     }
 
-    /** Token for the stored value, so a form rendered before a change is refused. */
+    /**
+     * Token for the stored value, so a form rendered before a change is refused.
+     *
+     * @api pro
+     */
     public static function version(): string
     {
         return md5((string) wp_json_encode(get_option(self::OPTION, [])));
@@ -243,6 +271,7 @@ final class Management_Access
      *
      * @param array<mixed> $ids
      * @return true|\WP_Error
+     * @api pro
      */
     public static function save(string $mode, array $ids, int $actor_id, string $version)
     {
@@ -295,6 +324,7 @@ final class Management_Access
      * where that policy has to be changed.
      *
      * @return true|\WP_Error
+     * @api pro
      */
     public static function reset()
     {
@@ -306,7 +336,11 @@ final class Management_Access
         return true;
     }
 
-    /** `wp wpmcp management-access reset`: let every administrator manage WPMCP again. */
+    /**
+     * `wp wpmcp management-access reset`: let every administrator manage WPMCP again.
+     *
+     * @api pro
+     */
     public static function cli_reset(array $args = [], array $assoc = []): void
     {
         $result = self::reset();
@@ -323,6 +357,7 @@ final class Management_Access
      * read-only view of the constant.
      *
      * @return int[]
+     * @api pro
      */
     public static function non_admin_ids(): array
     {
@@ -332,7 +367,11 @@ final class Management_Access
         ));
     }
 
-    /** Administrators of this site, the people an allowlist can name. */
+    /**
+     * Administrators of this site, the people an allowlist can name.
+     *
+     * @api pro
+     */
     public static function administrators(): array
     {
         return get_users(['capability' => 'manage_options', 'orderby' => 'display_name']);
@@ -352,6 +391,7 @@ final class Management_Access
         );
     }
 
+    /** @api pro */
     public static function constant_defined(): bool
     {
         if (self::$constant_overridden) {
@@ -377,6 +417,7 @@ final class Management_Access
      * need several values use this instead. Ignored outside WPMCP_TESTING.
      *
      * @param mixed $value
+     * @api pro
      */
     public static function set_constant_for_tests(bool $defined, $value = null): void
     {

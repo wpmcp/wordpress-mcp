@@ -14,11 +14,13 @@ if (! defined('ABSPATH')) {
  * available, rather than through WordPress's generic invalid_taxonomy
  * WP_Error. An agent that gets told "categories, post_tag" back can correct
  * itself in one turn; one that gets "Invalid taxonomy" usually cannot.
+ * @api pro
  */
 class Term_Support
 {
     /**
      * @throws \InvalidArgumentException When the taxonomy is missing or not registered.
+     * @api pro
      */
     public static function require_taxonomy(array $args): string
     {
@@ -48,6 +50,7 @@ class Term_Support
      * a tool go unused.
      *
      * @throws \InvalidArgumentException When neither identifier resolves.
+     * @api pro
      */
     public static function require_term(array $args, string $taxonomy): \WP_Term
     {
@@ -73,7 +76,11 @@ class Term_Support
         throw new \InvalidArgumentException('Provide either term_id or slug.');
     }
 
-    /** The public shape of a term in every tool's response. */
+    /**
+     * The public shape of a term in every tool's response.
+     *
+     * @api pro
+     */
     public static function shape(\WP_Term $term, bool $with_meta = false): array
     {
         $out = [

@@ -26,19 +26,32 @@ if (! defined('ABSPATH')) {
  *
  * block_rules() is read on every non-read-only permission check, so it is
  * memoized per request and capped at MAX_RULES entries.
+ * @api pro
  */
 class Memory_Store
 {
+    /** @api pro */
     public const POST_TYPE = 'wpmcp_memory';
 
+    /** @api pro */
     public const META_KIND     = '_wpmcp_memory_kind';
+    /** @api pro */
     public const META_SEVERITY = '_wpmcp_memory_severity';
+    /** @api pro */
     public const META_TARGETS  = '_wpmcp_memory_targets';
 
-    /** Hard ceiling on enforced rules read per request. */
+    /**
+     * Hard ceiling on enforced rules read per request.
+     *
+     * @api pro
+     */
     public const MAX_RULES = 200;
 
-    /** Default number of entries a list() call returns. */
+    /**
+     * Default number of entries a list() call returns.
+     *
+     * @api pro
+     */
     public const DEFAULT_LIMIT = 20;
 
     /** @var array<int, array<string, mixed>>|null memoized published block rules. */
@@ -60,6 +73,7 @@ class Memory_Store
      * by the issue #479 policy): publishing an entry can silence a
      * guardrail or inject instructions into every agent session, which is the
      * same trust level as the rest of wpmcp's admin surface.
+     * @api pro
      */
     public static function ensure_post_type(): void
     {
@@ -107,6 +121,7 @@ class Memory_Store
      *
      * @param array<string, mixed> $raw
      * @return int|\WP_Error the new entry id.
+     * @api pro
      */
     public static function propose(array $raw)
     {
@@ -139,6 +154,7 @@ class Memory_Store
     /**
      * Publish a pending entry (the admin approval action). Returns false for
      * anything that is not a memory entry.
+     * @api pro
      */
     public static function approve(int $id): bool
     {
@@ -150,7 +166,11 @@ class Memory_Store
         return true;
     }
 
-    /** Send an entry back to pending, immediately un-enforcing it. */
+    /**
+     * Send an entry back to pending, immediately un-enforcing it.
+     *
+     * @api pro
+     */
     public static function unpublish(int $id): bool
     {
         if (! self::is_entry($id)) {
@@ -172,6 +192,7 @@ class Memory_Store
      *
      * @param array<string, mixed> $raw
      * @return true|\WP_Error
+     * @api pro
      */
     public static function update_fields(int $id, array $raw)
     {
@@ -189,7 +210,11 @@ class Memory_Store
         return true;
     }
 
-    /** @return array<string, mixed>|null the normalized entry, or null. */
+    /**
+     * @return array<string, mixed>|null the normalized entry, or null.
+     *
+     * @api pro
+     */
     public static function get(int $id): ?array
     {
         if (! self::is_entry($id)) {
@@ -199,6 +224,7 @@ class Memory_Store
         return null === $post ? null : self::to_entry($post);
     }
 
+    /** @api pro */
     public static function is_entry(int $id): bool
     {
         return $id > 0 && self::POST_TYPE === get_post_type($id);
@@ -207,6 +233,7 @@ class Memory_Store
     /**
      * @param array{status?:string|string[],kind?:string|string[],topic?:string,limit?:int,exclude_kind?:string} $args
      * @return array<int, array<string, mixed>>
+     * @api pro
      */
     public static function query(array $args = []): array
     {
@@ -259,7 +286,11 @@ class Memory_Store
         return $entries;
     }
 
-    /** Published entries that are not session summaries: the guidance set. */
+    /**
+     * Published entries that are not session summaries: the guidance set.
+     *
+     * @api pro
+     */
     public static function guidance(int $limit = self::DEFAULT_LIMIT, string $topic = ''): array
     {
         return self::query([
@@ -270,7 +301,11 @@ class Memory_Store
         ]);
     }
 
-    /** Published session summaries, newest last (id order), for recall. */
+    /**
+     * Published session summaries, newest last (id order), for recall.
+     *
+     * @api pro
+     */
     public static function sessions(int $limit = 10, string $topic = ''): array
     {
         return self::query([
@@ -287,6 +322,7 @@ class Memory_Store
      * non-read-only permission check.
      *
      * @return array<int, array<string, mixed>>
+     * @api pro
      */
     public static function block_rules(): array
     {
@@ -346,6 +382,7 @@ class Memory_Store
         return $rules;
     }
 
+    /** @api pro */
     public static function pending_count(): int
     {
         self::ensure_post_type();
@@ -353,7 +390,11 @@ class Memory_Store
         return (int) ($counts->pending ?? 0);
     }
 
-    /** Drop the memoized rule set (called on every write, and by tests). */
+    /**
+     * Drop the memoized rule set (called on every write, and by tests).
+     *
+     * @api pro
+     */
     public static function flush_rules_cache(): void
     {
         self::$rules_cache = null;
@@ -368,6 +409,7 @@ class Memory_Store
      * @param string   $new_status
      * @param string   $old_status
      * @param \WP_Post $post
+     * @api pro
      */
     public static function flush_rules_cache_on_transition($new_status, $old_status, $post): void
     {
@@ -382,6 +424,7 @@ class Memory_Store
      *
      * @param int      $post_id
      * @param \WP_Post $post
+     * @api pro
      */
     public static function flush_rules_cache_on_delete($post_id, $post = null): void
     {

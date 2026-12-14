@@ -33,13 +33,18 @@ if (! defined('ABSPATH')) {
  * against the spec, build_settings() maps them onto Elementor's real control
  * value shapes ('yes'/'' switchers, {url,is_external,nofollow} links,
  * {id,url} media, {size,unit} sliders, repeater items with generated _id).
+ * @api pro
  */
 class Widget_Catalog
 {
     /** @var array<string, array>|null */
     private static ?array $catalog = null;
 
-    /** @return array<string, array> every definition, keyed by widget type. */
+    /**
+     * @return array<string, array<mixed>> every definition, keyed by widget type.
+     *
+     * @api pro
+     */
     public static function all(): array
     {
         if (null !== self::$catalog) {
@@ -57,17 +62,23 @@ class Widget_Catalog
         return self::$catalog = $catalog;
     }
 
+    /** @api pro */
     public static function has(string $type): bool
     {
         return isset(self::all()[ $type ]);
     }
 
+    /** @api pro */
     public static function get(string $type): ?array
     {
         return self::all()[ $type ] ?? null;
     }
 
-    /** @return array<string, array{type:string,title:string,category:string,purpose:string,requires:string}> */
+    /**
+     * @return array<string, array{type:string,title:string,category:string,purpose:string,requires:string}>
+     *
+     * @api pro
+     */
     public static function summaries(): array
     {
         $out = [];
@@ -87,6 +98,7 @@ class Widget_Catalog
      * The curated schema served by get-widget-schema: the definition with
      * every param spec normalized (control name, required and responsive
      * flags always present).
+     * @api pro
      */
     public static function curated_schema(string $type): ?array
     {
@@ -141,6 +153,7 @@ class Widget_Catalog
      * Elementor registers promotion placeholders under Pro widget names
      * (Elementor\Modules\Promotions\...); those are ads, not widgets, and
      * must never be inserted into a page, so they resolve to null here.
+     * @api pro
      */
     public static function installed_widget(string $type): ?\Elementor\Widget_Base
     {
@@ -163,6 +176,7 @@ class Widget_Catalog
      * @param bool $enforce_required false when patching (update-widget):
      *                               a patch touches only what it names.
      * @return \WP_Error|null null when valid.
+     * @api pro
      */
     public static function validate(string $type, array $params, bool $enforce_required = true): ?\WP_Error
     {
@@ -339,6 +353,7 @@ class Widget_Catalog
      * @param array<mixed> $params
      * @param array<mixed> $stored
      * @return array<mixed>
+     * @api pro
      */
     public static function build_settings(string $type, array $params, array $stored = []): array
     {

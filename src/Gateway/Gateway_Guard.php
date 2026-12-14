@@ -47,9 +47,11 @@ if (! defined('ABSPATH')) {
  * `wp wpmcp gateway-revoke` outside the ability registry, so it survives a
  * build or a configuration in which the gateway abilities are not
  * registered.
+ * @api pro
  */
 class Gateway_Guard
 {
+    /** @api pro */
     public static function register(): void
     {
         add_filter('wpmcp_current_identity', [self::class, 'filter_current_identity']);
@@ -62,7 +64,11 @@ class Gateway_Guard
         }
     }
 
-    /** Whether a validated token record belongs to the gateway client. */
+    /**
+     * Whether a validated token record belongs to the gateway client.
+     *
+     * @api pro
+     */
     public static function is_gateway_token(array $record): bool
     {
         $client_id = (string) ($record['client_id'] ?? '');
@@ -77,6 +83,7 @@ class Gateway_Guard
      *
      * @param bool  $accepted Whether the token authenticates this request.
      * @param array $record   The validated token record.
+     * @api pro
      */
     public static function filter_bearer_token_accepted($accepted, $record = []): bool
     {
@@ -113,6 +120,7 @@ class Gateway_Guard
      * rest_api_loaded dispatches it.
      *
      * @param \WP|mixed $wp The WP instance parse_request passes.
+     * @api pro
      */
     public static function enforce_dispatched_route($wp): void
     {
@@ -142,6 +150,7 @@ class Gateway_Guard
      *
      * @param string|null $identity Whatever a higher-priority listener resolved.
      * @return string|null
+     * @api pro
      */
     public static function filter_current_identity($identity)
     {
@@ -157,6 +166,7 @@ class Gateway_Guard
      * The kill switch: the credential and its binding, locally. No network.
      *
      * @return bool True when something was removed.
+     * @api pro
      */
     public static function kill(string $reason): bool
     {
@@ -167,7 +177,11 @@ class Gateway_Guard
         return $removed;
     }
 
-    /** `wp wpmcp gateway-revoke`: WP-CLI is already root-equivalent on the box. */
+    /**
+     * `wp wpmcp gateway-revoke`: WP-CLI is already root-equivalent on the box.
+     *
+     * @api pro
+     */
     public static function cli_revoke(array $args = [], array $assoc = []): void
     {
         $removed = self::kill('cli');

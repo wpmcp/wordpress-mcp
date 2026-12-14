@@ -23,6 +23,7 @@ if (! defined('ABSPATH')) {
  *
  * Implementations read decoded data only: each answer depends on the
  * argument alone.
+ * @api pro
  */
 interface Code_Fields
 {
@@ -35,6 +36,7 @@ interface Code_Fields
      *
      * @param mixed $value Decoded builder data (open data: trees and arrays of any shape).
      * @return list<string>
+     * @api pro
      */
     public function code(mixed $value): array;
 
@@ -44,6 +46,7 @@ interface Code_Fields
      *
      * @param mixed $value Decoded builder data (open data: trees and arrays of any shape).
      * @return list<string>
+     * @api pro
      */
     public function markup(mixed $value): array;
 }

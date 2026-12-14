@@ -19,13 +19,22 @@ if (! defined('ABSPATH')) {
  * A masked value sent back unchanged (a read, edited, then written whole)
  * means "keep what is stored", so a masked round-trip never overwrites a
  * live credential with the mask.
+ * @api pro
  */
 final class Gateway_Secrets
 {
-    /** What a non-empty secret value reads as. */
+    /**
+     * What a non-empty secret value reads as.
+     *
+     * @api pro
+     */
     public const MASK = '[redacted]';
 
-    /** Setting keys that hold a credential, whatever the field type. */
+    /**
+     * Setting keys that hold a credential, whatever the field type.
+     *
+     * @api pro
+     */
     public const SECRET_PATTERN = '/(key|secret|pass(word|wd|phrase)?|token|signature|credential|private)/i';
 
     /** A gateway's settings option: woocommerce_{gateway id}_settings. */
@@ -39,6 +48,7 @@ final class Gateway_Secrets
 
     /**
      * @param array<string, mixed> $field The setting's form field, when known.
+     * @api pro
      */
     public static function is_secret(string $key, array $field = []): bool
     {
@@ -51,13 +61,18 @@ final class Gateway_Secrets
      *
      * @param mixed $value
      * @return mixed
+     * @api pro
      */
     public static function mask($value)
     {
         return '' === $value || null === $value || [] === $value ? $value : self::MASK;
     }
 
-    /** True for a value that is exactly what mask() returns for a set secret. */
+    /**
+     * True for a value that is exactly what mask() returns for a set secret.
+     *
+     * @api pro
+     */
     public static function is_masked($value): bool
     {
         return self::MASK === $value;
@@ -66,6 +81,7 @@ final class Gateway_Secrets
     /**
      * The gateway a settings option belongs to, or null when the option is
      * no registered gateway's settings.
+     * @api pro
      */
     public static function gateway_for_option(string $option): ?\WC_Payment_Gateway
     {
@@ -76,7 +92,11 @@ final class Gateway_Secrets
         return null !== $gateway && $option === $gateway->get_option_key() ? $gateway : null;
     }
 
-    /** A registered gateway by id, or null. */
+    /**
+     * A registered gateway by id, or null.
+     *
+     * @api pro
+     */
     public static function gateway(string $id): ?\WC_Payment_Gateway
     {
         if (! function_exists('WC') || ! class_exists('WC_Payment_Gateway')) {
@@ -98,6 +118,7 @@ final class Gateway_Secrets
      *
      * @param array<string, mixed> $stored
      * @return array<int, string>
+     * @api pro
      */
     public static function secret_keys(\WC_Payment_Gateway $gateway, array $stored = []): array
     {
@@ -128,6 +149,7 @@ final class Gateway_Secrets
      *
      * @param mixed $value
      * @return mixed
+     * @api pro
      */
     public static function mask_option(string $option, $value)
     {
@@ -157,6 +179,7 @@ final class Gateway_Secrets
      *
      * @param mixed $value
      * @return mixed
+     * @api pro
      */
     public static function unmask_option(string $option, $value)
     {
@@ -196,6 +219,7 @@ final class Gateway_Secrets
      *
      * @param mixed $value
      * @return array<mixed>|null
+     * @api pro
      */
     public static function decode_settings($value): ?array
     {
@@ -219,6 +243,7 @@ final class Gateway_Secrets
      *
      * @param mixed $value
      * @return array{0: array<mixed>, 1: array<int, string>}|null
+     * @api pro
      */
     public static function decode($value): ?array
     {
@@ -265,6 +290,7 @@ final class Gateway_Secrets
      * @param array<mixed>       $settings
      * @param array<int, string> $layers
      * @return mixed
+     * @api pro
      */
     public static function encode(array $settings, array $layers)
     {
@@ -312,7 +338,11 @@ final class Gateway_Secrets
         return $data;
     }
 
-    /** True when a REST route is one of WooCommerce's payment gateway routes. */
+    /**
+     * True when a REST route is one of WooCommerce's payment gateway routes.
+     *
+     * @api pro
+     */
     public static function is_gateway_route(string $route): bool
     {
         return 1 === preg_match(self::REST_ROUTE_PATTERN, $route);
@@ -324,6 +354,7 @@ final class Gateway_Secrets
      *
      * @param mixed $body
      * @return mixed
+     * @api pro
      */
     public static function mask_rest_body($body)
     {
@@ -360,6 +391,7 @@ final class Gateway_Secrets
      *
      * @param array<string, mixed> $params
      * @return array<string, mixed>
+     * @api pro
      */
     public static function unmask_rest_params(string $route, array $params): array
     {

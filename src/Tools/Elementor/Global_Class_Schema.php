@@ -25,14 +25,22 @@ if (! defined('ABSPATH')) {
  *     we sent against the props it returned and refuse the write naming the
  *     dropped keys, instead of reporting success for styles that were quietly
  *     thrown away.
+ * @api pro
  */
 class Global_Class_Schema
 {
+    /** @api pro */
     public const PARSER = '\\Elementor\\Modules\\AtomicWidgets\\Parsers\\Style_Parser';
+    /** @api pro */
     public const SCHEMA = '\\Elementor\\Modules\\AtomicWidgets\\Styles\\Style_Schema';
+    /** @api pro */
     public const STATES = '\\Elementor\\Modules\\AtomicWidgets\\Styles\\Style_States';
 
-    /** Elementor's v4 breakpoint ids a variant may target. */
+    /**
+     * Elementor's v4 breakpoint ids a variant may target.
+     *
+     * @api pro
+     */
     public const BREAKPOINTS = [
         'desktop',
         'widescreen',
@@ -96,13 +104,21 @@ class Global_Class_Schema
         'inline-end'   => 'right',
     ];
 
-    /** Whether Elementor exposes the v4 style schema this class validates against. */
+    /**
+     * Whether Elementor exposes the v4 style schema this class validates against.
+     *
+     * @api pro
+     */
     public static function is_supported(): bool
     {
         return class_exists(self::PARSER) && class_exists(self::SCHEMA);
     }
 
-    /** Every friendly `styles` key the tools accept, for error messages and docs. */
+    /**
+     * Every friendly `styles` key the tools accept, for error messages and docs.
+     *
+     * @api pro
+     */
     public static function style_keys(): array
     {
         $keys = array_merge(
@@ -129,6 +145,7 @@ class Global_Class_Schema
      * `<key>_unit` companion), including the padding/margin shorthand and its
      * per-side keys. Callers that pre-coerce lengths (Atomic_Styles) need to
      * know which keys those are.
+     * @api pro
      */
     public static function size_keys(): array
     {
@@ -150,6 +167,7 @@ class Global_Class_Schema
      * characters are refused up front rather than written and then rejected.
      *
      * @return string|\WP_Error
+     * @api pro
      */
     public static function label(string $label)
     {
@@ -208,6 +226,7 @@ class Global_Class_Schema
      * refusing, because the agent believes the responsive rule landed.
      *
      * @return array|\WP_Error
+     * @api pro
      */
     public static function variant_meta(array $args)
     {
@@ -242,7 +261,11 @@ class Global_Class_Schema
         return ['breakpoint' => $breakpoint, 'state' => $state];
     }
 
-    /** The non-null states Elementor accepts, sourced from Elementor when available. */
+    /**
+     * The non-null states Elementor accepts, sourced from Elementor when available.
+     *
+     * @api pro
+     */
     public static function valid_states(): array
     {
         if (class_exists(self::STATES) && is_callable([self::STATES, 'get_valid_states'])) {
@@ -267,6 +290,7 @@ class Global_Class_Schema
      * a typo never silently produces a class with no styles.
      *
      * @return array|\WP_Error
+     * @api pro
      */
     public static function props(array $args)
     {
@@ -378,7 +402,11 @@ class Global_Class_Schema
         return $keys;
     }
 
-    /** A fresh `g-` class id that collides with nothing already stored. */
+    /**
+     * A fresh `g-` class id that collides with nothing already stored.
+     *
+     * @api pro
+     */
     public static function mint_id(array $items): string
     {
         do {
@@ -401,6 +429,7 @@ class Global_Class_Schema
      * report "style" where they never asked for a global class.
      *
      * @return array|\WP_Error
+     * @api pro
      */
     public static function validate_item(array $item, string $subject = 'global class')
     {

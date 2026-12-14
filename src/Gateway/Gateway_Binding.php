@@ -30,9 +30,11 @@ if (! defined('ABSPATH')) {
  * provisioned_at, uploaded_at }. No plaintext, ever. `generation` is a
  * random, non-secret stamp that lets an upload prove it carries the
  * credential this binding describes.
+ * @api pro
  */
 class Gateway_Binding
 {
+    /** @api pro */
     public const OPTION = 'wpmcp_gateway_binding';
 
     /**
@@ -41,6 +43,7 @@ class Gateway_Binding
      *
      * @return array The stored record.
      * @throws \RuntimeException When no gateway client is provisioned.
+     * @api pro
      */
     public static function bind(string $identity, int $user_id): array
     {
@@ -63,7 +66,11 @@ class Gateway_Binding
         return $record;
     }
 
-    /** The stored record exactly as written, with no liveness judgement. */
+    /**
+     * The stored record exactly as written, with no liveness judgement.
+     *
+     * @api pro
+     */
     public static function raw(): ?array
     {
         $record = get_option(self::OPTION, null);
@@ -75,6 +82,7 @@ class Gateway_Binding
      * The binding, when it still describes the live credential: the client
      * row exists, is the protected gateway client, and holds the secret this
      * binding was made for. Null otherwise.
+     * @api pro
      */
     public static function current(): ?array
     {
@@ -95,6 +103,7 @@ class Gateway_Binding
     /**
      * The identity a validated token from $client_id acts as, or null when
      * the credential is not identity-bound.
+     * @api pro
      */
     public static function identity_for_client(string $client_id): ?string
     {
@@ -108,7 +117,11 @@ class Gateway_Binding
         return '' !== $identity ? $identity : null;
     }
 
-    /** Stamp the live binding as uploaded to the cloud. */
+    /**
+     * Stamp the live binding as uploaded to the cloud.
+     *
+     * @api pro
+     */
     public static function mark_uploaded(): void
     {
         $record = self::current();
@@ -120,7 +133,11 @@ class Gateway_Binding
         update_option(self::OPTION, $record, false);
     }
 
-    /** Whether the cloud holds a copy of the live credential. */
+    /**
+     * Whether the cloud holds a copy of the live credential.
+     *
+     * @api pro
+     */
     public static function was_uploaded(): bool
     {
         $record = self::current();
@@ -128,6 +145,7 @@ class Gateway_Binding
         return null !== $record && (int) ($record['uploaded_at'] ?? 0) > 0;
     }
 
+    /** @api pro */
     public static function clear(): void
     {
         delete_option(self::OPTION);

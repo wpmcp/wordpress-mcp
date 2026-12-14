@@ -44,6 +44,7 @@ if (! defined('ABSPATH')) {
  * validation (balanced braces, no markup) while being stricter: anything
  * that even resembles a script vector is rejected outright rather than
  * cleaned.
+ * @api pro
  */
 class Css_Sanitizer
 {
@@ -53,6 +54,7 @@ class Css_Sanitizer
      * that accepted it, so the renderer can skip re-sanitizing blocks signed
      * under the current rules and re-check (and cache the verdict for) blocks
      * signed under an older set.
+     * @api pro
      */
     public const RULES_VERSION = 1;
 
@@ -82,6 +84,7 @@ class Css_Sanitizer
     /**
      * Validate and normalize a CSS block. Returns the CSS to store, or
      * throws InvalidArgumentException naming the first violated rule.
+     * @api pro
      */
     public static function sanitize(string $css): string
     {
@@ -153,6 +156,7 @@ class Css_Sanitizer
      * covers all of them: comments are removed (string-aware, see
      * strip_comments()), and escape sequences are decoded (see
      * decode_escapes()).
+     * @api pro
      */
     public static function canonicalize(string $css): string
     {
@@ -323,6 +327,7 @@ class Css_Sanitizer
      * parentheses, brackets or strings (":is(a, b)", "[title='a,b']") are
      * not list separators. A part that starts with a sibling combinator is
      * refused: "~ p" under .x is ".x ~ p", which is outside the element.
+     * @api pro
      */
     public static function scope_selector_list(string $scope, string $selector): string
     {
@@ -373,6 +378,7 @@ class Css_Sanitizer
      * Validate a bare selector (used when the caller passes a selector and
      * declarations separately). Conservative allowlist: the characters that
      * appear in real-world selectors and nothing script-capable.
+     * @api pro
      */
     public static function sanitize_selector(string $selector): string
     {

@@ -195,6 +195,7 @@ $edits['src/MCP/Registrar.php'] = [
             . "     * write model) all ask here, so those three models cannot drift, and the\n"
             . "     * directory build has exactly one body to collapse instead of three\n"
             . "     * hand-copied predicates.\n"
+            . "     * @api pro\n" // central-list-ok: @api pro docblock of a symbol this strip removes or rewrites (wpmcp-pro#637)
             . "     */\n"
             . "    public static function tier_permitted(string \$tier): bool\n"
             . "    {\n"
@@ -207,6 +208,7 @@ $edits['src/MCP/Registrar.php'] = [
             . "     * belt-and-braces refusal, not a licence check, and it is kept so that\n"
             . "     * an ability that somehow survived the prune still cannot register,\n"
             . "     * execute, or get a row and a write path on the ability grid.\n"
+            . "     * @api pro\n" // central-list-ok: @api pro docblock of a symbol this strip removes or rewrites (wpmcp-pro#637)
             . "     */\n"
             . "    public static function tier_permitted(string \$tier): bool\n"
             . "    {\n"
@@ -249,6 +251,7 @@ $edits['src/MCP/Registrar.php'] = [
      * from the build (Pro_Catalog, issue #628), so it says WPMCP Pro is not
      * installed. Grants nothing: the tool is still unregistered and
      * unreachable.
+     * @api pro
      */
     public function pro_required(string $name): ?\WP_Error
     {
@@ -728,7 +731,11 @@ $edits['src/Skills/Skill_Library.php'] = [
     // key an agent could still see, which is the shape the strip deletes
     // outright everywhere else, so the concept goes rather than the answer.
     [
-        "    /** Whether a record's body is withheld pending a pro license. */\n"
+        "    /**\n" // central-list-ok: @api pro docblock of a symbol this strip removes or rewrites (wpmcp-pro#637)
+            . "     * Whether a record's body is withheld pending a pro license.\n" // central-list-ok: @api pro docblock of a symbol this strip removes or rewrites (wpmcp-pro#637)
+            . "     *\n" // central-list-ok: @api pro docblock of a symbol this strip removes or rewrites (wpmcp-pro#637)
+            . "     * @api pro\n" // central-list-ok: @api pro docblock of a symbol this strip removes or rewrites (wpmcp-pro#637)
+            . "     */\n" // central-list-ok: @api pro docblock of a symbol this strip removes or rewrites (wpmcp-pro#637)
             . "    public static function is_locked(array \$record): bool\n"
             . "    {\n"
             . "        return 'pro' === (\$record['tier'] ?? 'free') && ! Gate::is_pro();\n"
@@ -1359,7 +1366,11 @@ $edits['src/Integrations/Integration_Dispatcher.php'] = [
     // Removing it and inlining 'free' at the three construction sites is what
     // lets gate 3c assert the invariant instead of the vocabulary.
     [
-        "    /** Tier of the dispatcher pair; Registrar drops 'pro' pairs without a license. */\n"
+        "    /**\n" // central-list-ok: @api pro docblock of a symbol this strip removes or rewrites (wpmcp-pro#637)
+            . "     * Tier of the dispatcher pair; Registrar drops 'pro' pairs without a license.\n" // central-list-ok: @api pro docblock of a symbol this strip removes or rewrites (wpmcp-pro#637)
+            . "     *\n" // central-list-ok: @api pro docblock of a symbol this strip removes or rewrites (wpmcp-pro#637)
+            . "     * @api pro\n" // central-list-ok: @api pro docblock of a symbol this strip removes or rewrites (wpmcp-pro#637)
+            . "     */\n" // central-list-ok: @api pro docblock of a symbol this strip removes or rewrites (wpmcp-pro#637)
             . "    public function tier(): string\n"
             . "    {\n"
             . "        return 'free';\n"
@@ -2334,7 +2345,11 @@ $edits['src/Memory/Memory_Config.php'][] = [
     1,
 ];
 $edits['src/Memory/Memory_Config.php'][] = [
-    "    /** Whether the memory TOOLS may run. Default off (opt-in). */\n"
+    "    /**\n" // central-list-ok: @api pro docblock of a symbol this strip removes or rewrites (wpmcp-pro#637)
+        . "     * Whether the memory TOOLS may run. Default off (opt-in).\n" // central-list-ok: @api pro docblock of a symbol this strip removes or rewrites (wpmcp-pro#637)
+        . "     *\n" // central-list-ok: @api pro docblock of a symbol this strip removes or rewrites (wpmcp-pro#637)
+        . "     * @api pro\n" // central-list-ok: @api pro docblock of a symbol this strip removes or rewrites (wpmcp-pro#637)
+        . "     */\n" // central-list-ok: @api pro docblock of a symbol this strip removes or rewrites (wpmcp-pro#637)
         . "    public static function tools_enabled(): bool\n"
         . "    {\n"
         . "        return (bool) apply_filters('wpmcp_enable_memory', false);\n"

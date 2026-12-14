@@ -13,6 +13,7 @@ if (! defined('ABSPATH')) {
  * Each control is { name, type, label, default?, query? } (query only on a data control). The template is HTML with
  * {{name}} placeholders. Because a spec is interpreted (not compiled to PHP),
  * there is no eval anywhere in this feature.
+ * @api pro
  */
 class Widget_Spec
 {
@@ -26,6 +27,7 @@ class Widget_Spec
      * rendered by the dynamic widget or compiled to a class. Adding a control
      * type without an escaper here is impossible by construction; there is no
      * raw/unescaped output path.
+     * @api pro
      */
     public const CONTROL_TYPES = [
         'text'     => ['elementor' => 'text', 'escaper' => 'esc_html', 'desc' => 'Single-line text (escaped on output)'],
@@ -50,24 +52,41 @@ class Widget_Spec
         'remote_json'    => ['elementor' => 'hidden', 'escaper' => 'esc_html', 'data' => true, 'desc' => 'Value or list from query.url (https, hosts in wpmcp_remote_json_allowed_hosts). query: url, path, field, count, cache'],
     ];
 
-    /** Whether a control type reads a data source (issue #296). */
+    /**
+     * Whether a control type reads a data source (issue #296).
+     *
+     * @api pro
+     */
     public static function is_data(string $type): bool
     {
         return ! empty(self::CONTROL_TYPES[$type]['data']);
     }
 
-    /** The escaper declared for a control type; esc_html for anything unknown. */
+    /**
+     * The escaper declared for a control type; esc_html for anything unknown.
+     *
+     * @api pro
+     */
     public static function escaper_for(string $type): string
     {
         return (string) (self::CONTROL_TYPES[$type]['escaper'] ?? 'esc_html');
     }
 
-    /** Size ceilings. A spec is authored data, so every field is bounded. */
+    /**
+     * Size ceilings. A spec is authored data, so every field is bounded.
+     *
+     * @api pro
+     */
     public const MAX_CONTROLS = 50;
+    /** @api pro */
     public const MAX_KEYWORDS = 20;
+    /** @api pro */
     public const MAX_NAME     = 64;
+    /** @api pro */
     public const MAX_TEXT     = 200;
+    /** @api pro */
     public const MAX_DEFAULT  = 10000;
+    /** @api pro */
     public const MAX_TEMPLATE = 65535;
 
     /**
@@ -80,6 +99,7 @@ class Widget_Spec
      * author did not write.
      *
      * @return true|\WP_Error true when the spec is well-formed.
+     * @api pro
      */
     public static function validate(array $spec)
     {
@@ -194,6 +214,7 @@ class Widget_Spec
      * always worked through sanitize_key(). The runtime path only needs what
      * Dynamic_Widget and Widget_Renderer themselves rely on, type-checked so
      * nothing is cast from an array.
+     * @api pro
      */
     public static function is_renderable(array $spec): bool
     {
@@ -225,7 +246,11 @@ class Widget_Spec
         return true;
     }
 
-    /** Normalize a validated spec: derive a machine name from the title when absent. */
+    /**
+     * Normalize a validated spec: derive a machine name from the title when absent.
+     *
+     * @api pro
+     */
     public static function normalize(array $spec): array
     {
         $name = sanitize_title((string) ($spec['name'] ?? ''));

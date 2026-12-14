@@ -72,3 +72,17 @@ composer check:flavors
 The same check runs in the private test suite and as a step of the pre-push hook, which runs even when `WPMCP_SKIP_LOCAL_TESTS=1`
 is set. It calls the build scripts' own `--check-only` path, so it cannot
 disagree with CI.
+
+## The free API Pro uses: `@api pro`
+
+Every class, interface, method and constant listed in
+`tools/pro-api/pro-api.json` carries an `@api pro` line in its docblock: the
+Pro add-on calls it, so it is public API even when nothing in this repository
+does. Such a symbol changes only behind a deprecation wrapper that keeps the
+old name and signature working for at least one release: add the new symbol,
+make the old one delegate to it and mark it `@deprecated` with the version,
+and remove it only in a later release, after Pro has moved off it.
+`composer check:pro-api` fails when a listed symbol disappears or its
+signature breaks; `php bin/pro-api-tag.php` adds the tag to newly listed
+symbols (`--check` lists any that lack it), and running it twice changes
+nothing.

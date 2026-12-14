@@ -9,11 +9,13 @@ if (! defined('ABSPATH')) {
 /**
  * Shape an Elementor Widget_Base instance into the safe summary row and the
  * control-schema row shared by list-widgets and get-widget-schema.
+ * @api pro
  */
 class Widget_View
 {
     /**
      * @return array{name: string, title: string, categories: array<int, string>, icon: string, tier: string, available: bool, plugin: string, source: string, atomic: bool}
+     * @api pro
      */
     public static function summary(\Elementor\Widget_Base $widget): array
     {
@@ -94,6 +96,7 @@ class Widget_View
      * widgets a caller could insert. A widget from any other namespace comes
      * from an addon plugin whose licence this cannot see, so it reports
      * 'unknown' rather than claiming free (wpmcp-pro#477).
+     * @api pro
      */
     public static function tier(\Elementor\Widget_Base $widget): string
     {
@@ -105,7 +108,11 @@ class Widget_View
         return 0 === strpos($class, 'Elementor\\') ? 'free' : 'unknown';
     }
 
-    /** Whether this registration is a Pro-promotion placeholder, not a real widget. */
+    /**
+     * Whether this registration is a Pro-promotion placeholder, not a real widget.
+     *
+     * @api pro
+     */
     public static function is_promotion(\Elementor\Widget_Base $widget): bool
     {
         return 0 === strpos(get_class($widget), 'Elementor\\Modules\\Promotions\\');
@@ -116,6 +123,7 @@ class Widget_View
      * section grouping, keyed by control name.
      *
      * @return array<string, array{type: mixed, label: mixed, default: mixed, section: mixed}>
+     * @api pro
      */
     public static function controls(\Elementor\Widget_Base $widget): array
     {
@@ -149,6 +157,7 @@ class Widget_View
      * and defaults.
      *
      * @return array<string, array<string, mixed>>
+     * @api pro
      */
     public static function control_summary(\Elementor\Widget_Base $widget): array
     {
@@ -213,6 +222,7 @@ class Widget_View
      * @param array<string, \Elementor\Widget_Base> $widgets keyed by widget name
      * @param array<int, array<string, mixed>>      $common_stacks the control stacks of Elementor's common widgets
      * @return array{widgets: array<string, array<string, mixed>>, common?: array<string, mixed>, group_fields?: array<string, mixed>, note?: string}
+     * @api pro
      */
     public static function shared_summary(array $widgets, array $common_stacks): array
     {
@@ -364,6 +374,7 @@ class Widget_View
      * a callback) dropped so the result encodes as JSON.
      *
      * @return array<string, mixed>
+     * @api pro
      */
     public static function control_definitions(\Elementor\Widget_Base $widget): array
     {

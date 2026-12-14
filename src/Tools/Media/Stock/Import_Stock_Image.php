@@ -18,9 +18,11 @@ if (! defined('ABSPATH')) {
  * metadata from the search result are persisted on the attachment, and the
  * creation is recorded as a 'media_import' snapshot: rolling the operation
  * back deletes the imported attachment and its files again.
+ * @api pro
  */
 class Import_Stock_Image
 {
+    /** @api pro */
     public const META_KEYS = [
         'provider'    => '_wpmcp_stock_provider',
         'attribution' => '_wpmcp_stock_attribution',
@@ -29,6 +31,7 @@ class Import_Stock_Image
         'source_url'  => '_wpmcp_stock_source_url',
     ];
 
+    /** @api pro */
     public function handle(array $args): array
     {
         $url = trim((string) ($args['image_url'] ?? ''));

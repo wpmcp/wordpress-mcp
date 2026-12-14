@@ -29,19 +29,31 @@ if (! defined('ABSPATH')) {
  * - Global settings live in the `_fl_builder_settings` option, colour
  *   presets in `_fl_builder_color_presets` and global styles in
  *   `_fl_builder_styles`; the module catalog is FLBuilderModel::$modules.
+ * @api pro
  */
 final class Beaver_Builder_Page
 {
-    /** How many revisions a page read lists, newest first. */
+    /**
+     * How many revisions a page read lists, newest first.
+     *
+     * @api pro
+     */
     public const REVISION_LIMIT = 20;
 
+    /** @api pro */
     public const TEMPLATE_POST_TYPE = 'fl-builder-template';
 
+    /** @api pro */
     public const TEMPLATE_TYPE_TAXONOMY = 'fl-builder-template-type';
 
+    /** @api pro */
     public const TEMPLATE_TYPES = ['layout', 'row', 'column', 'module'];
 
-    /** The refusal for a call that needs Beaver Builder (with saved templates) loaded. */
+    /**
+     * The refusal for a call that needs Beaver Builder (with saved templates) loaded.
+     *
+     * @api pro
+     */
     public static function unavailable(string $what = 'This'): \WP_Error
     {
         $url = admin_url('plugins.php');
@@ -53,7 +65,11 @@ final class Beaver_Builder_Page
         );
     }
 
-    /** @return array<int,array{id:int,date_gmt:string,author:int,hash:string}> */
+    /**
+     * @return array<int,array{id:int,date_gmt:string,author:int,hash:string}>
+     *
+     * @api pro
+     */
     public static function revisions(int $post_id): array
     {
         $out = [];
@@ -78,6 +94,7 @@ final class Beaver_Builder_Page
      *
      * @return array{0:array<string,object>,1:?object} nodes and settings
      * @throws \InvalidArgumentException when $revision is not a layout revision of $post_id
+     * @api pro
      */
     public static function revision_layout(int $post_id, string $revision): array
     {
@@ -94,7 +111,11 @@ final class Beaver_Builder_Page
         return [$nodes, Beaver_Builder_Content::get_settings($id)];
     }
 
-    /** @return array<string,mixed>|\WP_Error */
+    /**
+     * @return array<string,mixed>|\WP_Error
+     *
+     * @api pro
+     */
     public static function read(string $scope, string $element)
     {
         if ('templates' === $scope) {
@@ -104,7 +125,11 @@ final class Beaver_Builder_Page
         return 'design_system' === $scope ? self::design_system() : self::catalog($element);
     }
 
-    /** @return array<string,mixed> the templates scope read */
+    /**
+     * @return array<string,mixed> the templates scope read
+     *
+     * @api pro
+     */
     public static function templates(): array
     {
         $templates = [];
@@ -143,6 +168,7 @@ final class Beaver_Builder_Page
      * @param array<string,object> $nodes
      * @param mixed                $id
      * @return array{0:array<string,object>,1:string,2:?object} nodes, first new node id, CSS/JS to merge (null for a global template)
+     * @api pro
      */
     public static function insert_template(array $nodes, string $to, ?int $index, $id): array
     {
@@ -166,6 +192,7 @@ final class Beaver_Builder_Page
      * post is recorded for undo.
      *
      * @return array<string,mixed>|\WP_Error
+     * @api pro
      */
     public static function save_template(int $post_id, array $args)
     {
@@ -227,7 +254,11 @@ final class Beaver_Builder_Page
         return ['operation_id' => $operation_id, 'post_id' => $post_id, 'builder' => 'beaver-builder', 'template_id' => $id, 'type' => $type];
     }
 
-    /** @return array<string,mixed> */
+    /**
+     * @return array<string,mixed>
+     *
+     * @api pro
+     */
     public static function design_system(): array
     {
         $settings = get_option('_fl_builder_settings', []);
@@ -245,7 +276,11 @@ final class Beaver_Builder_Page
         ];
     }
 
-    /** @return array<string,mixed>|\WP_Error */
+    /**
+     * @return array<string,mixed>|\WP_Error
+     *
+     * @api pro
+     */
     public static function catalog(string $element)
     {
         if (! Beaver_Builder_Cache::plugin_active() || ! class_exists('\\FLBuilderModel') || ! property_exists('\\FLBuilderModel', 'modules')) {

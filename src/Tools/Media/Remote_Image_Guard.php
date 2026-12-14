@@ -30,9 +30,11 @@ if (! defined('ABSPATH')) {
  *     with an image name/mime is rejected on its bytes, not its label.
  *  5. Filenames: derived from the URL path only, url-decoded, run through
  *     sanitize_file_name(), query strings discarded, length-capped.
+ * @api pro
  */
 class Remote_Image_Guard
 {
+    /** @api pro */
     public const DEFAULT_ALLOWED_HOSTS = [
         'images.pexels.com',
         'images.unsplash.com',
@@ -41,6 +43,7 @@ class Remote_Image_Guard
         'staticflickr.com',
     ];
 
+    /** @api pro */
     public const DEFAULT_MAX_BYTES = 15 * 1024 * 1024;
 
     private const ALLOWED_IMAGE_TYPES = [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_GIF, IMAGETYPE_WEBP];
@@ -52,6 +55,7 @@ class Remote_Image_Guard
      *
      * @param string[]|null $allowed_hosts null means the remote media list.
      * @throws \InvalidArgumentException when the URL fails any pre-request check.
+     * @api pro
      */
     public static function validate_url(string $url, ?array $allowed_hosts = null, string $filter = 'wpmcp_remote_media_allowed_hosts'): void
     {
@@ -98,6 +102,7 @@ class Remote_Image_Guard
      * it; an unresolvable name is left to the transport, which fails it.
      *
      * @throws \InvalidArgumentException when the host is not public.
+     * @api pro
      */
     public static function assert_public_host(string $host): void
     {
@@ -126,12 +131,17 @@ class Remote_Image_Guard
         }
     }
 
-    /** @return string[] */
+    /**
+     * @return string[]
+     *
+     * @api pro
+     */
     public static function allowed_hosts(): array
     {
         return (array) apply_filters('wpmcp_remote_media_allowed_hosts', self::DEFAULT_ALLOWED_HOSTS);
     }
 
+    /** @api pro */
     public static function max_bytes(): int
     {
         return max(1, (int) apply_filters('wpmcp_remote_media_max_bytes', self::DEFAULT_MAX_BYTES));
@@ -145,6 +155,7 @@ class Remote_Image_Guard
      * directory; every other caller keeps the remote media cap.
      *
      * @throws \RuntimeException on any transport, redirect, or size failure.
+     * @api pro
      */
     public static function download(string $url, ?int $max = null, string $dir = ''): string
     {
@@ -211,6 +222,7 @@ class Remote_Image_Guard
      * @param string[]|null $allowed_hosts null means the remote media list.
      * @throws \InvalidArgumentException when the URL fails a pre-request check.
      * @throws \RuntimeException on any download, type or sideload failure.
+     * @api pro
      */
     public static function sideload(string $url, int $post_id = 0, string $fallback = 'remote-media', ?array $allowed_hosts = null, string $filter = 'wpmcp_remote_media_allowed_hosts'): int
     {
@@ -233,6 +245,7 @@ class Remote_Image_Guard
      *
      * @param array<string, mixed> $post_data attachment fields, unslashed.
      * @throws \RuntimeException on a size, type or sideload failure.
+     * @api pro
      */
     public static function insert(string $tmp, string $filename, int $post_id = 0, array $post_data = []): int
     {
@@ -274,6 +287,7 @@ class Remote_Image_Guard
      * Sanitized filename derived from the URL path ONLY: the query string is
      * discarded entirely, percent-encoding decoded, and the result run
      * through sanitize_file_name() and length-capped.
+     * @api pro
      */
     public static function safe_filename(string $url, string $fallback = 'remote-media'): string
     {
@@ -296,6 +310,7 @@ class Remote_Image_Guard
      * extension).
      *
      * @throws \RuntimeException when the bytes are not an acceptable image.
+     * @api pro
      */
     public static function assert_image(string $tmp_file, string $filename): string
     {

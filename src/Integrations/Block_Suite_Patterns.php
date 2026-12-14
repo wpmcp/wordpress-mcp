@@ -25,6 +25,7 @@ if (! defined('ABSPATH')) {
  * Pattern Directory (source "directory", names "directory:<id>", handled by
  * Block_Suite_Pattern_Directory) and Spectra's pattern library (source
  * "spectra", names "spectra:<id>", handled by Block_Suite_Spectra_Library).
+ * @api pro
  */
 final class Block_Suite_Patterns
 {
@@ -35,6 +36,7 @@ final class Block_Suite_Patterns
 
     private const IMAGE_URL = '#https?://[^\s"\'<>()\\\\]+?\.(?:jpe?g|png|gif|webp)(?:\?[^\s"\'<>()\\\\]*)?(?=[\s"\'<>()\\\\]|$)#i';
 
+    /** @api pro */
     public static function list_patterns(array $args): array
     {
         if (Block_Suite_Pattern_Directory::SOURCE === ($args['source'] ?? '')) {
@@ -89,6 +91,7 @@ final class Block_Suite_Patterns
      * before import-pattern inserts it.
      *
      * @param array<string,mixed> $args
+     * @api pro
      */
     public static function get_pattern(array $args): array
     {
@@ -108,13 +111,21 @@ final class Block_Suite_Patterns
         ];
     }
 
-    /** Refuse, before any request, a list-patterns call a remote source cannot serve. */
+    /**
+     * Refuse, before any request, a list-patterns call a remote source cannot serve.
+     *
+     * @api pro
+     */
     public static function refuse_remote(array $args): ?array
     {
         return Block_Suite_Pattern_Directory::refuse_suite_filter($args) ?? Block_Suite_Spectra_Library::refuse($args);
     }
 
-    /** A registered or remote pattern's content, or a refusal. */
+    /**
+     * A registered or remote pattern's content, or a refusal.
+     *
+     * @api pro
+     */
     public static function content(string $name): string
     {
         if (Block_Suite_Pattern_Directory::owns($name)) {
@@ -134,6 +145,7 @@ final class Block_Suite_Patterns
      * The suites whose blocks appear in block markup.
      *
      * @return array<string,bool>
+     * @api pro
      */
     public static function suites_in(string $content): array
     {
@@ -154,6 +166,7 @@ final class Block_Suite_Patterns
      * a remote source's own list, or null for the remote media list.
      *
      * @return array{0:string[]|null,1:string}
+     * @api pro
      */
     public static function image_source(string $name): array
     {
@@ -170,6 +183,7 @@ final class Block_Suite_Patterns
      * The distinct image URLs in the markup that are not on this site.
      *
      * @return string[]
+     * @api pro
      */
     public static function remote_images(string $content): array
     {
@@ -200,6 +214,7 @@ final class Block_Suite_Patterns
      *
      * @param string[]|null $hosts
      * @return array{content:string,images:array<int,array<string,mixed>>,map:array<string,array{url:string,id:int}>}
+     * @api pro
      */
     public static function import_images(string $content, int $post_id, bool $sideload, ?array $hosts = null, string $filter = 'wpmcp_remote_media_allowed_hosts'): array
     {
@@ -238,6 +253,7 @@ final class Block_Suite_Patterns
      * the new attachment, through the block and its inner blocks.
      *
      * @param array<string,array{url:string,id:int}> $map original url => local copy
+     * @api pro
      */
     public static function relink_attachments(array $node, array $map): array
     {

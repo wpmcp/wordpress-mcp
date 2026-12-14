@@ -37,10 +37,15 @@ if (! defined('ABSPATH')) {
  * stays exactly as it was. Every fragment an edit writes can be passed
  * through a filter first; the content helper uses it to have Oxygen sign
  * dynamic data shortcodes in new text, as its save does.
+ * @api pro
  */
 class Oxygen_Classic_Json
 {
-    /** Elements that hold other elements (Oxygen's own nestable list, plus the slider). */
+    /**
+     * Elements that hold other elements (Oxygen's own nestable list, plus the slider).
+     *
+     * @api pro
+     */
     public const CONTAINERS = [
         'ct_section', 'ct_div_block', 'ct_link', 'ct_container', 'ct_inner_content', 'ct_columns', 'ct_column',
         'ct_new_columns', 'ct_nestable_shortcode', 'ct_modal', 'ct_slider', 'ct_slide',
@@ -54,13 +59,21 @@ class Oxygen_Classic_Json
 
     private const FLAGS = JSON_UNESCAPED_UNICODE;
 
-    /** Public tree: nodes with path, id, name, options, and text and children where they apply. */
+    /**
+     * Public tree: nodes with path, id, name, options, and text and children where they apply.
+     *
+     * @api pro
+     */
     public static function tree(string $json): array
     {
         return self::export(self::parse($json)['children'], $json);
     }
 
-    /** Whether the tree holds elements: Oxygen's own test for rendering a page from it. */
+    /**
+     * Whether the tree holds elements: Oxygen's own test for rendering a page from it.
+     *
+     * @api pro
+     */
     public static function has_elements(string $json): bool
     {
         $tree = json_decode($json, true);
@@ -72,6 +85,7 @@ class Oxygen_Classic_Json
      * Check a whole tree before it is stored: a root holding nodes that each
      * carry an integer id used once, a name, options whose ct_id and
      * ct_parent match the tree, and an integer depth.
+     * @api pro
      */
     public static function validate(string $json): void
     {
@@ -87,6 +101,7 @@ class Oxygen_Classic_Json
     /**
      * Merge options into one element (a null value removes the key; objects
      * merge key by key) and/or replace its text.
+     * @api pro
      */
     public static function update(string $json, string $path, ?array $attrs, ?string $text, ?callable $filter = null): string
     {
@@ -123,6 +138,7 @@ class Oxygen_Classic_Json
      * the selector Oxygen would give them and Oxygen's depth.
      *
      * @return array{0:string,1:string} new tree, and the new element's path
+     * @api pro
      */
     public static function add(string $json, string $to, ?int $index, array $element, int $post_id, ?callable $filter = null): array
     {
@@ -143,6 +159,7 @@ class Oxygen_Classic_Json
     /**
      * Remove an element and everything under it. An inline element's
      * placeholder is taken out of its parent's text too.
+     * @api pro
      */
     public static function remove(string $json, string $path): string
     {
@@ -167,6 +184,7 @@ class Oxygen_Classic_Json
      * children. Only the numbers that place it change: the moved element's
      * ct_parent, and the depth of each element in the subtree whose depth
      * Oxygen would compute differently under the new parent.
+     * @api pro
      */
     public static function move(string $json, string $path, string $to, ?int $index): string
     {

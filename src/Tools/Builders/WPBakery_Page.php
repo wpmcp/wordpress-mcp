@@ -17,18 +17,28 @@ if (! defined('ABSPATH')) {
  * around unique placeholder elements placed through the parser's own add(),
  * so the template or element keeps every byte it was stored with, and the
  * parser's container checks apply unchanged.
+ * @api pro
  */
 final class WPBakery_Page
 {
-    /** How many revisions a page read lists, newest first. */
+    /**
+     * How many revisions a page read lists, newest first.
+     *
+     * @api pro
+     */
     public const REVISION_LIMIT = 20;
 
+    /** @api pro */
     public static function hash(string $content): string
     {
         return hash('sha256', $content);
     }
 
-    /** @return array<int,array{id:int,date_gmt:string,author:int,hash:string}> */
+    /**
+     * @return array<int,array{id:int,date_gmt:string,author:int,hash:string}>
+     *
+     * @api pro
+     */
     public static function revisions(int $post_id): array
     {
         $out = [];
@@ -51,6 +61,7 @@ final class WPBakery_Page
      * The layout of one of the page's revisions.
      *
      * @throws \InvalidArgumentException when $revision is not a revision of $post_id
+     * @api pro
      */
     public static function revision_content(int $post_id, string $revision): string
     {
@@ -69,6 +80,7 @@ final class WPBakery_Page
      * first element.
      *
      * @return array{0:string,1:string}
+     * @api pro
      */
     public static function insert_template(string $content, string $to, ?int $index, string $template): array
     {
@@ -85,6 +97,7 @@ final class WPBakery_Page
 
     /**
      * The exact stored markup of the element at $path ('' is the whole page).
+     * @api pro
      */
     public static function slice(string $content, string $path): string
     {

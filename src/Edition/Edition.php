@@ -19,17 +19,25 @@ if (! defined('ABSPATH')) {
  *    (build/registry directories), read after the free root.
  *
  * Pro skills use the existing wpmcp_skill_sources filter (Skill_Library).
+ * @api pro
  */
 final class Edition
 {
+    /** @api pro */
     public const SLOTS_FILTER = 'wpmcp_edition_slots';
+    /** @api pro */
     public const REGISTRY_ROOTS_FILTER = 'wpmcp_registry_roots';
 
-    /** @param list<Edition_Slot> $slots */
+    /**
+     * @param list<Edition_Slot> $slots
+     *
+     * @api pro
+     */
     public function __construct(private readonly array $slots)
     {
     }
 
+    /** @api pro */
     public static function from_hooks(): self
     {
         $slots = apply_filters('wpmcp_edition_slots', []);
@@ -39,6 +47,7 @@ final class Edition
 
     /**
      * Run $slot on every contributor. A slot no contributor knows is a no-op.
+     * @api pro
      */
     public function run(string $slot, Edition_Context $context): void
     {
@@ -47,6 +56,7 @@ final class Edition
         }
     }
 
+    /** @api pro */
     public function has_contributors(): bool
     {
         return [] !== $this->slots;
@@ -56,6 +66,7 @@ final class Edition
      * Extra compiled registry roots, as absolute paths that exist.
      *
      * @return list<string>
+     * @api pro
      */
     public static function registry_roots(): array
     {

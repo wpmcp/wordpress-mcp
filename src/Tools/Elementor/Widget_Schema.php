@@ -24,10 +24,15 @@ if (! defined('ABSPATH')) {
  * class lives in, when known), atomic, devices (active breakpoint devices
  * other than desktop), inactive_devices, controls and sections (see
  * Widget_Schema_Builder::normalize).
+ * @api pro
  */
 final class Widget_Schema
 {
-    /** Bump when the normalized shape changes, so old cache entries miss. */
+    /**
+     * Bump when the normalized shape changes, so old cache entries miss.
+     *
+     * @api pro
+     */
     public const FORMAT = 1;
 
     /** @var array<string, array<string, mixed>> per-instance memo, keyed by widget */
@@ -35,6 +40,7 @@ final class Widget_Schema
 
     private ?string $env_key = null;
 
+    /** @api pro */
     public function __construct(
         private readonly Elementor_Host $host = new Elementor_Host(),
         private readonly Widget_Schema_Builder $builder = new Widget_Schema_Builder(),
@@ -46,6 +52,7 @@ final class Widget_Schema
      * The schema of a real installed widget, or null.
      *
      * @return array<string, mixed>|null
+     * @api pro
      */
     public function get(string $widget_name): ?array
     {
@@ -96,6 +103,7 @@ final class Widget_Schema
     /**
      * The key every cached schema is built under: anything that can change a
      * widget's controls is in it.
+     * @api pro
      */
     public function env_key(): string
     {

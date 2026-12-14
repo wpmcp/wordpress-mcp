@@ -30,10 +30,15 @@ if (! defined('ABSPATH')) {
  * Rotating wp_salt('auth') changes every derived key, so existing blobs stop
  * opening. What that means is each store's documented behaviour (see
  * Cloud\Cloud_Credentials).
+ * @api pro
  */
 final class Secret_Box
 {
-    /** @return string|null base64(nonce . ciphertext), or null when nothing could be sealed. */
+    /**
+     * @return string|null base64(nonce . ciphertext), or null when nothing could be sealed.
+     *
+     * @api pro
+     */
     public static function seal(string $plaintext, string $label): ?string
     {
         if (! self::available()) {
@@ -49,7 +54,11 @@ final class Secret_Box
         }
     }
 
-    /** @return string|null the plaintext, or null when the blob is malformed, tampered or sealed under another key. */
+    /**
+     * @return string|null the plaintext, or null when the blob is malformed, tampered or sealed under another key.
+     *
+     * @api pro
+     */
     public static function open(string $blob, string $label): ?string
     {
         if (! self::available()) {
@@ -76,6 +85,7 @@ final class Secret_Box
      * 32-byte key for $label bound to wp_salt('auth'). Public for the few
      * callers that need a keyed MAC (HMAC fingerprints) rather than a seal;
      * always pass a label no other caller uses.
+     * @api pro
      */
     public static function key(string $label): string
     {
@@ -90,7 +100,11 @@ final class Secret_Box
         return hash('sha256', $material, true);
     }
 
-    /** The sodium extension or the sodium_compat polyfill WordPress bundles. */
+    /**
+     * The sodium extension or the sodium_compat polyfill WordPress bundles.
+     *
+     * @api pro
+     */
     public static function available(): bool
     {
         return function_exists('sodium_crypto_secretbox')

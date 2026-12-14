@@ -27,14 +27,17 @@ if (! defined('ABSPATH')) {
  * auto-increment). If it cannot be written, the rate this call just created
  * is deleted again and the error is rethrown: a creation is never left
  * behind without its undo point.
+ * @api pro
  */
 class Wc_Tax_Rate_Creation_Snapshot
 {
+    /** @api pro */
     public const OBJECT_TYPE = 'wc_tax_rate_create';
 
     /**
      * @return string The operation id of the written row.
      * @throws Mutation_Failed When the row could not be written.
+     * @api pro
      */
     public static function record(string $tool_name, int $tax_rate_id, array $args, string $session_id): string
     {
@@ -72,6 +75,7 @@ class Wc_Tax_Rate_Creation_Snapshot
      * Why undoing this creation would delete more than the call made, or
      * null when it may go ahead (also null for a rate that is already gone:
      * there is nothing left to undo).
+     * @api pro
      */
     public static function refusal(array $snapshot): ?string
     {
@@ -97,6 +101,7 @@ class Wc_Tax_Rate_Creation_Snapshot
      * it). A rate that is already gone needs nothing.
      *
      * @return string|null A warning, or null.
+     * @api pro
      */
     public static function undo_creation(array $snapshot): ?string
     {

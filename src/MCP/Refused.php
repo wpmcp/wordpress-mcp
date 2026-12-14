@@ -17,17 +17,20 @@ if (! defined('ABSPATH')) {
  *
  * A RuntimeException, so a direct caller that caught the plain exception
  * before behaves as it did.
+ * @api pro
  */
 final class Refused extends \RuntimeException
 {
     private \WP_Error $error;
 
+    /** @api pro */
     public function __construct(\WP_Error $error)
     {
         parent::__construct(esc_html($error->get_error_message()));
         $this->error = $error;
     }
 
+    /** @api pro */
     public function error(): \WP_Error
     {
         return $this->error;

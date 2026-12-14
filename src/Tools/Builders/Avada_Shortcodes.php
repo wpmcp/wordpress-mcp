@@ -21,6 +21,7 @@ if (! defined('ABSPATH')) {
  *    value or the tag are written as the HTML entities `&quot;`, `&#91;` and
  *    `&#93;`, which render as the original characters in the element's
  *    output.
+ * @api pro
  */
 class Avada_Shortcodes extends WPBakery_Shortcodes
 {

@@ -53,24 +53,35 @@ if (! defined('ABSPATH')) {
  *    block pattern registry already); its remote feed only previews Pro
  *    patterns and is keyed on the Otter license.
  *  - Blocksy's remote service installs whole starter sites, not patterns.
+ * @api pro
  */
 final class Block_Suite_Spectra_Library
 {
     // phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- refusals are JSON tool errors surfaced by Integration_Dispatcher, never rendered as HTML.
 
+    /** @api pro */
     public const SOURCE = 'spectra';
 
+    /** @api pro */
     public const PREFIX = 'spectra:';
 
+    /** @api pro */
     public const BASE = 'https://websitedemos.net/wp-json/wp/v2/';
 
+    /** @api pro */
     public const USER_AGENT = 'WPMCP-Spectra-Library/1.0';
 
+    /** @api pro */
     public const DEFAULT_IMAGE_HOSTS = [ 'websitedemos.net' ];
 
+    /** @api pro */
     public const DEFAULT_MAX_BYTES = 4 * 1024 * 1024;
 
-    /** Core's largest REST page. */
+    /**
+     * Core's largest REST page.
+     *
+     * @api pro
+     */
     public const MAX_PAGE = 100;
 
     private const HOSTS = [ 'websitedemos.net' ];
@@ -90,13 +101,21 @@ final class Block_Suite_Spectra_Library
 
     private const ITEM_FIELDS = 'id,original_content,astra-blocks-page-builder,block-type,block-access-type,spectra-blocks-ver';
 
-    /** Whether a pattern name addresses this source. */
+    /**
+     * Whether a pattern name addresses this source.
+     *
+     * @api pro
+     */
     public static function owns(string $name): bool
     {
         return str_starts_with($name, self::PREFIX);
     }
 
-    /** Refuse, before any request, a filter for another suite or a site without Spectra. */
+    /**
+     * Refuse, before any request, a filter for another suite or a site without Spectra.
+     *
+     * @api pro
+     */
     public static function refuse(array $args): ?array
     {
         if (self::SOURCE !== ($args['source'] ?? '')) {
@@ -115,6 +134,7 @@ final class Block_Suite_Spectra_Library
         return null;
     }
 
+    /** @api pro */
     public static function list_patterns(array $args): array
     {
         $terms      = self::terms();
@@ -211,7 +231,11 @@ final class Block_Suite_Spectra_Library
         return array_values(array_unique($ids));
     }
 
-    /** A free Spectra 2 block pattern's markup, or a refusal. */
+    /**
+     * A free Spectra 2 block pattern's markup, or a refusal.
+     *
+     * @api pro
+     */
     public static function content(string $name): string
     {
         if (! Block_Suite::is_active(Block_Suite::SPECTRA)) {
@@ -243,6 +267,7 @@ final class Block_Suite_Spectra_Library
      * list plus the library's own upload host.
      *
      * @return string[]
+     * @api pro
      */
     public static function image_hosts(): array
     {
@@ -250,6 +275,7 @@ final class Block_Suite_Spectra_Library
         return array_values(array_unique(array_map('strval', array_merge(Remote_Image_Guard::allowed_hosts(), $own))));
     }
 
+    /** @api pro */
     public static function max_bytes(): int
     {
         return max(1, (int) apply_filters('wpmcp_spectra_library_max_bytes', self::DEFAULT_MAX_BYTES));

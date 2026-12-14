@@ -10,10 +10,15 @@ if (! defined('ABSPATH')) {
 
 /**
  * The strings a Code_Fields implementation lists. Pure functions.
+ * @api pro
  */
 final class Code_Values
 {
-    /** A code value as Code_Fields::code() lists it: the kind of place, a NUL byte, the code. */
+    /**
+     * A code value as Code_Fields::code() lists it: the kind of place, a NUL byte, the code.
+     *
+     * @api pro
+     */
     public static function of(string $kind, string $code): string
     {
         return $kind . "\0" . $code;
@@ -22,6 +27,7 @@ final class Code_Values
     /**
      * The tag an attribute pair prints as, for Code_Fields::markup(). An
      * anchor, so kses judges a URL value's protocol as well as the name.
+     * @api pro
      */
     public static function attribute(string $name, string $value): string
     {
@@ -32,6 +38,7 @@ final class Code_Values
      * The tag an attribute prints as when the builder prints its value
      * without escaping it, for Code_Fields::markup(): a quote in the value
      * then closes the attribute and opens another.
+     * @api pro
      */
     public static function raw_attribute(string $name, string $value): string
     {
@@ -42,6 +49,7 @@ final class Code_Values
      * The element a stored tag name opens, for Code_Fields::markup(): a
      * builder that prints the name as given turns its element into a
      * script with 'script', or adds attributes with a name that holds them.
+     * @api pro
      */
     public static function element(string $tag): string
     {
@@ -54,6 +62,7 @@ final class Code_Values
      * its rule or opens a new one, closes the style element, imports a
      * stylesheet, runs an expression or loads a file from another host. A
      * value that only sets its property gives null and stays editable.
+     * @api pro
      */
     public static function css_value(string $kind, string $value): ?string
     {

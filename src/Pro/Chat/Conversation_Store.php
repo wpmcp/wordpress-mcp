@@ -36,9 +36,11 @@ if (! defined('ABSPATH')) {
  *    admin's provider exchanges to another. register_user_deletion_hooks()
  *    is the part that actually holds, because delete_user fires before that
  *    UPDATE.
+ * @api pro
  */
 class Conversation_Store
 {
+    /** @api pro */
     public const POST_TYPE = 'wpmcp_chat_convo';
     private const MESSAGES_META = '_wpmcp_chat_messages';
 
@@ -99,15 +101,35 @@ class Conversation_Store
      */
     private const STATE_META = '_wpmcp_chat_state';
 
-    /** No error on the most recent append_message(). */
+    /**
+     * No error on the most recent append_message().
+     *
+     * @api pro
+     */
     public const APPEND_OK = '';
-    /** The caller does not own the conversation, or it does not exist. */
+    /**
+     * The caller does not own the conversation, or it does not exist.
+     *
+     * @api pro
+     */
     public const APPEND_FORBIDDEN = 'forbidden';
-    /** The role is not one this store accepts. */
+    /**
+     * The role is not one this store accepts.
+     *
+     * @api pro
+     */
     public const APPEND_INVALID_ROLE = 'invalid_role';
-    /** The meta write itself failed: a storage fault, not an authz result. */
+    /**
+     * The meta write itself failed: a storage fault, not an authz result.
+     *
+     * @api pro
+     */
     public const APPEND_WRITE_FAILED = 'write_failed';
-    /** The entry's content blocks exceed MAX_BLOCKS_BYTES. */
+    /**
+     * The entry's content blocks exceed MAX_BLOCKS_BYTES.
+     *
+     * @api pro
+     */
     public const APPEND_TOO_LARGE = 'too_large';
 
     /** Whether the most recent append_message() dropped older turns. */
@@ -127,6 +149,7 @@ class Conversation_Store
      * on a lapsed install, existing conversations would become ordinary
      * orphan rows that delete_with_user no longer covers and that the content
      * tools' internal-type list is the only thing still hiding.
+     * @api pro
      */
     public static function register_post_type(): void
     {
@@ -186,6 +209,7 @@ class Conversation_Store
      * posts) and 'deleted_user' (after). Only the former runs early enough to
      * destroy conversations before the reassignment UPDATE claims them, so
      * that is the one this hooks.
+     * @api pro
      */
     public static function register_user_deletion_hooks(): void
     {
@@ -203,9 +227,14 @@ class Conversation_Store
         add_filter('wp_privacy_personal_data_erasers', [self::class, 'privacy_erasers'], Personal_Data::PRIORITY);
     }
 
-    /** Key of the chat exporter and eraser. */
+    /**
+     * Key of the chat exporter and eraser.
+     *
+     * @api pro
+     */
     public const PRIVACY_KEY = 'wpmcp-chat';
 
+    /** @api pro */
     public static function privacy_exporters($list): array
     {
         $list                       = (array) $list;
@@ -213,6 +242,7 @@ class Conversation_Store
         return $list;
     }
 
+    /** @api pro */
     public static function privacy_erasers($list): array
     {
         $list                       = (array) $list;
@@ -245,7 +275,11 @@ class Conversation_Store
         return array_map('intval', (array) $ids);
     }
 
-    /** Export: the person's own conversations whole, and from anyone else's only the turns that quote them. */
+    /**
+     * Export: the person's own conversations whole, and from anyone else's only the turns that quote them.
+     *
+     * @api pro
+     */
     public static function export_personal_data($email, $page = 1): array
     {
         $email = trim((string) $email);
@@ -290,6 +324,7 @@ class Conversation_Store
     /**
      * Erase: the person's own conversations are deleted; another
      * administrator's conversation keeps its turns with the email taken out.
+     * @api pro
      */
     public static function erase_personal_data($email, $page = 1): array
     {
@@ -356,6 +391,7 @@ class Conversation_Store
      *
      * Runs against the raw post type name rather than the registered object,
      * so it still holds on a request where the CPT was never registered.
+     * @api pro
      */
     public static function purge_for_user(int $user_id): void
     {
@@ -377,6 +413,7 @@ class Conversation_Store
     /**
      * Creates a new conversation owned by $user_id and returns its post ID,
      * or 0 on failure.
+     * @api pro
      */
     public function create(int $user_id, string $title = ''): int
     {
@@ -401,6 +438,7 @@ class Conversation_Store
      * $user_id. Every read/append path MUST pass through this check; there
      * is deliberately no admin-wide override, because a conversation can
      * contain another admin's provider exchange.
+     * @api pro
      */
     public function is_owned_by(int $post_id, int $user_id): bool
     {
@@ -420,6 +458,7 @@ class Conversation_Store
      * client that never saw the response has no conversation_id to send back,
      * so a lookup scoped to one conversation cannot help it: without this,
      * the retry opens a second conversation and stores the message again.
+     * @api pro
      */
     public function find_by_client_id(int $user_id, string $client_id): int
     {
@@ -447,6 +486,7 @@ class Conversation_Store
      * query cannot widen the result.
      *
      * @return array<int, array{id:int,title:string,modified:string,messages:int}>
+     * @api pro
      */
     public function list_for_user(int $user_id, int $limit = 50): array
     {
@@ -480,7 +520,11 @@ class Conversation_Store
         return $rows;
     }
 
-    /** Force-deletes one conversation, but only for its owner. */
+    /**
+     * Force-deletes one conversation, but only for its owner.
+     *
+     * @api pro
+     */
     public function delete(int $post_id, int $user_id): bool
     {
         if (! $this->is_owned_by($post_id, $user_id)) {
@@ -510,6 +554,7 @@ class Conversation_Store
      * failures happened, so the caller can tell a storage fault from an
      * authorization result instead of reporting both as a missing
      * conversation.
+     * @api pro
      */
     public function append_message(int $post_id, int $user_id, array $message): bool
     {
@@ -622,6 +667,7 @@ class Conversation_Store
      * Whether the last append_message() call dropped older turns from the
      * history, so the caller can say so instead of letting the user find out
      * from the model's memory.
+     * @api pro
      */
     public function last_append_trimmed(): bool
     {
@@ -631,6 +677,7 @@ class Conversation_Store
     /**
      * Why the last append_message() returned false: one of the APPEND_*
      * constants, or APPEND_OK when it succeeded.
+     * @api pro
      */
     public function last_append_error(): string
     {
@@ -650,6 +697,7 @@ class Conversation_Store
      * with $unique is a check-then-insert, so this narrows the window rather
      * than closing it; it exists to stop duplicate provider calls and lost
      * state, not as a security boundary (approval tokens are that).
+     * @api pro
      */
     public function lock(int $post_id, int $user_id): bool
     {
@@ -667,12 +715,17 @@ class Conversation_Store
         return (bool) add_post_meta($post_id, self::LOCK_META, time(), true);
     }
 
+    /** @api pro */
     public function unlock(int $post_id): void
     {
         delete_post_meta($post_id, self::LOCK_META);
     }
 
-    /** Whether the last append_message() was a retry that stored nothing new. */
+    /**
+     * Whether the last append_message() was a retry that stored nothing new.
+     *
+     * @api pro
+     */
     public function last_append_duplicate(): bool
     {
         return $this->last_duplicate;
@@ -682,6 +735,7 @@ class Conversation_Store
      * Reads the conversation's non-history state, for its owner only.
      *
      * @return array<string, mixed>
+     * @api pro
      */
     public function get_state(int $post_id, int $user_id): array
     {
@@ -697,6 +751,7 @@ class Conversation_Store
      * Slashed for the same reason as the history: update_metadata() unslashes.
      *
      * @param array<string, mixed> $state
+     * @api pro
      */
     public function set_state(int $post_id, int $user_id, array $state): bool
     {
@@ -711,6 +766,7 @@ class Conversation_Store
 
     /**
      * Returns the message list, empty on ownership mismatch or no data.
+     * @api pro
      */
     public function get_messages(int $post_id, int $user_id): array
     {

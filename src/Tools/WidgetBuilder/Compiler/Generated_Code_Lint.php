@@ -45,12 +45,14 @@ if (! defined('ABSPATH')) {
  *     not the receiver would let `Evil::system('id')`, `$o->system('id')` and
  *     `new Evil('id')` through, which is the same string-callable-dispatch
  *     family layer 3 exists to close.
+ * @api pro
  */
 class Generated_Code_Lint
 {
     /**
      * The complete set of free functions generated widget code may call.
      * Everything the emitter produces is here; anything else is a bug.
+     * @api pro
      */
     public const ALLOWED_CALLS = [
         // Every distinct escaper in Widget_Spec::CONTROL_TYPES, and nothing
@@ -67,6 +69,7 @@ class Generated_Code_Lint
     /**
      * The complete set of methods generated code may call, and only ever on
      * $this: the four Elementor Widget_Base entry points the emitter uses.
+     * @api pro
      */
     public const ALLOWED_METHODS = [
         'start_controls_section', 'add_control', 'end_controls_section',
@@ -78,6 +81,7 @@ class Generated_Code_Lint
      * control renderer (issue #296). Matched exactly, receiver as one
      * fully-qualified name token and method as a plain name followed by `(`,
      * so no other method, class, dynamic name or property read gets through.
+     * @api pro
      */
     public const ALLOWED_STATIC_CALLS = [
         '\\WPMCP\\Tools\\WidgetBuilder\\Data\\Widget_Data' => ['render'],
@@ -94,6 +98,7 @@ class Generated_Code_Lint
     /**
      * @return true|\WP_Error true when the source is clean; WP_Error
      *                        (code wpmcp_generated_code_rejected) otherwise.
+     * @api pro
      */
     public static function check(string $source)
     {

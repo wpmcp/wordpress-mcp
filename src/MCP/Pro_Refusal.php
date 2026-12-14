@@ -23,14 +23,17 @@ if (! defined('ABSPATH')) {
  * so this class is guarded on it and falls back to a sentence with no link,
  * no coupon and no upgrade copy, which keeps that build clear of the
  * compliance Admin_Nag_Rule phrases.
+ * @api pro
  */
 final class Pro_Refusal
 {
+    /** @api pro */
     public const MEDIUM = 'tool-refusal';
 
     /**
      * @param string $subject What was asked for, as the start of a sentence:
      *                        'This tool', 'The skill "x"', 'Settings sync'.
+     * @api pro
      */
     public static function message(string $subject): string
     {
@@ -51,6 +54,7 @@ final class Pro_Refusal
      * The upgrade sentence alone, for a refusal that already says what is
      * missing (Registrar::pro_required), from pitch(), with a leading
      * space, or '' when this build carries no offer.
+     * @api pro
      */
     public static function upgrade_sentence(): string
     {
@@ -85,7 +89,11 @@ final class Pro_Refusal
         return sprintf(' %s at %s (code %s takes %d%% off).', $lead, $offer['url'], $offer['coupon'], $offer['percent']);
     }
 
-    /** The upgrade link alone, for a refusal's data, or null when this build carries no offer. */
+    /**
+     * The upgrade link alone, for a refusal's data, or null when this build carries no offer.
+     *
+     * @api pro
+     */
     public static function upgrade_url(): ?string
     {
         $offer = self::offer();

@@ -18,6 +18,7 @@ if (! defined('ABSPATH')) {
  * decorated with recoverable:false as though it had run. Throwing this from a
  * handler produces the same shape as the dispatcher's own guard refusals:
  * ['error' => ['code' => ..., 'message' => ..., 'data' => ...]].
+ * @api pro
  */
 class Operation_Error extends \RuntimeException
 {
@@ -26,7 +27,11 @@ class Operation_Error extends \RuntimeException
     /** @var array<string, mixed> */
     private array $error_data;
 
-    /** @param array<string, mixed> $data */
+    /**
+     * @param array<string, mixed> $data
+     *
+     * @api pro
+     */
     public function __construct(string $code, string $message, array $data = [])
     {
         parent::__construct($message);
@@ -34,12 +39,17 @@ class Operation_Error extends \RuntimeException
         $this->error_data = $data;
     }
 
+    /** @api pro */
     public function error_code(): string
     {
         return $this->error_code;
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     *
+     * @api pro
+     */
     public function error_data(): array
     {
         return $this->error_data;

@@ -81,9 +81,11 @@ if (! defined('ABSPATH')) {
  * of text that came back from the cloud before it is put in an error, and
  * fingerprint() gives callers a keyed, non-reversible identifier for a token
  * when they need to remember which one a failure belonged to.
+ * @api pro
  */
 class Cloud_Credentials
 {
+    /** @api pro */
     public const OPTION = 'wpmcp_cloud_credentials';
 
     private const LEGACY_URL_OPTION = 'wpmcp_cloud_url';
@@ -129,6 +131,7 @@ class Cloud_Credentials
      *                    whenever the answer must reflect a write another
      *                    process may have made since this request started.
      * @return array<string,mixed> the full credential set; empty when not connected or undecryptable.
+     * @api pro
      */
     public static function all(bool $force = false): array
     {
@@ -139,7 +142,11 @@ class Cloud_Credentials
         return self::migrate_plaintext();
     }
 
-    /** @return mixed */
+    /**
+     * @return mixed
+     *
+     * @api pro
+     */
     public static function get(string $field)
     {
         return self::all()[ $field ] ?? null;
@@ -149,6 +156,7 @@ class Cloud_Credentials
      * True when a sealed vault exists but does not open under the current key:
      * wp_salt('auth') rotated, or the blob was tampered with. Distinct from
      * "never connected", which is what cloud-status token_status reports.
+     * @api pro
      */
     public static function is_unreadable(): bool
     {
@@ -162,6 +170,7 @@ class Cloud_Credentials
      * transport error) and is about to be shown to an MCP client or logged:
      * a backend that echoes the presented key back must not turn an error
      * message into a credential leak.
+     * @api pro
      */
     public static function redact(string $message): string
     {
@@ -191,6 +200,7 @@ class Cloud_Credentials
      * derived from the site's auth salt with its own label). A bare hash of a
      * token stored in the database would be an offline guessing oracle for
      * it; this is not, without the wp-config salts.
+     * @api pro
      */
     public static function fingerprint(string $secret): string
     {
@@ -203,6 +213,7 @@ class Cloud_Credentials
      * already loaded, so a site without legacy options pays no query at all;
      * a legacy pair that was stored with autoload off is still caught by the
      * lazy import in all().
+     * @api pro
      */
     public static function maybe_migrate_on_boot(): void
     {
@@ -221,6 +232,7 @@ class Cloud_Credentials
      *              values. Token_Refresher depends on that being honest: a
      *              rotated refresh token the cloud has already burned but this
      *              site did not store is a dead connection.
+     * @api pro
      */
     public static function merge(array $fields): bool
     {
@@ -235,6 +247,7 @@ class Cloud_Credentials
      * state is reset: a brand-new bundle must not inherit the previous one's
      * rejection backoff, and "new credentials" and "clear health" must not be
      * able to drift apart in a caller that forgets one of them.
+     * @api pro
      */
     public static function replace(array $fields): bool
     {
@@ -248,7 +261,11 @@ class Cloud_Credentials
         return $written;
     }
 
-    /** Disconnect: drop the vault, the legacy plaintext copies and the health state. */
+    /**
+     * Disconnect: drop the vault, the legacy plaintext copies and the health state.
+     *
+     * @api pro
+     */
     public static function clear(): void
     {
         self::forget_memos();
@@ -284,6 +301,7 @@ class Cloud_Credentials
      * wants the legacy pair sealed first calls migrate_plaintext() itself.
      *
      * @return array{blob:string,health:mixed,retry:mixed,legacy_url:string,legacy_key:string}
+     * @api pro
      */
     public static function snapshot(): array
     {
@@ -296,7 +314,11 @@ class Cloud_Credentials
         ];
     }
 
-    /** @param array{blob:string,health:mixed,retry:mixed,legacy_url:string,legacy_key:string} $snapshot from snapshot() */
+    /**
+     * @param array{blob:string,health:mixed,retry:mixed,legacy_url:string,legacy_key:string} $snapshot from snapshot()
+     *
+     * @api pro
+     */
     public static function restore(array $snapshot): void
     {
         self::forget_memos();
@@ -436,6 +458,7 @@ class Cloud_Credentials
      * read.
      *
      * @return array<string,mixed>
+     * @api pro
      */
     public static function migrate_plaintext(): array
     {

@@ -21,15 +21,21 @@ if (! defined('ABSPATH')) {
  * tool calls). Because it is ordinary postmeta on the page post, the existing
  * post snapshot in Safe_Mutation::run() already captures and restores it, so
  * no safety-core change is needed for these edits to be undoable.
+ * @api pro
  */
 class Elementor_Page_Data
 {
-    /** Refusal code: the write would add a container element this Elementor cannot render (wpmcp-pro#322). */
+    /**
+     * Refusal code: the write would add a container element this Elementor cannot render (wpmcp-pro#322).
+     *
+     * @api pro
+     */
     public const CONTAINER_UNAVAILABLE = 'elementor_container_unavailable';
 
     /** The container_ids() key of a container without an id; no Elementor id can contain a NUL. */
     private const UNIDENTIFIED_CONTAINER = "\0unidentified";
 
+    /** @api pro */
     public const CONTAINER_UNAVAILABLE_MESSAGE = 'Container elements are unavailable in this Elementor installation. Use a section/column layout instead, or ask a site administrator to enable containers where supported.';
 
     /**
@@ -39,6 +45,7 @@ class Elementor_Page_Data
      * (JSON that does not decode, a scalar, an object) reads as [] here, as
      * it does in Elementor; corruption() tells a caller that it is not
      * really an empty page.
+     * @api pro
      */
     public static function get(int $post_id): array
     {
@@ -63,6 +70,7 @@ class Elementor_Page_Data
      * get() reads such data as an empty page, so a write based on that read
      * would replace the stored layout with the new elements alone: every
      * tree write refuses while this is not null, and the reads report it.
+     * @api pro
      */
     public static function corruption(int $post_id): ?\WP_Error
     {
@@ -114,6 +122,7 @@ class Elementor_Page_Data
      *        stored page held empty JSON objects (Elementor_Empty_Objects),
      *        when the caller read them before changing the meta; read from
      *        the stored meta otherwise.
+     * @api pro
      */
     public static function save(int $post_id, array $elements, ?array $before = null, ?array $empty_objects = null): void
     {
@@ -151,6 +160,7 @@ class Elementor_Page_Data
      * time, never by the version, the install history or the experiment
      * flag (wpmcp-pro#322). An Elementor whose container element is not
      * registered stores a container tree but renders nothing of it.
+     * @api pro
      */
     public static function containers_available(): bool
     {
@@ -177,6 +187,7 @@ class Elementor_Page_Data
      *
      * @param array<array-key, mixed> $before The stored tree.
      * @param array<array-key, mixed> $after  The tree about to be written.
+     * @api pro
      */
     public static function container_refusal(array $before, array $after): ?\WP_Error
     {
@@ -236,7 +247,11 @@ class Elementor_Page_Data
         return $ids;
     }
 
-    /** Whether Elementor treats the page as built with it (it renders `_elementor_data` only then). */
+    /**
+     * Whether Elementor treats the page as built with it (it renders `_elementor_data` only then).
+     *
+     * @api pro
+     */
     public static function is_built_with_elementor(int $post_id): bool
     {
         return (bool) get_post_meta($post_id, '_elementor_edit_mode', true);
@@ -250,6 +265,7 @@ class Elementor_Page_Data
      * content is safe to initialise; one that has content (never opened in
      * Elementor, or switched back to the WordPress editor) is refused, with
      * nothing written, rather than having that content silently replaced.
+     * @api pro
      */
     public static function builder_mode_refusal(int $post_id): ?\WP_Error
     {
@@ -275,6 +291,7 @@ class Elementor_Page_Data
      * a page is first opened in it, so the stored tree renders (issue #868).
      * Called inside the snapshotted mutation, so rollback removes the meta it
      * adds. Leaves a page that already has the flag and version untouched.
+     * @api pro
      */
     public static function mark_built_with_elementor(int $post_id): void
     {
@@ -291,6 +308,7 @@ class Elementor_Page_Data
     /**
      * Recursively find an element by id within a tree, returning a reference
      * to its containing array's entry so callers can mutate it in place.
+     * @api pro
      */
     public static function &find(array &$elements, string $id): ?array
     {
@@ -312,7 +330,11 @@ class Elementor_Page_Data
         return $null;
     }
 
-    /** Insert $element as a child of $parent_id, or at the top level when $parent_id is empty. */
+    /**
+     * Insert $element as a child of $parent_id, or at the top level when $parent_id is empty.
+     *
+     * @api pro
+     */
     public static function insert(array &$elements, string $parent_id, array $element): bool
     {
         if ('' === $parent_id) {
@@ -339,6 +361,7 @@ class Elementor_Page_Data
         return false;
     }
 
+    /** @api pro */
     public static function remove(array &$elements, string $id): bool
     {
         foreach ($elements as $index => &$item) {
@@ -357,7 +380,11 @@ class Elementor_Page_Data
         return false;
     }
 
-    /** Count every element in the tree, recursively including nested children. */
+    /**
+     * Count every element in the tree, recursively including nested children.
+     *
+     * @api pro
+     */
     public static function count_all(array $elements): int
     {
         $count = 0;
@@ -378,6 +405,7 @@ class Elementor_Page_Data
      * patch does not name survive; `__globals__`, `__dynamic__` and
      * independent map controls merge key by key; null removes a key (see
      * Settings_Merge).
+     * @api pro
      */
     public static function update_settings(array &$elements, string $id, array $settings): bool
     {

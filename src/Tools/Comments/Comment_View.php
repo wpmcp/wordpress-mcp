@@ -13,9 +13,11 @@ if (! defined('ABSPATH')) {
  * a stable summary row and translates WordPress's raw comment_approved column
  * (which mixes booleans and status strings: '1', '0', 'spam', 'trash',
  * 'post-trashed') into a friendly, predictable status label.
+ * @api pro
  */
 class Comment_View
 {
+    /** @api pro */
     public static function status(string $comment_approved): string
     {
         switch ($comment_approved) {
@@ -29,6 +31,7 @@ class Comment_View
         }
     }
 
+    /** @api pro */
     public static function row(\WP_Comment $comment): array
     {
         return [
@@ -50,6 +53,7 @@ class Comment_View
      * Privacy\Masking rule, because a list hands many commenters' data to the
      * model at once (issue #718 and the list masking audit). Name, content and
      * status stay readable for moderation.
+     * @api pro
      */
     public static function masked_row(\WP_Comment $comment): array
     {
@@ -58,7 +62,11 @@ class Comment_View
         return Masking::keys($row, [ 'author_email', 'author_ip' ]);
     }
 
-    /** The list form of a comment row; see masked_row(). */
+    /**
+     * The list form of a comment row; see masked_row().
+     *
+     * @api pro
+     */
     public static function list_row(\WP_Comment $comment): array
     {
         return self::masked_row($comment);

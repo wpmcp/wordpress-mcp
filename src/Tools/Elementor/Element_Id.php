@@ -6,9 +6,14 @@ if (! defined('ABSPATH')) {
     exit;
 }
 
-/** Generates element ids in Elementor's own 7-character hex format. */
+/**
+ * Generates element ids in Elementor's own 7-character hex format.
+ *
+ * @api pro
+ */
 class Element_Id
 {
+    /** @api pro */
     public static function generate(): string
     {
         return substr(bin2hex(random_bytes(4)), 0, 7);

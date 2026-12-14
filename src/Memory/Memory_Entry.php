@@ -28,22 +28,30 @@ if (! defined('ABSPATH')) {
  * Normalized targets are deduplicated and sorted, so two entries expressing
  * the same rule store byte-identical target lists and matching is
  * deterministic.
+ * @api pro
  */
 class Memory_Entry
 {
+    /** @api pro */
     public const KINDS = ['guardrail', 'fact', 'convention', 'instruction', 'session-summary'];
 
+    /** @api pro */
     public const SEVERITIES = ['note', 'block'];
 
+    /** @api pro */
     public const TARGET_TYPES = ['tool', 'post_id', 'post_type'];
 
+    /** @api pro */
     public const MAX_TITLE   = 120;
+    /** @api pro */
     public const MAX_TEXT    = 2000;
+    /** @api pro */
     public const MAX_TARGETS = 20;
 
     /**
      * @param array<string, mixed> $raw
      * @return array{title:string,text:string,kind:string,severity:string,targets:string[]}|\WP_Error
+     * @api pro
      */
     public static function validate(array $raw)
     {
@@ -98,6 +106,7 @@ class Memory_Entry
     /**
      * @param mixed $raw A list of "type:value" strings (or one such string).
      * @return string[]|\WP_Error normalized, deduplicated, sorted targets.
+     * @api pro
      */
     public static function normalize_targets($raw)
     {
@@ -132,7 +141,11 @@ class Memory_Entry
         return $targets;
     }
 
-    /** @return string|\WP_Error one canonical "type:value" target. */
+    /**
+     * @return string|\WP_Error one canonical "type:value" target.
+     *
+     * @api pro
+     */
     public static function normalize_target(string $raw)
     {
         $parts = explode(':', $raw, 2);
@@ -183,6 +196,7 @@ class Memory_Entry
      * Plain-text cleanup shared by every field: tags stripped (entries travel
      * as plain text into the MCP handshake, never as HTML), whitespace
      * collapsed, and a multibyte-safe length clamp.
+     * @api pro
      */
     public static function clean_text(string $raw, int $max): string
     {

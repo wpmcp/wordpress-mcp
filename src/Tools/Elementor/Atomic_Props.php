@@ -24,20 +24,27 @@ if (! defined('ABSPATH')) {
  * refuse to open an element. Every rename, rewrap, and drop comes back to the
  * caller in `coerced` / `warnings`, and every atomic write is snapshot-first,
  * so nothing here is silent and nothing here is one-way.
+ * @api pro
  */
 class Atomic_Props
 {
+    /** @api pro */
     public static function string(string $value): array
     {
         return ['$$type' => 'string', 'value' => $value];
     }
 
-    /** @param int|float|string $value */
+    /**
+     * @param int|float|string $value
+     *
+     * @api pro
+     */
     public static function number($value): array
     {
         return ['$$type' => 'number', 'value' => is_numeric($value) ? $value + 0 : 0];
     }
 
+    /** @api pro */
     public static function boolean(bool $value): array
     {
         return ['$$type' => 'boolean', 'value' => $value];
@@ -47,6 +54,7 @@ class Atomic_Props
      * Rich-text prop in the Elementor 4.0 to 4.2 `html-v3` shape. Kept for
      * installs on those versions and as the fallback when no prop metadata is
      * available; prefer rich_text(), which follows the installed build.
+     * @api pro
      */
     public static function html(string $text): array
     {
@@ -62,6 +70,7 @@ class Atomic_Props
     /**
      * Elementor 4.3+ `escaped-html` rich text: a plain string value, where
      * html-v3 nested it under value.content.value.
+     * @api pro
      */
     public static function escaped_html(string $text): array
     {
@@ -74,6 +83,7 @@ class Atomic_Props
      * moved these props from html-v3 to escaped-html; writing the old shape
      * would only work until Elementor's read-time migration is removed, and
      * the shared mapper would otherwise have to rewrap it on every write.
+     * @api pro
      */
     public static function rich_text(string $element_type, string $prop, string $text): array
     {
@@ -96,6 +106,7 @@ class Atomic_Props
      * The rich-text `$$type` to write when the prop schema cannot be read:
      * escaped-html from Elementor 4.3 (pre-releases included), html-v3 before
      * that and when the Elementor version is unknown.
+     * @api pro
      */
     public static function fallback_rich_kind(?string $elementor_version): string
     {
@@ -106,7 +117,11 @@ class Atomic_Props
         return version_compare($elementor_version, '4.3.0-dev', '>=') ? 'escaped-html' : 'html-v3';
     }
 
-    /** @param array<int,string> $class_ids */
+    /**
+     * @param array<int,string> $class_ids
+     *
+     * @api pro
+     */
     public static function classes(array $class_ids = []): array
     {
         return ['$$type' => 'classes', 'value' => array_values($class_ids)];
@@ -115,6 +130,7 @@ class Atomic_Props
     /**
      * A Link_Prop_Type value. Elementor 4.3.4 declares destination as a union
      * of url and query, so the URL is a url prop, not a string (wpmcp-pro#486).
+     * @api pro
      */
     public static function link(string $url, bool $target_blank = false): array
     {
@@ -130,6 +146,7 @@ class Atomic_Props
      * key in Elementor's style schema expects (width, gap, font-size, ...).
      *
      * @param int|float|string $value
+     * @api pro
      */
     public static function size($value, string $unit = 'px'): array
     {
@@ -142,7 +159,11 @@ class Atomic_Props
         ];
     }
 
-    /** A Color_Prop_Type value (the `color`, `border-color`, ... style keys). */
+    /**
+     * A Color_Prop_Type value (the `color`, `border-color`, ... style keys).
+     *
+     * @api pro
+     */
     public static function color(string $value): array
     {
         return ['$$type' => 'color', 'value' => $value];
@@ -151,6 +172,7 @@ class Atomic_Props
     /**
      * Elementor has no `background-color` style key: background is a single
      * Background_Prop_Type whose value carries a nested color prop.
+     * @api pro
      */
     public static function background_color(string $value): array
     {
@@ -166,6 +188,7 @@ class Atomic_Props
      * prop; omitted sides are simply not set.
      *
      * @param array<string,array> $sides
+     * @api pro
      */
     public static function dimensions(array $sides): array
     {
@@ -177,6 +200,7 @@ class Atomic_Props
      * is an image-src holding either an image-attachment-id or a url, and the
      * alt sits inside src. Elementor renders that alt for an external (url)
      * image only; a media library image shows its attachment's alt.
+     * @api pro
      */
     public static function image(int $image_id, string $image_url = '', string $alt = ''): array
     {
@@ -196,7 +220,11 @@ class Atomic_Props
         ];
     }
 
-    /** Whether a value is already an Elementor typed prop. */
+    /**
+     * Whether a value is already an Elementor typed prop.
+     *
+     * @api pro
+     */
     public static function is_typed($value): bool
     {
         return is_array($value) && isset($value['$$type']) && is_string($value['$$type']);
@@ -216,6 +244,7 @@ class Atomic_Props
      * must refuse the write (see refusal()), never store it unvalidated.
      *
      * @return array{settings: array<string, mixed>, coerced: array<int,string>, warnings: array<int,string>, errors: array<int,string>, schema_failure: ?string}
+     * @api pro
      */
     public static function map(string $element_type, array $settings): array
     {
@@ -285,6 +314,7 @@ class Atomic_Props
      * element's schema. Null when the mapped settings are safe to store.
      *
      * @param array{errors?: array<int,string>, schema_failure?: ?string} $mapped Result of map().
+     * @api pro
      */
     public static function refusal(array $mapped): ?\WP_Error
     {
@@ -656,6 +686,7 @@ class Atomic_Props
      * coercion before they can decide whether a style value is usable.
      *
      * @param mixed $value
+     * @api pro
      */
     public static function build_size($value): ?array
     {

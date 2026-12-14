@@ -20,34 +20,60 @@ if (! defined('ABSPATH')) {
  * tools. is_read_only_sql() is the safety boundary for the flexible read
  * path, so every rejection case here is exercised exhaustively by
  * DatabaseGuardTest.
+ * @api pro
  */
 class Database_Guard
 {
+    /** @api pro */
     public const MAX_ROWS = 1000;
+    /** @api pro */
     public const BEFORE_IMAGE_CAP = 500;
+    /** @api pro */
     public const AUDIT_OPTION = 'wpmcp_db_write_audit_log';
+    /** @api pro */
     public const AUDIT_MAX = 100;
 
     /**
      * Set once an audit log written before PR #584's write-time masking has
      * been masked in place. Under the locked wpmcp_db_write_audit_log prefix,
      * so update-option cannot clear it (clearing would only re-run the pass).
+     * @api pro
      */
     public const AUDIT_MASKED_OPTION = 'wpmcp_db_write_audit_log_masked';
 
-    /** Placeholder written over secret values in query results. */
+    /**
+     * Placeholder written over secret values in query results.
+     *
+     * @api pro
+     */
     public const SECRET_MASK = '[REDACTED]';
 
-    /** users-table columns that are always masked when user-table reads are opted in. */
+    /**
+     * users-table columns that are always masked when user-table reads are opted in.
+     *
+     * @api pro
+     */
     public const SECRET_USER_COLUMNS = ['user_pass', 'user_activation_key'];
 
-    /** usermeta meta_keys whose meta_value is always masked when user-table reads are opted in. */
+    /**
+     * usermeta meta_keys whose meta_value is always masked when user-table reads are opted in.
+     *
+     * @api pro
+     */
     public const SECRET_META_KEYS = ['session_tokens'];
 
-    /** Unprefixed names of the network-wide tables on multisite (base_prefix + name). */
+    /**
+     * Unprefixed names of the network-wide tables on multisite (base_prefix + name).
+     *
+     * @api pro
+     */
     public const NETWORK_TABLES = ['users', 'usermeta', 'blogs', 'blogmeta', 'signups', 'site', 'sitemeta', 'sitecategories', 'registration_log'];
 
-    /** Schemas that are never the site's own, whatever the server lists. */
+    /**
+     * Schemas that are never the site's own, whatever the server lists.
+     *
+     * @api pro
+     */
     public const SYSTEM_SCHEMAS = ['information_schema', 'performance_schema', 'mysql', 'sys'];
 
     /** SHOW forms a site-scoped caller may run: they name one table, which the identifier scan then checks. */
@@ -95,7 +121,11 @@ class Database_Guard
         }
     }
 
-    /** Test seam: force no_backslash_escapes_active() to a fixed value. Pass null to clear the override and resume live detection. */
+    /**
+     * Test seam: force no_backslash_escapes_active() to a fixed value. Pass null to clear the override and resume live detection.
+     *
+     * @api pro
+     */
     public static function set_no_backslash_escapes_override(?bool $value): void
     {
         self::$no_backslash_escapes_override     = $value;
@@ -109,6 +139,7 @@ class Database_Guard
      * override seam lets pure-unit tests force either state without a live
      * server actually running in that mode. Defaults to false (the ordinary,
      * backslash-escapes-quotes MySQL default) if $wpdb is unavailable.
+     * @api pro
      */
     public static function no_backslash_escapes_active(): bool
     {
@@ -146,6 +177,7 @@ class Database_Guard
      * then hide inside a quoted identifier); it exists for table-NAME
      * scanning (sql_mentions_user_tables), where blanking identifiers would
      * be the bypass: `wp_users` names exactly the same table as wp_users.
+     * @api pro
      */
     public static function normalize_sql(
         string $sql,
@@ -223,6 +255,7 @@ class Database_Guard
      * Validate that $sql is a single read-only statement. Pure (no DB).
      *
      * @return true|\WP_Error
+     * @api pro
      */
     public static function is_read_only_sql(string $sql)
     {
@@ -332,6 +365,7 @@ class Database_Guard
      * schema-qualified (db.wp_users) and aliased (wp_users u) forms do.
      * sql_identifiers() is consulted as well, for the server's exact
      * double-dash comment rule.
+     * @api pro
      */
     public static function sql_mentions_user_tables(string $sql): bool
     {
@@ -380,6 +414,7 @@ class Database_Guard
      * apply result masking (see mask_user_secrets()).
      *
      * @return bool|\WP_Error
+     * @api pro
      */
     public static function guard_user_table_read(string $sql)
     {
@@ -416,6 +451,7 @@ class Database_Guard
      * filter). Column aliasing (SELECT user_pass AS p) can evade this, which
      * is why it is layered BEHIND the opt-in filter rather than being the
      * primary guard: the default posture is a flat refusal.
+     * @api pro
      */
     public static function mask_user_secrets(array $rows): array
     {
@@ -451,6 +487,7 @@ class Database_Guard
      * looks for anywhere in a result: shorter values ("yes", "live") would
      * mask unrelated text. Credentials of any length are still masked by key
      * on a row that names its gateway settings option.
+     * @api pro
      */
     public const GATEWAY_SECRET_SCRUB_MIN = 8;
 
@@ -471,6 +508,7 @@ class Database_Guard
      *
      * @param array<int, mixed> $rows
      * @return array<int, mixed>
+     * @api pro
      */
     public static function mask_gateway_secrets(array $rows): array
     {
@@ -506,6 +544,7 @@ class Database_Guard
      *
      * @param array<int, mixed> $rows
      * @return array<int, mixed>
+     * @api pro
      */
     public static function mask_option_value_cells(array $rows): array
     {
@@ -736,6 +775,7 @@ class Database_Guard
      * other site's tables, and write sitemeta to become a super admin.
      * Network operators (manage_network_options) and single-site installs
      * are not limited.
+     * @api pro
      */
     public static function scope_restricted(): bool
     {
@@ -748,6 +788,7 @@ class Database_Guard
      * site (prefix === base prefix) a name continuing with digits and an
      * underscore is another site's table (wp_2_options), so it is out too.
      * Matching is case-insensitive, like the rest of this guard.
+     * @api pro
      */
     public static function table_in_site_scope(string $table, string $prefix, string $base_prefix, array $global_tables): bool
     {
@@ -769,7 +810,11 @@ class Database_Guard
         return true;
     }
 
-    /** Whether the current caller may use $table (always true when not scope_restricted()). */
+    /**
+     * Whether the current caller may use $table (always true when not scope_restricted()).
+     *
+     * @api pro
+     */
     public static function table_in_scope(string $table): bool
     {
         if (! self::scope_restricted()) {
@@ -810,6 +855,7 @@ class Database_Guard
      * it exists) and again as resolved.
      *
      * @return string|\WP_Error
+     * @api pro
      */
     public static function scoped_table(string $table)
     {
@@ -843,6 +889,7 @@ class Database_Guard
      * cannot tokenize is refused (fail closed).
      *
      * @return true|\WP_Error
+     * @api pro
      */
     public static function guard_query_scope(string $sql)
     {
@@ -900,6 +947,7 @@ class Database_Guard
      * hide a name. Returns null when no lexing of $sql terminates cleanly.
      *
      * @return array<int, string>|null
+     * @api pro
      */
     public static function sql_identifiers(string $sql): ?array
     {
@@ -1024,6 +1072,7 @@ class Database_Guard
      * them), or a WP_Error if it does not exist.
      *
      * @return string|\WP_Error
+     * @api pro
      */
     public static function valid_table(string $table)
     {
@@ -1045,7 +1094,11 @@ class Database_Guard
         return new \WP_Error('unknown_table', 'Unknown table.');
     }
 
-    /** Pure: is $table in the protected list (case-insensitive)? */
+    /**
+     * Pure: is $table in the protected list (case-insensitive)?
+     *
+     * @api pro
+     */
     public static function table_is_protected(string $table, array $protected): bool
     {
         $needle = strtolower($table);
@@ -1065,10 +1118,15 @@ class Database_Guard
      * gzip that no result scrub can see into, so the generic database tools
      * do not reach it at all; list-operations and the rollback tools are
      * the way in.
+     * @api pro
      */
     public const INTERNAL_STORE_TABLE_SUFFIXES = ['wpmcp_snapshots'];
 
-    /** Whether $table is one of WPMCP's internal raw-copy stores (case-insensitive). */
+    /**
+     * Whether $table is one of WPMCP's internal raw-copy stores (case-insensitive).
+     *
+     * @api pro
+     */
     public static function is_internal_store_table(string $table): bool
     {
         $table = strtolower(trim($table));
@@ -1091,6 +1149,7 @@ class Database_Guard
      * name at all (fail closed).
      *
      * @return true|\WP_Error
+     * @api pro
      */
     public static function guard_internal_store_read(string $sql)
     {
@@ -1136,6 +1195,7 @@ class Database_Guard
      * treated as reading it (fail closed).
      *
      * @return true|\WP_Error
+     * @api pro
      */
     public static function guard_option_value_read(string $sql)
     {
@@ -1164,7 +1224,11 @@ class Database_Guard
         );
     }
 
-    /** Whether $table is an options table of this site or any site of the network. */
+    /**
+     * Whether $table is an options table of this site or any site of the network.
+     *
+     * @api pro
+     */
     public static function is_options_table(string $table): bool
     {
         global $wpdb;
@@ -1183,6 +1247,7 @@ class Database_Guard
      * Whether $table is the network's sitemeta table: on multisite it holds
      * the network-wide options (get_site_option()), such as a backup
      * plugin's remote storage credentials (issue #865).
+     * @api pro
      */
     public static function is_sitemeta_table(string $table): bool
     {
@@ -1198,7 +1263,11 @@ class Database_Guard
         return $table === $prefix . 'sitemeta';
     }
 
-    /** Whether the SQL names an options or sitemeta table and can read its value column. */
+    /**
+     * Whether the SQL names an options or sitemeta table and can read its value column.
+     *
+     * @api pro
+     */
     public static function reads_option_value(string $sql): bool
     {
         foreach ([false, true] as $no_backslash_escapes) {
@@ -1395,6 +1464,7 @@ class Database_Guard
      * usermeta tables (credential/identity data with no business being
      * touched by a generic row-write tool) and, on multisite, sitemeta;
      * sites may extend the list via the wpmcp_db_protected_tables filter.
+     * @api pro
      */
     public static function is_protected(string $table): bool
     {
@@ -1427,6 +1497,7 @@ class Database_Guard
      *
      * @param array<string, mixed> $where
      * @param array<string, mixed> $data
+     * @api pro
      */
     public static function store_rows_refusal(string $table, array $where, array $data): ?string
     {
@@ -1693,6 +1764,7 @@ class Database_Guard
      * per-option key alone is not enough there.
      *
      * @param array{rows?: array, where?: array, data?: array, insert_id?: int} $context
+     * @api pro
      */
     public static function invalidate_caches(string $table, array $context = []): void
     {
@@ -1935,6 +2007,7 @@ class Database_Guard
      * @param string   $table A validated real table name.
      * @param array    $where col => value (equality AND).
      * @param int|null $limit Row cap; defaults to BEFORE_IMAGE_CAP.
+     * @api pro
      */
     public static function before_image(string $table, array $where, ?int $limit = null): array
     {
@@ -1978,6 +2051,7 @@ class Database_Guard
      * where update-rows/delete-rows must stay honestly recoverable:false.
      * SHOW KEYS output is filtered in PHP rather than with a WHERE clause so
      * the query works identically across MySQL and MariaDB versions.
+     * @api pro
      */
     public static function primary_key(string $table): array
     {
@@ -2003,6 +2077,7 @@ class Database_Guard
      * Rollback_Service::apply_db_rows_snapshot()): a captured column that no
      * longer exists means the exact restore that was promised is impossible,
      * and a column name that never existed means the snapshot is forged.
+     * @api pro
      */
     public static function columns(string $table): array
     {
@@ -2035,6 +2110,7 @@ class Database_Guard
      * @param string $table A validated real table name.
      * @param array  $where col => value (equality AND).
      * @return array{recoverable:bool,reason:?string,primary_key:array,rows:array}
+     * @api pro
      */
     public static function recoverability_probe(string $table, array $where): array
     {
@@ -2071,6 +2147,7 @@ class Database_Guard
      * are JSON (see Snapshot::serialize()), and wp_json_encode() mangles or
      * drops invalid-UTF-8 bytes rather than round-tripping them, so binary
      * column content (BLOB etc.) cannot be promised back byte-for-byte.
+     * @api pro
      */
     public static function rows_are_utf8(array $rows): bool
     {
@@ -2100,6 +2177,7 @@ class Database_Guard
      * exact copy), so masking here does not change what an undo restores.
      *
      * @param array<int, mixed> $before
+     * @api pro
      */
     public static function audit(string $operation, string $table, int $affected, array $before = []): void
     {
@@ -2129,6 +2207,7 @@ class Database_Guard
      * before the next audit write. The audit log pass needs WooCommerce to
      * recognize the credentials, so until WooCommerce is loaded it is not
      * marked done and runs again next time.
+     * @api pro
      */
     public static function mask_internal_stores(): void
     {
@@ -2173,6 +2252,7 @@ class Database_Guard
      *
      * @param array<mixed> $data
      * @return array<mixed>
+     * @api pro
      */
     public static function scrub_gateway_secrets_in(array $data): array
     {

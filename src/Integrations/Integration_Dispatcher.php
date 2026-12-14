@@ -157,6 +157,7 @@ if (! defined('ABSPATH')) {
  * deliberately NOT re-evaluated against the synthetic per-op names: an
  * allow-mode identity scoped to abilities=[wpmcp/acf-write] must keep
  * working, and the real identity narrowing already ran against the pair.
+ * @api pro
  */
 abstract class Integration_Dispatcher
 {
@@ -165,10 +166,18 @@ abstract class Integration_Dispatcher
     /** Reserved read operation exposing the catalog; always answers. */
     private const LIST_OPERATIONS = 'list-operations';
 
-    /** Added to list-operations when it left an input_schema out (listed_catalog()). */
+    /**
+     * Added to list-operations when it left an input_schema out (listed_catalog()).
+     *
+     * @api pro
+     */
     public const SCHEMA_NOTE = 'Ops with dependency_met:false list no input_schema: their plugin is not active, so they cannot run here. Pass args {"include_schemas": true} for every schema.';
 
-    /** Slug of the integration, e.g. 'acf'. Used in ability and synthetic op names. */
+    /**
+     * Slug of the integration, e.g. 'acf'. Used in ability and synthetic op names.
+     *
+     * @api pro
+     */
     abstract public function integration(): string;
 
     /**
@@ -181,7 +190,11 @@ abstract class Integration_Dispatcher
         return sprintf('the top-level confirm parameter of %s-write, next to operation and args (not inside args)', $this->integration());
     }
 
-    /** Whether the host plugin is loaded in this process. */
+    /**
+     * Whether the host plugin is loaded in this process.
+     *
+     * @api pro
+     */
     abstract public function is_available(): bool;
 
     /** @return array<string, array> op name => definition (see class docblock). */
@@ -206,6 +219,7 @@ abstract class Integration_Dispatcher
      * opt into "absent plugin, absent tools" instead, which keeps a site's
      * tool list free of pairs that could only ever answer
      * integration_unavailable (issue #66 does this for every forms adapter).
+     * @api pro
      */
     public function registers_only_when_available(): bool
     {
@@ -217,6 +231,7 @@ abstract class Integration_Dispatcher
      * Filterable through wpmcp_integration_should_register (bool, slug,
      * integration) so a site can keep an integration's tools off its surface
      * entirely, or list a forms pair even while its plugin is absent.
+     * @api pro
      */
     public function should_register(): bool
     {
@@ -224,13 +239,21 @@ abstract class Integration_Dispatcher
         return (bool) apply_filters('wpmcp_integration_should_register', $default, $this->integration(), $this);
     }
 
-    /** Tier of the dispatcher pair; Registrar drops 'pro' pairs without a license. */
+    /**
+     * Tier of the dispatcher pair; Registrar drops 'pro' pairs without a license.
+     *
+     * @api pro
+     */
     public function tier(): string
     {
         return 'free';
     }
 
-    /** Dispatcher-level capability for BOTH halves; per-op overrides only add on top. */
+    /**
+     * Dispatcher-level capability for BOTH halves; per-op overrides only add on top.
+     *
+     * @api pro
+     */
     public function capability(): string
     {
         return 'edit_posts';
@@ -244,13 +267,18 @@ abstract class Integration_Dispatcher
      * 'own_capability' => true still takes capability() in dispatch(), on
      * top of its own 'capability', so lowering this floor reaches only the
      * ops that opt out.
+     * @api pro
      */
     public function pair_capability(): string
     {
         return $this->capability();
     }
 
-    /** Governance domain for the pair and for every synthetic per-op ability. */
+    /**
+     * Governance domain for the pair and for every synthetic per-op ability.
+     *
+     * @api pro
+     */
     public function domain(): string
     {
         return $this->integration();
@@ -270,6 +298,7 @@ abstract class Integration_Dispatcher
      * with several plugins lists them.
      *
      * @return array{name: string, several: bool}
+     * @api pro
      */
     public function host_plugin(): array
     {
@@ -284,6 +313,7 @@ abstract class Integration_Dispatcher
      * plugin host_plugin() lists. The default declares none.
      *
      * @return array<string, array{name: string, several: bool}>
+     * @api pro
      */
     public function operation_hosts(): array
     {
@@ -294,6 +324,7 @@ abstract class Integration_Dispatcher
      * The read/write Ability pair for this integration, ready for
      * Registrar::register(). The write half carries destructive_hint when
      * any registered op is destructive.
+     * @api pro
      */
     public function abilities(): array
     {
@@ -349,6 +380,7 @@ abstract class Integration_Dispatcher
      * rather than only the pair's (issue #875).
      *
      * @param array<string, mixed> $input
+     * @api pro
      */
     public function operation_capability(array $input): ?string
     {
@@ -358,13 +390,21 @@ abstract class Integration_Dispatcher
         return null === $def ? null : (string) ($def['capability'] ?? $this->capability());
     }
 
-    /** Entry point for the {integration}-read ability. */
+    /**
+     * Entry point for the {integration}-read ability.
+     *
+     * @api pro
+     */
     public function handle_read(array $args): array
     {
         return $this->dispatch('read', $args);
     }
 
-    /** Entry point for the {integration}-write ability. */
+    /**
+     * Entry point for the {integration}-write ability.
+     *
+     * @api pro
+     */
     public function handle_write(array $args): array
     {
         return $this->dispatch('write', $args);
@@ -376,6 +416,7 @@ abstract class Integration_Dispatcher
      * 'requires' dependency is satisfied (per-op 'dependency_met'), plus the
      * top-level 'available' saying whether the HOST plugin is loaded. The two
      * answer different questions and are deliberately named differently.
+     * @api pro
      */
     public function catalog(): array
     {
@@ -467,6 +508,7 @@ abstract class Integration_Dispatcher
      * ops inside a pair, rather than as tools of its own, is findable.
      *
      * @return string[]
+     * @api pro
      */
     public function operation_names(string $channel): array
     {
@@ -480,6 +522,7 @@ abstract class Integration_Dispatcher
      * object are left out.
      *
      * @return array<string, array{mode: string, objects: array<string, array{type: string, access: string, own_type: bool, capability: string}>}>
+     * @api pro
      */
     public function declared_objects(): array
     {
@@ -512,6 +555,7 @@ abstract class Integration_Dispatcher
      *
      * @param array<string, mixed> $input The dispatcher ability's input.
      * @return array<int, array<string, mixed>>
+     * @api pro
      */
     public function named_objects(array $input): array
     {
@@ -912,6 +956,7 @@ abstract class Integration_Dispatcher
      * that defines no ops on this half, which cannot tell.
      *
      * @return array<string, mixed>|null
+     * @api pro
      */
     public function unknown_operation_refusal(string $channel, string $op): ?array
     {

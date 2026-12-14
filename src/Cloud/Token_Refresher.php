@@ -48,22 +48,37 @@ if (! defined('ABSPATH')) {
  * into a 5s GET_LOCK plus a 20s HTTP POST before the real request, forever,
  * and concurrent workers serialize on that lock. The marker is fingerprinted
  * on the refresh token it failed for, so a reconnect is never made to wait.
+ * @api pro
  */
 class Token_Refresher
 {
     private const LOCK_TIMEOUT = 5;
 
-    /** Seconds of remaining validity below which a token counts as stale. */
+    /**
+     * Seconds of remaining validity below which a token counts as stale.
+     *
+     * @api pro
+     */
     public const FRESHNESS_MARGIN = 60;
 
+    /** @api pro */
     public const HEALTH_OPTION = 'wpmcp_cloud_unhealthy';
 
-    /** Seconds to stop re-presenting a refresh token the cloud rejected. */
+    /**
+     * Seconds to stop re-presenting a refresh token the cloud rejected.
+     *
+     * @api pro
+     */
     public const UNHEALTHY_BACKOFF = 900;
 
-    /** Short backoff after a transient refresh failure (cloud down, 5xx, invalid_client). */
+    /**
+     * Short backoff after a transient refresh failure (cloud down, 5xx, invalid_client).
+     *
+     * @api pro
+     */
     public const RETRY_TRANSIENT = 'wpmcp_cloud_refresh_retry';
 
+    /** @api pro */
     public const RETRY_BACKOFF = 60;
 
     /** RFC 6749 section 5.2 error codes, the only ones echoed into an error. */
@@ -95,11 +110,16 @@ class Token_Refresher
      */
     private array $failure = ['reason' => '', 'retry_after' => 0];
 
+    /** @api pro */
     public const FAILURE_NONE          = 'none';
+    /** @api pro */
     public const FAILURE_REJECTED      = 'rejected';
+    /** @api pro */
     public const FAILURE_UNAVAILABLE   = 'temporarily_unavailable';
+    /** @api pro */
     public const FAILURE_INSECURE_URL  = 'insecure_url';
 
+    /** @api pro */
     public function __construct(?callable $lock = null, ?callable $unlock = null, ?callable $transport = null)
     {
         $this->lock      = $lock ?? [self::class, 'mysql_lock'];
@@ -107,6 +127,7 @@ class Token_Refresher
         $this->transport = $transport ?? [self::class, 'http_transport'];
     }
 
+    /** @api pro */
     public static function is_fresh(array $bundle): bool
     {
         return '' !== (string) ($bundle['access_token'] ?? '')
@@ -117,6 +138,7 @@ class Token_Refresher
      * True while the last refresh attempt was an un-raced rejection recent
      * enough that retrying would just burn another request. Cleared by a
      * successful refresh and by cloud-connect.
+     * @api pro
      */
     public static function is_unhealthy(): bool
     {
@@ -131,6 +153,7 @@ class Token_Refresher
      * Reset every refresh-failure state. Called whenever a new credential set
      * is stored (Cloud_Credentials::replace()) and on a successful refresh, so
      * a fresh bundle never inherits the old one's backoff.
+     * @api pro
      */
     public static function clear_health(): void
     {
@@ -160,6 +183,7 @@ class Token_Refresher
      * Ensure a usable access token, refreshing if stale. Returns the access
      * token, or null when no token auth is available (caller falls back to
      * the API key).
+     * @api pro
      */
     public function ensure_fresh_access_token(): ?string
     {
@@ -312,6 +336,7 @@ class Token_Refresher
      *         ensure_fresh_access_token() returned null: one of the FAILURE_*
      *         constants, and for FAILURE_UNAVAILABLE the seconds after which a
      *         retry is worth it. reason is '' after a success.
+     * @api pro
      */
     public function last_failure(): array
     {

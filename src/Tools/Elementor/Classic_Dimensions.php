@@ -16,6 +16,7 @@ if (! defined('ABSPATH')) {
  *
  * Values are recognised by shape, so responsive variants and repeater items
  * are covered without a control registry lookup.
+ * @api pro
  */
 class Classic_Dimensions
 {
@@ -24,6 +25,7 @@ class Classic_Dimensions
         [['column', 'row'], ['unit', 'isLinked', 'size', 'sizes']],
     ];
 
+    /** @api pro */
     public static function normalize(array $settings): array
     {
         foreach ($settings as $key => $value) {

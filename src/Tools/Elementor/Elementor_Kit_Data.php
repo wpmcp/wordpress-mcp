@@ -25,6 +25,7 @@ if (! defined('ABSPATH')) {
  * When a kit has never been customized the four Elementor system tokens are
  * filled from known defaults so an agent can always patch them by _id, which
  * keeps this decoupled from Elementor's runtime control-default merging.
+ * @api pro
  */
 class Elementor_Kit_Data
 {
@@ -50,6 +51,7 @@ class Elementor_Kit_Data
         ['_id' => 'accent', 'title' => 'Accent'],
     ];
 
+    /** @api pro */
     public static function active_kit_id(): int
     {
         if (class_exists('\\Elementor\\Plugin') && isset(\Elementor\Plugin::instance()->kits_manager)) {
@@ -64,7 +66,11 @@ class Elementor_Kit_Data
         return ($option > 0 && get_post($option)) ? $option : 0;
     }
 
-    /** Raw persisted kit settings ([] when the kit has no overrides). */
+    /**
+     * Raw persisted kit settings ([] when the kit has no overrides).
+     *
+     * @api pro
+     */
     public static function settings(int $kit_id): array
     {
         $settings = get_post_meta($kit_id, '_elementor_page_settings', true);
@@ -72,6 +78,7 @@ class Elementor_Kit_Data
         return is_array($settings) ? $settings : [];
     }
 
+    /** @api pro */
     public static function settings_hash(int $kit_id): string
     {
         return hash('sha256', wp_json_encode(self::settings($kit_id)));
@@ -83,6 +90,7 @@ class Elementor_Kit_Data
      * (from get-global-settings), so a stale read is refused before any write.
      *
      * @return int|\WP_Error the kit post id.
+     * @api pro
      */
     public static function guard(array $args)
     {
@@ -113,6 +121,7 @@ class Elementor_Kit_Data
     /**
      * The palette/typography an agent should see: persisted overrides, with
      * the four system tokens filled from defaults when absent.
+     * @api pro
      */
     public static function view(int $kit_id): array
     {
@@ -136,6 +145,7 @@ class Elementor_Kit_Data
      *
      * @param string $key 'system_colors' or 'system_typography'.
      * @return array<string,string>
+     * @api pro
      */
     public static function system_slot_titles(int $kit_id, string $key): array
     {
@@ -171,11 +181,13 @@ class Elementor_Kit_Data
         return $subset;
     }
 
+    /** @api pro */
     public static function default_system_colors(): array
     {
         return self::DEFAULT_SYSTEM_COLORS;
     }
 
+    /** @api pro */
     public static function default_system_typography(): array
     {
         return self::DEFAULT_SYSTEM_TYPOGRAPHY;
@@ -187,6 +199,7 @@ class Elementor_Kit_Data
      * `_elementor_page_settings`, merged over what is already stored.
      *
      * @return array|\WP_Error operation result or a mutation_failed error.
+     * @api pro
      */
     public static function write(int $kit_id, array $patch, string $tool_name, array $args)
     {

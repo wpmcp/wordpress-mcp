@@ -19,6 +19,7 @@ if (! defined('ABSPATH')) {
  * The error code is the caller's own (betterdocs_inactive and so on), so a
  * client that matches on it keeps working; the new facts are in 'data'
  * (plugin, plugin_name, state, plugins_url, install_url).
+ * @api pro
  */
 final class Plugin_Refusal
 {
@@ -197,7 +198,11 @@ final class Plugin_Refusal
         return array_values(array_filter((array) ($row['plugin'] ?? []), 'is_string'));
     }
 
-    /** Where to get a known plugin: its wordpress.org page or vendor page, else null. */
+    /**
+     * Where to get a known plugin: its wordpress.org page or vendor page, else null.
+     *
+     * @api pro
+     */
     public static function install_url(string $plugin): ?string
     {
         $known = self::known()[ $plugin ] ?? null;
@@ -214,6 +219,7 @@ final class Plugin_Refusal
      *
      * @param array<string, mixed> $data
      * @return array{code: string, message: string, data: array<string, mixed>}
+     * @api pro
      */
     public static function any_of(string $code, string $message, array $data = []): array
     {
@@ -252,6 +258,7 @@ final class Plugin_Refusal
      * @param string      $plugin The plugin's display name.
      * @param string|null $file   Main plugin file, when the caller knows it (overrides the table).
      * @return array{code: string, message: string, data: array<string, string>}
+     * @api pro
      */
     public static function make(string $code, string $plugin, ?string $file = null): array
     {

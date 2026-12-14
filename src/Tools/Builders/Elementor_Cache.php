@@ -28,6 +28,7 @@ if (! defined('ABSPATH')) {
  *
  * Both are no-ops when Elementor is not loaded: nothing will read these
  * caches, and Elementor purges everything itself when it is activated again.
+ * @api pro
  */
 final class Elementor_Cache
 {
@@ -40,11 +41,13 @@ final class Elementor_Cache
     /** Test-only override of the availability probe. */
     private static ?bool $available_for_tests = null;
 
+    /** @api pro */
     public static function set_available_for_tests(?bool $available): void
     {
         self::$available_for_tests = $available;
     }
 
+    /** @api pro */
     public static function available(): bool
     {
         if (defined('WPMCP_TESTING') && WPMCP_TESTING && null !== self::$available_for_tests) {
@@ -54,7 +57,11 @@ final class Elementor_Cache
         return class_exists('\\Elementor\\Plugin') && null !== \Elementor\Plugin::$instance;
     }
 
-    /** Drop one document's render cache and generated CSS so the next view rebuilds both from stored data. */
+    /**
+     * Drop one document's render cache and generated CSS so the next view rebuilds both from stored data.
+     *
+     * @api pro
+     */
     public static function invalidate_document(int $post_id): void
     {
         if ($post_id <= 0 || ! self::available()) {
@@ -80,7 +87,11 @@ final class Elementor_Cache
         delete_post_meta($post_id, self::CSS_META_KEY);
     }
 
-    /** Elementor's site-wide purge: every generated CSS file, render cache and asset cache. */
+    /**
+     * Elementor's site-wide purge: every generated CSS file, render cache and asset cache.
+     *
+     * @api pro
+     */
     public static function clear_all(): void
     {
         if (! self::available() || ! isset(\Elementor\Plugin::$instance->files_manager)) {
@@ -96,6 +107,7 @@ final class Elementor_Cache
      *
      * @return array{status: string} Elementor's CSS status, or 'deferred' when
      *                               the rebuild failed and is left to the next view.
+     * @api pro
      */
     public static function regenerate_document(int $post_id): array
     {
@@ -115,6 +127,7 @@ final class Elementor_Cache
     /**
      * Elementor Pro's theme-builder conditions manager, or null when Elementor
      * Pro is not loaded (or is too old to have one).
+     * @api pro
      */
     public static function theme_conditions_manager(): ?object
     {
@@ -154,6 +167,7 @@ final class Elementor_Cache
      * location lookup, so the rest of this request sees the new conditions.
      *
      * @return bool false when Elementor Pro is not loaded or the rebuild failed.
+     * @api pro
      */
     public static function rebuild_theme_conditions(): bool
     {

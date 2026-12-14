@@ -28,6 +28,7 @@ if (! defined('ABSPATH')) {
  * Every write replaces the object's rows through
  * Rollback_Service::write_aioseo_rows(), the same path the rollback of an
  * 'aioseo_row' snapshot takes; callers snapshot with snapshot_target().
+ * @api pro
  */
 class Aioseo_Store
 {
@@ -43,11 +44,13 @@ class Aioseo_Store
     /** Neutral term fields AIOSEO stores on terms. */
     private const TERM_FIELDS = ['title', 'description', 'canonical', 'noindex', 'nofollow'];
 
+    /** @api pro */
     public static function present(): bool
     {
         return (bool) apply_filters('wpmcp_seo_aioseo_active', defined('AIOSEO_VERSION'));
     }
 
+    /** @api pro */
     public static function info(): array
     {
         return [
@@ -57,33 +60,45 @@ class Aioseo_Store
         ];
     }
 
-    /** @return array{object_type: string, object_id: string} */
+    /**
+     * @return array{object_type: string, object_id: string}
+     *
+     * @api pro
+     */
     public static function snapshot_target(string $kind, int $id): array
     {
         return ['object_type' => 'aioseo_row', 'object_id' => $kind . ':' . $id];
     }
 
-    /** The neutral fields a term can hold here: none without the terms table. */
+    /**
+     * The neutral fields a term can hold here: none without the terms table.
+     *
+     * @api pro
+     */
     public static function term_fields(): array
     {
         return [] === Snapshot::aioseo_columns('term') ? [] : self::TERM_FIELDS;
     }
 
+    /** @api pro */
     public static function get_post(int $post_id): array
     {
         return self::fields(self::row('post', $post_id));
     }
 
+    /** @api pro */
     public static function update_post(int $post_id, array $fields): void
     {
         self::update('post', $post_id, $fields);
     }
 
+    /** @api pro */
     public static function get_term(int $term_id): array
     {
         return self::fields(self::row('term', $term_id));
     }
 
+    /** @api pro */
     public static function update_term(int $term_id, array $fields): void
     {
         self::update('term', $term_id, array_intersect_key($fields, array_flip(self::TERM_FIELDS)));
@@ -93,6 +108,7 @@ class Aioseo_Store
      * Resolved social fields and where each came from, in Social_Meta's
      * shape: 'override', 'inherited' (from Open Graph under twitter_use_og),
      * or 'absent'.
+     * @api pro
      */
     public static function get_social(int $post_id): array
     {
@@ -128,6 +144,7 @@ class Aioseo_Store
      * written as explicit Twitter values first.
      *
      * @param string $target 'og', 'twitter' or 'both'.
+     * @api pro
      */
     public static function set_social_image(int $post_id, string $target, string $url, int $attachment_id): void
     {

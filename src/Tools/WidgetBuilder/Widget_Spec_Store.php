@@ -26,12 +26,18 @@ if (! defined('ABSPATH')) {
  * The gate runs on write only. A spec stored before it existed (or pulled in
  * by another write path) is not filtered retroactively; what is in postmeta
  * is what the renderer outputs.
+ * @api pro
  */
 class Widget_Spec_Store
 {
+    /** @api pro */
     public const POST_TYPE = 'wpmcp_widget';
 
-    /** Register the CPT (idempotent). Called on init and defensively before use. */
+    /**
+     * Register the CPT (idempotent). Called on init and defensively before use.
+     *
+     * @api pro
+     */
     public static function ensure_post_type(): void
     {
         if (! post_type_exists(self::POST_TYPE)) {
@@ -49,6 +55,7 @@ class Widget_Spec_Store
      *                       marketplace install awaiting review).
      * @return int|\WP_Error the new widget post id, or a WP_Error when the
      *                       template does not survive the markup gate.
+     * @api pro
      */
     public static function create(array $spec, string $status = 'publish')
     {
@@ -88,6 +95,7 @@ class Widget_Spec_Store
      * @return true|false|\WP_Error false when $id is not a widget, a WP_Error
      *                              when the template does not survive the markup
      *                              gate (the stored spec is left untouched).
+     * @api pro
      */
     public static function update(int $id, array $spec)
     {
@@ -103,6 +111,7 @@ class Widget_Spec_Store
         return true;
     }
 
+    /** @api pro */
     public static function get(int $id): ?array
     {
         if (! self::is_widget($id)) {
@@ -112,7 +121,11 @@ class Widget_Spec_Store
         return is_array($spec) ? $spec : null;
     }
 
-    /** @return array<int,array{widget_id:int,name:string,title:string,status:string}> */
+    /**
+     * @return array<int,array{widget_id:int,name:string,title:string,status:string}>
+     *
+     * @api pro
+     */
     public static function all(bool $active_only = false): array
     {
         self::ensure_post_type();
@@ -140,6 +153,7 @@ class Widget_Spec_Store
         return $out;
     }
 
+    /** @api pro */
     public static function is_widget(int $id): bool
     {
         return $id > 0 && self::POST_TYPE === get_post_type($id);
@@ -150,6 +164,7 @@ class Widget_Spec_Store
      * i.e. whether gate_template() rewrote it on the way in. The abilities use
      * this to tell the caller that the spec they sent is not the spec that was
      * stored, instead of reporting a silent success.
+     * @api pro
      */
     public static function template_was_filtered(array $submitted, int $id): bool
     {
@@ -209,6 +224,7 @@ class Widget_Spec_Store
      * the candidates in SQL, and each candidate is then confirmed against the
      * unserialized spec, since a control or attribute carrying the same name
      * would match the fragment too.
+     * @api pro
      */
     public static function find_by_name(string $name): ?int
     {

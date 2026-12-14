@@ -6,6 +6,7 @@ if (! defined('ABSPATH')) {
     exit;
 }
 
+/** @api pro */
 class Mutation_Failed extends \RuntimeException
 {
 }

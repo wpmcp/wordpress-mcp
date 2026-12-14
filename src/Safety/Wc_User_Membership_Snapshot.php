@@ -36,20 +36,36 @@ if (! defined('ABSPATH')) {
  *  - 'wc_user_membership_create': the creation row for a membership a tool
  *    granted; undoing it deletes that membership (when its creation time
  *    still matches).
+ * @api pro
  */
 final class Wc_User_Membership_Snapshot
 {
+    /** @api pro */
     public const TYPE        = 'wc_user_membership';
+    /** @api pro */
     public const CREATE_TYPE = 'wc_user_membership_create';
 
-    /** The post types Memberships stores plans and user memberships in. */
+    /**
+     * The post types Memberships stores plans and user memberships in.
+     *
+     * @api pro
+     */
     public const POST_TYPE      = 'wc_user_membership';
+    /** @api pro */
     public const PLAN_POST_TYPE = 'wc_membership_plan';
 
-    /** The option holding every plan's access rules. */
+    /**
+     * The option holding every plan's access rules.
+     *
+     * @api pro
+     */
     public const RULES_OPTION = 'wc_memberships_rules';
 
-    /** The prefix Memberships puts on its post statuses. */
+    /**
+     * The prefix Memberships puts on its post statuses.
+     *
+     * @api pro
+     */
     public const STATUS_PREFIX = 'wcm-';
 
     /** User membership statuses, without the prefix, used when the plugin cannot be asked. */
@@ -70,6 +86,7 @@ final class Wc_User_Membership_Snapshot
      * test suite.
      *
      * @param object|null $double
+     * @api pro
      */
     public static function set_double_for_tests($double): void
     {
@@ -79,7 +96,11 @@ final class Wc_User_Membership_Snapshot
         self::$double = $double;
     }
 
-    /** Whether WooCommerce Memberships is loaded (its main class and its wc_memberships() accessor). */
+    /**
+     * Whether WooCommerce Memberships is loaded (its main class and its wc_memberships() accessor).
+     *
+     * @api pro
+     */
     public static function is_active(): bool
     {
         if (null !== self::$double) {
@@ -95,6 +116,7 @@ final class Wc_User_Membership_Snapshot
      * post, or null when the id names no user membership.
      *
      * @return array{id: int, status: string, plan_id: int, user_id: int, date_created: string, meta: array<string, array<int, mixed>>}|null
+     * @api pro
      */
     public static function row(int $id): ?array
     {
@@ -124,13 +146,21 @@ final class Wc_User_Membership_Snapshot
         ];
     }
 
-    /** One meta value of a stored row (its first), or null. */
+    /**
+     * One meta value of a stored row (its first), or null.
+     *
+     * @api pro
+     */
     public static function meta(array $row, string $key)
     {
         return $row['meta'][ $key ][0] ?? null;
     }
 
-    /** The published membership plan an id names, or null. */
+    /**
+     * The published membership plan an id names, or null.
+     *
+     * @api pro
+     */
     public static function plan(int $id): ?\WP_Post
     {
         if ($id <= 0) {
@@ -144,6 +174,7 @@ final class Wc_User_Membership_Snapshot
      * User membership statuses this site knows, without the prefix.
      *
      * @return string[]
+     * @api pro
      */
     public static function statuses(): array
     {
@@ -166,12 +197,14 @@ final class Wc_User_Membership_Snapshot
      *
      * @param string[]|null $statuses
      * @return string[]
+     * @api pro
      */
     public static function post_statuses(?array $statuses = null): array
     {
         return array_map(static fn ($s) => self::STATUS_PREFIX . $s, $statuses ?? self::statuses());
     }
 
+    /** @api pro */
     public static function unprefixed(string $status): string
     {
         return str_starts_with($status, self::STATUS_PREFIX) ? substr($status, strlen(self::STATUS_PREFIX)) : $status;
@@ -184,6 +217,7 @@ final class Wc_User_Membership_Snapshot
      * as the plugin's add member screen does. Returns the membership id.
      *
      * @return int|\WP_Error
+     * @api pro
      */
     public static function create(int $user_id, int $plan_id)
     {
@@ -208,6 +242,7 @@ final class Wc_User_Membership_Snapshot
      * Pause, resume or cancel a membership through the plugin's own
      * WC_Memberships_User_Membership methods, so its notes, emails and
      * scheduled events run.
+     * @api pro
      */
     public static function transition(int $id, string $action): bool
     {
@@ -224,7 +259,11 @@ final class Wc_User_Membership_Snapshot
         return true;
     }
 
-    /** Set a membership's end date (UTC MySQL datetime, '' for none) through set_end_date(), which reschedules its expiry. */
+    /**
+     * Set a membership's end date (UTC MySQL datetime, '' for none) through set_end_date(), which reschedules its expiry.
+     *
+     * @api pro
+     */
     public static function set_end_date(int $id, string $utc): bool
     {
         if (null !== self::$double) {
@@ -238,7 +277,11 @@ final class Wc_User_Membership_Snapshot
         return true;
     }
 
-    /** Delete a membership for good (the plugin's delete hooks run). */
+    /**
+     * Delete a membership for good (the plugin's delete hooks run).
+     *
+     * @api pro
+     */
     public static function remove(int $id): void
     {
         if (null !== self::$double) {
@@ -252,6 +295,7 @@ final class Wc_User_Membership_Snapshot
      * After a membership's fields were written back directly: let
      * Memberships schedule (or clear) its expiry and reminder events from
      * the restored end date.
+     * @api pro
      */
     public static function refresh(int $id): void
     {
@@ -277,6 +321,7 @@ final class Wc_User_Membership_Snapshot
 
     // ---------------------------------------------------------- snapshots
 
+    /** @api pro */
     public static function capture(int $id): array
     {
         $row = self::row($id);
@@ -305,6 +350,7 @@ final class Wc_User_Membership_Snapshot
     /**
      * Put a membership back to a 'wc_user_membership' snapshot. Returns a
      * warning when part of it could not be restored, else null.
+     * @api pro
      */
     public static function restore(array $snapshot): ?string
     {
@@ -364,6 +410,7 @@ final class Wc_User_Membership_Snapshot
      * rethrown.
      *
      * @param array<string, mixed> $args
+     * @api pro
      */
     public static function record_creation(int $id, string $tool_name, array $args, string $session_id): string
     {
@@ -391,7 +438,11 @@ final class Wc_User_Membership_Snapshot
         return $operation_id;
     }
 
-    /** Undo a 'wc_user_membership_create' row: delete the membership it granted. Returns a warning, or null. */
+    /**
+     * Undo a 'wc_user_membership_create' row: delete the membership it granted. Returns a warning, or null.
+     *
+     * @api pro
+     */
     public static function undo_creation(array $snapshot): ?string
     {
         $id  = (int) ($snapshot['object_id'] ?? 0);

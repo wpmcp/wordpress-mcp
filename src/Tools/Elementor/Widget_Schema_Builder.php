@@ -30,13 +30,22 @@ if (! defined('ABSPATH')) {
  * fields of a group control, the group type and instance name. Responsive
  * copies Elementor adds per device (`gap_tablet`) fold into their base
  * control, which is marked responsive.
+ * @api pro
  */
 final class Widget_Schema_Builder
 {
-    /** Control types that only lay out the editor panel and hold no setting. */
+    /**
+     * Control types that only lay out the editor panel and hold no setting.
+     *
+     * @api pro
+     */
     public const LAYOUT_TYPES = [ 'section', 'tabs', 'tab', 'heading', 'raw_html', 'divider', 'alert', 'notice', 'deprecated_notice', 'button' ];
 
-    /** Control types whose options are the values the setting accepts. */
+    /**
+     * Control types whose options are the values the setting accepts.
+     *
+     * @api pro
+     */
     public const CHOICE_TYPES = [ 'select', 'select2', 'choose', 'visual_choice' ];
 
     /** How Elementor's Group_Control_Base marks every field it adds: group type, then field id. */
@@ -45,9 +54,14 @@ final class Widget_Schema_Builder
     /** Elementor's class that decides whether a request gets the lighter stack. */
     private const PERFORMANCE_CLASS = 'Elementor\\Core\\Frontend\\Performance';
 
-    /** Device names Elementor can have, whether active or not. */
+    /**
+     * Device names Elementor can have, whether active or not.
+     *
+     * @api pro
+     */
     public const ALL_DEVICES = [ 'widescreen', 'laptop', 'tablet_extra', 'tablet', 'mobile_extra', 'mobile' ];
 
+    /** @api pro */
     public function __construct(private readonly Elementor_Host $host = new Elementor_Host())
     {
     }
@@ -56,6 +70,7 @@ final class Widget_Schema_Builder
      * The widget's controls as the editor builds them.
      *
      * @return array<string, mixed>
+     * @api pro
      */
     public function editor_controls(object $widget): array
     {
@@ -140,6 +155,7 @@ final class Widget_Schema_Builder
      *
      * @param array<array-key, mixed> $controls name => Elementor control definition
      * @return array{controls: array<string, array<string, mixed>>, sections: array<string, array<string, string>>}
+     * @api pro
      */
     public static function normalize(array $controls): array
     {

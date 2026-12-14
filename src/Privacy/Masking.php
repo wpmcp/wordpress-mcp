@@ -21,6 +21,7 @@ if (! defined('ABSPATH')) {
  * Packs call value() for names, emails, phones, IPs, user agents and every
  * free-text field that can hold them, and add masked:true to the response.
  * A name inside a longer text (a log message) is masked with name_in_text().
+ * @api pro
  */
 final class Masking
 {
@@ -30,6 +31,7 @@ final class Masking
      *
      * @param mixed $value
      * @return mixed
+     * @api pro
      */
     public static function value($value)
     {
@@ -46,7 +48,11 @@ final class Masking
         return mb_substr($text, 0, 1) . '***';
     }
 
-    /** An email address masked (j***@example.com); other text as value() does. */
+    /**
+     * An email address masked (j***@example.com); other text as value() does.
+     *
+     * @api pro
+     */
     public static function email(string $email): string
     {
         return (string) self::value(trim($email));
@@ -59,6 +65,7 @@ final class Masking
      * @param array<string, mixed> $row
      * @param string[]             $keys
      * @return array<string, mixed>
+     * @api pro
      */
     public static function keys(array $row, array $keys): array
     {
@@ -87,6 +94,7 @@ final class Masking
      * doubt the name is masked. Matching is by exact case and by byte: it
      * behaves the same on text that is not valid UTF-8, and if the pattern
      * engine gives up the name is replaced everywhere rather than shown.
+     * @api pro
      */
     public static function name_in_text(string $text, string $name): string
     {

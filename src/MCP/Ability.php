@@ -6,6 +6,7 @@ if (! defined('ABSPATH')) {
     exit;
 }
 
+/** @api pro */
 class Ability
 {
     public bool $read_only_hint;
@@ -59,6 +60,7 @@ class Ability
      * version, 'extension' => PHP extension names. Scalars and lists only,
      * so it can be sent as _meta. Empty means nothing beyond the tier and
      * the capability.
+     * @api pro
      */
     public function __construct(
         public string $name,

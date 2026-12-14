@@ -36,13 +36,17 @@ if (! defined('ABSPATH')) {
  * Every row is postmeta, which the post snapshot captures, so a rollback
  * restores tree, shortcode copy and revisions together as the consistent set
  * they were; the rollback path then refreshes the CSS the same way.
+ * @api pro
  */
 class Oxygen_Classic_Content
 {
+    /** @api pro */
     public const JSON_KEY = 'ct_builder_json';
 
+    /** @api pro */
     public const SHORTCODES_KEY = 'ct_builder_shortcodes';
 
+    /** @api pro */
     public static function plugin_active(): bool
     {
         return Oxygen_Classic_Cache::plugin_active();
@@ -52,6 +56,7 @@ class Oxygen_Classic_Content
      * Whether the page's rows sit under the `_ct_` keys: what the loaded
      * Oxygen reads when it says its version, otherwise whichever layout the
      * page's rows are stored in.
+     * @api pro
      */
     public static function prefixed(int $post_id): bool
     {
@@ -63,12 +68,17 @@ class Oxygen_Classic_Content
         return metadata_exists('post', $post_id, '_' . self::JSON_KEY) || metadata_exists('post', $post_id, '_' . self::SHORTCODES_KEY);
     }
 
-    /** A layout row's key as this page stores it. */
+    /**
+     * A layout row's key as this page stores it.
+     *
+     * @api pro
+     */
     public static function key(int $post_id, string $base): string
     {
         return (self::prefixed($post_id) ? '_' : '') . $base;
     }
 
+    /** @api pro */
     public static function get_json(int $post_id): string
     {
         $value = get_post_meta($post_id, self::key($post_id, self::JSON_KEY), true);
@@ -76,6 +86,7 @@ class Oxygen_Classic_Content
         return is_string($value) ? $value : '';
     }
 
+    /** @api pro */
     public static function get_shortcodes(int $post_id): string
     {
         $value = get_post_meta($post_id, self::key($post_id, self::SHORTCODES_KEY), true);
@@ -87,6 +98,7 @@ class Oxygen_Classic_Content
      * Which store Oxygen renders the page from: 'json' when the tree has
      * elements (and the loaded Oxygen reads trees, which it does from 4.0),
      * 'shortcodes' for a page in the older format, 'none' otherwise.
+     * @api pro
      */
     public static function format(int $post_id): string
     {
@@ -100,19 +112,31 @@ class Oxygen_Classic_Content
         return '' !== trim(self::get_shortcodes($post_id)) ? 'shortcodes' : 'none';
     }
 
-    /** Whether Oxygen's own serializer is available to generate the signed copy. */
+    /**
+     * Whether Oxygen's own serializer is available to generate the signed copy.
+     *
+     * @api pro
+     */
     public static function can_regenerate(): bool
     {
         return self::plugin_active() && function_exists('components_json_to_shortcodes') && function_exists('ct_base64_encode_decode_tree');
     }
 
-    /** Whether a write can keep both stores consistent right now. */
+    /**
+     * Whether a write can keep both stores consistent right now.
+     *
+     * @api pro
+     */
     public static function writable(int $post_id): bool
     {
         return 'json' === self::format($post_id) && ('' === trim(self::get_shortcodes($post_id)) || self::can_regenerate());
     }
 
-    /** @return array<string,mixed> */
+    /**
+     * @return array<string,mixed>
+     *
+     * @api pro
+     */
     public static function read(int $post_id): array
     {
         $format  = self::format($post_id);
@@ -147,6 +171,7 @@ class Oxygen_Classic_Content
      * shortcode ([oxygen ...]) that is not signed yet is signed by Oxygen,
      * the way its save signs them, or refused when Oxygen is not loaded.
      * Signed ones are left as they are.
+     * @api pro
      */
     public static function signer(): callable
     {
@@ -174,6 +199,7 @@ class Oxygen_Classic_Content
      * through its tree helper, then its serializer, which signs each
      * element); null when Oxygen is not loaded, which a caller only reaches
      * for a page that has no copy.
+     * @api pro
      */
     public static function shortcodes_for(string $json): ?string
     {
@@ -213,6 +239,7 @@ class Oxygen_Classic_Content
      * holds, or $known holds, were stored by someone allowed to.
      *
      * @param mixed $known Decoded data whose strings count as already stored.
+     * @api pro
      */
     public static function kses_refusal(int $post_id, string $json, mixed $known = null): ?\WP_Error
     {
@@ -226,6 +253,7 @@ class Oxygen_Classic_Content
      *
      * @param mixed $known See kses_refusal().
      * @throws Post_Write_Refused When a new value would not survive kses; nothing is written.
+     * @api pro
      */
     public static function save(int $post_id, string $json, ?string $shortcodes, mixed $known = null): void
     {
@@ -265,6 +293,7 @@ class Oxygen_Classic_Content
      * shortcodes: the tag less the depth suffix Oxygen adds to nested
      * containers (ct_div_block_2), the options from ct_options, and the text
      * of an element that has any.
+     * @api pro
      */
     public static function legacy_tree(string $shortcodes): array
     {

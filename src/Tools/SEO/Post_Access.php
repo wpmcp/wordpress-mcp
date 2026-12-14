@@ -34,6 +34,7 @@ if (! defined('ABSPATH')) {
  * one tool drifting (as Get_SEO_Meta had, with no check at all) makes the
  * group's surface inconsistent: the same draft readable through one ability
  * and refused through its sibling.
+ * @api pro
  */
 class Post_Access
 {
@@ -42,6 +43,7 @@ class Post_Access
      *
      * @throws \InvalidArgumentException when the id is absent or no such post.
      * @throws \RuntimeException         when the caller may not read it.
+     * @api pro
      */
     public static function assert_readable(int $post_id): \WP_Post
     {
@@ -88,6 +90,7 @@ class Post_Access
      *
      * @throws \InvalidArgumentException when the id is absent or no such post.
      * @throws \RuntimeException         when the caller may not edit it.
+     * @api pro
      */
     public static function assert_editable(int $post_id): \WP_Post
     {

@@ -24,11 +24,13 @@ if (! defined('ABSPATH')) {
  * the comment exists a 'comment_create' row is written under the caller's
  * session_id (Comment_Creation_Snapshot); rollback-operation and
  * rollback-session undo it by moving the comment to the trash.
+ * @api pro
  */
 class Create_Comment
 {
     private const STATUSES = ['approved' => 1, 'unapproved' => 0];
 
+    /** @api pro */
     public function handle(array $args): array
     {
         return $this->insert($args, (int) ($args['post_id'] ?? 0), 0, 'create-comment');
@@ -36,6 +38,7 @@ class Create_Comment
 
     /**
      * @param int $parent_id 0 for a top-level comment.
+     * @api pro
      */
     public function insert(array $args, int $post_id, int $parent_id, string $tool_name): array
     {

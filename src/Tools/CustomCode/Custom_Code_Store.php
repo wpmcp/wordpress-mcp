@@ -51,13 +51,22 @@ if (! defined('ABSPATH')) {
  * site-wide slot here would be a competing path an agent could not discover
  * (nothing reads or clears it), so there is one path per scope.
  *
+ * @api pro
  */
 class Custom_Code_Store
 {
-    /** Site-wide, governance-gated JS snippet: [ 'js' => [ 'site' => '<js>', 'sig' => '<hmac>' ] ]. */
+    /**
+     * Site-wide, governance-gated JS snippet: [ 'js' => [ 'site' => '<js>', 'sig' => '<hmac>' ] ].
+     *
+     * @api pro
+     */
     public const OPTION = 'wpmcp_custom_code';
 
-    /** Per-post CSS block option prefix; the full name is prefix . post_id. */
+    /**
+     * Per-post CSS block option prefix; the full name is prefix . post_id.
+     *
+     * @api pro
+     */
     public const POST_OPTION_PREFIX = 'wpmcp_custom_code_post_';
 
     /**
@@ -68,10 +77,15 @@ class Custom_Code_Store
      * stylesheet and still something a wp_options row can hold. Hitting it
      * is an error, never a silent truncation: half a stylesheet is worse
      * than none, because it still parses.
+     * @api pro
      */
     public const MAX_CSS_BYTES = 262144;
 
-    /** The option name holding $post_id's CSS block. */
+    /**
+     * The option name holding $post_id's CSS block.
+     *
+     * @api pro
+     */
     public static function post_option(int $post_id): string
     {
         return self::POST_OPTION_PREFIX . $post_id;
@@ -81,12 +95,14 @@ class Custom_Code_Store
      * HMAC over the option name, the rule version and the payload. The
      * option name binds a value to where it was written; the rule version
      * tells the renderer whether the current sanitizer already accepted it.
+     * @api pro
      */
     public static function sign(string $option, int $rules, string $payload): string
     {
         return hash_hmac('sha256', $option . "\n" . $rules . "\n" . $payload, (string) wp_salt('auth'));
     }
 
+    /** @api pro */
     public static function read(): array
     {
         $stored = get_option(self::OPTION, []);
@@ -98,6 +114,7 @@ class Custom_Code_Store
      * The stored CSS text for $post_id, or '' when there is none. This is
      * NOT a trust decision: an unsigned or forged value is returned too.
      * Anything that prints or builds on the block uses verified_css().
+     * @api pro
      */
     public static function read_css(int $post_id): string
     {
@@ -109,7 +126,11 @@ class Custom_Code_Store
         return is_string($stored) ? $stored : '';
     }
 
-    /** True when an option row exists for $post_id, signed or not. */
+    /**
+     * True when an option row exists for $post_id, signed or not.
+     *
+     * @api pro
+     */
     public static function has_css(int $post_id): bool
     {
         return false !== get_option(self::post_option($post_id));
@@ -119,6 +140,7 @@ class Custom_Code_Store
      * The block for $post_id if and only if this plugin wrote it, or null.
      *
      * @return array{css:string, rules:int, sig:string, current:bool}|null
+     * @api pro
      */
     public static function verified_css(int $post_id): ?array
     {
@@ -146,6 +168,7 @@ class Custom_Code_Store
      * without storing it, so a caller can validate exactly what it will
      * write. $existing is the verified block text the caller builds on.
      * Enforces the size cap.
+     * @api pro
      */
     public static function compose_css(string $css, string $existing, bool $replace = false): string
     {
@@ -167,6 +190,7 @@ class Custom_Code_Store
      * Does not sanitize: callers decide first (Add_Scoped_Css sanitizes the
      * composed block before it gets here). $rules defaults to the current
      * rule version, meaning "the current sanitizer accepted this".
+     * @api pro
      */
     public static function write_css(int $post_id, string $css, ?int $rules = null): void
     {
@@ -186,6 +210,7 @@ class Custom_Code_Store
      * Compose and write in one step, building on the VERIFIED block only.
      * A convenience for callers that have already validated $css; returns
      * the stored block.
+     * @api pro
      */
     public static function set_css(string $css, int $post_id, bool $replace = false): string
     {
@@ -206,13 +231,18 @@ class Custom_Code_Store
      * wpmcp_custom_code_post_<id> option does not sit idle; it attaches
      * itself to whatever post takes the id next. That makes the cleanup a
      * correctness rule rather than housekeeping.
+     * @api pro
      */
     public static function delete_css(int $post_id): void
     {
         delete_option(self::post_option($post_id));
     }
 
-    /** The site snippet if and only if this plugin wrote it, else ''. */
+    /**
+     * The site snippet if and only if this plugin wrote it, else ''.
+     *
+     * @api pro
+     */
     public static function verified_js(): string
     {
         $js = self::read()['js'] ?? null;
@@ -228,6 +258,7 @@ class Custom_Code_Store
      * have passed Custom_Js_Guard. A legacy scalar under 'js' is replaced,
      * not indexed into: writing $data['js']['site'] onto a string fatals, and
      * inside Safe_Mutation that happens after the snapshot is persisted.
+     * @api pro
      */
     public static function set_js(string $js): void
     {

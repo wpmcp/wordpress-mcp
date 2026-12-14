@@ -22,19 +22,36 @@ if (! defined('ABSPATH')) {
  * So the version number is never the test: Elementor's experiments manager is.
  * Atomic element detection, the atomic write tools, global classes and global
  * variables all ask here, so they cannot disagree.
+ * @api pro
  */
 final class Atomic_Support
 {
-    /** Elementor's feature flag for atomic elements (Atomic_Widgets Module::EXPERIMENT_NAME). */
+    /**
+     * Elementor's feature flag for atomic elements (Atomic_Widgets Module::EXPERIMENT_NAME).
+     *
+     * @api pro
+     */
     public const EXPERIMENT = 'e_atomic_elements';
 
-    /** Where Elementor 4.x lets the owner turn atomic elements on. */
+    /**
+     * Where Elementor 4.x lets the owner turn atomic elements on.
+     *
+     * @api pro
+     */
     public const HOW_TO_ENABLE = 'Turn it on in WP Admin > Elementor > Settings > Atomic Editor tab > Activate, then try again.';
 
-    /** What an Elementor 3.x site needs first (it has no atomic switch). */
+    /**
+     * What an Elementor 3.x site needs first (it has no atomic switch).
+     *
+     * @api pro
+     */
     public const HOW_TO_UPGRADE = 'Update Elementor to 4.0 or later, then turn atomic elements on in WP Admin > Elementor > Settings > Atomic Editor tab > Activate.';
 
-    /** What a site without Elementor needs first. */
+    /**
+     * What a site without Elementor needs first.
+     *
+     * @api pro
+     */
     public const HOW_TO_INSTALL = 'Install and activate Elementor 4.0 or later, with atomic elements on.';
 
     /** Test-only override (see set_active_for_tests). */
@@ -43,13 +60,18 @@ final class Atomic_Support
     /**
      * Force the answer for a test, or null to ask Elementor again. Honoured
      * only under WPMCP_TESTING, so it can never become a site override.
+     * @api pro
      */
     public static function set_active_for_tests(?bool $active): void
     {
         self::$active_for_tests = $active;
     }
 
-    /** Whether Elementor will render atomic elements on this site right now. */
+    /**
+     * Whether Elementor will render atomic elements on this site right now.
+     *
+     * @api pro
+     */
     public static function is_active(): bool
     {
         if (defined('WPMCP_TESTING') && WPMCP_TESTING && null !== self::$active_for_tests) {
@@ -92,6 +114,7 @@ final class Atomic_Support
     /**
      * Whether Elementor 4.0+ is installed but its atomic elements are off,
      * the case where telling the owner how to turn them on is the fix.
+     * @api pro
      */
     public static function is_switched_off(): bool
     {
@@ -104,6 +127,7 @@ final class Atomic_Support
      * Why $what cannot be used on this site, for a refusal message: names how
      * to turn atomic elements on when that is the fix, and the installed
      * Elementor otherwise.
+     * @api pro
      */
     public static function unavailable_reason(string $what): string
     {
