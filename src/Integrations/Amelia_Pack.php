@@ -47,10 +47,12 @@ if (! defined('ABSPATH')) {
  * are held unless the call says notify:true, and every write answers with
  * the notifications Amelia sent and the ones held. Employee and admin
  * notifications, connected calendars, Zoom and webhooks are Amelia's to run
- * as configured, and each write's description says so (wpmcp-pro#596). An
- * event attendee is the exception: Amelia runs its post-booking actions
- * (all of the above) only when the call says run_integrations:true
- * (wpmcp-pro#594), and notify:true without it is refused.
+ * as configured, and each write's description says so (wpmcp-pro#596). A
+ * booking needs the call's run_integrations:true: an event attendee runs
+ * Amelia's post-booking actions (all of the above) only then, and
+ * notify:true without it is refused (wpmcp-pro#594); a new appointment
+ * always runs them in Amelia, so its booking is refused without it
+ * (wpmcp-pro#738).
  *
  * Every write is snapshotted first as an 'amelia_rows' image
  * (Amelia_Rows_Snapshot), so rollback-operation restores Amelia's rows
@@ -96,6 +98,13 @@ final class Amelia_Pack
      * general.runInstantPostBookingActions setting), wpmcp-pro#594.
      */
     private const POST_BOOKING_ACTIONS = [ 'customer and employee notifications', 'Google, Outlook and Apple calendar events', 'Zoom and Lesson Space meetings', 'webhooks' ];
+
+    /**
+     * What Amelia runs on every new appointment (its AppointmentAdded
+     * handler has no switch), so a booking needs run_integrations:true
+     * (wpmcp-pro#738).
+     */
+    private const APPOINTMENT_INTEGRATIONS = 'employee and admin messages, Google, Outlook and Apple calendar events, Zoom and Lesson Space meetings, and webhooks';
 
     /** Appointment and booking statuses that hold a place. */
     private const ACTIVE = [ 'approved', 'pending' ];
@@ -446,7 +455,7 @@ final class Amelia_Pack
             'amelia-book-appointment'   => $base + [
                 'mode'         => 'write',
                 'capability'   => 'amelia_write_appointments',
-                'description'  => 'Book a customer on a service with an employee at start (site-local Y-m-d H:i), through Amelia\'s slot and working-hours checks.' . $sync . ' Undo: rollback-operation',
+                'description'  => 'Book a customer on a service with an employee at start (site-local Y-m-d H:i), through Amelia\'s slot and working-hours checks. Amelia always runs its integrations on a new appointment (employee and admin messages, calendars, Zoom, webhooks), so it is refused unless run_integrations:true. Customer email and SMS held unless notify:true. Undo: rollback-operation',
                 'input_schema' => [
                     'type'       => 'object',
                     'properties' => [
@@ -457,6 +466,7 @@ final class Amelia_Pack
                         'persons'     => [ 'type' => 'integer', 'minimum' => 1 ],
                         'status'      => [ 'type' => 'string', 'enum' => self::ACTIVE ],
                         'notes'       => [ 'type' => 'string' ],
+                        'run_integrations' => [ 'type' => 'boolean' ],
                     ] + $notify,
                     'required'   => [ 'service_id', 'employee_id', 'customer_id', 'start' ],
                 ],
@@ -822,12 +832,42 @@ final class Amelia_Pack
 
     private static function book_refusal(array $args): ?array
     {
+        return self::book_args_refusal($args) ?? self::appointment_integrations_refusal($args);
+    }
+
+    /**
+     * The booking's own checks: service, employee, customer, time and Lite limits.
+     *
+     * @param array<mixed> $args
+     * @return array{code: string, message: string, data: array<mixed>}|null
+     */
+    private static function book_args_refusal(array $args): ?array
+    {
         return self::service_refusal((int) $args['service_id'])
             ?? self::employee_refusal((int) $args['employee_id'], (int) $args['service_id'])
             ?? self::lite_employees_refusal([ (int) $args['employee_id'] ])
             ?? self::customer_refusal((int) $args['customer_id'])
             ?? self::time_refusal((string) $args['start'])
             ?? self::lite_refusal((int) ($args['persons'] ?? 1) > 1 ? [ 'persons' => 'more than one person per booking' ] : []);
+    }
+
+    /**
+     * Amelia runs its integrations on every new appointment and has no
+     * switch to skip them, so the booking goes ahead only when the call
+     * says they may run (wpmcp-pro#738).
+     *
+     * @param array<mixed> $args
+     * @return array{code: string, message: string, data: array<mixed>}|null
+     */
+    private static function appointment_integrations_refusal(array $args): ?array
+    {
+        if (true === ($args['run_integrations'] ?? false)) {
+            return null;
+        }
+        return self::refusal(
+            'integrations_need_run_integrations',
+            'Booking an Amelia appointment always runs Amelia\'s integrations, which cannot be skipped: ' . self::APPOINTMENT_INTEGRATIONS . ' (as Amelia is set up). Nothing was booked; pass run_integrations:true to book and let them run. Customer email and SMS stay held unless notify:true.'
+        );
     }
 
     private static function status_refusal(array $args): ?array
