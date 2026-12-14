@@ -188,10 +188,12 @@ foreach ($wpmcp_targets as $wpmcp_file => $wpmcp_list) {
     }
 
     $wpmcp_new = implode('', array_map(static fn (PhpToken $t): string => $t->text, $wpmcp_tokens));
-    if (! $wpmcp_check && $wpmcp_new !== $wpmcp_code) {
-        file_put_contents($wpmcp_file, $wpmcp_new);
-        ++$wpmcp_changed;
+    if ($wpmcp_check || $wpmcp_new === $wpmcp_code) {
+        continue;
     }
+
+    file_put_contents($wpmcp_file, $wpmcp_new);
+    ++$wpmcp_changed;
 }
 
 if ($wpmcp_check) {
