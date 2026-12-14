@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace WPMCP\Safety;
 
+use WPMCP\Auth\Bearer_Auth;
+
 if (! defined('ABSPATH')) {
     exit;
 }
@@ -14,14 +16,18 @@ if (! defined('ABSPATH')) {
  * rollback-session undoes every undo point recorded under one session id, so
  * a write takes the caller's session_id from its input: one chat's writes then
  * roll back together and leave another chat's alone. A write given none
- * records under the shared 'default' session, as before.
+ * records under the connection's own session when it came over one
+ * (connection(), wpmcp-pro#597), else under the shared 'default' session.
  *
- * Pure on purpose: it reads only the input it is given.
+ * given() and of() are pure: they read only the input they are given.
  */
 final class Session_Id
 {
     /** The catch-all session of writes that name none. */
     public const SHARED = 'default';
+
+    /** The prefix of a connection's automatic session (connection()). */
+    public const CONNECTION_PREFIX = 'conn-';
 
     /**
      * The caller's session_id, or null when none is given.
@@ -42,5 +48,37 @@ final class Session_Id
     public static function of(array $args): string
     {
         return self::given($args) ?? self::SHARED;
+    }
+
+    /**
+     * The automatic session of the connection this request came over, or
+     * null when there is none (WP-CLI, wp-admin): conn- plus the first 16
+     * hex of the sha256 of the transport's Mcp-Session-Id, or, without one,
+     * of the OAuth client and user of the bearer token. A reconnect gets a
+     * new Mcp-Session-Id and so starts a new group (wpmcp-pro#597).
+     */
+    public static function connection(): ?string
+    {
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- only hashed, never stored or printed.
+        $transport = isset($_SERVER['HTTP_MCP_SESSION_ID']) && is_string($_SERVER['HTTP_MCP_SESSION_ID']) ? trim(wp_unslash($_SERVER['HTTP_MCP_SESSION_ID'])) : '';
+        if ('' !== $transport) {
+            return self::CONNECTION_PREFIX . substr(hash('sha256', $transport), 0, 16);
+        }
+
+        $token = Bearer_Auth::current_token();
+        if (null !== $token) {
+            return self::CONNECTION_PREFIX . substr(hash('sha256', $token['client_id'] . ':' . $token['user_id']), 0, 16);
+        }
+
+        return null;
+    }
+
+    /**
+     * The session a write recorded under $session records under: the
+     * connection's own in place of the shared one, when there is one.
+     */
+    public static function record_under(string $session): string
+    {
+        return self::SHARED === $session ? (self::connection() ?? self::SHARED) : $session;
     }
 }
