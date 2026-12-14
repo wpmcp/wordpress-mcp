@@ -45,6 +45,10 @@ if (! defined('ABSPATH')) {
  *   (plugin/breakdance-oxygen/components.php): each override is judged as
  *   the property it sets, and one that sets a code element's code property,
  *   at any depth of what it places, is code;
+ * - an element's design values (data.properties.design, every breakpoint
+ *   and unit style), printed as "property: value" in its rule, judged with
+ *   Code_Values::css_value() (a whole {var-<id>} left as it is;
+ *   wpmcp-pro#994);
  * - a tree node's data.type, which the renderer uses as the element class
  *   whatever it names (plugin/render/renderer.php getElementFromNodeType()):
  *   anything but an engine element class is code.
@@ -120,7 +124,7 @@ final class Breakdance_Code_Fields implements Code_Fields
                     }
                 }
             }
-            array_push($out, ...$this->code($properties));
+            array_push($out, ...$this->code($properties), ...$this->element_design_code(Decoded_Tree::fields($properties)['design'] ?? null));
         }
         foreach (Decoded_Tree::nodes($value) as $node) {
             array_push($out, ...$this->element_code($node), ...$this->query_code($node), ...$this->action_code($node));
@@ -135,6 +139,10 @@ final class Breakdance_Code_Fields implements Code_Fields
                 }
             }
             array_push($out, ...$this->printed_value_code($node));
+            // An element's design values are printed as "property: value"
+            // inside its rule (wpmcp-pro#994).
+            $properties = Decoded_Tree::fields(Decoded_Tree::fields($node['data'] ?? null)['properties'] ?? null);
+            array_push($out, ...$this->element_design_code($properties['design'] ?? null));
             // The renderer instantiates data.type as the element class (wpmcp-pro#422).
             $type = Decoded_Tree::fields($node['data'] ?? null)['type'] ?? null;
             if (array_key_exists('data', $node) && is_string($type) && ! self::element_class($type)) {
@@ -318,6 +326,28 @@ final class Breakdance_Code_Fields implements Code_Fields
         }
         foreach ($values as $css) {
             $code = is_string($css) ? Code_Values::css_value("{$this->builder} design value", $css) : null;
+            if (null !== $code) {
+                $out[] = $code;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * An element's design values (data.properties.design, or a component
+     * override placed there) that break out of the element's rule: the
+     * engine prints them into the element's CSS template, Twig autoescape
+     * off (each element's css.twig, plugin/breakdance-oxygen/selectors.twig
+     * css_properties()), a unit value through its style (wpmcp-pro#994).
+     *
+     * @return list<string>
+     */
+    private function element_design_code(mixed $design): array
+    {
+        $out = [];
+        foreach (self::style_values($design) as $css) {
+            $code = Code_Values::css_value("{$this->builder} design value", $css);
             if (null !== $code) {
                 $out[] = $code;
             }
