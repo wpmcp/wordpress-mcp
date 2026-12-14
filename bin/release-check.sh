@@ -130,6 +130,9 @@ done
 changelog_entry() {
 	awk -v h="$1" '/^== Changelog ==/ { c = 1; next } c && /^== / { exit } c && $0 == h { on = 1; next } on && /^= .* =$/ { exit } on { print }'
 }
+# stdin as one line: every run of whitespace (newlines included) becomes one
+# space, none at the ends.
+squash_space() { tr -s '[:space:]' ' ' | sed 's/^ //; s/ $//'; }
 for f in scripts/flavors/wporg/readme.txt scripts/flavors/woocommerce/readme.txt; do
 	has "$f" '^Stable tag: \{\{VERSION\}\}$' "Stable tag stays {{VERSION}}" '^Stable tag:'
 	# The changelog entry is a template too, so every build calls itself the
@@ -139,9 +142,11 @@ for f in scripts/flavors/wporg/readme.txt scripts/flavors/woocommerce/readme.txt
 	fi
 	# The 2.2.0 edition zips shipped the 2.1.0 text under {{VERSION}}
 	# (wpmcp-pro#586): the entry must be new for this release.
-	cur=$(changelog_entry '= {{VERSION}} =' <"$f")
-	prev=$(changelog_entry "= $OLD =" <"$f")
-	at_old=$(git show "v$OLD:$f" 2>/dev/null | changelog_entry '= {{VERSION}} =' || true)
+	# Compared with whitespace collapsed: re-indenting or trailing spaces do not
+	# make an old entry new (wpmcp-pro#1002).
+	cur=$(changelog_entry '= {{VERSION}} =' <"$f" | squash_space)
+	prev=$(changelog_entry "= $OLD =" <"$f" | squash_space)
+	at_old=$(git show "v$OLD:$f" 2>/dev/null | changelog_entry '= {{VERSION}} =' | squash_space || true)
 	if [ -z "$cur" ]; then
 		fail "$f: no = {{VERSION}} = entry under == Changelog =="
 	elif [ "$cur" = "$prev" ] || [ "$cur" = "$at_old" ]; then
