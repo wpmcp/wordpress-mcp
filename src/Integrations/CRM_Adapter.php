@@ -520,7 +520,8 @@ abstract class CRM_Adapter
         $writes = $this->contact_writes_enabled();
         foreach ($ops as $op => $def) {
             if ('read' !== ($def['mode'] ?? 'read') && ! isset($def['opt_in_filter'])) {
-                $def['description'] = (string) ($def['description'] ?? '') . '. Off unless ' . self::WRITE_FILTER;
+                $text               = $def['description'] ?? '';
+                $def['description'] = ( is_string($text) ? $text : '' ) . '. Off unless ' . self::WRITE_FILTER;
                 $ops[ $op ]         = $def + [ 'enabled_by_default' => $writes, 'opt_in_filter' => self::WRITE_FILTER ];
             }
         }
