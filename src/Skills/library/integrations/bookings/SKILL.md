@@ -36,8 +36,10 @@ User: "Move Sara's massage on Friday to the next free slot on Monday."
 2. `amelia-get-slots` for the service and that employee from Monday.
 3. Tell the user the slot you will use and whether the customer should be
    told. Messages to customers are held unless you pass `notify: true`.
-4. `amelia-reschedule-appointment` with the appointment id and the new
-   start.
+   Moving it also runs Amelia's integrations (employee and admin messages,
+   calendars, Zoom, webhooks), so ask before passing `run_integrations: true`.
+4. `amelia-reschedule-appointment` with the appointment id, the new start
+   and `run_integrations: true`.
 5. `amelia-list-appointments` for Monday to confirm it.
 
 ## Other writes
@@ -49,7 +51,9 @@ User: "Move Sara's massage on Friday to the next free slot on Monday."
   calendars, Zoom, webhooks), so the booking is refused unless the call
   says `run_integrations: true`; ask the user before passing it.
 - `amelia-set-appointment-status` approves, sets pending, cancels or
-  rejects. Appointments are never deleted.
+  rejects. Appointments are never deleted. Like a booking and a move, it
+  runs Amelia's integrations, so it is refused unless the call says
+  `run_integrations: true`.
 - Services, categories, employees and events have create and update
   operations. `amelia-update-employee` with a working week replaces the whole
   week: send every working day, not only the changed one.
