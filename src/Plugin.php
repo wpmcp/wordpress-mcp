@@ -1318,7 +1318,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/rollback-session',
             'free',
-            'Undo a session if nothing changed since',
+            'Undo a session (current = this chat) if unchanged since',
             [
                 'type'       => 'object',
                 'properties' => [
