@@ -43,8 +43,8 @@ if (! defined('ABSPATH')) {
  *   {propertyKey, controlPath} and properties), which the engine writes
  *   into the component's own node at controlPath
  *   (plugin/breakdance-oxygen/components.php): each override is judged as
- *   the property it sets, and one that sets a code element's code property
- *   is code;
+ *   the property it sets, and one that sets a code element's code property,
+ *   at any depth of what it places, is code;
  * - a tree node's data.type, which the renderer uses as the element class
  *   whatever it names (plugin/render/renderer.php getElementFromNodeType()):
  *   anything but an engine element class is code.
@@ -61,7 +61,7 @@ final class Breakdance_Code_Fields implements Code_Fields
     /** The engine's own element class namespaces. */
     private const ELEMENT_CLASS = '/^(EssentialElements|OxygenElements|BreakdanceElements)(\\\\[A-Za-z0-9_]+)+$/';
 
-    /** Code element properties an override may set (the last part of its controlPath). */
+    /** Code element properties an override may set (at the end of its controlPath or inside the value it places there). */
     private const CODE_PROPERTIES = ['javascript_code', 'php_code', 'css_code', 'html_code', 'code'];
 
     /** Interaction actions that run script in the browser. */
@@ -84,10 +84,15 @@ final class Breakdance_Code_Fields implements Code_Fields
     public function code(mixed $value): array
     {
         $out = [];
-        foreach (self::overrides($value) as [$path, $override, $properties]) {
-            if (in_array(substr((string) strrchr('.' . $path, '.'), 1), self::CODE_PROPERTIES, true)) {
-                foreach (Decoded_Tree::strings($override) as $code) {
-                    $out[] = Code_Values::of("{$this->builder} component override {$path}", $code);
+        foreach (self::overrides($value) as [$path, , $properties]) {
+            // The override placed at controlPath: a code property anywhere
+            // in it, at the path's end or inside a value set at a parent
+            // path, is code (wpmcp-pro#423, wpmcp-pro#774).
+            foreach (Decoded_Tree::nodes($properties) as $placed) {
+                foreach (array_intersect_key($placed, array_flip(self::CODE_PROPERTIES)) as $code_value) {
+                    foreach (Decoded_Tree::strings($code_value) as $code) {
+                        $out[] = Code_Values::of("{$this->builder} component override {$path}", $code);
+                    }
                 }
             }
             array_push($out, ...$this->code($properties));
@@ -95,10 +100,12 @@ final class Breakdance_Code_Fields implements Code_Fields
         foreach (Decoded_Tree::nodes($value) as $node) {
             array_push($out, ...$this->element_code($node), ...$this->query_code($node), ...$this->action_code($node));
             // Custom CSS the engine prints as given: an element's
-            // settings.advanced.css and a selector's custom_css (wpmcp-pro#440).
+            // settings.advanced.css and a selector's custom_css (wpmcp-pro#440),
+            // a string or a responsive control's breakpoint map, every
+            // breakpoint printed (wpmcp-pro#787).
             $advanced = Decoded_Tree::fields(Decoded_Tree::fields($node['settings'] ?? null)['advanced'] ?? null);
-            foreach ([$advanced['css'] ?? null, $node['custom_css'] ?? null] as $css) {
-                if (is_string($css) && '' !== trim($css)) {
+            foreach ([...Decoded_Tree::strings($advanced['css'] ?? null), ...Decoded_Tree::strings($node['custom_css'] ?? null)] as $css) {
+                if ('' !== trim($css)) {
                     $out[] = Code_Values::of("{$this->builder} css", $css);
                 }
             }
@@ -146,24 +153,19 @@ final class Breakdance_Code_Fields implements Code_Fields
                 $out[] = Code_Values::element($tag);
             }
             // advanced.id and advanced.classes are printed into id="" and
-            // class="" without escaping (wpmcp-pro#420).
+            // class="" without escaping (wpmcp-pro#420). The engine decodes
+            // the tree as arrays, so a list and an object map of classes or
+            // attributes both print (wpmcp-pro#773).
             $id = $node['id'] ?? null;
             if (is_string($id) && '' !== $id) {
                 $out[] = Code_Values::raw_attribute('id', $id);
             }
-            $classes = $node['classes'] ?? null;
-            if (is_array($classes)) {
-                foreach ($classes as $class) {
-                    if (is_string($class) && '' !== $class) {
-                        $out[] = Code_Values::raw_attribute('class', $class);
-                    }
+            foreach (Decoded_Tree::fields($node['classes'] ?? null) as $class) {
+                if (is_string($class) && '' !== $class) {
+                    $out[] = Code_Values::raw_attribute('class', $class);
                 }
             }
-            $attributes = $node['attributes'] ?? null;
-            if (! is_array($attributes) || ! array_is_list($attributes)) {
-                continue;
-            }
-            foreach ($attributes as $attribute) {
+            foreach (Decoded_Tree::fields($node['attributes'] ?? null) as $attribute) {
                 $attribute = Decoded_Tree::fields($attribute);
                 $name      = $attribute['name'] ?? null;
                 if (! is_string($name) || '' === $name) {
