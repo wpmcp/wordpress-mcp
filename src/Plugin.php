@@ -3859,7 +3859,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/call-rest',
             'free',
-            'Local REST as current user. Returns status and body. Tool and domain switches on the Tools screen do not apply here: any REST route the user can call is reachable. GET/HEAD allowed. Writes need wpmcp_enable_rest_writes (off by default) and confirm:true. No snapshot (recoverable:false).',
+            'Local REST as current user. Returns status and body. Tool and domain switches on the Abilities screen do not apply here: any REST route the user can call is reachable. GET/HEAD allowed. Writes need wpmcp_enable_rest_writes (off by default) and confirm:true. No snapshot (recoverable:false).',
             [
                 'type'       => 'object',
                 'properties' => [
