@@ -66,6 +66,7 @@ final class Rollback_Audit
         if (is_string($details['failure'] ?? null)) {
             $reason .= ' failure=' . $details['failure'];
         }
+        $reason .= ' user=' . get_current_user_id();
         Governance_Audit_Log::record_quietly('wpmcp/rollback-force', ! in_array($event, [ 'refused', 'denied', 'aborted' ], true), $reason);
 
         /**
