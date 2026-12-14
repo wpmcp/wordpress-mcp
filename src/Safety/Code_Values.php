@@ -103,9 +103,16 @@ final class Code_Values
         return preg_match_all('~\b(?:url|src)\(~', $css) > count($calls[0]);
     }
 
-    /** A relative path, a fragment, or a URL on this site's own host. */
+    /**
+     * A relative path, a fragment, or a URL on this site's own host. Read as
+     * a browser reads it (the URL standard): leading and trailing control
+     * characters and spaces dropped, tabs and newlines anywhere dropped, and
+     * a backslash taken as a slash, so /\host and \\host name another host
+     * (wpmcp-pro#784).
+     */
     private static function local_url(string $url): bool
     {
+        $url = str_replace('\\', '/', str_replace(["\t", "\n", "\r"], '', trim($url, "\x00..\x20")));
         if (1 !== preg_match('~^([a-z][a-z0-9+.-]*:|//)~', $url)) {
             return true;
         }
