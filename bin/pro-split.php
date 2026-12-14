@@ -304,12 +304,14 @@ function scan_php(string $code): array
                 }
                 foreach (explode(',', $buf) as $part) {
                     $part = trim($part);
-                    if (1 === preg_match('/^\\\\?([\w\\\\]+)(?:\s+as\s+(\w+))?$/i', $part, $m)) {
-                        $fq = ltrim($m[1], '\\');
-                        $alias = $m[2] ?? substr((string) strrchr('\\' . $fq, '\\'), 1);
-                        $uses[ strtolower($alias) ] = $fq;
-                        $add($fq, 'soft');
+                    if (1 !== preg_match('/^\\\\?([\w\\\\]+)(?:\s+as\s+(\w+))?$/i', $part, $m)) {
+                        continue;
                     }
+
+                    $fq = ltrim($m[1], '\\');
+                    $alias = $m[2] ?? substr((string) strrchr('\\' . $fq, '\\'), 1);
+                    $uses[ strtolower($alias) ] = $fq;
+                    $add($fq, 'soft');
                 }
                 $i = $j;
                 break;
@@ -584,30 +586,32 @@ function extract_plugin_slots(string $src): ?array
             unset($remove[ $at ]);
             $replace[ $at ] = $indent . SLOT_MARKER . var_export($slot_name, true) . ', $this->edition_context($registrar));';
         }
-        if ('span' === $slot['kind']) {
-            $found = array_keys(array_filter($lines, static fn (string $l): bool => str_starts_with($l, (string) $slot['start'])));
-            if (1 !== count($found)) {
-                fail("span {$slot['name']}: " . count($found) . ' lines start with its start anchor, need exactly 1; update PLUGIN_SLOTS');
-            }
-            $start = $found[0];
-            $end = null;
-            for ($k = $start + 1, $c = count($lines); $k < $c; $k++) {
-                if ($lines[ $k ] === $slot['end']) {
-                    $end = $k;
-                    break;
-                }
-            }
-            if (null === $end) {
-                fail("span {$slot['name']}: end line not found");
-            }
-            $indent = (string) preg_replace('/\S.*$/', '', $lines[ $start ]);
-            $pieces[ $slot['name'] ] = ['lines' => array_slice($lines, $start, $end - $start + 1), 'registrar' => false];
-            for ($k = $start; $k <= $end; $k++) {
-                $remove[ $k ] = true;
-            }
-            unset($remove[ $start ]);
-            $replace[ $start ] = $indent . SLOT_MARKER . var_export($slot['name'], true) . ', $this->edition_context(null));';
+        if ('span' !== $slot['kind']) {
+            continue;
         }
+
+        $found = array_keys(array_filter($lines, static fn (string $l): bool => str_starts_with($l, (string) $slot['start'])));
+        if (1 !== count($found)) {
+            fail("span {$slot['name']}: " . count($found) . ' lines start with its start anchor, need exactly 1; update PLUGIN_SLOTS');
+        }
+        $start = $found[0];
+        $end = null;
+        for ($k = $start + 1, $c = count($lines); $k < $c; $k++) {
+            if ($lines[ $k ] === $slot['end']) {
+                $end = $k;
+                break;
+            }
+        }
+        if (null === $end) {
+            fail("span {$slot['name']}: end line not found");
+        }
+        $indent = (string) preg_replace('/\S.*$/', '', $lines[ $start ]);
+        $pieces[ $slot['name'] ] = ['lines' => array_slice($lines, $start, $end - $start + 1), 'registrar' => false];
+        for ($k = $start; $k <= $end; $k++) {
+            $remove[ $k ] = true;
+        }
+        unset($remove[ $start ]);
+        $replace[ $start ] = $indent . SLOT_MARKER . var_export($slot['name'], true) . ', $this->edition_context(null));';
     }
 
     // Rebuild Plugin.php.
@@ -1476,10 +1480,12 @@ function prune_flavor_lists(string $root, array $before, string $plugin_after, a
                         if (! is_array($edit) || ! isset($edit[0], $edit[2])) {
                             continue;
                         }
-                        if (0 === substr_count($plugin_after, (string) $edit[0]) && substr_count($before['src/Plugin.php'], (string) $edit[0]) === (int) $edit[2]) {
-                            $remove += array_fill_keys(range($a + $ea, $a + $eb), true);
-                            $dropped[] = "{$file}:" . ($a + $ea + 1) . ' Plugin.php edit (the code it edits moved to pro/)';
+                        if (0 !== substr_count($plugin_after, (string) $edit[0]) || substr_count($before['src/Plugin.php'], (string) $edit[0]) !== (int) $edit[2]) {
+                            continue;
                         }
+
+                        $remove += array_fill_keys(range($a + $ea, $a + $eb), true);
+                        $dropped[] = "{$file}:" . ($a + $ea + 1) . ' Plugin.php edit (the code it edits moved to pro/)';
                     }
                 }
             }
@@ -1491,10 +1497,12 @@ function prune_flavor_lists(string $root, array $before, string $plugin_after, a
                 continue;
             }
             $value = $m[1];
-            if (isset($names[ $value ]) || (str_starts_with($value, 'src/') && $moved_away($value))) {
-                $remove[ $k ] = true;
-                $dropped[] = "{$file}:" . ($k + 1) . " {$value}";
+            if (!isset($names[ $value ]) && (!str_starts_with($value, 'src/') || !$moved_away($value))) {
+                continue;
             }
+
+            $remove[ $k ] = true;
+            $dropped[] = "{$file}:" . ($k + 1) . " {$value}";
         }
 
         if ([] === $remove && [] === $insert) {
@@ -1643,7 +1651,11 @@ function check(string $root): array
     return ['hard' => $hard, 'soft' => $soft, 'pro_files' => $pro_files, 'pro_classes' => count($pro)];
 }
 
-/** plan() without failing on an already-split Plugin.php. */
+/**
+ * plan() without failing on an already-split Plugin.php.
+ *
+ * @return array{moves: array<string, string>, writes: array<string, string>, notes: list<string>}
+ */
 function plan_quiet(string $root): array
 {
     return plan($root);

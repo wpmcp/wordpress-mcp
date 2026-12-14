@@ -14,7 +14,8 @@
 #
 # --diff=<ref>: the same tools on the PHP files under src/ and tools/ that
 # changed against the merge base with <ref> (working tree and untracked files
-# included), keeping only findings on added or modified lines
+# included), plus phpcs on the changed bin/*.php scripts, keeping only
+# findings on added or modified lines
 # (tools/standard/diff-filter.php). That line filter is the legacy baseline.
 # When the change touches what the golden capture reads (any file under src/,
 # the pro gitlink, build/registry, or a tests gitlink move that edits
@@ -135,20 +136,31 @@ else
 	while IFS= read -r file; do
 		[ -f "$file" ] && changed+=("$file")
 	done < <({ git diff --name-only --diff-filter=AMR "$base" -- 'src/*.php' 'tools/*.php'; git ls-files --others --exclude-standard -- 'src/*.php' 'tools/*.php'; } | sort -u)
-	say "${#changed[@]} changed PHP file(s) under src/ and tools/ against $diff_ref ($base)"
+	# The repo's own scripts (bin/*.php, such as bin/wpmcp-proxy.php) get
+	# phpcs on their changed lines too (wpmcp-pro#741). They are not in
+	# phpstan.neon.dist's paths, so phpstan stays on src/ and tools/. The
+	# harness copies tests/harness/sync.sh writes into bin/ are excluded in
+	# .git/info/exclude and never listed here.
+	bin_changed=()
+	while IFS= read -r file; do
+		[ -f "$file" ] && bin_changed+=("$file")
+	done < <({ git diff --name-only --diff-filter=AMR "$base" -- 'bin/*.php'; git ls-files --others --exclude-standard -- 'bin/*.php'; } | sort -u)
+	say "${#changed[@]} changed PHP file(s) under src/ and tools/, ${#bin_changed[@]} under bin/, against $diff_ref ($base)"
+	# The tools exit non-zero for any finding, legacy lines included, so
+	# their exit status is not the verdict (with pipefail it would fail
+	# every touched legacy file): diff-filter.php decides, and it exits 2
+	# when a tool crashed and printed no JSON report.
 	if [ "${#changed[@]}" -gt 0 ]; then
-		# The tools exit non-zero for any finding, legacy lines included, so
-		# their exit status is not the verdict (with pipefail it would fail
-		# every touched legacy file): diff-filter.php decides, and it exits 2
-		# when a tool crashed and printed no JSON report.
 		phpstan_diff() {
 			{ "${PHPSTAN[@]}" analyse -c phpstan.neon.dist -a tools/phpstan/autoload.php --no-progress --memory-limit=1G --error-format=json "${changed[@]}" 2>/dev/null || true; } \
 				| php tools/standard/diff-filter.php phpstan "$base"
 		}
-		phpcs_diff() {
-			{ "${PHPCS[@]}" -q --report=json "${changed[@]}" || true; } | php tools/standard/diff-filter.php phpcs "$base"
-		}
 		gate "phpstan (level max, changed lines)" phpstan_diff
+	fi
+	if [ $(( ${#changed[@]} + ${#bin_changed[@]} )) -gt 0 ]; then
+		phpcs_diff() {
+			{ "${PHPCS[@]}" -q --report=json ${changed[@]+"${changed[@]}"} ${bin_changed[@]+"${bin_changed[@]}"} || true; } | php tools/standard/diff-filter.php phpcs "$base"
+		}
 		gate "phpcs (changed lines)" phpcs_diff
 	fi
 	# Pro PHP the change touched (wpmcp-pro#552): the pro/ files that differ
