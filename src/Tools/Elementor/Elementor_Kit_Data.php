@@ -2,6 +2,7 @@
 
 namespace WPMCP\Tools\Elementor;
 
+use WPMCP\Safety\Kses_Safety;
 use WPMCP\Safety\Mutation_Failed;
 use WPMCP\Safety\Rollback_Service;
 use WPMCP\Safety\Safe_Mutation;
@@ -203,8 +204,15 @@ class Elementor_Kit_Data
      */
     public static function write(int $kit_id, array $patch, string $tool_name, array $args)
     {
+        $merged = array_merge(self::settings($kit_id), $patch);
+        // The kit's tokens are printed raw into every page's CSS; a user
+        // without unfiltered_html keeps to values that stay inside their
+        // rule (wpmcp-pro#994).
+        $refusal = (new Kses_Safety())->values_refusal(self::settings($kit_id), $merged, 'Elementor kit', new Elementor_Settings_Code_Fields());
+        if (null !== $refusal) {
+            return $refusal;
+        }
         $operation_id = wp_generate_uuid4();
-        $merged       = array_merge(self::settings($kit_id), $patch);
 
         try {
             Safe_Mutation::run(
