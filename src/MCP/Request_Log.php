@@ -117,12 +117,13 @@ class Request_Log
      */
     public static function record(array $entry): void
     {
+        $user = get_current_user_id();
         $ok  = ! empty($entry['ok']);
         $row = [
             'timestamp'    => self::now(),
             'tool'         => (string) ($entry['tool'] ?? ''),
-            'client'       => (string) ($entry['client'] ?? ''),
-            'user_id'      => get_current_user_id(),
+            'client'       => self::client_label($user, is_string($entry['client'] ?? null) ? $entry['client'] : ''),
+            'user_id'      => $user,
             'ok'           => $ok,
             'error_code'   => $ok ? '' : (string) ($entry['error_code'] ?? 'unknown_error'),
             'duration_ms'  => max(0, (int) ($entry['duration_ms'] ?? 0)),
@@ -361,6 +362,33 @@ class Request_Log
         }
         $time = strtotime($day . ' 00:00:00 UTC');
         return false === $time ? null : $time;
+    }
+
+    /** Preserve explicit sources such as wp-admin. Never change the rate limit key itself. */
+    private static function client_label(int $user, string $key): string
+    {
+        if ('' !== $key && 'user:' . $user !== $key && ! str_starts_with($key, 'ip:')) {
+            return $key;
+        }
+
+        $token = \WPMCP\Auth\Bearer_Auth::current_token();
+        if (null !== $token && $token['user_id'] === $user) {
+            return $token['client_id'];
+        }
+        if (defined('WP_CLI') && WP_CLI) {
+            return 'cli';
+        }
+        if ($user > 0) {
+            $uuid = rest_get_authenticated_app_password();
+            if (is_string($uuid) && '' !== $uuid) {
+                return 'application_password';
+            }
+            if (true === ($GLOBALS['wp_rest_auth_cookie'] ?? null)) {
+                return 'cookie';
+            }
+        }
+
+        return $key;
     }
 
     /** Whether a row was made by $user_id; rows from before user_id was recorded match by client. */

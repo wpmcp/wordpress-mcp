@@ -477,7 +477,7 @@ class History_Page
 
     /**
      * The AI app behind each operation, from the request log. A row recorded
-     * without an app name ("user:N", a signed-in user's own call) names none.
+     * with just a user, address or authentication method names no app.
      *
      * @return array<string, string>
      */
@@ -487,7 +487,10 @@ class History_Page
         foreach (Request_Log::list() as $row) {
             $op     = is_string($row['operation_id'] ?? null) ? $row['operation_id'] : '';
             $client = is_string($row['client'] ?? null) ? $row['client'] : '';
-            if ('' === $op || '' === $client || str_starts_with($client, 'user:')) {
+            if (
+                '' === $op || in_array($client, ['', 'cookie', 'application_password', 'cli'], true)
+                || str_starts_with($client, 'user:') || str_starts_with($client, 'ip:')
+            ) {
                 continue;
             }
             $map[ $op ] = $client;
