@@ -75,10 +75,17 @@ final class FunnelKit_Bumps
         $by_bump  = static fn (array $args): ?array => ! empty($args['dry_run']) ? null : [ 'object_type' => FunnelKit_Funnel_Snapshot::TYPE, 'object_id' => self::location((int) $args['bump_id'])[0] ];
         $by_step  = static fn (array $args): ?array => ! empty($args['dry_run']) ? null : [ 'object_type' => FunnelKit_Funnel_Snapshot::TYPE, 'object_id' => FunnelKit_Writes::checkout_funnel((int) $args['step_id']) ];
         $bump_arg = [ 'type' => 'object', 'properties' => [ 'bump_id' => $id ], 'required' => [ 'bump_id' ] ];
+        // A checkout step and an order bump are posts (wpmcp-pro#1012):
+        // reading one takes read_post, adding a bump to a checkout or
+        // changing a bump edit_post, deleting a bump delete_post. FunnelKit's
+        // own funnel access still applies inside the op.
+        $post     = [ 'type' => 'post', 'own_type' => true ];
+        $edit     = $post + [ 'access' => 'write' ];
 
         return [
             'list-funnelkit-order-bumps'           => $base + [
                 'mode'         => 'read',
+                'objects'      => [ 'step_id' => $post ],
                 'description'  => 'A FunnelKit checkout step\'s order bumps in display order: title, status, position, behaviour and products with the price a buyer pays',
                 'input_schema' => [ 'type' => 'object', 'properties' => [ 'step_id' => $id ], 'required' => [ 'step_id' ] ],
                 'validate'     => static fn (array $args): ?array => FunnelKit_Writes::checkout_refusal((int) $args['step_id'], false),
@@ -86,6 +93,7 @@ final class FunnelKit_Bumps
             ],
             'get-funnelkit-order-bump'             => $base + [
                 'mode'         => 'read',
+                'objects'      => [ 'bump_id' => $post ],
                 'description'  => 'One FunnelKit order bump: its checkout step, title, status, position, behaviour and products with the price a buyer pays',
                 'input_schema' => $bump_arg,
                 'validate'     => static fn (array $args): ?array => self::bump_refusal((int) $args['bump_id'], false),
@@ -93,6 +101,7 @@ final class FunnelKit_Bumps
             ],
             'create-funnelkit-order-bump'          => $base + [
                 'mode'         => 'write',
+                'objects'      => [ 'step_id' => $edit ],
                 'description'  => 'Add an order bump, with no products yet, to the end of a FunnelKit checkout step\'s bumps. dry_run previews. Snapshotted',
                 'input_schema' => [
                     'type'       => 'object',
@@ -105,6 +114,7 @@ final class FunnelKit_Bumps
             ],
             'update-funnelkit-order-bump'          => $base + [
                 'mode'         => 'write',
+                'objects'      => [ 'bump_id' => $edit ],
                 'description'  => 'Rename a FunnelKit order bump or switch it on (enabled true) or off; fields not passed are kept. dry_run previews. Snapshotted',
                 'input_schema' => [
                     'type'       => 'object',
@@ -121,6 +131,7 @@ final class FunnelKit_Bumps
             ],
             'set-funnelkit-order-bump-products'    => $base + [
                 'mode'         => 'write',
+                'objects'      => [ 'bump_id' => $edit ],
                 'description'  => 'Add products to a FunnelKit order bump, or change the quantity and discount of ones already on it (the checkout\'s discount types). Answers each line\'s effective price; dry_run previews. Snapshotted',
                 'input_schema' => [
                     'type'       => 'object',
@@ -151,6 +162,7 @@ final class FunnelKit_Bumps
             ],
             'remove-funnelkit-order-bump-products' => $base + [
                 'mode'         => 'destructive',
+                'objects'      => [ 'bump_id' => $edit ],
                 'description'  => 'Remove products from a FunnelKit order bump by product id. Snapshotted and reversible',
                 'input_schema' => [
                     'type'       => 'object',
@@ -166,6 +178,7 @@ final class FunnelKit_Bumps
             ],
             'delete-funnelkit-order-bump'          => $base + [
                 'mode'         => 'destructive',
+                'objects'      => [ 'bump_id' => $post ],
                 'description'  => 'Delete a FunnelKit order bump from its checkout. Snapshotted; rollback brings it back at its own id and place',
                 'input_schema' => $bump_arg,
                 'validate'     => static fn (array $args): ?array => self::bump_refusal((int) $args['bump_id'], true),
