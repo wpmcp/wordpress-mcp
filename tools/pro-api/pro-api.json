@@ -12850,6 +12850,7 @@
         "WPMCP\\Tools\\Elementor\\Global_Classes_Store": {
             "kind": "class",
             "constants": [
+                "LINKED_KEY",
                 "META_KEY",
                 "REPOSITORY",
                 "SNAPSHOT_TYPE",
@@ -12937,10 +12938,15 @@
                         {
                             "name": "args",
                             "type": "array"
+                        },
+                        {
+                            "name": "page_ids",
+                            "type": "array",
+                            "default": "array (\n)"
                         }
                     ],
                     "required": 5,
-                    "return": null
+                    "return": "WP_Error|array"
                 }
             }
         },

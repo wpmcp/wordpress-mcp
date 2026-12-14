@@ -2,7 +2,10 @@
 
 namespace WPMCP\Tools\Elementor;
 
+use WPMCP\Safety\Conflict_State;
+use WPMCP\Safety\Object_Lock;
 use WPMCP\Safety\Rollback_Service;
+use WPMCP\Safety\Snapshot;
 use WPMCP\Safety\Snapshot_Store;
 use WPMCP\Tools\Builders\Elementor_Cache;
 
@@ -43,6 +46,16 @@ class Global_Classes_Store
      * @api pro
      */
     public const SNAPSHOT_TYPE = 'elementor_global_classes';
+
+    /**
+     * Snapshot data key of a class write's linked page undo points: the
+     * operation ids of the `post` undo points a class delete saved for the
+     * pages Elementor's cleanup rewrites (wpmcp-pro#494). Rollback_Service
+     * undoes them together with the class row.
+     *
+     * @api pro
+     */
+    public const LINKED_KEY = 'linked_operations';
 
     /**
      * Whether this install can author global classes: Elementor 4.0+ with the
@@ -171,41 +184,95 @@ class Global_Classes_Store
      * landed. Any failure restores the captured set, so a half-applied write
      * cannot leave the Class Manager inconsistent.
      *
-     * @param array $before the guard() state, captured for rollback.
-     * @return array|\WP_Error
+     * $page_ids are the posts whose content the write makes Elementor
+     * rewrite (a delete: the pages using the class). Each gets its own `post`
+     * undo point, linked from the class undo point (LINKED_KEY), with its
+     * after-state read once Elementor's cleanup has run (wpmcp-pro#494).
+     *
+     * @param array{kit_id: int, items: array<string, array<array-key, mixed>>, order: array<int, string>} $before the guard() state, captured for rollback.
+     * @param array<string, array<array-key, mixed>> $items
+     * @param array<int, string>                     $order
+     * @param array<array-key, mixed>                $args
+     * @param array<array-key, mixed>                $page_ids
+     * @return array<string, mixed>|\WP_Error
      * @api pro
      */
-    public static function write(array $before, array $items, array $order, string $tool_name, array $args)
+    public static function write(array $before, array $items, array $order, string $tool_name, array $args, array $page_ids = []): array|\WP_Error
+    {
+        $page_ids = array_values(array_unique(array_filter(
+            array_map(static fn (mixed $id): int => is_numeric($id) ? (int) $id : 0, $page_ids),
+            static fn (int $id): bool => $id > 0
+        )));
+        if ([] === $page_ids) {
+            return self::write_locked($before, $items, $order, $tool_name, $args, []);
+        }
+
+        // The pages are under their mutation locks from their snapshots to
+        // the after-state, so no WPMCP write of one lands in between.
+        return Object_Lock::hold(
+            array_map(static fn (int $id): array => [ 'post', $id ], $page_ids),
+            static fn (): array|\WP_Error => self::write_locked($before, $items, $order, $tool_name, $args, $page_ids)
+        );
+    }
+
+    /**
+     * write() with the pages' locks held.
+     *
+     * @param array{kit_id: int, items: array<string, array<array-key, mixed>>, order: array<int, string>} $before
+     * @param array<string, array<array-key, mixed>> $items
+     * @param array<int, string>                     $order
+     * @param array<array-key, mixed>                $args
+     * @param array<int, int>                        $page_ids
+     * @return array<string, mixed>|\WP_Error
+     */
+    private static function write_locked(array $before, array $items, array $order, string $tool_name, array $args, array $page_ids): array|\WP_Error
     {
         $operation_id = wp_generate_uuid4();
-        $kit_id       = (int) $before['kit_id'];
+        $kit_id       = $before['kit_id'];
+        $session_id   = is_scalar($args['session_id'] ?? null) ? (string) $args['session_id'] : 'default';
+        $args_hash    = hash('sha256', (string) wp_json_encode($args));
 
-        Snapshot_Store::save(
-            $operation_id,
-            (string) ($args['session_id'] ?? 'default'),
-            [
-                'object_type' => self::SNAPSHOT_TYPE,
-                'object_id'   => $kit_id,
-                'data'        => [
-                    'kit_id' => $kit_id,
-                    'items'  => $before['items'],
-                    'order'  => $before['order'],
+        $pages = self::save_page_snapshots($page_ids, $session_id, $tool_name, $args_hash);
+        try {
+            Snapshot_Store::save(
+                $operation_id,
+                $session_id,
+                [
+                    'object_type' => self::SNAPSHOT_TYPE,
+                    'object_id'   => $kit_id,
+                    'data'        => [
+                        'kit_id'         => $kit_id,
+                        'items'          => $before['items'],
+                        'order'          => $before['order'],
+                        self::LINKED_KEY => array_keys($pages),
+                    ],
                 ],
-            ],
-            $tool_name,
-            hash('sha256', (string) wp_json_encode($args))
-        );
+                $tool_name,
+                $args_hash
+            );
+        } catch (\Throwable $e) {
+            // Nothing was written: no page undo point may describe a change.
+            foreach (array_keys($pages) as $page_operation) {
+                Snapshot_Store::delete_operation($page_operation);
+            }
+            throw $e;
+        }
         Snapshot_Store::prune();
 
         try {
             self::persist($items, $order);
         } catch (\Throwable $e) {
+            self::record_pages($pages);
             Rollback_Service::restore_operation($operation_id);
             return new \WP_Error(
                 'mutation_failed',
                 'The global class write failed and the previous class set was restored: ' . $e->getMessage()
             );
         }
+
+        // Elementor's cleanup ran inside persist(): the after-state of each
+        // page is what it left.
+        self::record_pages($pages);
 
         $after = self::read();
         if (is_wp_error($after) || ! self::matches($items, $order, $after['items'], $after['order'])) {
@@ -221,6 +288,58 @@ class Global_Classes_Store
             'kit_id'       => $kit_id,
             'state_hash'   => self::state_hash($after['items'], $after['order']),
         ];
+    }
+
+    /**
+     * Save an ordinary `post` undo point for each page, before the write.
+     * Deleting a class makes Elementor rewrite every page in its usage
+     * index (elementor/global_classes/cleanup strips the id from each
+     * element's classes prop), so the class undo alone would bring the class
+     * back without its references (wpmcp-pro#494). If one cannot be saved,
+     * the ones saved so far are removed and the write does not start.
+     *
+     * @param array<int, int> $page_ids
+     * @return array<string, int> page operation id => post id
+     */
+    private static function save_page_snapshots(array $page_ids, string $session_id, string $tool_name, string $args_hash): array
+    {
+        $pages = [];
+        try {
+            foreach ($page_ids as $post_id) {
+                $page_operation = wp_generate_uuid4();
+                Snapshot_Store::save($page_operation, $session_id, Snapshot::capture('post', $post_id), $tool_name, $args_hash);
+                $pages[ $page_operation ] = $post_id;
+            }
+        } catch (\Throwable $e) {
+            foreach (array_keys($pages) as $page_operation) {
+                Snapshot_Store::delete_operation($page_operation);
+            }
+            throw $e;
+        }
+
+        return $pages;
+    }
+
+    /**
+     * Record on each page undo point the state the write left (its
+     * restoration footprint, Conflict_State), read only after Elementor's
+     * cleanup has run, so an undo of an untouched page is no false conflict.
+     * A page the cleanup did not change (Elementor had not indexed it) has
+     * nothing to undo: its undo point is removed, as Safe_Mutation voids a
+     * write that changed nothing.
+     *
+     * @param array<string, int> $pages page operation id => post id
+     */
+    private static function record_pages(array $pages): void
+    {
+        foreach ($pages as $page_operation => $post_id) {
+            $scope          = Conflict_State::scope_now($page_operation, 'post', $post_id);
+            if (is_array($scope) && [ 'post' ] === array_keys($scope)) {
+                Snapshot_Store::delete_operation($page_operation);
+                continue;
+            }
+            Conflict_State::record_after($page_operation, 'post', $post_id, null, null, $scope);
+        }
     }
 
     /**
