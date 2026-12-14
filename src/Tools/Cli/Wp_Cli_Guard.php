@@ -16,6 +16,7 @@ if (! defined('ABSPATH')) {
  * Mirrors Database_Guard's shape: static methods returning true|WP_Error (or
  * bool for simple predicates), so callers convert a WP_Error into a thrown
  * exception the same way Query::handle() does with is_read_only_sql().
+ * @api pro
  */
 class Wp_Cli_Guard
 {
@@ -27,6 +28,7 @@ class Wp_Cli_Guard
      * sufficient: the WPMCP_ALLOW_WP_CLI constant (for wp-config.php) and the
      * wpmcp_allow_wp_cli filter (programmatic control, also what tests use).
      * Default (neither set) is OFF, matching OAuth_Config::is_enabled().
+     * @api pro
      */
     public static function is_enabled(): bool
     {
@@ -40,6 +42,7 @@ class Wp_Cli_Guard
      * do not depend on live server configuration, mirroring
      * Database_Guard::set_no_backslash_escapes_override(). Pass null to
      * resume live detection.
+     * @api pro
      */
     public static function set_environment_override(?string $environment): void
     {
@@ -65,6 +68,7 @@ class Wp_Cli_Guard
      * local, and the "production" fallback WordPress itself uses when
      * wp_get_environment_type() is unavailable is intentionally treated as
      * production, i.e. refused by default) is allowed.
+     * @api pro
      */
     public static function is_allowed_on_environment(): bool
     {
@@ -94,6 +98,7 @@ class Wp_Cli_Guard
      * wpmcp_wp_cli_allowlist filter rather than getting them for free.
      *
      * @return string[]
+     * @api pro
      */
     public static function default_allowlist(): array
     {
@@ -106,7 +111,11 @@ class Wp_Cli_Guard
         ];
     }
 
-    /** @return string[] The active allowlist: the default set, narrowable/extendable via filter. */
+    /**
+     * @return string[] The active allowlist: the default set, narrowable/extendable via filter.
+     *
+     * @api pro
+     */
     public static function allowlist(): array
     {
         return (array) apply_filters('wpmcp_wp_cli_allowlist', self::default_allowlist());
@@ -121,6 +130,7 @@ class Wp_Cli_Guard
      *
      * @param string[] $argv Positional wp-cli arguments, NOT including the
      *                       'wp' binary itself (e.g. ['plugin', 'list']).
+     * @api pro
      */
     public static function is_allowed_subcommand(array $argv): bool
     {
@@ -165,6 +175,7 @@ class Wp_Cli_Guard
      * $argv is empty.
      *
      * @return true|\WP_Error
+     * @api pro
      */
     public static function validate_args(array $argv)
     {
@@ -198,13 +209,18 @@ class Wp_Cli_Guard
      * must be deliberately opted into via that filter.
      *
      * @return string[]
+     * @api pro
      */
     public static function default_flag_allowlist(): array
     {
         return ['--format', '--fields', '--field'];
     }
 
-    /** @return string[] The active safe-flag allowlist: default set, narrowable/extendable via filter. */
+    /**
+     * @return string[] The active safe-flag allowlist: default set, narrowable/extendable via filter.
+     *
+     * @api pro
+     */
     public static function flag_allowlist(): array
     {
         return (array) apply_filters('wpmcp_wp_cli_flag_allowlist', self::default_flag_allowlist());
@@ -227,6 +243,7 @@ class Wp_Cli_Guard
      * like a second token past this check within a single element.
      *
      * @return true|\WP_Error
+     * @api pro
      */
     public static function validate_flags(array $argv)
     {
@@ -284,6 +301,7 @@ class Wp_Cli_Guard
      * than falling back to any shell-based search.
      *
      * @return string|\WP_Error
+     * @api pro
      */
     public static function resolve_binary()
     {

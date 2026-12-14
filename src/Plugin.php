@@ -304,6 +304,7 @@ use WPMCP\MCP\Server as Mcp_Server;
 use WPMCP\MCP\Stdio_Transport;
 use WPMCP\MCP\Transport_Guard;
 
+/** @api pro */
 final class Plugin
 {
     /**
@@ -316,12 +317,14 @@ final class Plugin
      * flavor renders "WPMCP" here. Menu and page titles compose it with
      * a translated tail through page_title() instead of baking it into a
      * msgid.
+     * @api pro
      */
     public const BRAND = 'WPMCP';
 
     /**
      * The product name in page titles and H1s (issues #1127, #1128):
      * "WPMCP: Abilities". The admin menu keeps BRAND.
+     * @api pro
      */
     public const PRODUCT_NAME = 'WPMCP';
 
@@ -331,6 +334,7 @@ final class Plugin
      * use its own punctuation (French " : ", a full-width colon in CJK), and
      * the brand never enters a msgid. $screen is already translated by the
      * caller.
+     * @api pro
      */
     public static function page_title(string $screen): string
     {
@@ -346,6 +350,7 @@ final class Plugin
     private ?Registrar $registrar = null;
     private ?\WPMCP\Edition\Edition $edition = null;
 
+    /** @api pro */
     public static function instance(): Plugin
     {
         return self::$instance ??= new self();
@@ -359,6 +364,7 @@ final class Plugin
      * so admin screens (e.g. the audit log's tool_name filter) and tests can
      * enumerate the abilities that are actually registered, without each
      * caller building its own throwaway Registrar.
+     * @api pro
      */
     public function registrar(): Registrar
     {
@@ -375,7 +381,11 @@ final class Plugin
         return $this->edition ??= \WPMCP\Edition\Edition::from_hooks();
     }
 
-    /** Run one edition slot outside the boot sequence (tests replay a slot this way). */
+    /**
+     * Run one edition slot outside the boot sequence (tests replay a slot this way).
+     *
+     * @api pro
+     */
     public function run_edition_slot(string $slot, ?Registrar $registrar = null): void
     {
         $this->edition()->run($slot, $this->edition_context($registrar));
@@ -514,6 +524,7 @@ final class Plugin
      * [class, method, hook] for another rollback action.
      *
      * @param array<int,array{0:string,1:string,2?:string}>|null $refreshers
+     * @api pro
      */
     public static function register_rollback_refreshers(?array $refreshers = null): void
     {
@@ -530,6 +541,7 @@ final class Plugin
         }
     }
 
+    /** @api pro */
     public static function set_flavor_for_tests(?string $flavor): void
     {
         if (! defined('WPMCP_TESTING') || ! WPMCP_TESTING) {
@@ -541,6 +553,7 @@ final class Plugin
     /**
      * The build flavor: 'full' unless the main plugin file of a vertical
      * build (e.g. wpmcp-for-woocommerce.php) defines WPMCP_FLAVOR.
+     * @api pro
      */
     public static function flavor(): string
     {
@@ -562,6 +575,7 @@ final class Plugin
      * WooCommerce build rewrites every string in src/ to
      * 'wpmcp-for-woocommerce' at build time, so a literal 'wpmcp' here
      * would load its .mo into a domain none of its strings use.
+     * @api pro
      */
     public static function text_domain(): string
     {
@@ -574,6 +588,7 @@ final class Plugin
      * installs get language packs just in time since WP 4.6, but the pro
      * and flavor zips ship off-directory, where a .mo in the plugin's own
      * languages/ only loads through this call.
+     * @api pro
      */
     public function load_textdomain(): void
     {
@@ -592,6 +607,7 @@ final class Plugin
      * these classes' files from the zip, so the hooks must not reference
      * them there. Public so tests can exercise the gating directly (boot()
      * itself runs during the suite bootstrap, outside coverage collection).
+     * @api pro
      */
     public function register_builder_runtime_hooks(): void
     {
@@ -661,6 +677,7 @@ final class Plugin
      * build, which ships the site parts engine without these templates, can
      * remove it by name. String callables, like the builder branches above,
      * because vertical builds prune the classes they name.
+     * @api pro
      */
     public function register_dynamic_template_runtime_hooks(): void
     {
@@ -698,6 +715,7 @@ final class Plugin
      * and block builder branches above: vertical builds prune that file from
      * the zip, so no shipped build should carry a static reference to a class
      * it does not contain.
+     * @api pro
      */
     public function register_custom_code_runtime_hooks(): void
     {
@@ -707,6 +725,7 @@ final class Plugin
 
         call_user_func(['\\WPMCP\\Tools\\CustomCode\\Custom_Code_Renderer', 'boot']);
     }
+    /** @api pro */
     public function boot(): void
     {
         if (function_exists('register_activation_hook') && defined('WPMCP_FILE')) {
@@ -1022,6 +1041,7 @@ final class Plugin
      * registered category before wp_register_ability() will accept it.
      * Categories must be registered on their own wp_abilities_api_categories_init
      * hook, separate from wp_abilities_api_init.
+     * @api pro
      */
     public function register_ability_category(): void
     {
@@ -1056,9 +1076,11 @@ final class Plugin
      * menu after every other plugin's. Core puts Settings at 80 and its last
      * separator at 99; a decimal just below Settings keeps the menu next to
      * the core admin menus and clear of the integer slots plugins pick.
+     * @api pro
      */
     public const MENU_POSITION = 80.5;
 
+    /** @api pro */
     public function register_admin_menu(): void
     {
         // Pending agent memory proposals (issue #131) are surfaced as the
@@ -1219,6 +1241,7 @@ final class Plugin
      * its internal maps, so the replay never touches the Abilities API.
      *
      * @return \WPMCP\MCP\Ability[]
+     * @api pro
      */
     public function declared_abilities(): array
     {
@@ -1234,12 +1257,14 @@ final class Plugin
      * optional Registrar parameter here would receive whatever the action
      * passes. Tests use register_abilities_into() with a throwaway
      * Registrar instead.
+     * @api pro
      */
     public function register_abilities(): void
     {
         $this->register_abilities_into($this->registrar());
     }
 
+    /** @api pro */
     public function register_abilities_into(Registrar $registrar): void
     {
         $get_page           = new Get_Page();
@@ -7363,7 +7388,11 @@ final class Plugin
 
     private ?\WPMCP\Kernel\Kernel_Boot $kernel = null;
 
-    /** The kernel boot (D11): the compiled module registry and what modules contribute. */
+    /**
+     * The kernel boot (D11): the compiled module registry and what modules contribute.
+     *
+     * @api pro
+     */
     public function kernel(): \WPMCP\Kernel\Kernel_Boot // central-list-ok: D11 kernel boot, one accessor
     {
         return $this->kernel ??= new \WPMCP\Kernel\Kernel_Boot(); // central-list-ok: D11 kernel boot

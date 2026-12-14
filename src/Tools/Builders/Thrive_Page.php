@@ -27,17 +27,28 @@ if (! defined('ABSPATH')) {
  *   `o_<index>`. The editor loads either through Template::load(), which
  *   strips slashes from the stored strings, and inserts the markup with
  *   every data-css id renewed and the rules added to the page.
+ * @api pro
  */
 final class Thrive_Page
 {
-    /** How many revisions a page read lists, newest first. */
+    /**
+     * How many revisions a page read lists, newest first.
+     *
+     * @api pro
+     */
     public const REVISION_LIMIT = 20;
 
+    /** @api pro */
     public const TEMPLATE_POST_TYPE = 'tve_user_template';
 
+    /** @api pro */
     public const LEGACY_TEMPLATES_OPTION = 'tve_user_templates';
 
-    /** The rows Thrive copies onto a revision and restores from it, less tve_landing_page. */
+    /**
+     * The rows Thrive copies onto a revision and restores from it, less tve_landing_page.
+     *
+     * @api pro
+     */
     public const REVISION_KEYS = [
         'tve_disable_theme_dependency', 'tve_content_before_more', 'tve_content_more_found', 'tve_save_post',
         'tve_custom_css', 'tve_user_custom_css', 'tve_page_events', 'tve_globals', 'tve_global_scripts',
@@ -51,7 +62,11 @@ final class Thrive_Page
         'image' => 'image', 'button' => 'button', 'icon' => 'icon', 'divider' => 'divider',
     ];
 
-    /** The loaded Thrive Architect's version, or null when it is not loaded. */
+    /**
+     * The loaded Thrive Architect's version, or null when it is not loaded.
+     *
+     * @api pro
+     */
     public static function plugin_version(): ?string
     {
         if (! Thrive_Content::plugin_active() || ! defined('TVE_VERSION')) {
@@ -62,7 +77,11 @@ final class Thrive_Page
         return '' === $version ? null : $version;
     }
 
-    /** The refusal for a write that needs Thrive Architect loaded. */
+    /**
+     * The refusal for a write that needs Thrive Architect loaded.
+     *
+     * @api pro
+     */
     public static function unavailable(): \WP_Error
     {
         $url = admin_url('plugins.php');
@@ -74,13 +93,21 @@ final class Thrive_Page
         );
     }
 
-    /** sha256 of the stored layout, the hash writes are pinned to. */
+    /**
+     * sha256 of the stored layout, the hash writes are pinned to.
+     *
+     * @api pro
+     */
     public static function hash(string $content): string
     {
         return hash('sha256', $content);
     }
 
-    /** @return array<int,array{id:int,date_gmt:string,author:int,hash:string}> */
+    /**
+     * @return array<int,array{id:int,date_gmt:string,author:int,hash:string}>
+     *
+     * @api pro
+     */
     public static function revisions(int $post_id): array
     {
         $out = [];
@@ -106,6 +133,7 @@ final class Thrive_Page
      *
      * @return array<string,mixed>
      * @throws \InvalidArgumentException when $revision is not a Thrive revision of $post_id
+     * @api pro
      */
     public static function revision_rows(int $post_id, string $revision): array
     {
@@ -131,7 +159,11 @@ final class Thrive_Page
         return $rows;
     }
 
-    /** @return array<string,mixed> the templates scope read */
+    /**
+     * @return array<string,mixed> the templates scope read
+     *
+     * @api pro
+     */
     public static function templates(): array
     {
         $templates = [];
@@ -160,6 +192,7 @@ final class Thrive_Page
      * legacy colour rules and element rules, slashes stripped.
      *
      * @return array{content:string,css:string,media_css:array<int|string,mixed>}|null
+     * @api pro
      */
     public static function template(string $id): ?array
     {
@@ -195,6 +228,7 @@ final class Thrive_Page
      * whose outer wrapper is not itself an element still fits).
      *
      * @return array{0:string,1:string,2:string} layout, stylesheet, path
+     * @api pro
      */
     public static function insert_template(string $content, string $css, string $to, ?int $index, string $id): array
     {
@@ -224,6 +258,7 @@ final class Thrive_Page
      * template" does. Writes no page; the new post is recorded for undo.
      *
      * @return array<string,mixed>|\WP_Error
+     * @api pro
      */
     public static function save_template(int $post_id, array $args)
     {

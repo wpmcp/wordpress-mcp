@@ -48,6 +48,7 @@ if (! defined('ABSPATH')) {
  * - a tree node's data.type, which the renderer uses as the element class
  *   whatever it names (plugin/render/renderer.php getElementFromNodeType()):
  *   anything but an engine element class is code.
+ * @api pro
  */
 final class Breakdance_Code_Fields implements Code_Fields
 {
@@ -66,12 +67,20 @@ final class Breakdance_Code_Fields implements Code_Fields
     /** Interaction actions that run script in the browser. */
     private const SCRIPT_ACTIONS = ['javascript_function', 'set_attribute'];
 
-    /** @param string $builder 'breakdance' or 'oxygen', named in each code value's kind. */
+    /**
+     * @param string $builder 'breakdance' or 'oxygen', named in each code value's kind.
+     *
+     * @api pro
+     */
     public function __construct(private readonly string $builder = 'breakdance')
     {
     }
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     *
+     * @api pro
+     */
     public function code(mixed $value): array
     {
         $out = [];
@@ -120,7 +129,11 @@ final class Breakdance_Code_Fields implements Code_Fields
         return $out;
     }
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     *
+     * @api pro
+     */
     public function markup(mixed $value): array
     {
         $out = [];

@@ -38,10 +38,13 @@ if (! defined('ABSPATH')) {
  * it is non-destructive, matching 'post_create': stock the order reduced is
  * returned, then the order is moved to the trash (its coupon usage is
  * released by WooCommerce's own trash handling). It is never hard-deleted.
+ * @api pro
  */
 final class Wc_Order_Snapshot
 {
+    /** @api pro */
     public const TYPE        = 'wc_order_full';
+    /** @api pro */
     public const CREATE_TYPE = 'wc_order_create';
 
     /** Scalar order properties captured and restored through the CRUD, in restore order. */
@@ -60,7 +63,11 @@ final class Wc_Order_Snapshot
         'total',
     ];
 
-    /** The order a WooCommerce id names, or null (refunds and other order types included). */
+    /**
+     * The order a WooCommerce id names, or null (refunds and other order types included).
+     *
+     * @api pro
+     */
     public static function order(int $order_id): ?\WC_Order
     {
         if ($order_id <= 0 || ! function_exists('wc_get_order')) {
@@ -70,6 +77,7 @@ final class Wc_Order_Snapshot
         return $order instanceof \WC_Order ? $order : null;
     }
 
+    /** @api pro */
     public static function capture(int $order_id): array
     {
         $order = self::order($order_id);
@@ -106,6 +114,7 @@ final class Wc_Order_Snapshot
     /**
      * Put an order back to a 'wc_order_full' snapshot. Returns a warning
      * when nothing could be restored, else null.
+     * @api pro
      */
     public static function restore(array $snapshot): ?string
     {
@@ -158,6 +167,7 @@ final class Wc_Order_Snapshot
      * Write the creation row for an order a tool just created. If the row
      * cannot be written, the order is removed again and the error rethrown:
      * a creation is never left behind without its undo point.
+     * @api pro
      */
     public static function record_creation(int $order_id, string $tool_name, array $args, string $session_id): string
     {
@@ -197,6 +207,7 @@ final class Wc_Order_Snapshot
      * move it to the trash. date_created is fixed at creation, so a mismatch
      * means a different order holds the id; it is left untouched. Returns a
      * warning, or null.
+     * @api pro
      */
     public static function undo_creation(array $snapshot): ?string
     {

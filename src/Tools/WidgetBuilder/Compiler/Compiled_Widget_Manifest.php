@@ -37,10 +37,13 @@ if (! defined('ABSPATH')) {
  * load_enabled() reads, so trashing a spec through any path - this plugin's
  * tools, wp-admin, or the generic post abilities - stops its class loading).
  * Permanently deleting a spec purges the entry and unlinks the file.
+ * @api pro
  */
 class Compiled_Widget_Manifest
 {
+    /** @api pro */
     public const OPTION   = 'wpmcp_compiled_widgets';
+    /** @api pro */
     public const DIR_NAME = 'wpmcp-widgets';
 
     /**
@@ -52,6 +55,7 @@ class Compiled_Widget_Manifest
      * and the default is used. Without that confinement the one tool in the
      * plugin that writes executable PHP would be the one write path with no
      * containment check at all.
+     * @api pro
      */
     public static function sandbox_dir(): string
     {
@@ -114,7 +118,11 @@ class Compiled_Widget_Manifest
         return $path;
     }
 
-    /** Create the sandbox and block direct web access to it. */
+    /**
+     * Create the sandbox and block direct web access to it.
+     *
+     * @api pro
+     */
     public static function protect(): bool
     {
         $dir = self::sandbox_dir();
@@ -155,6 +163,7 @@ class Compiled_Widget_Manifest
      * option can never make the loader require() an arbitrary path.
      *
      * @return array<int,array{spec_id:int,name:string,class:string,file:string,hash:string,enabled:bool,compiled_at:string}>
+     * @api pro
      */
     public static function read(): array
     {
@@ -181,6 +190,7 @@ class Compiled_Widget_Manifest
      * @param mixed $key
      * @param mixed $entry
      * @return array{spec_id:int,name:string,class:string,file:string,hash:string,enabled:bool,compiled_at:string}|null
+     * @api pro
      */
     public static function validate_entry($key, $entry): ?array
     {
@@ -226,7 +236,11 @@ class Compiled_Widget_Manifest
         ];
     }
 
-    /** Absolute path of a sandbox file, or '' when it would escape the sandbox. */
+    /**
+     * Absolute path of a sandbox file, or '' when it would escape the sandbox.
+     *
+     * @api pro
+     */
     public static function path_for(string $file): string
     {
         if ('' === $file || basename($file) !== $file) {
@@ -261,6 +275,7 @@ class Compiled_Widget_Manifest
      *
      * @param array<int|string,array<string,mixed>> $entries
      * @return true|\WP_Error
+     * @api pro
      */
     public static function write(array $entries)
     {
@@ -289,6 +304,7 @@ class Compiled_Widget_Manifest
      *
      * @param array<string,mixed> $entry
      * @return true|\WP_Error
+     * @api pro
      */
     public static function put(array $entry)
     {
@@ -298,6 +314,7 @@ class Compiled_Widget_Manifest
         return self::write($entries);
     }
 
+    /** @api pro */
     public static function get(int $spec_id): ?array
     {
         $entries = self::read();
@@ -318,6 +335,7 @@ class Compiled_Widget_Manifest
      * @return true|null|\WP_Error true when flipped, null when the widget has
      *                             no manifest entry, WP_Error when the write
      *                             itself failed.
+     * @api pro
      */
     public static function set_enabled(int $spec_id, bool $enabled)
     {
@@ -340,6 +358,7 @@ class Compiled_Widget_Manifest
      * restores the compiled path together with the spec.
      *
      * @return array{spec_id:int,entry:?array<string,mixed>,entry_only:bool}
+     * @api pro
      */
     public static function capture_entry(int $spec_id): array
     {
@@ -359,6 +378,7 @@ class Compiled_Widget_Manifest
      *
      * @param array<string,mixed> $state
      * @return true|\WP_Error|null null when there was nothing to restore.
+     * @api pro
      */
     public static function restore_entry(array $state)
     {
@@ -374,6 +394,7 @@ class Compiled_Widget_Manifest
         return self::set_enabled($spec_id, ! empty($captured['enabled']));
     }
 
+    /** @api pro */
     public static function remove(int $spec_id): bool
     {
         $entries = self::read();
@@ -398,6 +419,7 @@ class Compiled_Widget_Manifest
      * The filesystem gates (edit_files / DISALLOW_FILE_EDIT) deliberately do
      * NOT apply here: they are write permissions, and loading a file that is
      * already on disk is not a write.
+     * @api pro
      */
     public static function execution_allowed(): bool
     {
@@ -426,6 +448,7 @@ class Compiled_Widget_Manifest
      * the hash and is not registered.
      *
      * @return array<int,string> spec_id => loaded class name
+     * @api pro
      */
     public static function load_enabled(): array
     {
@@ -454,6 +477,7 @@ class Compiled_Widget_Manifest
      * load never executes generated PHP.
      *
      * @return array<int,array{class:string,path:string}>
+     * @api pro
      */
     public static function loadable(): array
     {
@@ -512,6 +536,7 @@ class Compiled_Widget_Manifest
      * undo or a purge would otherwise keep executing the PREVIOUS class until
      * the next PHP restart, so the manifest would vouch for one set of bytes
      * while another ran.
+     * @api pro
      */
     public static function invalidate_opcache(string $path): void
     {
@@ -525,6 +550,7 @@ class Compiled_Widget_Manifest
      * the generated file. Used when a spec is permanently deleted, so a site
      * does not accumulate orphaned generated PHP that nothing will ever load
      * again (see Widget_Registry::purge_on_delete()).
+     * @api pro
      */
     public static function purge(int $spec_id): bool
     {
@@ -551,6 +577,7 @@ class Compiled_Widget_Manifest
      * snapshotting and restoring the single entry together with its file.
      *
      * @param array{spec_id:int,entry:?array<string,mixed>,file:string,bytes:?string} $state
+     * @api pro
      */
     public static function restore(array $state): void
     {
@@ -590,6 +617,7 @@ class Compiled_Widget_Manifest
      * Capture the current state of one compiled widget, for restore().
      *
      * @return array{spec_id:int,entry:?array<string,mixed>,file:string,bytes:?string}
+     * @api pro
      */
     public static function capture(int $spec_id, string $file): array
     {
@@ -619,6 +647,7 @@ class Compiled_Widget_Manifest
      * so computing it per row would be quadratic.
      *
      * @return array<string,mixed>
+     * @api pro
      */
     public static function status_for(int $spec_id, ?array $spec = null, ?array $loadable = null): array
     {
@@ -650,7 +679,11 @@ class Compiled_Widget_Manifest
         ];
     }
 
-    /** Spec ids that currently have an enabled, hash-matching compiled class. */
+    /**
+     * Spec ids that currently have an enabled, hash-matching compiled class.
+     *
+     * @api pro
+     */
     public static function enabled_spec_ids(): array
     {
         return array_keys(self::loadable());

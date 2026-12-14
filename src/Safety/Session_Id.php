@@ -20,10 +20,15 @@ if (! defined('ABSPATH')) {
  * (connection(), wpmcp-pro#597), else under the shared 'default' session.
  *
  * given() and of() are pure: they read only the input they are given.
+ * @api pro
  */
 final class Session_Id
 {
-    /** The catch-all session of writes that name none. */
+    /**
+     * The catch-all session of writes that name none.
+     *
+     * @api pro
+     */
     public const SHARED = 'default';
 
     /** The prefix of a connection's automatic session (connection()). */
@@ -36,6 +41,7 @@ final class Session_Id
      * The caller's session_id, or null when none is given.
      *
      * @param array<mixed> $args The ability input.
+     * @api pro
      */
     public static function given(array $args): ?string
     {
@@ -47,6 +53,7 @@ final class Session_Id
      * The session to record under: the caller's, else the shared one.
      *
      * @param array<mixed> $args The ability input.
+     * @api pro
      */
     public static function of(array $args): string
     {

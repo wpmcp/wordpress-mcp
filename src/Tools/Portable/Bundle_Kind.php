@@ -10,13 +10,22 @@ if (! defined('ABSPATH')) {
  * One store's side of the portable bundle (issue #297). Each store supplies
  * its own adapter, next to its own code, so the bundle core names no store
  * and a build that leaves a store out simply has no adapter for it.
+ * @api pro
  */
 interface Bundle_Kind
 {
-    /** The item `type` this kind reads and writes, e.g. "snippet". */
+    /**
+     * The item `type` this kind reads and writes, e.g. "snippet".
+     *
+     * @api pro
+     */
     public function type(): string;
 
-    /** Whether this site may export and import this kind right now. */
+    /**
+     * Whether this site may export and import this kind right now.
+     *
+     * @api pro
+     */
     public function available(): bool;
 
     /**
@@ -25,6 +34,7 @@ interface Bundle_Kind
      *
      * @param string[]|null $ids
      * @return array<int,array>
+     * @api pro
      */
     public function export(?array $ids): array;
 
@@ -36,6 +46,7 @@ interface Bundle_Kind
      * @return array{id:int|string,name:string,renamed_from?:string}
      * @throws Bundle_Item_Refused when the item is invalid, collides, or the
      *                             store refuses it; nothing is left behind.
+     * @api pro
      */
     public function import(array $item, bool $rename, string $session_id): array;
 }

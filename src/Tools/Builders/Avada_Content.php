@@ -19,16 +19,25 @@ if (! defined('ABSPATH')) {
  *
  * Works whether or not the Avada builder is loaded: nothing here calls into
  * it.
+ * @api pro
  */
 class Avada_Content
 {
-    /** Whether the Avada builder plugin is loaded on this request. */
+    /**
+     * Whether the Avada builder plugin is loaded on this request.
+     *
+     * @api pro
+     */
     public static function plugin_active(): bool
     {
         return (bool) apply_filters('wpmcp_avada_active', defined('FUSION_BUILDER_VERSION'));
     }
 
-    /** The loaded Avada Builder's version, or null when it is not loaded. */
+    /**
+     * The loaded Avada Builder's version, or null when it is not loaded.
+     *
+     * @api pro
+     */
     public static function plugin_version(): ?string
     {
         if (! self::plugin_active() || ! defined('FUSION_BUILDER_VERSION')) {
@@ -42,12 +51,14 @@ class Avada_Content
      * Optimistic-lock fingerprint of a page's layout: the read returns it,
      * and a write passing it back as expected_hash is refused when the
      * layout changed since.
+     * @api pro
      */
     public static function hash(int $post_id): string
     {
         return hash('sha256', self::get_content($post_id));
     }
 
+    /** @api pro */
     public static function get_content(int $post_id): string
     {
         $post = get_post($post_id);
@@ -55,7 +66,11 @@ class Avada_Content
         return $post ? (string) $post->post_content : '';
     }
 
-    /** @return array<string,mixed> */
+    /**
+     * @return array<string,mixed>
+     *
+     * @api pro
+     */
     public static function read(int $post_id): array
     {
         $content = self::get_content($post_id);
@@ -85,6 +100,7 @@ class Avada_Content
     /**
      * Write post_content, mark the page as a builder page when it carries no
      * flag yet (an existing value is kept), and invalidate its dynamic CSS.
+     * @api pro
      */
     public static function save(int $post_id, string $content): void
     {

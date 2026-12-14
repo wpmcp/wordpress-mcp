@@ -23,6 +23,7 @@ if (! defined('ABSPATH')) {
  *
  * AnyStatusQueryGuardTest fails on a post_status 'any' query in src/ that
  * does not go through this class and is not on its documented allowlist.
+ * @api pro
  */
 final class Readable_Posts
 {
@@ -30,6 +31,7 @@ final class Readable_Posts
      * Run a WP_Query kept to the readable rows.
      *
      * @param array<string, mixed> $args WP_Query arguments.
+     * @api pro
      */
     public static function query(array $args): \WP_Query
     {
@@ -61,6 +63,7 @@ final class Readable_Posts
      *
      * @param array<string, mixed> $args get_posts() arguments.
      * @return array<int, \WP_Post|int>
+     * @api pro
      */
     public static function get_posts(array $args): array
     {

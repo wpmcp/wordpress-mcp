@@ -23,6 +23,7 @@ if (! defined('ABSPATH')) {
  *
  * Keeping this the ONLY place that knows the wire format means the backend can
  * be swapped (WordPress → a scalable service) without changing any tool.
+ * @api pro
  */
 class Cloud_Client
 {
@@ -36,10 +37,15 @@ class Cloud_Client
      * plugin's own wpmcp/v1 route (see Auth\Endpoints) under that root. Phase
      * 2 confirms it against the PKCE connect flow, which is also what decides
      * whether the site is registered as a public or a confidential client.
+     * @api pro
      */
     public const TOKEN_PATH = '/wpmcp/v1/oauth/token';
 
-    /** @return array|\WP_Error decoded JSON body, or an error. */
+    /**
+     * @return array<mixed>|\WP_Error decoded JSON body, or an error.
+     *
+     * @api pro
+     */
     public function get(string $path)
     {
         return $this->request('GET', $path);
@@ -54,6 +60,7 @@ class Cloud_Client
      *                          body on a 30x and an http Location would
      *                          replay that secret in cleartext.
      * @return array|\WP_Error
+     * @api pro
      */
     public function post(string $path, array $body, array $extra_args = [])
     {
@@ -137,6 +144,7 @@ class Cloud_Client
      * some unrelated page cannot become the stored cloud URL. Anything else
      * (an error, a 200, a 401, an unrelated Location) keeps the URL as typed
      * and lets the authenticated probe report what is wrong.
+     * @api pro
      */
     public static function canonical_base_url(string $url): string
     {

@@ -17,9 +17,11 @@ if (! defined('ABSPATH')) {
  * post_date_gmt is captured for the same identity check every other restore
  * path uses: rollback must never delete a different post that has since
  * reclaimed the id.
+ * @api pro
  */
 class Media_Import_Snapshot
 {
+    /** @api pro */
     public static function record(string $tool_name, int $media_id, array $args, string $session_id): string
     {
         $operation_id = wp_generate_uuid4();

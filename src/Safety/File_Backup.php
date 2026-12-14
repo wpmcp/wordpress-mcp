@@ -11,18 +11,25 @@ if (! defined('ABSPATH')) {
  * intermediate size, and the pre-scale original when one exists) before an
  * irreversible delete, so Rollback_Service can put the bytes back on disk
  * after the DB record is resurrected. See issue #24.
+ * @api pro
  */
 class File_Backup
 {
+    /** @api pro */
     public const BACKUP_DIR = '.wpmcp-backups';
 
-    /** File name of a whole-directory backup inside an operation's backup dir. */
+    /**
+     * File name of a whole-directory backup inside an operation's backup dir.
+     *
+     * @api pro
+     */
     public const PACKAGE_ARCHIVE = 'package.zip';
 
     /**
      * Absolute path to the per-operation backup directory under uploads,
      * e.g. wp-content/uploads/.wpmcp-backups/&lt;operation_id&gt;/. Does not
      * create the directory; callers that need it to exist use backup().
+     * @api pro
      */
     public static function operation_dir(string $operation_id): string
     {
@@ -37,6 +44,7 @@ class File_Backup
      * under inside that directory, for later restore(). Paths that fail to
      * copy are simply omitted from the manifest rather than aborting the
      * whole backup: a partial recovery is better than none.
+     * @api pro
      */
     public static function backup(string $operation_id, array $abs_paths): array
     {
@@ -90,6 +98,7 @@ class File_Backup
      * recreating any directory that no longer exists. Missing backup files
      * are skipped rather than aborting the whole restore, so a partial
      * manifest still recovers what it can.
+     * @api pro
      */
     public static function restore(string $operation_id, array $manifest): void
     {
@@ -117,6 +126,7 @@ class File_Backup
      *
      * @param string[] $paths    absolute paths the operation wrote
      * @param array    $manifest the operation's backup manifest
+     * @api pro
      */
     public static function remove_created(array $paths, array $manifest = []): void
     {
@@ -147,6 +157,7 @@ class File_Backup
      * false, leaving nothing behind, when the archive could not be written;
      * an empty directory has nothing to archive and also returns false, so
      * callers record that case themselves.
+     * @api pro
      */
     public static function backup_directory(string $operation_id, string $source_dir): bool
     {
@@ -192,7 +203,11 @@ class File_Backup
         return true;
     }
 
-    /** Whether $operation_id holds a directory backup written by backup_directory(). */
+    /**
+     * Whether $operation_id holds a directory backup written by backup_directory().
+     *
+     * @api pro
+     */
     public static function has_directory_backup(string $operation_id): bool
     {
         return is_file(self::operation_dir($operation_id) . '/' . self::PACKAGE_ARCHIVE);
@@ -202,6 +217,7 @@ class File_Backup
      * Unpack a backup_directory() archive into $target_dir, which the caller
      * has already emptied. The archive is this plugin's own, written from a
      * directory on this server, so it is extracted as it stands.
+     * @api pro
      */
     public static function restore_directory(string $operation_id, string $target_dir): bool
     {
@@ -223,6 +239,7 @@ class File_Backup
      * Delete a per-operation backup directory and everything in it. Called
      * when a snapshot is pruned (Snapshot_Store::prune()), so backups do
      * not accumulate forever. A no-op if the directory does not exist.
+     * @api pro
      */
     public static function delete_backup_dir(string $operation_id): void
     {
@@ -259,7 +276,11 @@ class File_Backup
         return $wp_filesystem;
     }
 
-    /** Block direct web access to a backup directory (deny + empty index). Also used by Core_Files_Snapshot. */
+    /**
+     * Block direct web access to a backup directory (deny + empty index). Also used by Core_Files_Snapshot.
+     *
+     * @api pro
+     */
     public static function protect_dir(string $dir): void
     {
         if (! is_file($dir . '/.htaccess')) {
@@ -276,6 +297,7 @@ class File_Backup
      * and the pre-"-scaled" original when WordPress downsized the upload on
      * import. Paths are deduplicated and any size entry whose file is
      * already missing from disk is skipped (nothing to back up).
+     * @api pro
      */
     public static function collect_attachment_files(int $attachment_id): array
     {

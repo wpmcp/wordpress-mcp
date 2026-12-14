@@ -38,33 +38,50 @@ if (! defined('ABSPATH')) {
  * nothing further is needed after it.
  *
  * Nothing here calls into Thrive except that one plain-text refresh.
+ * @api pro
  */
 class Thrive_Content
 {
+    /** @api pro */
     public const LAYOUT_META_KEY = 'tve_updated_post';
 
+    /** @api pro */
     public const CSS_META_KEY = 'tve_custom_css';
 
+    /** @api pro */
     public const OPTIMIZED_VERSION_META_KEY = '_tve_lightspeed_version';
 
+    /** @api pro */
     public const KSES_SUBJECT = 'Thrive Architect page';
 
     /** Script lists Thrive loads instead of all of its scripts when present. */
     private const JS_MODULE_META_KEYS = ['_tve_js_modules', '_tve_js_modules_woo'];
 
-    /** Whether Thrive Architect (standalone or bundled with a Thrive product) is loaded. */
+    /**
+     * Whether Thrive Architect (standalone or bundled with a Thrive product) is loaded.
+     *
+     * @api pro
+     */
     public static function plugin_active(): bool
     {
         return (bool) apply_filters('wpmcp_thrive_active', defined('TVE_VERSION'));
     }
 
-    /** The landing page template, or '' for a normal page. */
+    /**
+     * The landing page template, or '' for a normal page.
+     *
+     * @api pro
+     */
     public static function landing_page(int $post_id): string
     {
         return (string) get_post_meta($post_id, 'tve_landing_page', true);
     }
 
-    /** A layout meta key as Thrive names it for this page. */
+    /**
+     * A layout meta key as Thrive names it for this page.
+     *
+     * @api pro
+     */
     public static function key(int $post_id, string $base): string
     {
         $template = self::landing_page($post_id);
@@ -72,6 +89,7 @@ class Thrive_Content
         return '' === $template ? $base : $base . '_' . $template;
     }
 
+    /** @api pro */
     public static function get_content(int $post_id): string
     {
         $value = get_post_meta($post_id, self::key($post_id, self::LAYOUT_META_KEY), true);
@@ -79,7 +97,11 @@ class Thrive_Content
         return is_string($value) ? $value : '';
     }
 
-    /** @return array<string,mixed> */
+    /**
+     * @return array<string,mixed>
+     *
+     * @api pro
+     */
     public static function read(int $post_id): array
     {
         $content = self::get_content($post_id);
@@ -117,6 +139,7 @@ class Thrive_Content
      * derived from where the bytes changed: an edit wholly after the split
      * leaves it as it is, an edit wholly before it shifts it, and an edit
      * across it is refused, since where the split belongs is then unknown.
+     * @api pro
      */
     public static function before_more(int $post_id, string $old, string $new): ?string
     {
@@ -164,6 +187,7 @@ class Thrive_Content
      * base key (the rows a Thrive revision holds).
      *
      * @return array<string,mixed>
+     * @api pro
      */
     public static function rows(int $post_id): array
     {
@@ -185,6 +209,7 @@ class Thrive_Content
      * any other, since revision rows are plain post meta.
      *
      * @param array<string,mixed> $rows
+     * @api pro
      */
     public static function kses_refusal(int $post_id, array $rows): ?\WP_Error
     {
@@ -195,6 +220,7 @@ class Thrive_Content
      * The rows save() writes, by base key, for kses_refusal().
      *
      * @return array<string,string>
+     * @api pro
      */
     public static function saved_rows(string $content, ?string $before_more, ?string $css = null): array
     {
@@ -220,6 +246,7 @@ class Thrive_Content
      * copy through Thrive when it is loaded.
      *
      * @throws Post_Write_Refused When kses_refusal() refuses the layout; nothing is written.
+     * @api pro
      */
     public static function save(int $post_id, string $content, ?string $before_more, ?string $css = null): void
     {
@@ -235,7 +262,11 @@ class Thrive_Content
         self::refresh_derived($post_id);
     }
 
-    /** The element CSS row Thrive generates for this page. */
+    /**
+     * The element CSS row Thrive generates for this page.
+     *
+     * @api pro
+     */
     public static function get_css(int $post_id): string
     {
         $value = get_post_meta($post_id, self::key($post_id, self::CSS_META_KEY), true);
@@ -249,6 +280,7 @@ class Thrive_Content
      *
      * @param array<string,mixed> $rows
      * @throws Post_Write_Refused When kses_refusal() refuses the rows; nothing is written.
+     * @api pro
      */
     public static function restore_rows(int $post_id, array $rows): void
     {

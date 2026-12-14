@@ -13,14 +13,17 @@ if (! defined('ABSPATH')) {
  * call sites while no secret is stored unencrypted. Everything else about
  * the cloud is behind the versioned REST contract (see Cloud_Client), so
  * the backend can be reimplemented without touching the plugin.
+ * @api pro
  */
 class Cloud_Config
 {
+    /** @api pro */
     public static function base_url(): string
     {
         return rtrim((string) (Cloud_Credentials::get('base_url') ?? ''), '/');
     }
 
+    /** @api pro */
     public static function api_key(): string
     {
         return (string) (Cloud_Credentials::get('api_key') ?? '');
@@ -31,6 +34,7 @@ class Cloud_Config
      * either the phase A API key or the phase 2 token bundle. Requiring the
      * API key would make an OAuth-only connection unusable, because
      * Cloud_Client refuses the request before its auth ladder ever runs.
+     * @api pro
      */
     public static function is_configured(): bool
     {
@@ -56,6 +60,7 @@ class Cloud_Config
      * Clearing the refresh health state is Cloud_Credentials::replace()'s job,
      * not this facade's, so every caller that stores a credential set (this
      * one today, the phase 2 PKCE connect flow tomorrow) gets it.
+     * @api pro
      */
     public static function set(string $url, string $key): bool
     {

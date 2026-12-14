@@ -26,6 +26,7 @@ if (! defined('ABSPATH')) {
  * it grants RCE to anyone who can call it with manage_options. The product's
  * "AI physically can't wreck your site" promise holds only because this is
  * default-off, dev-only, and must be deliberately enabled.
+ * @api pro
  */
 class Php_Snippet_Guard
 {
@@ -40,6 +41,7 @@ class Php_Snippet_Guard
      * Wp_Cli_Guard::is_enabled() and OAuth_Config::is_enabled(). A disabled
      * install can never eval anything: this is the first and most important
      * guard.
+     * @api pro
      */
     public static function is_enabled(): bool
     {
@@ -66,6 +68,7 @@ class Php_Snippet_Guard
      * usability speed-bump that an authorized caller can trivially evade,
      * and its message differs per surface; the two checks here are the
      * real gate.
+     * @api pro
      */
     public static function assert_execution_allowed(): void
     {
@@ -94,6 +97,7 @@ class Php_Snippet_Guard
      * do not depend on live server configuration, mirroring
      * Wp_Cli_Guard::set_environment_override(). Pass null to resume live
      * detection.
+     * @api pro
      */
     public static function set_environment_override(?string $environment): void
     {
@@ -121,6 +125,7 @@ class Php_Snippet_Guard
      * Enabling snippet execution at all (is_enabled()) is not, by itself,
      * enough to run it anywhere the environment can't be positively
      * confirmed safe: RCE has no safe "unknown" default.
+     * @api pro
      */
     public static function is_allowed_on_environment(): bool
     {
@@ -142,6 +147,7 @@ class Php_Snippet_Guard
      * its output or its validation detail, any of which could echo secrets
      * into the trail. One copy shared by every snippet surface that audits.
      * Auditing must never break or block the outcome it observes.
+     * @api pro
      */
     public static function audit(string $ability, bool $allowed, string $reason = ''): void
     {
@@ -157,6 +163,7 @@ class Php_Snippet_Guard
      * The class of refusal a snippet surface threw, for audit()'s $reason.
      * The gate conditions are re-asked rather than parsed out of the message,
      * so rewording a message cannot change what the trail says.
+     * @api pro
      */
     public static function refusal_class(\Throwable $e): string
     {

@@ -31,6 +31,7 @@ if (! defined('ABSPATH')) {
  * schema, but an element that IS registered and whose schema throws or comes
  * back malformed is a lookup failure. `failure()` reports it so the writers
  * can refuse instead of writing unvalidated props.
+ * @api pro
  */
 class Atomic_Prop_Schema
 {
@@ -49,6 +50,7 @@ class Atomic_Prop_Schema
      * in place of a type's schema stands for a schema that threw on read.
      *
      * @param array<string, array<string, array>|\Throwable>|null $schemas
+     * @api pro
      */
     public static function set_for_tests(?array $schemas): void
     {
@@ -57,6 +59,7 @@ class Atomic_Prop_Schema
         self::$failures = [];
     }
 
+    /** @api pro */
     public static function flush(): void
     {
         self::$cache    = [];
@@ -66,6 +69,7 @@ class Atomic_Prop_Schema
     /**
      * Why this element type's schema could not be read, or null when it was
      * read (or legitimately does not exist: not atomic, no Elementor 4).
+     * @api pro
      */
     public static function failure(string $element_type): ?string
     {
@@ -74,7 +78,11 @@ class Atomic_Prop_Schema
         return self::$failures[ $element_type ] ?? null;
     }
 
-    /** Whether we have prop metadata for this element type at all. */
+    /**
+     * Whether we have prop metadata for this element type at all.
+     *
+     * @api pro
+     */
     public static function known(string $element_type): bool
     {
         return [] !== self::for_type($element_type);
@@ -84,6 +92,7 @@ class Atomic_Prop_Schema
      * @return array<string, array{kind: string, aliases: array<int,string>, enum: ?array<int,string>, accepts: array<int,string>, default: ?array<string,mixed>}>
      *         Prop name => metadata. Empty when the type is unknown here
      *         (not an atomic element, or Elementor is not loaded).
+     * @api pro
      */
     public static function for_type(string $element_type): array
     {
@@ -110,6 +119,7 @@ class Atomic_Prop_Schema
      * Elementor's declared aliases. Returns null when the schema is known and
      * the name is not (so the caller can warn rather than write a prop the
      * element will ignore).
+     * @api pro
      */
     public static function canonical(string $element_type, string $name): ?string
     {
@@ -128,7 +138,11 @@ class Atomic_Prop_Schema
         return null;
     }
 
-    /** The `$$type` key Elementor expects for a prop, or null when unknown. */
+    /**
+     * The `$$type` key Elementor expects for a prop, or null when unknown.
+     *
+     * @api pro
+     */
     public static function kind(string $element_type, string $prop): ?string
     {
         $schema = self::for_type($element_type);
@@ -136,7 +150,11 @@ class Atomic_Prop_Schema
         return isset($schema[ $prop ]) ? $schema[ $prop ]['kind'] : null;
     }
 
-    /** @return array<int,string>|null Allowed string values for a prop, when Elementor declares an enum. */
+    /**
+     * @return array<int,string>|null Allowed string values for a prop, when Elementor declares an enum.
+     *
+     * @api pro
+     */
     public static function enum(string $element_type, string $prop): ?array
     {
         $schema = self::for_type($element_type);
@@ -148,6 +166,7 @@ class Atomic_Prop_Schema
      * Whether a `$$type` is one Elementor will accept for this prop. A prop
      * wrapped in a union accepts several (its own type plus the dynamic-tag
      * and component-override alternates), and none of those need repairing.
+     * @api pro
      */
     public static function accepts(string $element_type, string $prop, string $kind): bool
     {

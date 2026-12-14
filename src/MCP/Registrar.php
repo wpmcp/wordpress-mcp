@@ -22,6 +22,7 @@ if (! defined('ABSPATH')) {
  * governance decision to the audit log (see Governance::is_within_identity_scope()
  * and Governance_Audit_Log), on top of the pre-existing capability +
  * Governance gating (issue #50).
+ * @api pro
  */
 class Registrar
 {
@@ -85,13 +86,18 @@ class Registrar
      * The outermost tool call running right now, or 0 outside one. Lets a
      * hook tell work a wpmcp tool did from work anything else did in the
      * same request (issue #432: optimizing only the uploads the tools make).
+     * @api pro
      */
     public static function current_call(): int
     {
         return self::$depth > 0 ? self::$call_id : 0;
     }
 
-    /** @param Pro_Catalog|null $pro_catalog the Pro tool names this copy knows; null reads the build's list when first needed */
+    /**
+     * @param Pro_Catalog|null $pro_catalog the Pro tool names this copy knows; null reads the build's list when first needed
+     *
+     * @api pro
+     */
     public function __construct(?Pro_Catalog $pro_catalog = null)
     {
         $this->pro_catalog = $pro_catalog;
@@ -118,12 +124,14 @@ class Registrar
      * write model) all ask here, so those three models cannot drift, and the
      * directory build has exactly one body to collapse instead of three
      * hand-copied predicates.
+     * @api pro
      */
     public static function tier_permitted(string $tier): bool
     {
         return 'pro' !== $tier || Gate::is_pro();
     }
 
+    /** @api pro */
     public function register(Ability $a): void
     {
         // Record the declaration BEFORE the tier/governance gates: the
@@ -189,6 +197,7 @@ class Registrar
      *                                    caller has them; matching for
      *                                    post_id/post_type targets needs
      *                                    them, tool targets do not.
+     * @api pro
      */
     public function is_permitted(Ability $a, array $input = []): bool
     {
@@ -228,6 +237,7 @@ class Registrar
      * The decision and its audit row are is_permitted()'s own.
      *
      * @param array<string, mixed> $input As for is_permitted().
+     * @api pro
      */
     public function permission(Ability $a, array $input = []): bool|\WP_Error
     {
@@ -312,6 +322,7 @@ class Registrar
      * out there; inside execute() it is false on every version.
      *
      * @param array<string, mixed> $input As for is_permitted().
+     * @api pro
      */
     public function permission_callback(Ability $a, array $input = []): bool|\WP_Error
     {
@@ -365,6 +376,7 @@ class Registrar
      * @param mixed $permission The permission result so far.
      * @param mixed $name       The ability name.
      * @return mixed
+     * @api pro
      */
     public static function permission_result($permission, $name = '')
     {
@@ -382,6 +394,7 @@ class Registrar
      *
      * @param mixed        $result What execute() returned.
      * @param array<mixed> $input  The arguments it was given.
+     * @api pro
      */
     public static function explain_invalid_input(string $name, mixed $result, array $input): mixed
     {
@@ -416,6 +429,7 @@ class Registrar
      * The read tool and answer field a tool's expected_hash comes from.
      *
      * @return array{0: string, 1: string}
+     * @api pro
      */
     public static function hash_source(string $name): array
     {
@@ -434,6 +448,7 @@ class Registrar
      *
      * @param mixed        $result What execute() returned.
      * @param array<mixed> $input  The arguments it was given.
+     * @api pro
      */
     public static function invalid_input_refusal(?Ability $a, mixed $result, array $input): mixed
     {
@@ -470,6 +485,7 @@ class Registrar
      * tool left unregistered for that reason, call-tool and a direct call
      * answer the refusal instead of "no tool named"; for a registered one it
      * wins over an input refusal. Grants nothing and declares nothing.
+     * @api pro
      */
     public function check_site(string $name, string $tier, \Closure $check): void
     {
@@ -480,6 +496,7 @@ class Registrar
      * The refusal of the site check noted for $name, or null when there is
      * none, the site can run it, or this install's tier could not run it
      * anyway (the tier refusal is the one to give then).
+     * @api pro
      */
     public function unavailable_here(string $name): ?\WP_Error
     {
@@ -500,6 +517,7 @@ class Registrar
      *
      * @param mixed $result What execute() returned.
      * @return mixed
+     * @api pro
      */
     public static function explain_denial(string $name, $result)
     {
@@ -594,6 +612,7 @@ class Registrar
     /** @var array<string, bool> Test seam: per domain, stands in for whether its plugin is loaded. */
     private static array $plugin_loaded_for_tests = [];
 
+    /** @api pro */
     public static function set_plugin_loaded_for_tests(string $domain, ?bool $loaded): void
     {
         if (! defined('WPMCP_TESTING') || ! WPMCP_TESTING) {
@@ -606,6 +625,7 @@ class Registrar
         self::$plugin_loaded_for_tests[ $domain ] = $loaded;
     }
 
+    /** @api pro */
     public static function set_woocommerce_loaded_for_tests(?bool $loaded): void
     {
         self::set_plugin_loaded_for_tests('woocommerce', $loaded);
@@ -631,6 +651,7 @@ class Registrar
      * The plugin a domain's tools need, by name, when it is not loaded, or
      * null when it is loaded or the domain needs none (issue #629: the
      * availability report names it).
+     * @api pro
      */
     public static function missing_domain_plugin(string $domain): ?string
     {
@@ -670,6 +691,7 @@ class Registrar
      * plugin_missing() for Availability::explain() (issue #627): the
      * refusal when the plugin the ability's domain depends on is not
      * loaded, or null.
+     * @api pro
      */
     public static function domain_plugin_missing(Ability $a): ?\WP_Error
     {
@@ -681,6 +703,7 @@ class Registrar
      * $name is the one inside execute(). See is_permitted().
      *
      * @param mixed $name The ability name.
+     * @api pro
      */
     public static function note_invoked($name): void
     {
@@ -700,6 +723,7 @@ class Registrar
      * @template T
      * @param callable(): T $probe
      * @return T
+     * @api pro
      */
     public static function quietly(callable $probe)
     {
@@ -723,6 +747,7 @@ class Registrar
      * itself still goes through is_permitted() and is audited as always.
      *
      * @param array<string, mixed> $input As for is_permitted().
+     * @api pro
      */
     public function would_permit(Ability $a, array $input = []): bool
     {
@@ -792,7 +817,11 @@ class Registrar
         return null;
     }
 
-    /** @return Ability[] */
+    /**
+     * @return Ability[]
+     *
+     * @api pro
+     */
     public function all(): array
     {
         return array_values($this->abilities);
@@ -810,6 +839,7 @@ class Registrar
      * governance-disabled rows, which are the ones an admin can act on.
      *
      * @return Ability[]
+     * @api pro
      */
     public function declared(): array
     {
@@ -820,6 +850,7 @@ class Registrar
      * Look up one registered ability by name. Used by the meta-tools
      * (issue #79): list-tools/get-tool-schema read the registered contract,
      * and call-tool allowlists dispatch to wpmcp's own surface with it.
+     * @api pro
      */
     public function get(string $name): ?Ability
     {
@@ -836,6 +867,7 @@ class Registrar
      * from the build (Pro_Catalog, issue #628), so it says WPMCP Pro is not
      * installed. Grants nothing: the tool is still unregistered and
      * unreachable.
+     * @api pro
      */
     public function pro_required(string $name): ?\WP_Error
     {
@@ -872,6 +904,7 @@ class Registrar
      * (issue #1036). Grants nothing.
      *
      * @param array<string, array{name: string, several: bool}> $operations
+     * @api pro
      */
     public function hold_for_plugin(Ability $a, string $plugin, bool $several = false, array $operations = [], ?\Closure $unknown_operation = null): void
     {
@@ -884,6 +917,7 @@ class Registrar
      * availability report (issue #629).
      *
      * @return array<string, array{ability: Ability, plugin: string, several: bool}>
+     * @api pro
      */
     public function held(): array
     {
@@ -905,6 +939,7 @@ class Registrar
      * tool stays unregistered and unreachable.
      *
      * @param array<string, mixed> $arguments the call's arguments, if any
+     * @api pro
      */
     public function plugin_inactive(string $name, array $arguments = []): ?\WP_Error
     {
@@ -973,6 +1008,7 @@ class Registrar
      * tool name (issue #876). Null when no held pair has that tool name.
      *
      * @param array<string, mixed> $arguments the call's arguments, if any
+     * @api pro
      */
     public function plugin_inactive_for_tool(string $tool_name, array $arguments = []): ?\WP_Error
     {
@@ -996,6 +1032,7 @@ class Registrar
      * unknown. Grants nothing.
      *
      * @param array<mixed> $arguments the call's arguments, if any
+     * @api pro
      */
     public function hidden_for_tool(string $tool_name, array $arguments = []): ?\WP_Error
     {
@@ -1021,6 +1058,7 @@ class Registrar
      * operation toggle, or one of the wpmcp_*_enabled filters) and where
      * to switch it back on, instead of the "not registered" answer an
      * unknown name gets. Grants nothing: the tool stays unregistered.
+     * @api pro
      */
     public function governance_disabled(string $name): ?\WP_Error
     {
@@ -1209,6 +1247,7 @@ class Registrar
      * answers as before.
      *
      * @param mixed $input The call's arguments.
+     * @api pro
      */
     public static function undeclared_args_refusal(Ability $a, mixed $input): ?\WP_Error
     {
@@ -1302,6 +1341,7 @@ class Registrar
      * A message as plain text for the MCP wire (issue #724): the HTML
      * special characters esc_html() encodes, decoded once, so a message a
      * tool escaped reads as it was written.
+     * @api pro
      */
     public static function plain_text(string $message): string
     {

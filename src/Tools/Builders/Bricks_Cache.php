@@ -21,28 +21,43 @@ if (! defined('ABSPATH')) {
  * Lives apart from the content helpers because the always-loaded rollback
  * path calls it, and every build flavor ships this namespace. Keep it free of
  * references to sibling paid classes.
+ * @api pro
  */
 final class Bricks_Cache
 {
+    /** @api pro */
     public const EDITOR_MODE_KEY = '_bricks_editor_mode';
 
+    /** @api pro */
     public const TEMPLATE_TYPE_KEY = '_bricks_template_type';
 
+    /** @api pro */
     public const CONTENT_KEY = '_bricks_page_content_2';
 
+    /** @api pro */
     public const HEADER_KEY = '_bricks_page_header_2';
 
+    /** @api pro */
     public const FOOTER_KEY = '_bricks_page_footer_2';
 
+    /** @api pro */
     public const TEMPLATE_POST_TYPE = 'bricks_template';
 
-    /** Whether the Bricks theme is loaded on this request. */
+    /**
+     * Whether the Bricks theme is loaded on this request.
+     *
+     * @api pro
+     */
     public static function plugin_active(): bool
     {
         return (bool) apply_filters('wpmcp_bricks_active', defined('BRICKS_VERSION'));
     }
 
-    /** The layout area a post holds: content, header or footer (Bricks Templates::get_template_type). */
+    /**
+     * The layout area a post holds: content, header or footer (Bricks Templates::get_template_type).
+     *
+     * @api pro
+     */
     public static function area(int $post_id): string
     {
         $type = (string) get_post_meta($post_id, self::TEMPLATE_TYPE_KEY, true);
@@ -50,7 +65,11 @@ final class Bricks_Cache
         return in_array($type, ['header', 'footer'], true) ? $type : 'content';
     }
 
-    /** The meta row that holds an area's elements. */
+    /**
+     * The meta row that holds an area's elements.
+     *
+     * @api pro
+     */
     public static function area_key(string $area): string
     {
         if ('header' === $area) {
@@ -64,6 +83,7 @@ final class Bricks_Cache
      * The editor mode Bricks' save gives a page: `bricks` for a header or
      * footer template and for any page whose content row is not empty, else
      * `wordpress` (ajax.php, "Always set editor mode").
+     * @api pro
      */
     public static function editor_mode(int $post_id): string
     {
@@ -76,7 +96,11 @@ final class Bricks_Cache
         return is_array($content) && [] !== $content ? 'bricks' : 'wordpress';
     }
 
-    /** Store the editor mode Bricks' own save would. */
+    /**
+     * Store the editor mode Bricks' own save would.
+     *
+     * @api pro
+     */
     public static function sync_editor_mode(int $post_id): void
     {
         update_post_meta($post_id, self::EDITOR_MODE_KEY, self::editor_mode($post_id));
@@ -86,6 +110,7 @@ final class Bricks_Cache
      * Whether Bricks can edit this post: a Bricks template, a post type
      * enabled in the Bricks settings (page by default), or a post that
      * already carries Bricks data.
+     * @api pro
      */
     public static function is_editable(int $post_id): bool
     {
@@ -107,7 +132,11 @@ final class Bricks_Cache
         return in_array($post->post_type, self::post_types(), true);
     }
 
-    /** @return string[] the post types the Bricks settings enable (default: page) */
+    /**
+     * @return string[] the post types the Bricks settings enable (default: page)
+     *
+     * @api pro
+     */
     public static function post_types(): array
     {
         $settings = get_option('bricks_global_settings', []);
@@ -123,6 +152,7 @@ final class Bricks_Cache
      * no-op when Bricks is not loaded: nothing serves those files then. Bricks
      * loads Assets_Files only when CSS loading is set to external files
      * (Assets::__construct), so its absence means inline CSS: nothing to rebuild.
+     * @api pro
      */
     public static function regenerate(int $post_id): void
     {

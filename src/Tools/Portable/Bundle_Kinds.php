@@ -11,18 +11,24 @@ if (! defined('ABSPATH')) {
  * its own kind when it registers, so a group that is disabled, or a store a
  * build does not ship, contributes nothing and the bundle tools skip its
  * items as unavailable.
+ * @api pro
  */
 class Bundle_Kinds
 {
     /** @var array<string,Bundle_Kind> */
     private static array $kinds = [];
 
+    /** @api pro */
     public static function register(Bundle_Kind $kind): void
     {
         self::$kinds[ $kind->type() ] = $kind;
     }
 
-    /** @return array<string,Bundle_Kind> */
+    /**
+     * @return array<string,Bundle_Kind>
+     *
+     * @api pro
+     */
     public static function all(): array
     {
         return self::$kinds;
@@ -33,6 +39,7 @@ class Bundle_Kinds
      *
      * @param Bundle_Kind[]|null $kinds
      * @return array<string,Bundle_Kind>
+     * @api pro
      */
     public static function resolve(?array $kinds): array
     {

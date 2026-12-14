@@ -22,9 +22,11 @@ if (! defined('ABSPATH')) {
  *   (`wpb_js_custom_css`). Read only.
  * - catalog: its element map (WPBMap), which exists only while the plugin is
  *   loaded; with element, that element's params.
+ * @api pro
  */
 final class WPBakery_Design
 {
+    /** @api pro */
     public const TEMPLATES_OPTION = 'wpb_js_templates';
 
     private const PREFIX = 'wpb_js_';
@@ -43,6 +45,7 @@ final class WPBakery_Design
 
     /**
      * @return array<string,mixed>|\WP_Error
+     * @api pro
      */
     public static function read(string $scope, string $element = '')
     {
@@ -53,7 +56,11 @@ final class WPBakery_Design
         return 'design_system' === $scope ? self::design_system() : self::catalog($element);
     }
 
-    /** The loaded plugin's version, or null when it is not loaded. */
+    /**
+     * The loaded plugin's version, or null when it is not loaded.
+     *
+     * @api pro
+     */
     public static function plugin_version(): ?string
     {
         $version = apply_filters('wpmcp_wpbakery_version', defined('WPB_VC_VERSION') ? (string) constant('WPB_VC_VERSION') : null);
@@ -61,7 +68,11 @@ final class WPBakery_Design
         return is_string($version) && '' !== $version ? $version : null;
     }
 
-    /** @return array<string,mixed> */
+    /**
+     * @return array<string,mixed>
+     *
+     * @api pro
+     */
     public static function templates(): array
     {
         $templates = [];
@@ -94,6 +105,7 @@ final class WPBakery_Design
      * templates panel writes.
      *
      * @return array<string,array{name:string,template:string}>
+     * @api pro
      */
     public static function user_templates(): array
     {
@@ -115,6 +127,7 @@ final class WPBakery_Design
     /**
      * The layout a template id names: a saved template's id, or
      * `default:<n>` for a built-in one (plugin loaded only).
+     * @api pro
      */
     public static function template_content(string $id): ?string
     {
@@ -144,7 +157,11 @@ final class WPBakery_Design
         return is_array($templates) ? $templates : [];
     }
 
-    /** @return array<string,mixed> */
+    /**
+     * @return array<string,mixed>
+     *
+     * @api pro
+     */
     public static function design_system(): array
     {
         $colors = [];
@@ -169,6 +186,7 @@ final class WPBakery_Design
 
     /**
      * @return array<string,mixed>|\WP_Error
+     * @api pro
      */
     public static function catalog(string $element = '')
     {

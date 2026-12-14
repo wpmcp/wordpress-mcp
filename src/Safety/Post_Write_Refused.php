@@ -12,17 +12,20 @@ if (! defined('ABSPATH')) {
  * reports a failed write per post (find-replace-content) reports it the
  * same way; the Registrar returns the carried WP_Error when a tool lets it
  * through.
+ * @api pro
  */
 class Post_Write_Refused extends Mutation_Failed
 {
     private \WP_Error $error;
 
+    /** @api pro */
     public function __construct(\WP_Error $error)
     {
         parent::__construct(esc_html($error->get_error_message()));
         $this->error = $error;
     }
 
+    /** @api pro */
     public function error(): \WP_Error
     {
         return $this->error;

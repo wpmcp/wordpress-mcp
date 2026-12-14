@@ -42,18 +42,23 @@ if (! defined('ABSPATH')) {
  * ability and (b) not in the curated core set; tools belonging to other
  * plugins/servers pass through untouched, as do entries whose name cannot
  * be read.
+ * @api pro
  */
 class Tool_Exposure
 {
+    /** @api pro */
     public const OPTION = 'wpmcp_tool_exposure_mode';
 
+    /** @api pro */
     public const MODE_FULL    = 'full';
+    /** @api pro */
     public const MODE_COMPACT = 'compact';
 
     /**
      * The dispatcher meta-tools. Always exposed in compact mode - without
      * them the collapsed surface would be unnavigable - so the curation
      * filter below can add to the core set but never remove these.
+     * @api pro
      */
     public const META_ABILITIES = [
         'wpmcp/list-tools',
@@ -64,6 +69,7 @@ class Tool_Exposure
     /**
      * The full compact-mode surface: the meta-tools plus the connection
      * basics an agent needs to orient itself before discovering the rest.
+     * @api pro
      */
     public const COMPACT_CORE = [
         'wpmcp/list-tools',
@@ -75,6 +81,7 @@ class Tool_Exposure
 
     /**
      * Resolve the exposure mode for the current request.
+     * @api pro
      */
     public function mode(): string
     {
@@ -97,6 +104,7 @@ class Tool_Exposure
         return $this->valid(is_string($filtered) ? $filtered : '') ?? self::MODE_FULL;
     }
 
+    /** @api pro */
     public function is_compact(): bool
     {
         return self::MODE_COMPACT === $this->mode();
@@ -112,6 +120,7 @@ class Tool_Exposure
      * docblock.
      *
      * @return string[] ability names (e.g. 'wpmcp/call-tool').
+     * @api pro
      */
     public function compact_exposed(): array
     {
@@ -136,6 +145,7 @@ class Tool_Exposure
      * @param mixed $tools  Array of tool DTOs (or anything else, passed through).
      * @param mixed $server The McpServer instance (unused).
      * @return mixed
+     * @api pro
      */
     public function filter_tools_list($tools, $server = null)
     {
@@ -161,6 +171,7 @@ class Tool_Exposure
     /**
      * An ability name as the adapter advertises it: MCP tool names cannot
      * contain '/', which the adapter's sanitizer replaces with '-'.
+     * @api pro
      */
     public static function tool_name(string $ability_name): string
     {

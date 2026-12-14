@@ -37,6 +37,7 @@ if (! defined('ABSPATH')) {
  * Nested inserts/removals keep the parent's innerContent marker list (the
  * null placeholders interleaved with HTML fragments) in sync with
  * innerBlocks, which is what preserves container wrapper markup.
+ * @api pro
  */
 class Block_Tree
 {
@@ -45,6 +46,7 @@ class Block_Tree
      * existence, freshness, and round-trip guards.
      *
      * @return array{0:int,1:string,2:array} [post id, current content, parsed blocks]
+     * @api pro
      */
     public static function read_for_edit(array $args): array
     {
@@ -81,6 +83,7 @@ class Block_Tree
      * verify step re-reads the STORED content and requires it to be exactly
      * the markup we serialized; anything else (a filter mangling the save,
      * a failed write) rolls back automatically.
+     * @api pro
      */
     public static function write(int $id, array $blocks, string $tool_name, array $args): array
     {
@@ -112,7 +115,11 @@ class Block_Tree
         ];
     }
 
-    /** Validate and normalize a path argument to a non-empty list of ints. */
+    /**
+     * Validate and normalize a path argument to a non-empty list of ints.
+     *
+     * @api pro
+     */
     public static function normalize_path($path, string $arg_name = 'path'): array
     {
         if (! is_array($path) || [] === $path) {
@@ -132,7 +139,11 @@ class Block_Tree
         return $out;
     }
 
-    /** Return the node at $path, or throw a structured path error. */
+    /**
+     * Return the node at $path, or throw a structured path error.
+     *
+     * @api pro
+     */
     public static function get(array $blocks, array $path): array
     {
         $node = null;
@@ -147,7 +158,11 @@ class Block_Tree
         return $node;
     }
 
-    /** Replace the node at $path with $node. */
+    /**
+     * Replace the node at $path with $node.
+     *
+     * @api pro
+     */
     public static function replace(array $blocks, array $path, array $node): array
     {
         $index = $path[0];
@@ -171,6 +186,7 @@ class Block_Tree
      * the current sibling count (append). Nested inserts require the parent
      * to already have at least one inner block, because splitting a
      * childless container's flat innerHTML cannot be done generically.
+     * @api pro
      */
     public static function insert(array $blocks, array $path, array $node): array
     {
@@ -197,7 +213,11 @@ class Block_Tree
         return $blocks;
     }
 
-    /** Remove the node at $path. */
+    /**
+     * Remove the node at $path.
+     *
+     * @api pro
+     */
     public static function remove(array $blocks, array $path): array
     {
         $index = $path[0];
@@ -224,6 +244,7 @@ class Block_Tree
      * Marker lists are untouched: the null placeholders are positional
      * slots filled by innerBlocks in order, so reordering innerBlocks is
      * sufficient and keeps the parent's wrapper HTML fixed.
+     * @api pro
      */
     public static function reorder(array $blocks, array $from_path, int $to_index): array
     {

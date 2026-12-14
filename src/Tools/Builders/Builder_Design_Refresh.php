@@ -29,6 +29,7 @@ if (! defined('ABSPATH')) {
  * Lives apart from the writer because the always-loaded rollback path
  * calls it, and every build flavor ships it. A no-op for any other option,
  * and for a builder that is not loaded.
+ * @api pro
  */
 final class Builder_Design_Refresh
 {
@@ -40,7 +41,11 @@ final class Builder_Design_Refresh
 
     private const AVADA_OPTIONS = 'fusion_options';
 
-    /** @param string[] $names option names just written or restored */
+    /**
+     * @param string[] $names option names just written or restored
+     *
+     * @api pro
+     */
     public static function after_options(array $names): void
     {
         if (in_array('bricks_global_classes', $names, true)) {

@@ -33,14 +33,18 @@ if (! defined('ABSPATH')) {
  * Timestamps come from an injectable clock (set_clock_for_tests), mirroring
  * Backup_Job_Store, for deterministic tests; production falls back to
  * time().
+ * @api pro
  */
 class Governance_Audit_Log
 {
+    /** @api pro */
     public const OPTION = 'wpmcp_governance_audit_log';
+    /** @api pro */
     public const CAP    = 500;
 
     private static ?int $clock_override = null;
 
+    /** @api pro */
     public static function set_clock_for_tests(?int $timestamp): void
     {
         self::$clock_override = $timestamp;
@@ -64,6 +68,7 @@ class Governance_Audit_Log
      * row.
      *
      * @param array{source?: string, duration_ms?: int} $extra
+     * @api pro
      */
     public static function record(string $ability, string $identity, bool $allowed, string $reason = '', array $extra = []): void
     {
@@ -105,6 +110,7 @@ class Governance_Audit_Log
      * break or block the outcome it observes. Handlers that audit their own
      * allow/deny decisions (add-custom-js, run-php-snippet) call this rather
      * than each carrying the same try/catch.
+     * @api pro
      */
     public static function record_quietly(string $ability, bool $allowed, string $reason = ''): void
     {
@@ -120,6 +126,7 @@ class Governance_Audit_Log
      * Newest-first entries, limited to $limit (default: the entire log),
      * optionally only those recorded with $source. Rows written before
      * sources existed have none and match no source filter.
+     * @api pro
      */
     public static function list(int $limit = self::CAP, string $source = ''): array
     {

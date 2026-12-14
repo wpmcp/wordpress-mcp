@@ -36,23 +36,35 @@ if (! defined('ABSPATH')) {
  *    other write. Restoring raw table rows is an administrator action in
  *    Rollback_Service, which is one more reason the entry ops sit at
  *    manage_options.
+ * @api pro
  */
 abstract class Forms_Integration extends Integration_Dispatcher
 {
-    /** Default capability for submission (PII) operations. */
+    /**
+     * Default capability for submission (PII) operations.
+     *
+     * @api pro
+     */
     public const ENTRY_CAPABILITY = 'manage_options';
 
     /**
      * The one opt-in switch for every forms write that edits configuration
      * (notifications, confirmations) or deletes an entry (issues #674, #675).
      * Off by default; refused with opt_in_required until a site returns true.
+     * @api pro
      */
     public const OPT_IN_FILTER = 'wpmcp_enable_forms_write';
 
-    /** Default and ceiling for page_size on entry listings. */
+    /**
+     * Default and ceiling for page_size on entry listings.
+     *
+     * @api pro
+     */
     public const DEFAULT_PAGE_SIZE = 20;
+    /** @api pro */
     public const MAX_PAGE_SIZE     = 100;
 
+    /** @api pro */
     public function registers_only_when_available(): bool
     {
         return true;
@@ -62,6 +74,7 @@ abstract class Forms_Integration extends Integration_Dispatcher
      * One plugin per forms adapter. Every adapter's summary opens with its
      * plugin's name followed by what it covers in parentheses ("Ninja Forms
      * (forms, fields, ...)"), and the conformance suite holds each one to it.
+     * @api pro
      */
     public function host_plugin(): array
     {

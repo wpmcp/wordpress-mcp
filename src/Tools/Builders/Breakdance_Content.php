@@ -26,18 +26,28 @@ if (! defined('ABSPATH')) {
  * before the builder took over), so it is left alone.
  *
  * Every method takes the builder slug, 'breakdance' or 'oxygen'.
+ * @api pro
  */
 class Breakdance_Content
 {
+    /** @api pro */
     public const DATA_META_KEY = '_breakdance_data';
 
-    /** The data row a builder's page uses: the one it has, else the one the loaded builder writes. */
+    /**
+     * The data row a builder's page uses: the one it has, else the one the loaded builder writes.
+     *
+     * @api pro
+     */
     public static function data_key(string $builder = 'breakdance', int $post_id = 0): string
     {
         return Breakdance_Cache::data_key($builder, $post_id);
     }
 
-    /** The stored document, or null when absent or not a valid tree. */
+    /**
+     * The stored document, or null when absent or not a valid tree.
+     *
+     * @api pro
+     */
     public static function get_document(int $post_id, string $builder = 'breakdance'): ?object
     {
         $raw   = get_post_meta($post_id, self::data_key($builder, $post_id), true);
@@ -47,7 +57,11 @@ class Breakdance_Content
         return is_string($tree) ? Breakdance_Tree::decode($tree) : null;
     }
 
-    /** @return array<string,mixed> */
+    /**
+     * @return array<string,mixed>
+     *
+     * @api pro
+     */
     public static function read(int $post_id, string $builder = 'breakdance'): array
     {
         $doc = self::get_document($post_id, $builder) ?? Breakdance_Tree::blank();
@@ -86,6 +100,7 @@ class Breakdance_Content
      * insert or a restore takes them from), were stored by someone allowed to.
      *
      * @param mixed $known Decoded data whose strings count as already stored.
+     * @api pro
      */
     public static function kses_refusal(int $post_id, object $doc, string $builder = 'breakdance', mixed $known = null): ?\WP_Error
     {
@@ -102,6 +117,7 @@ class Breakdance_Content
      *
      * @param mixed $known See kses_refusal().
      * @throws Post_Write_Refused When a new value would not survive kses; nothing is written.
+     * @api pro
      */
     public static function save(int $post_id, object $doc, string $builder = 'breakdance', mixed $known = null): void
     {

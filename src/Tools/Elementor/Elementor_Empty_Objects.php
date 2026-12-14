@@ -21,6 +21,7 @@ if (! defined('ABSPATH')) {
  * element id, not by position, so inserting, moving or deleting elements
  * cannot move a restore onto a different element; a place that no longer
  * exists, or no longer holds an empty value, is left alone.
+ * @api pro
  */
 final class Elementor_Empty_Objects
 {
@@ -29,6 +30,7 @@ final class Elementor_Empty_Objects
      * excluded) of the empty objects the stored page holds.
      *
      * @return array<string, list<list<string>>>
+     * @api pro
      */
     public static function stored_paths(int $post_id): array
     {
@@ -38,6 +40,7 @@ final class Elementor_Empty_Objects
     /**
      * @param mixed $raw The stored meta: a JSON string (anything else holds no objects).
      * @return array<string, list<list<string>>>
+     * @api pro
      */
     public static function paths(mixed $raw): array
     {
@@ -60,6 +63,7 @@ final class Elementor_Empty_Objects
      * @param array<array-key, mixed>           $elements
      * @param array<string, list<list<string>>> $paths From paths() or stored_paths().
      * @return array<array-key, mixed>
+     * @api pro
      */
     public static function restore(array $elements, array $paths): array
     {

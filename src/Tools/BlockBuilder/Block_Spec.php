@@ -14,10 +14,15 @@ if (! defined('ABSPATH')) {
  * options (select) or fields/min/max (repeater); the template is HTML with
  * {{name}} placeholders and {{#name}}...{{/name}} sections. A dynamic render_callback interprets it at runtime, so there is
  * no eval anywhere in this feature.
+ * @api pro
  */
 class Block_Spec
 {
-    /** Supported attribute types, mapped to the block.json attribute type each uses. */
+    /**
+     * Supported attribute types, mapped to the block.json attribute type each uses.
+     *
+     * @api pro
+     */
     public const ATTRIBUTE_TYPES = [
         'string'   => ['json' => 'string', 'desc' => 'Single-line text (escaped on output)'],
         'richtext' => ['json' => 'string', 'desc' => 'Rich text (rendered with wp_kses_post)'],
@@ -36,6 +41,7 @@ class Block_Spec
      * Attribute names WordPress itself owns on a block (block supports, the
      * editor's lock and metadata, layout). Compared after sanitize_key(), so
      * "className" and "classname" are the same name.
+     * @api pro
      */
     public const RESERVED_NAMES = [
         'classname', 'style', 'align', 'anchor', 'lock', 'metadata',
@@ -47,6 +53,7 @@ class Block_Spec
      * Block supports a spec may turn on, each with the sub-features `true`
      * expands to. Applied through get_block_wrapper_attributes() on the front
      * end and useBlockProps() in the editor.
+     * @api pro
      */
     public const SUPPORTS = [
         'color'      => ['background', 'text', 'link', 'gradients'],
@@ -64,6 +71,7 @@ class Block_Spec
      * @param bool $strict false skips the reserved-name rule, for specs
      *                     stored before it existed (they keep registering).
      * @return true|\WP_Error
+     * @api pro
      */
     public static function validate(array $spec, bool $strict = true)
     {
@@ -177,6 +185,7 @@ class Block_Spec
      * values. Invalid entries are dropped.
      *
      * @return array<int,array{value:string,label:string}>
+     * @api pro
      */
     public static function options(array $attr): array
     {
@@ -250,6 +259,7 @@ class Block_Spec
     /**
      * The spec's supports in register_block_type form: `true` expands to
      * every sub-feature; align keeps its list.
+     * @api pro
      */
     public static function block_supports(array $spec): array
     {
@@ -282,6 +292,7 @@ class Block_Spec
      * update, a cloud pull, a bundle import) keeps its name: any provided
      * namespace is stripped BEFORE sanitize_title(), which would otherwise
      * fold "wpmcp/callout" into the slug "wpmcp-callout".
+     * @api pro
      */
     public static function normalize(array $spec): array
     {

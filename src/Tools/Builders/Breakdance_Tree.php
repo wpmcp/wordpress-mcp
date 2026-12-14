@@ -33,15 +33,22 @@ if (! defined('ABSPATH')) {
  * placement rule enforced is Breakdance's column pairing: a Column sits
  * directly in a Columns element and a Columns element holds only Columns;
  * other nesting rules live in each element's definition inside the plugin.
+ * @api pro
  */
 class Breakdance_Tree
 {
+    /** @api pro */
     public const COLUMNS = 'EssentialElements\\Columns';
+    /** @api pro */
     public const COLUMN  = 'EssentialElements\\Column';
 
     private const JSON_FLAGS = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_LINE_TERMINATORS;
 
-    /** Parse a tree_json_string; null unless it has a root with id, data and children. */
+    /**
+     * Parse a tree_json_string; null unless it has a root with id, data and children.
+     *
+     * @api pro
+     */
     public static function decode(string $json): ?object
     {
         $doc = json_decode($json);
@@ -56,12 +63,17 @@ class Breakdance_Tree
         return $doc;
     }
 
+    /** @api pro */
     public static function encode(object $doc): string
     {
         return (string) wp_json_encode($doc, self::JSON_FLAGS);
     }
 
-    /** An empty document, as the builder starts one. */
+    /**
+     * An empty document, as the builder starts one.
+     *
+     * @api pro
+     */
     public static function blank(): object
     {
         return (object) [
@@ -75,13 +87,21 @@ class Breakdance_Tree
         ];
     }
 
-    /** @return object[] the top-level nodes, as stored */
+    /**
+     * @return object[] the top-level nodes, as stored
+     *
+     * @api pro
+     */
     public static function nodes(object $doc): array
     {
         return $doc->root->children;
     }
 
-    /** A detached copy of the node with this id, its subtree included. */
+    /**
+     * A detached copy of the node with this id, its subtree included.
+     *
+     * @api pro
+     */
     public static function node(object $doc, string $id): object
     {
         return self::copy(self::require_node($doc, $id));
@@ -93,6 +113,7 @@ class Breakdance_Tree
      * an id keep it, the rest get new ones.
      *
      * @param mixed $list
+     * @api pro
      */
     public static function replace(object $doc, $list): object
     {
@@ -121,6 +142,7 @@ class Breakdance_Tree
      * else (lists included) replaces, and a null value removes that key.
      *
      * @param array<string,mixed> $attrs
+     * @api pro
      */
     public static function update(object $doc, string $id, array $attrs): object
     {
@@ -143,6 +165,7 @@ class Breakdance_Tree
      *
      * @param array<string,mixed> $spec
      * @return array{0:object,1:string} document, new node id
+     * @api pro
      */
     public static function add(object $doc, string $to, ?int $index, array $spec): array
     {
@@ -156,7 +179,11 @@ class Breakdance_Tree
         return [$doc, (string) $node->id];
     }
 
-    /** Remove a node and everything under it. */
+    /**
+     * Remove a node and everything under it.
+     *
+     * @api pro
+     */
     public static function remove(object $doc, string $id): object
     {
         $doc = self::copy($doc);
@@ -169,6 +196,7 @@ class Breakdance_Tree
     /**
      * Move a node (with its subtree) under `to` ('' for the root) at its
      * final `index` among the new siblings (append when null).
+     * @api pro
      */
     public static function move(object $doc, string $id, string $to, ?int $index): object
     {

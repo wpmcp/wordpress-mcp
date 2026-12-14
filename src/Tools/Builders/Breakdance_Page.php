@@ -28,10 +28,15 @@ if (! defined('ABSPATH')) {
  * - "Save as Global Block" (Breakdance\Blocks\saveGlobalBlock()) inserts a
  *   new `<prefix>block` post and stores the tree in its data row; the engine
  *   only lists published blocks, so the new post is published.
+ * @api pro
  */
 final class Breakdance_Page
 {
-    /** How many revisions a page read lists, newest first. */
+    /**
+     * How many revisions a page read lists, newest first.
+     *
+     * @api pro
+     */
     public const REVISION_LIMIT = 20;
 
     /**
@@ -64,13 +69,21 @@ final class Breakdance_Page
         return self::PRODUCTS['oxygen' === $builder ? 'oxygen' : 'breakdance'];
     }
 
-    /** @return string[] the post types whose tree can be added into a page */
+    /**
+     * @return string[] the post types whose tree can be added into a page
+     *
+     * @api pro
+     */
     public static function template_post_types(string $builder): array
     {
         return self::product($builder)['templates'];
     }
 
-    /** The loaded product's version, or null when it is not loaded. */
+    /**
+     * The loaded product's version, or null when it is not loaded.
+     *
+     * @api pro
+     */
     public static function plugin_version(string $builder): ?string
     {
         if (! Breakdance_Cache::plugin_active($builder) || ! defined('__BREAKDANCE_VERSION')) {
@@ -81,7 +94,11 @@ final class Breakdance_Page
         return '' === $version ? null : $version;
     }
 
-    /** A note when the loaded version is not a major recorded here, else null. */
+    /**
+     * A note when the loaded version is not a major recorded here, else null.
+     *
+     * @api pro
+     */
     public static function version_note(string $builder, ?string $version): ?string
     {
         $product = self::product($builder);
@@ -97,6 +114,7 @@ final class Breakdance_Page
      * Why a page cannot be written now, or null when it can: the engine owns
      * the CSS cache and the post types a write touches, so writes need the
      * product loaded.
+     * @api pro
      */
     public static function unavailable(string $builder): ?\WP_Error
     {
@@ -113,7 +131,11 @@ final class Breakdance_Page
         );
     }
 
-    /** Whether the post already has a stored document row (either prefix for Breakdance). */
+    /**
+     * Whether the post already has a stored document row (either prefix for Breakdance).
+     *
+     * @api pro
+     */
     public static function has_layout(int $post_id, string $builder): bool
     {
         foreach (Breakdance_Cache::data_keys($builder) as $key) {
@@ -125,7 +147,11 @@ final class Breakdance_Page
         return false;
     }
 
-    /** sha256 of the stored data row, the hash writes are pinned to. */
+    /**
+     * sha256 of the stored data row, the hash writes are pinned to.
+     *
+     * @api pro
+     */
     public static function hash(int $post_id, string $builder): string
     {
         $raw = get_post_meta($post_id, Breakdance_Cache::data_key($builder, $post_id), true);
@@ -133,7 +159,11 @@ final class Breakdance_Page
         return hash('sha256', is_string($raw) ? $raw : '');
     }
 
-    /** @return array<int,array{id:int,date_gmt:string,author:int,hash:string}> */
+    /**
+     * @return array<int,array{id:int,date_gmt:string,author:int,hash:string}>
+     *
+     * @api pro
+     */
     public static function revisions(int $post_id, string $builder): array
     {
         $out = [];
@@ -156,6 +186,7 @@ final class Breakdance_Page
      * The document stored on one of the page's revisions.
      *
      * @throws \InvalidArgumentException when $revision is not a revision of $post_id holding a layout
+     * @api pro
      */
     public static function revision_document(int $post_id, string $revision, string $builder): object
     {
@@ -178,6 +209,7 @@ final class Breakdance_Page
      * node ids.
      *
      * @return array{0:object,1:string} document, and the first new node's id
+     * @api pro
      */
     public static function insert_template(object $doc, string $to, ?int $index, int $template_id, string $builder): array
     {
@@ -208,6 +240,7 @@ final class Breakdance_Page
      *
      * @param array<string,mixed> $args
      * @return array<string,mixed>|\WP_Error
+     * @api pro
      */
     public static function save_block(int $post_id, array $args, string $builder, object $blank)
     {

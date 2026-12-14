@@ -82,21 +82,36 @@ if (! defined('ABSPATH')) {
  *
  * id_refs names the attributes, besides the markup, that carry a block's
  * own id and get the id swapped in with it.
+ * @api pro
  */
 final class Block_Suite
 {
+    /** @api pro */
     public const KADENCE        = 'kadence-blocks';
+    /** @api pro */
     public const GENERATEBLOCKS = 'generateblocks';
+    /** @api pro */
     public const SPECTRA        = 'spectra';
+    /** @api pro */
     public const OTTER          = 'otter-blocks';
+    /** @api pro */
     public const BLOCKSY        = 'blocksy';
+    /** @api pro */
     public const STACKABLE      = 'stackable';
+    /** @api pro */
     public const ULTIMATE       = 'ultimate-blocks';
+    /** @api pro */
     public const GREENSHIFT     = 'greenshift';
+    /** @api pro */
     public const ESSENTIAL      = 'essential-blocks';
+    /** @api pro */
     public const COBLOCKS       = 'coblocks';
 
-    /** Stands in for the unique id inside markup an agent writes before the id exists. */
+    /**
+     * Stands in for the unique id inside markup an agent writes before the id exists.
+     *
+     * @api pro
+     */
     public const PLACEHOLDER = '__UNIQUE_ID__';
 
     /** GenerateBlocks' list of posts whose generated stylesheet is current. */
@@ -149,6 +164,7 @@ final class Block_Suite
      * means the suite's blocks have no unique id.
      *
      * @return array<string,array<string,string>> suite slug => spec
+     * @api pro
      */
     public static function specs(): array
     {
@@ -258,7 +274,11 @@ final class Block_Suite
         ];
     }
 
-    /** @return array<string,string>|null */
+    /**
+     * @return array<string,string>|null
+     *
+     * @api pro
+     */
     public static function spec(string $suite): ?array
     {
         return self::specs()[ $suite ] ?? null;
@@ -267,6 +287,7 @@ final class Block_Suite
     /**
      * Whether the suite's plugin is loaded. Filterable per suite through
      * wpmcp_block_suite_active (bool, suite slug).
+     * @api pro
      */
     public static function is_active(string $suite): bool
     {
@@ -277,13 +298,18 @@ final class Block_Suite
         return (bool) apply_filters('wpmcp_block_suite_active', defined($spec['constant']), $suite);
     }
 
+    /** @api pro */
     public static function version(string $suite): ?string
     {
         $spec = self::spec($suite);
         return (null !== $spec && '' !== $spec['version'] && defined($spec['version'])) ? (string) constant($spec['version']) : null;
     }
 
-    /** The suite a block name belongs to, or null. */
+    /**
+     * The suite a block name belongs to, or null.
+     *
+     * @api pro
+     */
     public static function suite_of(string $block_name): ?string
     {
         foreach (self::specs() as $suite => $spec) {
@@ -304,6 +330,7 @@ final class Block_Suite
      * random characters to a per-block prefix, here eb-{name}-.
      *
      * @param array<string,bool> $taken
+     * @api pro
      */
     public static function generate_id(string $suite, int $post_id, array $taken, string $block_name = ''): string
     {
@@ -341,6 +368,7 @@ final class Block_Suite
      * Spectra's classMigrate and childMigrate (see SPECTRA_CLASS_MIGRATE).
      *
      * @return array<string,bool>
+     * @api pro
      */
     public static function new_id_attributes(string $suite, string $block_name): array
     {
@@ -359,6 +387,7 @@ final class Block_Suite
      *
      * @param mixed              $id
      * @param array<string,bool> $taken
+     * @api pro
      */
     public static function keeps_id(string $suite, $id, int $post_id, array $taken): bool
     {
@@ -382,6 +411,7 @@ final class Block_Suite
      * ($restored: a rollback put the post and its meta back).
      *
      * @return array{model:string,refreshed:bool}
+     * @api pro
      */
     public static function refresh_css(string $suite, int $post_id, bool $restored = false): array
     {
@@ -456,6 +486,7 @@ final class Block_Suite
      * suite slug).
      *
      * @return array<string,array{title:string,attributes:array<string,mixed>}>
+     * @api pro
      */
     public static function default_attributes(string $suite): array
     {
@@ -490,6 +521,7 @@ final class Block_Suite
      * unique id attribute.
      *
      * @return array<string,\WP_Block_Type> sorted by name
+     * @api pro
      */
     public static function block_types(string $suite): array
     {
@@ -542,7 +574,11 @@ final class Block_Suite
         return $types;
     }
 
-    /** Whether attributes a suite's schema does not list are refused. */
+    /**
+     * Whether attributes a suite's schema does not list are refused.
+     *
+     * @api pro
+     */
     public static function strict_attributes(string $suite): bool
     {
         return 'registry' === (self::spec($suite)['schema'] ?? 'registry');
@@ -553,6 +589,7 @@ final class Block_Suite
      * suite's rule, except for a GenerateBlocks 1.x block (issue #794),
      * whose server-side schema is only the PHP defaults GenerateBlocks
      * keeps, a subset of what its editor saves.
+     * @api pro
      */
     public static function strict_attributes_for(string $suite, \WP_Block_Type $type): bool
     {
@@ -567,6 +604,7 @@ final class Block_Suite
      * other plugins add to every block (Otter adds its custom CSS and
      * visibility attributes, for one). Asked of the registered type, so the
      * typed copy block_types() hands out answers the same.
+     * @api pro
      */
     public static function is_legacy_block(\WP_Block_Type $type): bool
     {
@@ -636,6 +674,7 @@ final class Block_Suite
      * After a rollback restored a post (wpmcp_rollback_post_restored), let
      * every ACTIVE suite rebuild what it cached for the content that was
      * undone. An inactive suite is left alone.
+     * @api pro
      */
     public static function refresh_after_restore(int $post_id): void
     {

@@ -31,9 +31,11 @@ if (! defined('ABSPATH')) {
  * with core's serialize_block_attributes(), the encoding the block
  * serializer Divi's builder uses applies (`<`, `>`, `&`, `"` and `--`
  * escaped as \u sequences, so a value cannot end the comment).
+ * @api pro
  */
 class Divi5_Blocks
 {
+    /** @api pro */
     public const PLACEHOLDER = 'divi/placeholder';
 
     /**
@@ -68,7 +70,11 @@ class Divi5_Blocks
 
     private const NAME = '/^[a-z][a-z0-9_-]*(?:\/[a-z][a-z0-9_-]*)?$/';
 
-    /** Whether a string holds Divi 5 layout markup. */
+    /**
+     * Whether a string holds Divi 5 layout markup.
+     *
+     * @api pro
+     */
     public static function is_divi5(string $content): bool
     {
         return 1 === preg_match('/<!--\s+wp:divi\//', $content);
@@ -79,6 +85,7 @@ class Divi5_Blocks
      * counted inside the placeholder.
      *
      * @return array<int,array<string,mixed>>
+     * @api pro
      */
     public static function tree(string $content): array
     {
@@ -89,6 +96,7 @@ class Divi5_Blocks
      * Merge `$attrs` into a block's attributes (null removes a key, an
      * object merges, anything else replaces) and set `$text` on its main
      * text field. `$map` is applied to every string the call writes.
+     * @api pro
      */
     public static function update(string $content, string $path, ?array $attrs, ?string $text, ?callable $map = null): string
     {
@@ -115,6 +123,7 @@ class Divi5_Blocks
      * `builderVersion` = `$version` unless they carry one.
      *
      * @return array{0:string,1:string} new content and the new block's path
+     * @api pro
      */
     public static function add(string $content, string $parent_path, ?int $index, array $element, ?string $version, ?callable $map = null): array
     {
@@ -140,6 +149,7 @@ class Divi5_Blocks
         return [substr($content, 0, $offset) . $markup . substr($content, $offset), $path];
     }
 
+    /** @api pro */
     public static function remove(string $content, string $path): string
     {
         $node = self::resolve($content, $path, false);
@@ -147,6 +157,7 @@ class Divi5_Blocks
         return substr($content, 0, $node['start']) . substr($content, $node['end']);
     }
 
+    /** @api pro */
     public static function move(string $content, string $path, string $to, ?int $index): string
     {
         $node = self::resolve($content, $path, false);
@@ -179,7 +190,11 @@ class Divi5_Blocks
         return substr($removed, 0, $offset) . $slice . substr($removed, $offset);
     }
 
-    /** Markup for a new block and its children. */
+    /**
+     * Markup for a new block and its children.
+     *
+     * @api pro
+     */
     public static function serialize(array $element, ?string $version, ?callable $map = null): string
     {
         $name = $element['name'] ?? null;
@@ -219,13 +234,21 @@ class Divi5_Blocks
         return self::opener($name, $value, false) . $inner . self::closer($name);
     }
 
-    /** A layout of top-level block markup, wrapped the way Divi 5 stores it. */
+    /**
+     * A layout of top-level block markup, wrapped the way Divi 5 stores it.
+     *
+     * @api pro
+     */
     public static function wrap(string $markup): string
     {
         return self::opener(self::PLACEHOLDER, new \stdClass(), false) . $markup . self::closer(self::PLACEHOLDER);
     }
 
-    /** Assert a whole layout parses (balanced delimiters, valid attributes). */
+    /**
+     * Assert a whole layout parses (balanced delimiters, valid attributes).
+     *
+     * @api pro
+     */
     public static function validate(string $content): void
     {
         $check = static function (array $nodes) use (&$check): void {
@@ -240,6 +263,7 @@ class Divi5_Blocks
     /**
      * Apply `$map` to every string attribute value in the layout, rewriting
      * only the openers whose attributes it changes.
+     * @api pro
      */
     public static function map_strings(string $content, callable $map): string
     {

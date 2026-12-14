@@ -25,22 +25,35 @@ if (! defined('ABSPATH')) {
  *    switched back off or a license lapses. A guardrail that quietly stops
  *    guarding is worse than no guardrail at all, so the only way to stop
  *    enforcement is an explicit filter or unpublishing the entry.
+ * @api pro
  */
 class Memory_Config
 {
-    /** Whether the memory TOOLS may run. Default off (opt-in). */
+    /**
+     * Whether the memory TOOLS may run. Default off (opt-in).
+     *
+     * @api pro
+     */
     public static function tools_enabled(): bool
     {
         return (bool) apply_filters('wpmcp_enable_memory', false);
     }
 
-    /** Whether published block rules are enforced. Default ON. */
+    /**
+     * Whether published block rules are enforced. Default ON.
+     *
+     * @api pro
+     */
     public static function enforcement_enabled(): bool
     {
         return (bool) apply_filters('wpmcp_memory_enforce', true);
     }
 
-    /** The WP_Error every memory tool returns while the opt-in gate is closed. */
+    /**
+     * The WP_Error every memory tool returns while the opt-in gate is closed.
+     *
+     * @api pro
+     */
     public static function disabled_error(): \WP_Error
     {
         return Opt_In_Required::error(

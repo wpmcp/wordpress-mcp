@@ -6,6 +6,7 @@ if (! defined('ABSPATH')) {
     exit;
 }
 
+/** @api pro */
 class Safe_Mutation
 {
     /**
@@ -44,6 +45,7 @@ class Safe_Mutation
      *    captured or written. A caller that checked an expected hash before
      *    the lock rechecks it here, so a WPMCP write that landed while this
      *    one waited for the lock is never overwritten.
+     * @api pro
      */
     public static function run(array $context, callable $mutation, ?callable $verify = null): array
     {
@@ -221,6 +223,7 @@ class Safe_Mutation
         }
     }
 
+    /** @api pro */
     public static function restore(array $snapshot): void
     {
         Rollback_Service::apply_snapshot($snapshot);

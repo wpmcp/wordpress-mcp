@@ -23,6 +23,7 @@ if (! defined('ABSPATH')) {
     exit;
 }
 
+/** @api pro */
 class Rollback_Service
 {
     /**
@@ -62,35 +63,72 @@ class Rollback_Service
      */
     private static array $trashed = [];
 
-    /** Refusal code: the operation was made by someone the caller may not undo for. */
+    /**
+     * Refusal code: the operation was made by someone the caller may not undo for.
+     *
+     * @api pro
+     */
     public const REFUSED_NOT_OWNER = 'rollback_not_owner';
 
-    /** Refusal code: undoing the operation takes a capability the caller lacks. */
+    /**
+     * Refusal code: undoing the operation takes a capability the caller lacks.
+     *
+     * @api pro
+     */
     public const REFUSED_CAPABILITY = 'rollback_capability_required';
 
     /**
      * Codes of the refusals a rollback-operation reports as restored:false
      * with a warning (wpmcp-pro#311): the result carries the code as
      * refusal_code, and a preview reports the same code.
+     * @api pro
      */
     public const REFUSED_ALREADY_UNDONE = 'rollback_already_undone';
+    /** @api pro */
     public const REFUSED_ERASED         = 'rollback_snapshot_erased';
+    /** @api pro */
     public const REFUSED_POST           = 'rollback_post_refused';
+    /** @api pro */
     public const REFUSED_BUDDYPRESS     = 'rollback_buddypress_refused';
+    /** @api pro */
     public const REFUSED_BBPRESS        = 'rollback_bbpress_refused';
+    /** @api pro */
     public const REFUSED_CRM            = 'rollback_crm_refused';
+    /** @api pro */
     public const REFUSED_AMELIA         = 'rollback_amelia_refused';
+    /** @api pro */
     public const REFUSED_CREATION       = 'rollback_creation_refused';
+    /** @api pro */
     public const REFUSED_THEME_PAIR     = 'rollback_theme_pair_broken';
-    /** The file write's file cannot be put back: no usable path, a protected file or symlink, or its backup is gone. */
+    /**
+     * The file write's file cannot be put back: no usable path, a protected file or symlink, or its backup is gone.
+     *
+     * @api pro
+     */
     public const REFUSED_FILE = 'rollback_file_refused';
-    /** A post the creation made is no longer the post it made (published or dated since, or a reclaimed id). */
+    /**
+     * A post the creation made is no longer the post it made (published or dated since, or a reclaimed id).
+     *
+     * @api pro
+     */
     public const REFUSED_CREATION_CHANGED = 'rollback_creation_changed';
-    /** The other half of a theme switch pair was undone by another request while this undo ran. */
+    /**
+     * The other half of a theme switch pair was undone by another request while this undo ran.
+     *
+     * @api pro
+     */
     public const REFUSED_THEME_PAIR_TAKEN = 'rollback_theme_pair_taken';
-    /** A file write's restore was attempted and kept by its own checks (issue #602): nothing changed. */
+    /**
+     * A file write's restore was attempted and kept by its own checks (issue #602): nothing changed.
+     *
+     * @api pro
+     */
     public const FAILED_FILE = 'rollback_file_not_restored';
-    /** A creation's post could not be removed, trashed or deactivated during the restore. */
+    /**
+     * A creation's post could not be removed, trashed or deactivated during the restore.
+     *
+     * @api pro
+     */
     public const FAILED_CREATION = 'rollback_creation_not_removed';
 
     /** The error code WordPress gives a tool call that throws a plain Mutation_Failed (MCP\Registrar::exception_error()). */
@@ -186,6 +224,7 @@ class Rollback_Service
      * Return and clear the recovery session of the most recent forced undo.
      *
      * @return array{session_id: string, operations: array<string, string>, legacy?: array<int, string>, labels?: array<string, string>, verified?: bool, verified_count?: int, unverified?: array<string, array<int, string>>, via?: string}|null
+     * @api pro
      */
     public static function take_recovery(): ?array
     {
@@ -340,6 +379,7 @@ class Rollback_Service
      * not a plain success (see $outcome). Empty otherwise.
      *
      * @return array<string, mixed>
+     * @api pro
      */
     public static function take_outcome(): array
     {
@@ -354,6 +394,7 @@ class Rollback_Service
      * applied).
      *
      * @return array{rows_restored: int, rows_skipped: int}
+     * @api pro
      */
     public static function take_session_counts(): array
     {
@@ -1130,6 +1171,7 @@ class Rollback_Service
      * @param array<string, mixed> $out
      * @param array<string, mixed> $recovery take_recovery().
      * @return array<string, mixed>
+     * @api pro
      */
     public static function legacy_result(array $out, array $recovery): array
     {
@@ -1169,6 +1211,7 @@ class Rollback_Service
      * @param array<string, mixed>             $out
      * @param array<int, array<string, mixed>> $skipped take_skipped().
      * @return array<string, mixed>
+     * @api pro
      */
     public static function skipped_result(array $out, array $skipped): array
     {
@@ -1192,6 +1235,7 @@ class Rollback_Service
      * Return and clear the objects the most recent non_conflicting undo skipped.
      *
      * @return array<int, array<string, mixed>>
+     * @api pro
      */
     public static function take_skipped(): array
     {
@@ -1200,7 +1244,11 @@ class Rollback_Service
         return $skipped;
     }
 
-    /** Return and clear the authorization refusal of the most recent restore_operation(). */
+    /**
+     * Return and clear the authorization refusal of the most recent restore_operation().
+     *
+     * @api pro
+     */
     public static function take_refusal(): ?\WP_Error
     {
         $refusal       = self::$refusal;
@@ -1208,7 +1256,11 @@ class Rollback_Service
         return $refusal;
     }
 
-    /** Return and clear the refusal_code of the most recent restore_operation() refused with a warning (wpmcp-pro#311). */
+    /**
+     * Return and clear the refusal_code of the most recent restore_operation() refused with a warning (wpmcp-pro#311).
+     *
+     * @api pro
+     */
     public static function take_refusal_code(): string
     {
         $code               = self::$refusal_code;
@@ -1296,6 +1348,7 @@ class Rollback_Service
      * is undone by someone else only by a super admin, since a site
      * admin holds manage_options too. Code running with no user is not
      * acting for anyone (refused_post()) and is not refused.
+     * @api pro
      */
     public static function may_undo_operation_of(int $author): bool
     {
@@ -1351,7 +1404,11 @@ class Rollback_Service
         return null === $post ? null : [ self::REFUSED_CAPABILITY, $post ];
     }
 
-    /** Return and clear the posts the most recent restore moved to the trash. */
+    /**
+     * Return and clear the posts the most recent restore moved to the trash.
+     *
+     * @api pro
+     */
     public static function take_trashed(): array
     {
         $trashed       = self::$trashed;
@@ -1359,7 +1416,11 @@ class Rollback_Service
         return $trashed;
     }
 
-    /** Return and clear the warnings accumulated by the most recent restore. */
+    /**
+     * Return and clear the warnings accumulated by the most recent restore.
+     *
+     * @api pro
+     */
     public static function take_warnings(): array
     {
         $warnings       = self::$warnings;
@@ -1386,6 +1447,7 @@ class Rollback_Service
      * as the undo, so it names nothing the caller could not undo.
      *
      * @return array<string, mixed>|\WP_Error
+     * @api pro
      */
     public static function preview_operation(string $operation_id): array|\WP_Error
     {
@@ -1437,6 +1499,7 @@ class Rollback_Service
      *
      * @return array<string, mixed>
      * @throws Mutation_Failed When the caller may not undo the session.
+     * @api pro
      */
     public static function preview_session(string $session_id): array
     {
@@ -1502,6 +1565,7 @@ class Rollback_Service
         return $preview;
     }
 
+    /** @api pro */
     public static function restore_operation(string $operation_id, string $mode = Rollback_Conflicts::STRICT, string $approval_id = ''): bool
     {
         // The object's mutation lock is held while the undo rechecks
@@ -2460,6 +2524,7 @@ class Rollback_Service
      * @throws Post_Write_Refused When it belongs to another user, or holds an
      *                            operation the caller may not undo.
      * @throws Post_Locked        When another user is editing a post it changed.
+     * @api pro
      */
     public static function restore_session(string $session_id, string $mode = Rollback_Conflicts::STRICT, string $approval_id = ''): int
     {
@@ -3280,6 +3345,7 @@ class Rollback_Service
      * its cache for the table is busted when the plugin is loaded.
      *
      * @param array<int, array<string, mixed>> $rows
+     * @api pro
      */
     public static function write_aioseo_rows(string $kind, int $id, array $rows): void
     {
@@ -3333,6 +3399,7 @@ class Rollback_Service
      * Yoast renders from its indexables table and rebuilds a term's
      * indexable only on `edited_term`, so that core action is fired after
      * the save, or the page would keep showing the old values.
+     * @api pro
      */
     public static function write_yoast_term_seo_row(string $taxonomy, int $term_id, ?array $row): void
     {
@@ -3504,6 +3571,7 @@ class Rollback_Service
      * The opt-in (an Opt_In_Settings group, network-wide on multisite) that
      * lets a user restore bring login sessions and application passwords
      * back as well.
+     * @api pro
      */
     public const USER_CREDENTIAL_OPT_IN = 'wpmcp_enable_user_credential_restore';
 
@@ -3881,6 +3949,7 @@ class Rollback_Service
      * free.
      *
      * @return string[]
+     * @api pro
      */
     public static function restorable_object_types(): array
     {
@@ -3993,6 +4062,7 @@ class Rollback_Service
      * are only meaningful once the attachment record they belong to exists
      * again. Every other object type, and posts without a 'files' key,
      * never reach that branch, so this is purely additive.
+     * @api pro
      */
     public static function apply_snapshot(array $snapshot): void
     {

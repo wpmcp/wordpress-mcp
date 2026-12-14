@@ -11,17 +11,20 @@ if (! defined('ABSPATH')) {
  * reason for the governance trail (see Php_Snippet_Guard::refusal_class()).
  * A RuntimeException, so every existing caller and test that expects one
  * still sees one.
+ * @api pro
  */
 class Php_Snippet_Refusal extends \RuntimeException
 {
     private string $reason;
 
+    /** @api pro */
     public function __construct(string $message, string $reason)
     {
         parent::__construct($message);
         $this->reason = $reason;
     }
 
+    /** @api pro */
     public function reason(): string
     {
         return $this->reason;

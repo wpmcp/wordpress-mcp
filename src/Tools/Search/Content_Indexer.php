@@ -32,13 +32,22 @@ if (! defined('ABSPATH')) {
  *   - bricks/element/<id>
  *   - content/text            (classic / Divi shortcode body)
  *   - menu/item/<menu_item_id>
+ * @api pro
  */
 class Content_Indexer
 {
-    /** Post statuses worth indexing. Trash and auto-drafts are excluded. */
+    /**
+     * Post statuses worth indexing. Trash and auto-drafts are excluded.
+     *
+     * @api pro
+     */
     public const INDEXABLE_STATUSES = ['publish', 'future', 'draft', 'pending', 'private'];
 
-    /** Hard ceiling on fragments per object, so one pathological page cannot flood the table. */
+    /**
+     * Hard ceiling on fragments per object, so one pathological page cannot flood the table.
+     *
+     * @api pro
+     */
     public const MAX_FRAGMENTS_PER_OBJECT = 400;
 
     /** Max recursion depth when walking a builder settings array. */
@@ -62,6 +71,7 @@ class Content_Indexer
      * (Re)index one post. Returns the number of fragments written; 0 when the
      * post is not indexable, in which case any previously stored fragments are
      * purged so the index never keeps stale rows for content that left scope.
+     * @api pro
      */
     public static function index_post(int $post_id): int
     {
@@ -76,7 +86,11 @@ class Content_Indexer
         return Search_Index_Store::replace_object('post', (int) $post->ID, self::documents_for_post($post));
     }
 
-    /** (Re)index one nav menu (a `nav_menu` term) and all of its items. */
+    /**
+     * (Re)index one nav menu (a `nav_menu` term) and all of its items.
+     *
+     * @api pro
+     */
     public static function index_menu(int $menu_id): int
     {
         Search_Index_Store::ensure_installed();
@@ -90,11 +104,13 @@ class Content_Indexer
         return Search_Index_Store::replace_object('menu', (int) $menu->term_id, self::documents_for_menu($menu));
     }
 
+    /** @api pro */
     public static function purge_post(int $post_id): void
     {
         Search_Index_Store::purge_object('post', $post_id);
     }
 
+    /** @api pro */
     public static function purge_menu(int $menu_id): void
     {
         Search_Index_Store::purge_object('menu', $menu_id);
@@ -111,6 +127,7 @@ class Content_Indexer
      * own spec CPTs are excluded: they are configuration, not site content.
      *
      * @return string[]
+     * @api pro
      */
     public static function indexable_post_types(): array
     {
@@ -133,6 +150,7 @@ class Content_Indexer
         return array_values(array_filter(array_map('strval', (array) $filtered)));
     }
 
+    /** @api pro */
     public static function is_indexable_post(\WP_Post $post): bool
     {
         if (wp_is_post_revision($post->ID) || wp_is_post_autosave($post->ID)) {
@@ -148,7 +166,11 @@ class Content_Indexer
     // Document builders
     // ------------------------------------------------------------------
 
-    /** @return array<int,array<string,mixed>> */
+    /**
+     * @return array<int,array<string,mixed>>
+     *
+     * @api pro
+     */
     public static function documents_for_post(\WP_Post $post): array
     {
         $subtype = (string) $post->post_type;
@@ -198,7 +220,11 @@ class Content_Indexer
         return array_slice($docs, 0, self::MAX_FRAGMENTS_PER_OBJECT);
     }
 
-    /** @return array<int,array<string,mixed>> */
+    /**
+     * @return array<int,array<string,mixed>>
+     *
+     * @api pro
+     */
     public static function documents_for_menu(\WP_Term $menu): array
     {
         $docs   = [];
@@ -475,7 +501,11 @@ class Content_Indexer
         ];
     }
 
-    /** Strip markup/shortcodes and collapse whitespace to a single searchable line. */
+    /**
+     * Strip markup/shortcodes and collapse whitespace to a single searchable line.
+     *
+     * @api pro
+     */
     public static function normalize(string $raw): string
     {
         $text = str_replace(['<br>', '<br/>', '<br />', '</p>', '</div>', '</li>'], ' ', $raw);

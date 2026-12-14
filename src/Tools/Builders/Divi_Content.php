@@ -20,13 +20,17 @@ if (! defined('ABSPATH')) {
  * page post, the existing post snapshot in Safe_Mutation::run() already
  * captures and restores them, so no safety-core change is needed for these
  * edits to be undoable.
+ * @api pro
  */
 class Divi_Content
 {
+    /** @api pro */
     public const USE_BUILDER_META_KEY = '_et_pb_use_builder';
 
+    /** @api pro */
     public const USE_DIVI5_META_KEY = '_et_pb_use_divi_5';
 
+    /** @api pro */
     public static function get_content(int $post_id): string
     {
         $post = get_post($post_id);
@@ -34,6 +38,7 @@ class Divi_Content
         return $post ? (string) $post->post_content : '';
     }
 
+    /** @api pro */
     public static function uses_builder(int $post_id): bool
     {
         return 'on' === get_post_meta($post_id, self::USE_BUILDER_META_KEY, true);
@@ -42,6 +47,7 @@ class Divi_Content
     /**
      * Write post_content and ensure the use-builder flag is set, and the
      * Divi 5 flag too when the content is a Divi 5 layout.
+     * @api pro
      */
     public static function save(int $post_id, string $content): void
     {
@@ -63,14 +69,22 @@ class Divi_Content
 
     // --------------------------------------------------------------- Divi 5
 
-    /** Whether the page holds a Divi 5 layout (or was last saved by Divi 5). */
+    /**
+     * Whether the page holds a Divi 5 layout (or was last saved by Divi 5).
+     *
+     * @api pro
+     */
     public static function is_divi5(int $post_id): bool
     {
         return 'on' === get_post_meta($post_id, self::USE_DIVI5_META_KEY, true)
             || Divi5_Blocks::is_divi5(self::get_content($post_id));
     }
 
-    /** Optimistic-lock fingerprint of the stored layout, for expected_hash. */
+    /**
+     * Optimistic-lock fingerprint of the stored layout, for expected_hash.
+     *
+     * @api pro
+     */
     public static function hash(int $post_id): string
     {
         return hash('sha256', self::get_content($post_id));
@@ -80,6 +94,7 @@ class Divi_Content
      * The loaded Divi builder's version (`ET_BUILDER_VERSION`, the Divi
      * theme's version), or null when Divi is not loaded. Filterable so the
      * suite can stand in for the theme.
+     * @api pro
      */
     public static function plugin_version(): ?string
     {
@@ -88,7 +103,11 @@ class Divi_Content
         return is_string($version) && '' !== $version ? $version : null;
     }
 
-    /** Whether Divi 5 is loaded with its builder on. */
+    /**
+     * Whether Divi 5 is loaded with its builder on.
+     *
+     * @api pro
+     */
     public static function divi5_active(): bool
     {
         $version = self::plugin_version();
@@ -103,6 +122,7 @@ class Divi_Content
      * Why a Divi 5 layout cannot be written now, or null when it can: Divi 5
      * owns the CSS it generates for a page and clears it when the page is
      * saved, so writes need it loaded.
+     * @api pro
      */
     public static function divi5_unavailable(): ?\WP_Error
     {
@@ -125,7 +145,11 @@ class Divi_Content
         return null;
     }
 
-    /** @return array<string,mixed> */
+    /**
+     * @return array<string,mixed>
+     *
+     * @api pro
+     */
     public static function read5(int $post_id): array
     {
         $content = self::get_content($post_id);
@@ -158,6 +182,7 @@ class Divi_Content
      * value kses would change, or new code (see Divi_Code_Fields), is
      * refused. Values the page already holds were stored by someone allowed
      * to. Then the content as a whole, as the save will filter it.
+     * @api pro
      */
     public static function kses_refusal(int $post_id, string $content): ?\WP_Error
     {
@@ -171,6 +196,7 @@ class Divi_Content
      * Write a Divi 5 layout and set both flags Divi 5's own save sets.
      *
      * @throws Post_Write_Refused When kses_refusal() refuses the layout; nothing is written.
+     * @api pro
      */
     public static function save5(int $post_id, string $content): void
     {

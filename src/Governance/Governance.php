@@ -28,11 +28,14 @@ if (! defined('ABSPATH')) {
  * ability. A stored "enabled=true" entry never overrides a disable coming
  * from any other layer (dimension or filter); it exists only so callers can
  * see an explicit state, and is otherwise identical to no entry at all.
+ * @api pro
  */
 class Governance
 {
+    /** @api pro */
     public const OPTION = 'wpmcp_governance_settings';
 
+    /** @api pro */
     public static function is_ability_enabled(Ability $a): bool
     {
         return self::explain($a)['enabled'];
@@ -55,6 +58,7 @@ class Governance
      * @return array{enabled: bool, layer: ?string} layer is one of
      *         ability_toggle|ability_filter|domain_toggle|domain_filter|
      *         operation_toggle|operation_filter, or null when enabled.
+     * @api pro
      */
     public static function explain(Ability $a): array
     {
@@ -84,43 +88,71 @@ class Governance
         return ['enabled' => true, 'layer' => null];
     }
 
-    /** Explicitly enable or disable a single named ability. */
+    /**
+     * Explicitly enable or disable a single named ability.
+     *
+     * @api pro
+     */
     public static function set_ability_toggle(string $name, bool $enabled): void
     {
         self::set_toggle('ability', $name, $enabled);
     }
 
-    /** Explicitly enable or disable an entire domain. */
+    /**
+     * Explicitly enable or disable an entire domain.
+     *
+     * @api pro
+     */
     public static function set_domain_toggle(string $domain, bool $enabled): void
     {
         self::set_toggle('domain', $domain, $enabled);
     }
 
-    /** Explicitly enable or disable an entire operation across all domains/abilities. */
+    /**
+     * Explicitly enable or disable an entire operation across all domains/abilities.
+     *
+     * @api pro
+     */
     public static function set_operation_toggle(string $operation, bool $enabled): void
     {
         self::set_toggle('operation', $operation, $enabled);
     }
 
-    /** @return array<string, bool> stored ability name => enabled decisions. */
+    /**
+     * @return array<string, bool> stored ability name => enabled decisions.
+     *
+     * @api pro
+     */
     public static function ability_toggles(): array
     {
         return self::stored_settings()['ability'];
     }
 
-    /** @return array<string, bool> stored domain => enabled decisions. */
+    /**
+     * @return array<string, bool> stored domain => enabled decisions.
+     *
+     * @api pro
+     */
     public static function domain_toggles(): array
     {
         return self::stored_settings()['domain'];
     }
 
-    /** @return array<string, bool> stored operation => enabled decisions. */
+    /**
+     * @return array<string, bool> stored operation => enabled decisions.
+     *
+     * @api pro
+     */
     public static function operation_toggles(): array
     {
         return self::stored_settings()['operation'];
     }
 
-    /** Clear every stored toggle, restoring pure filter-based/default behavior. */
+    /**
+     * Clear every stored toggle, restoring pure filter-based/default behavior.
+     *
+     * @api pro
+     */
     public static function reset_for_tests(): void
     {
         delete_option(self::OPTION);
@@ -149,6 +181,7 @@ class Governance
      *    ordinary allowlist behavior described above.
      *  - Identity pinned to allowed_ips (issue #416) and the client address
      *    is outside them: returns false for every ability, whatever the mode.
+     * @api pro
      */
     public static function is_within_identity_scope(Ability $a): bool
     {

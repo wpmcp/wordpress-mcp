@@ -22,10 +22,15 @@ if (! defined('ABSPATH')) {
  * columns the call leaves alone. A column the call does set keeps its filters,
  * so an ordinary content edit is filtered exactly as before. Every hook
  * (save_post, transition_post_status, post_updated) still fires.
+ * @api pro
  */
 final class Save_Filters
 {
-    /** The filters sanitize_post() runs over each text column of a post row (db context). */
+    /**
+     * The filters sanitize_post() runs over each text column of a post row (db context).
+     *
+     * @api pro
+     */
     public const POST_COLUMNS = [
         'post_content'          => ['pre_post_content', 'content_save_pre'],
         'post_excerpt'          => ['pre_post_excerpt', 'excerpt_save_pre'],
@@ -36,6 +41,7 @@ final class Save_Filters
     /**
      * Every post text column's save filters. For a user without
      * unfiltered_html these carry kses.
+     * @api pro
      */
     public const POST = [
         'pre_post_content',
@@ -56,6 +62,7 @@ final class Save_Filters
      *
      * @param string[] $hooks
      * @return mixed Whatever $write returns.
+     * @api pro
      */
     public static function without(array $hooks, callable $write)
     {
@@ -73,6 +80,7 @@ final class Save_Filters
      *
      * @param array<string, mixed> $postarr Slashed, as wp_update_post() expects.
      * @return int|\WP_Error Whatever wp_update_post() returns.
+     * @api pro
      */
     public static function update_post(array $postarr, bool $wp_error = false)
     {
@@ -96,6 +104,7 @@ final class Save_Filters
      *
      * @param array<string, mixed> $fields Unslashed.
      * @return array<string, mixed>
+     * @api pro
      */
     public static function changed_text(int $post_id, array $fields): array
     {
@@ -115,6 +124,7 @@ final class Save_Filters
      * Change only a post's status.
      *
      * @return int|\WP_Error Whatever wp_update_post() returns.
+     * @api pro
      */
     public static function set_post_status(int $post_id, string $status, bool $wp_error = false)
     {
@@ -128,6 +138,7 @@ final class Save_Filters
      *
      * @return \WP_Post|false|null Whatever wp_trash_post() returns.
      * @throws Post_Locked When another user holds the post's edit lock.
+     * @api pro
      */
     public static function trash_post(int $post_id)
     {
@@ -139,6 +150,7 @@ final class Save_Filters
      * wp_untrash_post() without rewriting the row it brings back.
      *
      * @return \WP_Post|false|null Whatever wp_untrash_post() returns.
+     * @api pro
      */
     public static function untrash_post(int $post_id)
     {

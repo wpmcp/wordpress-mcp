@@ -34,12 +34,18 @@ if (! defined('ABSPATH')) {
  * emails Subscriptions sent on the status change, and anything a payment
  * gateway did on its side (a gateway that keeps its own recurring profile
  * cancels it when the subscription is cancelled).
+ * @api pro
  */
 final class Wc_Subscription_Snapshot
 {
+    /** @api pro */
     public const TYPE = 'wc_subscription';
 
-    /** The schedule dates a write can change, in Subscriptions' own date keys. */
+    /**
+     * The schedule dates a write can change, in Subscriptions' own date keys.
+     *
+     * @api pro
+     */
     public const DATES = ['trial_end', 'next_payment', 'cancelled', 'end'];
 
     /** Order meta Subscriptions sets aside on pending cancellation. */
@@ -54,6 +60,7 @@ final class Wc_Subscription_Snapshot
      * array. Ignored outside the test suite.
      *
      * @param object|null $double
+     * @api pro
      */
     public static function set_double_for_tests($double): void
     {
@@ -63,7 +70,11 @@ final class Wc_Subscription_Snapshot
         self::$double = $double;
     }
 
-    /** Whether WooCommerce Subscriptions is loaded (its main class is defined only once its dependencies are met). */
+    /**
+     * Whether WooCommerce Subscriptions is loaded (its main class is defined only once its dependencies are met).
+     *
+     * @api pro
+     */
     public static function is_active(): bool
     {
         if (null !== self::$double) {
@@ -72,7 +83,11 @@ final class Wc_Subscription_Snapshot
         return class_exists('WC_Subscriptions') && function_exists('wcs_get_subscription');
     }
 
-    /** The subscription an id names, or null (an order of another type included). */
+    /**
+     * The subscription an id names, or null (an order of another type included).
+     *
+     * @api pro
+     */
     public static function subscription(int $id): ?\WC_Order
     {
         if ($id <= 0) {
@@ -93,6 +108,7 @@ final class Wc_Subscription_Snapshot
      *
      * @param array<string, mixed> $args
      * @return \WC_Order[]
+     * @api pro
      */
     public static function query(array $args): array
     {
@@ -110,6 +126,7 @@ final class Wc_Subscription_Snapshot
      * The subscription statuses this site knows, without the wc- prefix.
      *
      * @return string[]
+     * @api pro
      */
     public static function statuses(): array
     {
@@ -123,13 +140,18 @@ final class Wc_Subscription_Snapshot
         return array_values(array_map(static fn ($key) => (string) preg_replace('/^wc-/', '', (string) $key), $keys));
     }
 
-    /** One schedule date as Subscriptions reports it: a UTC 'Y-m-d H:i:s' string, or 0 when unset. */
+    /**
+     * One schedule date as Subscriptions reports it: a UTC 'Y-m-d H:i:s' string, or 0 when unset.
+     *
+     * @api pro
+     */
     public static function date(\WC_Order $subscription, string $type)
     {
         $value = method_exists($subscription, 'get_date') ? $subscription->get_date($type) : 0;
         return is_string($value) && '' !== $value ? $value : 0;
     }
 
+    /** @api pro */
     public static function capture(int $id): array
     {
         $subscription = self::subscription($id);
@@ -166,6 +188,7 @@ final class Wc_Subscription_Snapshot
     /**
      * Put a subscription back to a 'wc_subscription' snapshot. Returns a
      * warning when part of it could not be restored, else null.
+     * @api pro
      */
     public static function restore(array $snapshot): ?string
     {

@@ -30,6 +30,7 @@ if (! defined('ABSPATH')) {
  *
  * A no-op when that product is not loaded: nothing serves those files then,
  * and the writer drops the stale rows so they are rebuilt once it is.
+ * @api pro
  */
 final class Breakdance_Cache
 {
@@ -45,6 +46,7 @@ final class Breakdance_Cache
      * read and written in its own row and never gains a second one; a post
      * without one (or $post_id 0) gets the prefix the loaded Breakdance
      * writes.
+     * @api pro
      */
     public static function prefix(string $builder, int $post_id = 0): string
     {
@@ -79,19 +81,31 @@ final class Breakdance_Cache
         return self::UNPREFIXED === $prefix ? self::UNPREFIXED : self::PREFIXED;
     }
 
-    /** The data row of a builder's page (see prefix()). */
+    /**
+     * The data row of a builder's page (see prefix()).
+     *
+     * @api pro
+     */
     public static function data_key(string $builder, int $post_id = 0): string
     {
         return self::prefix($builder, $post_id) . 'data';
     }
 
-    /** @return string[] every data row a builder's page may use */
+    /**
+     * @return string[] every data row a builder's page may use
+     *
+     * @api pro
+     */
     public static function data_keys(string $builder): array
     {
         return 'oxygen' === $builder ? ['_oxygen_data'] : [self::PREFIXED . 'data', self::UNPREFIXED . 'data'];
     }
 
-    /** @return string[] the generated cache rows for a builder's page */
+    /**
+     * @return string[] the generated cache rows for a builder's page
+     *
+     * @api pro
+     */
     public static function cache_keys(string $builder, int $post_id = 0): array
     {
         $prefix = self::prefix($builder, $post_id);
@@ -99,7 +113,11 @@ final class Breakdance_Cache
         return [$prefix . 'css_file_paths_cache', $prefix . 'dependency_cache'];
     }
 
-    /** Whether that product of the engine is loaded on this request. */
+    /**
+     * Whether that product of the engine is loaded on this request.
+     *
+     * @api pro
+     */
     public static function plugin_active(string $builder = 'breakdance'): bool
     {
         $oxygen = defined('BREAKDANCE_MODE') && 'oxygen' === constant('BREAKDANCE_MODE');
@@ -111,7 +129,11 @@ final class Breakdance_Cache
         return (bool) apply_filters('wpmcp_breakdance_active', defined('__BREAKDANCE_VERSION') && ! $oxygen);
     }
 
-    /** Rebuild the page's CSS and dependency cache through the engine itself. */
+    /**
+     * Rebuild the page's CSS and dependency cache through the engine itself.
+     *
+     * @api pro
+     */
     public static function regenerate(int $post_id, string $builder = 'breakdance'): void
     {
         if ($post_id <= 0 || ! self::plugin_active($builder) || ! function_exists('Breakdance\\Render\\generateCacheForPost')) {

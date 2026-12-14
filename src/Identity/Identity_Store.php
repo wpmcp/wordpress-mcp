@@ -23,9 +23,11 @@ if (! defined('ABSPATH')) {
  * 'allowed_ips' (issue #416) pins the identity to client addresses: IPv4/IPv6
  * addresses and CIDR ranges, empty meaning any address. Ip_Allowlist
  * enforces it; it can only refuse, never grant.
+ * @api pro
  */
 class Identity_Store
 {
+    /** @api pro */
     public const OPTION = 'wpmcp_identities';
 
     private static function load(): array
@@ -43,6 +45,7 @@ class Identity_Store
      * Create (or overwrite) the identity named $name. $fields may contain
      * 'domains', 'operations', 'abilities' (each string[], default []),
      * 'mode' ('allow'|'deny', default 'allow'), 'exposure' and 'allowed_ips'. Returns the stored record.
+     * @api pro
      */
     public static function create(string $name, array $fields): array
     {
@@ -65,6 +68,7 @@ class Identity_Store
      *
      * @param string|int $name Identity names are option-map keys, and PHP
      *                         turns a digits-only key into an int.
+     * @api pro
      */
     public static function normalize($name, array $fields): array
     {
@@ -87,20 +91,32 @@ class Identity_Store
         ];
     }
 
-    /** Fetch an identity by name, or null if it does not exist. */
+    /**
+     * Fetch an identity by name, or null if it does not exist.
+     *
+     * @api pro
+     */
     public static function get(string $name): ?array
     {
         $stored = self::load();
         return $stored[ $name ] ?? null;
     }
 
-    /** @return array<int, array> all identities, in creation/insertion order. */
+    /**
+     * @return array<int, array<mixed>> all identities, in creation/insertion order.
+     *
+     * @api pro
+     */
     public static function list(): array
     {
         return array_values(self::load());
     }
 
-    /** Delete the identity named $name. Returns true if it existed, false otherwise. */
+    /**
+     * Delete the identity named $name. Returns true if it existed, false otherwise.
+     *
+     * @api pro
+     */
     public static function delete(string $name): bool
     {
         $stored = self::load();

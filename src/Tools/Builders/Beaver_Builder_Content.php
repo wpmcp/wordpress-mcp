@@ -33,22 +33,32 @@ if (! defined('ABSPATH')) {
  * `post_content` keeps the text copy Beaver Builder rendered on its last
  * publish; rendering a new one needs the plugin's front end, so it is left
  * alone.
+ * @api pro
  */
 class Beaver_Builder_Content
 {
+    /** @api pro */
     public const DATA_META_KEY    = '_fl_builder_data';
+    /** @api pro */
     public const DRAFT_META_KEY   = '_fl_builder_draft';
+    /** @api pro */
     public const ENABLED_META_KEY = '_fl_builder_enabled';
 
-    /** Suffix of the layout settings (CSS/JS) row beside each node map row. */
+    /**
+     * Suffix of the layout settings (CSS/JS) row beside each node map row.
+     *
+     * @api pro
+     */
     public const SETTINGS_SUFFIX = '_settings';
 
+    /** @api pro */
     public const KSES_SUBJECT = 'Beaver Builder page';
 
     /**
      * The stored node map for a status, or [] when absent or unreadable.
      *
      * @return array<string,object>
+     * @api pro
      */
     public static function get_nodes(int $post_id, string $key = self::DATA_META_KEY): array
     {
@@ -60,7 +70,11 @@ class Beaver_Builder_Content
         return array_filter($raw, 'is_object');
     }
 
-    /** Whether the draft holds editor changes the published layout lacks. */
+    /**
+     * Whether the draft holds editor changes the published layout lacks.
+     *
+     * @api pro
+     */
     public static function draft_pending(int $post_id): bool
     {
         if (! metadata_exists('post', $post_id, self::DRAFT_META_KEY)) {
@@ -71,7 +85,11 @@ class Beaver_Builder_Content
         return serialize(self::get_nodes($post_id, self::DRAFT_META_KEY)) !== serialize(self::get_nodes($post_id));
     }
 
-    /** @return array<string,mixed> */
+    /**
+     * @return array<string,mixed>
+     *
+     * @api pro
+     */
     public static function read(int $post_id): array
     {
         return [
@@ -86,7 +104,11 @@ class Beaver_Builder_Content
         ];
     }
 
-    /** The loaded Beaver Builder's version, or null when it is not loaded. */
+    /**
+     * The loaded Beaver Builder's version, or null when it is not loaded.
+     *
+     * @api pro
+     */
     public static function plugin_version(): ?string
     {
         if (! Beaver_Builder_Cache::plugin_active() || ! defined('FL_BUILDER_VERSION')) {
@@ -100,6 +122,7 @@ class Beaver_Builder_Content
     /**
      * sha256 over the published and draft node maps as stored, the hash
      * writes are pinned to (issue #638): an editor save to either changes it.
+     * @api pro
      */
     public static function hash(int $post_id): string
     {
@@ -111,13 +134,21 @@ class Beaver_Builder_Content
         return hash('sha256', implode("\n", $rows));
     }
 
-    /** Whether the page holds a layout, published or draft. */
+    /**
+     * Whether the page holds a layout, published or draft.
+     *
+     * @api pro
+     */
     public static function has_layout(int $post_id): bool
     {
         return [] !== self::get_nodes($post_id) || [] !== self::get_nodes($post_id, self::DRAFT_META_KEY);
     }
 
-    /** A layout settings row (the CSS/JS object), or null when absent. */
+    /**
+     * A layout settings row (the CSS/JS object), or null when absent.
+     *
+     * @api pro
+     */
     public static function get_settings(int $post_id, string $key = self::DATA_META_KEY): ?object
     {
         $value = get_post_meta($post_id, $key . self::SETTINGS_SUFFIX, true);
@@ -136,6 +167,7 @@ class Beaver_Builder_Content
      *
      * @param mixed $value Nodes, settings, or a list of both.
      * @param mixed $known Decoded data whose strings count as already stored.
+     * @api pro
      */
     public static function kses_refusal(int $post_id, mixed $value, mixed $known = null): ?\WP_Error
     {
@@ -171,6 +203,7 @@ class Beaver_Builder_Content
      * @param array<string,object> $nodes
      * @param mixed                 $known See kses_refusal().
      * @throws Post_Write_Refused When a new value would not survive kses; nothing is written.
+     * @api pro
      */
     public static function save_layout(int $post_id, array $nodes, ?object $settings, mixed $known = null): void
     {
@@ -194,6 +227,7 @@ class Beaver_Builder_Content
      *
      * @param mixed $known See kses_refusal().
      * @throws Post_Write_Refused When a new value would not survive kses; nothing is written.
+     * @api pro
      */
     public static function merge_settings(int $post_id, ?object $merge, mixed $known = null): void
     {
@@ -229,6 +263,7 @@ class Beaver_Builder_Content
      * @param array<string,object> $nodes
      * @param mixed                 $known See kses_refusal().
      * @throws Post_Write_Refused When a new value would not survive kses; nothing is written.
+     * @api pro
      */
     public static function save(int $post_id, array $nodes, mixed $known = null): void
     {

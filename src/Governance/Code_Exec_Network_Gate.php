@@ -28,14 +28,21 @@ if (! defined('ABSPATH')) {
  * The check takes a user id rather than reading the current user so the
  * WP-Cron runner of a queued CLI job can ask about the user who queued it:
  * cron runs with nobody signed in.
+ * @api pro
  */
 final class Code_Exec_Network_Gate
 {
+    /** @api pro */
     public const FILTER = 'wpmcp_allow_subsite_code_exec';
 
+    /** @api pro */
     public const CAPABILITY = 'manage_network_options';
 
-    /** Whether $user_id may use the $surface execution tools on this site. */
+    /**
+     * Whether $user_id may use the $surface execution tools on this site.
+     *
+     * @api pro
+     */
     public static function allows(string $surface, int $user_id): bool
     {
         if (! is_multisite()) {
@@ -56,7 +63,11 @@ final class Code_Exec_Network_Gate
         return (bool) apply_filters('wpmcp_allow_subsite_code_exec', false, $surface, $user_id, get_current_blog_id());
     }
 
-    /** Whether the signed-in user may use the $surface execution tools. */
+    /**
+     * Whether the signed-in user may use the $surface execution tools.
+     *
+     * @api pro
+     */
     public static function allows_current_user(string $surface): bool
     {
         return self::allows($surface, get_current_user_id());
@@ -67,6 +78,7 @@ final class Code_Exec_Network_Gate
      * $surface execution tools here.
      *
      * @throws \RuntimeException
+     * @api pro
      */
     public static function assert_allowed(string $surface, string $label, ?int $user_id = null): void
     {

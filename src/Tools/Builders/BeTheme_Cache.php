@@ -50,18 +50,27 @@ if (! defined('ABSPATH')) {
  *   the page's styles for the caller to store and write out, and there is
  *   no Mfn_Builder_Admin::rankMath(): the classic builder's save builds
  *   the SEO copy from the item values itself. refresh() does the same.
+ * @api pro
  */
 final class BeTheme_Cache
 {
+    /** @api pro */
     public const META_KEY = 'mfn-page-items';
 
+    /** @api pro */
     public const SEO_META_KEY = 'mfn-page-items-seo';
 
+    /** @api pro */
     public const LOCAL_STYLE_META_KEY = 'mfn-page-local-style';
 
+    /** @api pro */
     public const FONTS_META_KEY = 'mfn-page-fonts';
 
-    /** The first BeTheme release that keeps item values under `attr`. */
+    /**
+     * The first BeTheme release that keeps item values under `attr`.
+     *
+     * @api pro
+     */
     public const ATTR_SINCE = '27.0';
 
     /** Item values the pre-27.0 classic save leaves out of the SEO copy. */
@@ -73,6 +82,7 @@ final class BeTheme_Cache
      * definitions, which sit under the same key; the theme version decides
      * only when the definitions cannot be loaded. 'attr' when BeTheme is
      * not active. Filterable as wpmcp_betheme_item_key.
+     * @api pro
      */
     public static function item_key(): string
     {
@@ -117,6 +127,7 @@ final class BeTheme_Cache
     /**
      * The theme's builder field definitions (Mfn_Builder_Fields), loaded
      * once, or null when they cannot be (BeTheme not active).
+     * @api pro
      */
     public static function builder_fields(): ?object
     {
@@ -140,7 +151,11 @@ final class BeTheme_Cache
         return $fields;
     }
 
-    /** Whether BeTheme (with its builder) is the active theme on this request. */
+    /**
+     * Whether BeTheme (with its builder) is the active theme on this request.
+     *
+     * @api pro
+     */
     public static function plugin_active(): bool
     {
         $loaded = 'betheme' === get_template() && (class_exists('Mfn_Builder_Items', false) || class_exists('Mfn_Builder', false));
@@ -153,6 +168,7 @@ final class BeTheme_Cache
      * cannot be read as a layout.
      *
      * @return array<int|string,mixed>|null
+     * @api pro
      */
     public static function decode(int $post_id): ?array
     {
@@ -174,7 +190,11 @@ final class BeTheme_Cache
         return is_array($data) ? $data : null;
     }
 
-    /** 'encoded' (base64 of a serialized array), 'serialized' (the array), or 'none'. */
+    /**
+     * 'encoded' (base64 of a serialized array), 'serialized' (the array), or 'none'.
+     *
+     * @api pro
+     */
     public static function storage(int $post_id): string
     {
         $raw = get_post_meta($post_id, self::META_KEY, true);
@@ -188,6 +208,7 @@ final class BeTheme_Cache
     /**
      * Rebuild the SEO copy and the local styles from the stored layout, the
      * way the theme's own save does. Never fails the write it follows.
+     * @api pro
      */
     public static function refresh(int $post_id): void
     {
@@ -278,6 +299,7 @@ final class BeTheme_Cache
      * values, one per line, images and links as tags.
      *
      * @param array<int|string,mixed> $sections
+     * @api pro
      */
     public static function legacy_seo(array $sections): string
     {
@@ -330,6 +352,7 @@ final class BeTheme_Cache
      *
      * @param array<int|string,mixed> $sections
      * @return array<int,array<string,mixed>>
+     * @api pro
      */
     public static function flatten(array $sections): array
     {
@@ -374,6 +397,7 @@ final class BeTheme_Cache
      * Load one of the theme's wp-admin-only classes from its own file, the
      * path the theme itself requires it from, so a later require of the
      * theme's is a no-op.
+     * @api pro
      */
     public static function load_theme_class(string $class, string $file): void
     {

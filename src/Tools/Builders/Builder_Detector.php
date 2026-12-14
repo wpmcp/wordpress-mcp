@@ -56,9 +56,11 @@ if (! defined('ABSPATH')) {
  * then, while Flatsome is the active theme, a UX Builder `[section]`,
  * `[row]` or `[ux_*]` shortcode or a UX Block post (`blocks`),
  * falling back to 'classic' when none match.
+ * @api pro
  */
 class Builder_Detector
 {
+    /** @api pro */
     public static function detect(int $post_id): string
     {
         if ('builder' === get_post_meta($post_id, '_elementor_edit_mode', true)) {

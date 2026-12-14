@@ -32,39 +32,59 @@ if (! defined('ABSPATH')) {
  * Directory images are sideloaded through Remote_Image_Guard::sideload() with
  * the remote media hosts plus the directory's own image hosts
  * (wpmcp_pattern_directory_image_hosts); anything else is kept and reported.
+ * @api pro
  */
 final class Block_Suite_Pattern_Directory
 {
     // phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- refusals are JSON tool errors surfaced by Integration_Dispatcher, never rendered as HTML.
 
+    /** @api pro */
     public const SOURCE = 'directory';
 
+    /** @api pro */
     public const PREFIX = 'directory:';
 
+    /** @api pro */
     public const API = 'https://api.wordpress.org/patterns/1.0/';
 
+    /** @api pro */
     public const CATEGORIES = 'https://wordpress.org/patterns/wp-json/wp/v2/pattern-categories';
 
+    /** @api pro */
     public const USER_AGENT = 'WPMCP-Pattern-Directory/1.0';
 
+    /** @api pro */
     public const DEFAULT_IMAGE_HOSTS = [ 'pd.w.org', 's.w.org' ];
 
+    /** @api pro */
     public const DEFAULT_MAX_BYTES = 4 * 1024 * 1024;
 
-    /** The directory API's largest page. */
+    /**
+     * The directory API's largest page.
+     *
+     * @api pro
+     */
     public const MAX_PAGE = 100;
 
     private const HOSTS = [ 'api.wordpress.org', 'wordpress.org' ];
 
     private const TIMEOUT = 15;
 
-    /** Whether a pattern name addresses this source. */
+    /**
+     * Whether a pattern name addresses this source.
+     *
+     * @api pro
+     */
     public static function owns(string $name): bool
     {
         return str_starts_with($name, self::PREFIX);
     }
 
-    /** Refuse, before any request, a suite filter: directory patterns use core blocks only. */
+    /**
+     * Refuse, before any request, a suite filter: directory patterns use core blocks only.
+     *
+     * @api pro
+     */
     public static function refuse_suite_filter(array $args): ?array
     {
         if (self::SOURCE !== ($args['source'] ?? '') || ! isset($args['suite'])) {
@@ -77,6 +97,7 @@ final class Block_Suite_Pattern_Directory
         ];
     }
 
+    /** @api pro */
     public static function list_patterns(array $args): array
     {
         $query = [
@@ -119,7 +140,11 @@ final class Block_Suite_Pattern_Directory
         ];
     }
 
-    /** A directory pattern's block markup, or an unknown_pattern refusal. */
+    /**
+     * A directory pattern's block markup, or an unknown_pattern refusal.
+     *
+     * @api pro
+     */
     public static function content(string $name): string
     {
         $id = substr($name, strlen(self::PREFIX));
@@ -141,6 +166,7 @@ final class Block_Suite_Pattern_Directory
      * list plus the directory's own image hosts.
      *
      * @return string[]
+     * @api pro
      */
     public static function image_hosts(): array
     {
@@ -148,6 +174,7 @@ final class Block_Suite_Pattern_Directory
         return array_values(array_unique(array_map('strval', array_merge(Remote_Image_Guard::allowed_hosts(), $own))));
     }
 
+    /** @api pro */
     public static function max_bytes(): int
     {
         return max(1, (int) apply_filters('wpmcp_pattern_directory_max_bytes', self::DEFAULT_MAX_BYTES));

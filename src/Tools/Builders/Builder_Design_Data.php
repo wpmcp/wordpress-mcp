@@ -15,6 +15,7 @@ if (! defined('ABSPATH')) {
  * it: references run one way (dispatcher, readers, this class), which lets
  * the directory build sweep all of them once the paid get-builder-content
  * registration is gone.
+ * @api pro
  */
 final class Builder_Design_Data
 {
@@ -31,6 +32,7 @@ final class Builder_Design_Data
      *
      * @param string[] $post_types
      * @return \WP_Post[]
+     * @api pro
      */
     public static function posts(array $post_types): array
     {
@@ -54,6 +56,7 @@ final class Builder_Design_Data
      * exists and its exact stored value. The design_system read returns one
      * per writable list, and a design write is refused unless the caller
      * passes back the hash of the option it changes.
+     * @api pro
      */
     public static function option_hash(string $option): string
     {
@@ -71,6 +74,7 @@ final class Builder_Design_Data
      *
      * @return array{0:bool,1:mixed} whether the option decoded (a missing
      *                               option decodes to null), and the document
+     * @api pro
      */
     public static function engine_decode(string $option): array
     {
@@ -90,7 +94,11 @@ final class Builder_Design_Data
         return is_array($decoded) ? [true, $decoded] : [false, null];
     }
 
-    /** Encode a document the way the engine's set_global_option() stores it. */
+    /**
+     * Encode a document the way the engine's set_global_option() stores it.
+     *
+     * @api pro
+     */
     public static function engine_encode(array $document): string
     {
         return (string) wp_json_encode((string) wp_json_encode($document));
@@ -99,6 +107,7 @@ final class Builder_Design_Data
     /**
      * What a site installs and activates to load each builder's element
      * catalog (issue #816), named in the builder_not_loaded refusal.
+     * @api pro
      */
     public const HOSTS = [
         'avada'      => 'the Avada theme with its Avada Core and Avada Builder plugins',
@@ -115,6 +124,7 @@ final class Builder_Design_Data
         'wpbakery'   => 'the WPBakery Page Builder plugin',
     ];
 
+    /** @api pro */
     public static function not_loaded(string $builder): \WP_Error
     {
         $host = self::HOSTS[ $builder ] ?? null;
@@ -129,6 +139,7 @@ final class Builder_Design_Data
         );
     }
 
+    /** @api pro */
     public static function element_not_found(string $builder, string $element): \WP_Error
     {
         return new \WP_Error('element_not_found', "'{$builder}' has no element '{$element}'; read scope catalog without element for the list.");

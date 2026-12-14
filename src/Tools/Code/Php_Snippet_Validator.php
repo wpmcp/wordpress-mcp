@@ -15,6 +15,7 @@ if (! defined('ABSPATH')) {
  * construct (code execution, request-driven execution, obfuscation) was
  * found; this class never blocks parsing, never writes anything, and never
  * runs the scanned code.
+ * @api pro
  */
 class Php_Snippet_Validator
 {
@@ -37,6 +38,7 @@ class Php_Snippet_Validator
 
     private const SUPERGLOBALS = ['_GET', '_POST', '_REQUEST'];
 
+    /** @api pro */
     public static function validate(string $code): array
     {
         [$syntax_valid, $errors] = self::check_syntax($code);

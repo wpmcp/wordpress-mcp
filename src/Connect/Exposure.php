@@ -26,22 +26,30 @@ if (! defined('ABSPATH')) {
  *
  * The switch's state is surfaced in the admin bar (admins only) so an
  * operator always knows whether the site is agent-reachable.
+ * @api pro
  */
 class Exposure
 {
+    /** @api pro */
     public const OPTION = 'wpmcp_mcp_exposure';
 
+    /** @api pro */
     public static function is_enabled(): bool
     {
         return '0' !== (string) get_option(self::OPTION, '1');
     }
 
+    /** @api pro */
     public static function set_enabled(bool $enabled): void
     {
         update_option(self::OPTION, $enabled ? '1' : '0');
     }
 
-    /** Hooked from Plugin::boot(). */
+    /**
+     * Hooked from Plugin::boot().
+     *
+     * @api pro
+     */
     public static function register(): void
     {
         add_filter('wpmcp_ability_enabled', [self::class, 'filter_ability_enabled']);
@@ -53,6 +61,7 @@ class Exposure
      * unchanged when exposure is on, force false when it is off.
      *
      * @param mixed $enabled The decision so far.
+     * @api pro
      */
     public static function filter_ability_enabled($enabled): bool
     {
@@ -64,6 +73,7 @@ class Exposure
      * users who could act on it (the management capability, matching the screen).
      *
      * @param \WP_Admin_Bar $wp_admin_bar
+     * @api pro
      */
     public static function admin_bar($wp_admin_bar): void
     {

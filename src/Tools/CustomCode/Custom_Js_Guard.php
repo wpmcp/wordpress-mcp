@@ -25,6 +25,7 @@ if (! defined('ABSPATH')) {
  * snapshot/rollback safety model (the write is undoable). The gates exist
  * because the RENDERED effect on visitors is not undoable while the snippet
  * is live.
+ * @api pro
  */
 class Custom_Js_Guard
 {
@@ -35,9 +36,11 @@ class Custom_Js_Guard
      * belongs in a stylesheet or a script, and ESC is a zero-width mode switch
      * in ISO-2022-JP: on a site with a legacy blog_charset "<ESC(B/script>"
      * is "</script>" to the browser while no pattern sees such a sequence.
+     * @api pro
      */
     public const CONTROL_BYTES = '[\x00-\x08\x0b\x0e-\x1f]';
 
+    /** @api pro */
     public static function is_enabled(): bool
     {
         $default = defined('WPMCP_ALLOW_JS_INJECTION') && WPMCP_ALLOW_JS_INJECTION;
@@ -45,6 +48,7 @@ class Custom_Js_Guard
         return (bool) apply_filters('wpmcp_allow_js_injection', $default);
     }
 
+    /** @api pro */
     public static function current_user_can_inject(): bool
     {
         return current_user_can('unfiltered_html');
@@ -69,6 +73,7 @@ class Custom_Js_Guard
      * Lives on the guard, not on Add_Custom_Js, because the renderer applies
      * the same rule and the guard is the one class in this namespace that
      * every build ships (Opt_In_Gates references it).
+     * @api pro
      */
     public static function has_breakout(string $js): bool
     {

@@ -32,9 +32,11 @@ if (! defined('ABSPATH')) {
  * the site allows that code. Unpublishing stays open.
  *
  * Undo is not refused: Rollback_Service puts back what a snapshot holds.
+ * @api pro
  */
 final class Code_Posts
 {
+    /** @api pro */
     public const CODE = 'code_layout';
 
     /** Statuses that put a layout live, now or later. */
@@ -103,6 +105,7 @@ final class Code_Posts
     /**
      * The note for a post whose content is code, or null. A revision is
      * judged by the post it belongs to.
+     * @api pro
      */
     public static function content_note(\WP_Post $post): ?string
     {
@@ -149,6 +152,7 @@ final class Code_Posts
      * on. A status the post already has, and draft, stay open.
      *
      * @throws Post_Write_Refused
+     * @api pro
      */
     public static function assert_status_allowed(int $post_id, string $status): void
     {
@@ -167,6 +171,7 @@ final class Code_Posts
      * code layout and $status runs its code (duplicate-post).
      *
      * @throws Post_Write_Refused
+     * @api pro
      */
     public static function assert_copy_allowed(\WP_Post $source, string $status): void
     {
@@ -187,7 +192,11 @@ final class Code_Posts
         )), (int) $source->ID);
     }
 
-    /** The note for a post that holds code in meta the reads leave out, or null. */
+    /**
+     * The note for a post that holds code in meta the reads leave out, or null.
+     *
+     * @api pro
+     */
     public static function meta_note(\WP_Post $post): ?string
     {
         $rule = self::rule((string) $post->post_type);
@@ -228,7 +237,11 @@ final class Code_Posts
         return $out;
     }
 
-    /** Whether $key holds code on a post of $post_type, so it is never read. */
+    /**
+     * Whether $key holds code on a post of $post_type, so it is never read.
+     *
+     * @api pro
+     */
     public static function is_code_meta(string $post_type, string $key): bool
     {
         $rule = self::rule($post_type);
@@ -239,6 +252,7 @@ final class Code_Posts
      * Refuse a content write that would change a code post's code.
      *
      * @throws Post_Write_Refused
+     * @api pro
      */
     public static function assert_content_writable(int $post_id, string $content): void
     {
@@ -259,6 +273,7 @@ final class Code_Posts
      *
      * @param string[] $keys
      * @throws Post_Write_Refused
+     * @api pro
      */
     public static function assert_meta_writable(?string $post_type, array $keys, int $post_id = 0): void
     {

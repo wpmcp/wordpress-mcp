@@ -23,11 +23,14 @@ if (! defined('ABSPATH')) {
  *    tests use).
  * The default (none set) is OFF. Because Bearer_Auth asks on every request,
  * switching OAuth off also refuses every OAuth token already issued.
+ * @api pro
  */
 class OAuth_Config
 {
+    /** @api pro */
     public const OPTION = 'wpmcp_oauth_enabled';
 
+    /** @api pro */
     public static function is_enabled(): bool
     {
         $constant = defined('WPMCP_OAUTH_ENABLED') ? (bool) constant('WPMCP_OAUTH_ENABLED') : null;
@@ -41,6 +44,7 @@ class OAuth_Config
      *
      * @param bool|null $constant The WPMCP_OAUTH_ENABLED value, or null when it is not defined.
      * @param bool      $option   The Connection screen switch.
+     * @api pro
      */
     public static function resolve(?bool $constant, bool $option): bool
     {
@@ -51,6 +55,7 @@ class OAuth_Config
      * What fixes the value so the switch cannot change it: 'constant' when
      * WPMCP_OAUTH_ENABLED is defined, 'filter' when something hooks
      * wpmcp_oauth_enabled, null when the switch decides.
+     * @api pro
      */
     public static function locked_by(): ?string
     {
@@ -68,6 +73,7 @@ class OAuth_Config
      * Save the Connection screen switch. Refused (false) while the constant
      * or the filter decides, so the screen never shows a saved value that
      * has no effect. Callers check the management capability and nonce.
+     * @api pro
      */
     public static function set_enabled(bool $enabled): bool
     {

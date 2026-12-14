@@ -13,6 +13,7 @@ if (! defined('ABSPATH')) {
  * be deactivated or deleted through these tools: an agent that disables its
  * own delivery mechanism, or the site's page builder, would strand the site
  * with no way to recover other than direct server access.
+ * @api pro
  */
 class Package_Guard
 {
@@ -25,6 +26,7 @@ class Package_Guard
         'elementor-pro/elementor-pro.php',
     ];
 
+    /** @api pro */
     public static function is_protected_plugin(string $plugin_file): bool
     {
         if (in_array($plugin_file, self::PROTECTED_PLUGINS, true)) {
@@ -55,6 +57,7 @@ class Package_Guard
      * the Plugins screen in wp-admin, where a person does it by hand.
      *
      * @param string $action The verb, such as "deactivate", "delete" or "update".
+     * @api pro
      */
     public static function protected_plugin_refusal(string $action, string $plugin_file): string
     {
@@ -75,6 +78,7 @@ class Package_Guard
      * directory of any protected plugin file, or the directory this plugin
      * is actually running from (a renamed install still protects itself).
      * install-package-from-zip checks this before it can overwrite anything.
+     * @api pro
      */
     public static function is_protected_plugin_dir(string $dir): bool
     {
@@ -90,6 +94,7 @@ class Package_Guard
      * ZIP (issue #282). A ZIP from outside the directory is arbitrary code,
      * so the same constant-plus-filter pattern as the other execution-class
      * gates applies, and Governance\Opt_In_Gates reports it.
+     * @api pro
      */
     public static function zip_install_enabled(): bool
     {
@@ -103,6 +108,7 @@ class Package_Guard
      * to the filesystem directly (no FTP/SSH credential prompt). If the
      * detected method is anything other than 'direct', these tools refuse
      * rather than attempting a credential-based filesystem connection.
+     * @api pro
      */
     public static function filesystem_ready(): bool
     {

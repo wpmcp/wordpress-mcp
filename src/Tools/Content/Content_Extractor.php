@@ -21,6 +21,7 @@ if (! defined('ABSPATH')) {
  * #463). Every other page reports `source` 'post_content'. A caller that must
  * stay on post_content (the page snapshot, which reports builder coverage
  * itself) passes $render_builder false.
+ * @api pro
  */
 class Content_Extractor
 {
@@ -34,6 +35,7 @@ class Content_Extractor
      *   hidden_on_mobile:array<int,array{location:string,element_id:?string,has_h1:bool}>,
      *   text:string, word_count:int, source:string
      * }
+     * @api pro
      */
     public static function extract(int $post_id, bool $render_builder = true): array
     {

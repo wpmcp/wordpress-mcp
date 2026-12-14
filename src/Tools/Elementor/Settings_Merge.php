@@ -24,13 +24,22 @@ if (! defined('ABSPATH')) {
  *   including media (an old attachment id must never pair with a new url)
  *   and repeaters, is replaced as given, as is any value whose control type
  *   is unknown.
+ * @api pro
  */
 final class Settings_Merge
 {
-    /** Settings that hold one binding per setting key. */
+    /**
+     * Settings that hold one binding per setting key.
+     *
+     * @api pro
+     */
     public const BINDING_MAPS = ['__globals__', '__dynamic__'];
 
-    /** Elementor control types whose value fields can be patched one by one. */
+    /**
+     * Elementor control types whose value fields can be patched one by one.
+     *
+     * @api pro
+     */
     public const MERGEABLE_CONTROL_TYPES = [
         'dimensions',
         'gaps',
@@ -46,6 +55,7 @@ final class Settings_Merge
      * @param array<string|int, mixed> $patch
      * @param (callable(string): ?string)|null $control_type the control type of a setting key, or null when unknown
      * @return array<string|int, mixed>
+     * @api pro
      */
     public static function apply(array $current, array $patch, ?callable $control_type = null): array
     {
@@ -115,6 +125,7 @@ final class Settings_Merge
      *
      * @param array<mixed> $element
      * @return callable(string): ?string
+     * @api pro
      */
     public static function element_control_types(array $element): callable
     {
@@ -143,6 +154,7 @@ final class Settings_Merge
      * Control types for a document's page settings keys.
      *
      * @return callable(string): ?string
+     * @api pro
      */
     public static function document_control_types(int $post_id): callable
     {

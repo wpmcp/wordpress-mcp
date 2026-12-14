@@ -19,6 +19,7 @@ if (! defined('ABSPATH')) {
  * plugin set, wp_user_roles corrupting the capability system). Sites can
  * extend it via the wpmcp_option_denylist filter; there is deliberately no
  * way to shrink it from outside, since that would defeat the guard.
+ * @api pro
  */
 class Option_Guard
 {
@@ -147,6 +148,7 @@ class Option_Guard
      * Whether the generic option tools must refuse to write $name, whatever
      * the filterable denylist says: every denylisted name, plus the
      * governance state in WRITE_LOCKED_PREFIXES.
+     * @api pro
      */
     public static function is_write_locked(string $name): bool
     {
@@ -163,6 +165,7 @@ class Option_Guard
         return false;
     }
 
+    /** @api pro */
     public static function is_denylisted(string $name): bool
     {
         // Folded like every other comparison below, so a padded or
@@ -215,6 +218,7 @@ class Option_Guard
      * else, a control character, a non-ASCII letter or an invisible format
      * character, can match a different row than it appears to under the
      * database collation, so the generic option tools refuse it.
+     * @api pro
      */
     public static function is_plain_name(string $name): bool
     {

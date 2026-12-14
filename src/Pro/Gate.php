@@ -6,10 +6,12 @@ if (! defined('ABSPATH')) {
     exit;
 }
 
+/** @api pro */
 class Gate
 {
     private static ?bool $test_override = null;
 
+    /** @api pro */
     public static function set_pro_for_tests(?bool $v): void
     {
         if (! defined('WPMCP_TESTING') || ! WPMCP_TESTING) {
@@ -29,6 +31,7 @@ class Gate
      *
      * Fails closed: no SDK, unexpected instance shape, or a non-strict-true
      * answer all mean free tier.
+     * @api pro
      */
     public static function is_pro(): bool
     {
@@ -44,6 +47,7 @@ class Gate
         return true === $fs->can_use_premium_code();
     }
 
+    /** @api pro */
     public static function can_use(string $feature): bool
     {
         return self::is_pro();

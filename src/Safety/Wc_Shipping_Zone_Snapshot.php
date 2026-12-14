@@ -46,27 +46,43 @@ if (! defined('ABSPATH')) {
  * place and the skipped restore is reported. Whole-zone snapshots record the
  * marker too, so a session that created, edited and deleted a zone puts it
  * back before the create is undone.
+ * @api pro
  */
 final class Wc_Shipping_Zone_Snapshot
 {
+    /** @api pro */
     public const TYPE        = 'wc_shipping_zone';
+    /** @api pro */
     public const CREATE_TYPE = 'wc_shipping_zone_create';
 
-    /** Creation markers of zones a tool created: zone id => token. */
+    /**
+     * Creation markers of zones a tool created: zone id => token.
+     *
+     * @api pro
+     */
     public const MARKER_OPTION = 'wpmcp_shipping_zones_created';
 
-    /** The instance settings option WooCommerce keeps for one method instance. */
+    /**
+     * The instance settings option WooCommerce keeps for one method instance.
+     *
+     * @api pro
+     */
     public static function option_name(string $method_id, int $instance_id): string
     {
         return 'woocommerce_' . $method_id . '_' . $instance_id . '_settings';
     }
 
-    /** Whether a zone id names an existing zone (zone 0 always exists). */
+    /**
+     * Whether a zone id names an existing zone (zone 0 always exists).
+     *
+     * @api pro
+     */
     public static function exists(int $zone_id): bool
     {
         return 0 === $zone_id || null !== self::zone_row($zone_id);
     }
 
+    /** @api pro */
     public static function capture(int $zone_id): array
     {
         $zone = $zone_id > 0 ? self::zone_row($zone_id) : null;
@@ -102,6 +118,7 @@ final class Wc_Shipping_Zone_Snapshot
     /**
      * Put a zone back to a 'wc_shipping_zone' snapshot. Returns a warning,
      * or null.
+     * @api pro
      */
     public static function restore(array $snapshot): ?string
     {
@@ -195,6 +212,7 @@ final class Wc_Shipping_Zone_Snapshot
      * Write the creation row for a zone a tool just created. If the row
      * cannot be written the zone is deleted again and the error rethrown: a
      * creation is never left behind without its undo point.
+     * @api pro
      */
     public static function record_creation(int $zone_id, string $tool_name, array $args, string $session_id): string
     {
@@ -227,6 +245,7 @@ final class Wc_Shipping_Zone_Snapshot
      * Undo a 'wc_shipping_zone_create' row: delete the zone, its methods and
      * their settings, but only while its creation marker proves it is still
      * the zone this operation created. Returns a warning, or null.
+     * @api pro
      */
     public static function undo_creation(array $snapshot): ?string
     {
@@ -259,6 +278,7 @@ final class Wc_Shipping_Zone_Snapshot
      * goes through WooCommerce drops its marker with it.
      *
      * @param mixed $zone_id
+     * @api pro
      */
     public static function forget_creation($zone_id): void
     {
@@ -336,7 +356,11 @@ final class Wc_Shipping_Zone_Snapshot
         return is_array($rows) ? $rows : [];
     }
 
-    /** @return array<int, array<string, mixed>> */
+    /**
+     * @return array<int, array<string, mixed>>
+     *
+     * @api pro
+     */
     public static function method_rows(int $zone_id): array
     {
         global $wpdb;

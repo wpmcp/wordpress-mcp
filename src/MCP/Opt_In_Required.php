@@ -30,13 +30,22 @@ if (! defined('ABSPATH')) {
  * caught the old refusal behaves exactly as before; Registrar gives it the
  * opt_in_required code. Code that returns a structured error rather than
  * throwing uses message() and error() so the wording stays the same.
+ * @api pro
  */
 class Opt_In_Required extends \RuntimeException
 {
-    /** The error code every closed opt-in answers with. */
+    /**
+     * The error code every closed opt-in answers with.
+     *
+     * @api pro
+     */
     public const CODE = 'opt_in_required';
 
-    /** The admin menu path of the opt-in operations screen (issue #823). */
+    /**
+     * The admin menu path of the opt-in operations screen (issue #823).
+     *
+     * @api pro
+     */
     public const SCREEN = 'WPMCP > Opt-in operations';
 
     private string $filter;
@@ -48,6 +57,7 @@ class Opt_In_Required extends \RuntimeException
      * @param string $filter   The opt-in filter, such as wpmcp_enable_delete_plugin.
      * @param string $constant The wp-config.php constant that also opens the gate, if any.
      * @param string $warning  A sentence on why the gate is off, appended when given.
+     * @api pro
      */
     public function __construct(string $disabled, string $filter, string $constant = '', string $warning = '')
     {
@@ -60,6 +70,7 @@ class Opt_In_Required extends \RuntimeException
      * This refusal as the WP_Error the Registrar returns for it, with
      * $message (its plain-text copy of the message): the same code and data
      * error() gives (issue #628).
+     * @api pro
      */
     public function refusal(string $message): \WP_Error
     {
@@ -70,6 +81,7 @@ class Opt_In_Required extends \RuntimeException
      * The issue #627 contract of a closed opt-in: who switches it on, and
      * where. The screen and its group when the filter is one, else the
      * snippet a developer adds.
+     * @api pro
      */
     public static function contract(string $filter): Unavailable
     {
@@ -93,6 +105,7 @@ class Opt_In_Required extends \RuntimeException
      * @param string $snippet The PHP that opens the gate, when it is not
      *                        add_filter('$filter', '__return_true'); (a
      *                        per-operation filter takes a callback).
+     * @api pro
      */
     public static function message(string $disabled, string $filter, string $constant = '', string $warning = '', string $snippet = ''): string
     {
@@ -140,6 +153,7 @@ class Opt_In_Required extends \RuntimeException
      * (the screen cannot change it then).
      *
      * @return array{admin_screen: string, admin_url: string, admin_group: string}|null
+     * @api pro
      */
     public static function admin_setting(string $filter): ?array
     {
@@ -168,6 +182,7 @@ class Opt_In_Required extends \RuntimeException
      * without parsing the message, and carries the contract (issue #628).
      *
      * @param array<string, mixed> $data Extra data merged in (such as a status).
+     * @api pro
      */
     public static function error(string $disabled, string $filter, string $constant = '', string $warning = '', array $data = []): \WP_Error
     {

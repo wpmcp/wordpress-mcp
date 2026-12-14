@@ -40,24 +40,46 @@ if (! defined('ABSPATH')) {
  * so an option write cannot mint an approval. Approval is a cookie-session
  * admin-post action with a nonce (Person_Approval_Notice); no MCP or REST
  * credential reaches it.
+ * @api pro
  */
 final class Person_Confirmation
 {
+    /** @api pro */
     public const PREFIX = 'wpmcp_person_approval_';
 
-    /** Refusal code when the transport can ask the person. */
+    /**
+     * Refusal code when the transport can ask the person.
+     *
+     * @api pro
+     */
     public const CODE_CONFIRM = 'confirmation_required';
 
-    /** Refusal code when a person must approve in wp-admin. */
+    /**
+     * Refusal code when a person must approve in wp-admin.
+     *
+     * @api pro
+     */
     public const CODE_APPROVAL = 'approval_required';
 
-    /** Data flag every refusal from this gate carries. */
+    /**
+     * Data flag every refusal from this gate carries.
+     *
+     * @api pro
+     */
     public const DATA_FLAG = 'person_confirmation';
 
-    /** Seconds a pending request waits for a person. */
+    /**
+     * Seconds a pending request waits for a person.
+     *
+     * @api pro
+     */
     public const PENDING_TTL = 3600;
 
-    /** Seconds an approved request stays usable. */
+    /**
+     * Seconds an approved request stays usable.
+     *
+     * @api pro
+     */
     public const APPROVED_TTL = 600;
 
     /** Arguments that never change what an approval is for. */
@@ -70,6 +92,7 @@ final class Person_Confirmation
     /** Clock override for tests. */
     private static ?int $now = null;
 
+    /** @api pro */
     public static function set_clock_for_tests(?int $timestamp): void
     {
         self::$now = $timestamp;
@@ -84,6 +107,7 @@ final class Person_Confirmation
      * @template T
      * @param callable(): T $call
      * @return T
+     * @api pro
      */
     public static function within(bool $can_elicit, bool $confirmed, callable $call): mixed
     {
@@ -99,7 +123,11 @@ final class Person_Confirmation
         }
     }
 
-    /** Whether a person confirmed the call now running (elicitation or chat approval). */
+    /**
+     * Whether a person confirmed the call now running (elicitation or chat approval).
+     *
+     * @api pro
+     */
     public static function confirmed(): bool
     {
         return self::$confirmed;
@@ -113,6 +141,7 @@ final class Person_Confirmation
      * @param array<string, mixed> $args The tool's own arguments.
      * @param string               $what What the action does, for the person.
      * @return array{code: string, message: string, data: array<string, mixed>}|null
+     * @api pro
      */
     public static function check(string $gate, array $args, string $what): ?array
     {
@@ -133,6 +162,7 @@ final class Person_Confirmation
      *
      * @param array<string, mixed> $args
      * @return true|array{code: string, message: string, data: array<string, mixed>}
+     * @api pro
      */
     public static function approval_valid(string $gate, array $args): bool|array
     {
@@ -147,6 +177,7 @@ final class Person_Confirmation
      *
      * @param array<string, mixed> $args
      * @return true|array{code: string, message: string, data: array<string, mixed>}
+     * @api pro
      */
     public static function consume(string $gate, array $args): bool|array
     {
@@ -175,6 +206,7 @@ final class Person_Confirmation
      *
      * @param array<string, mixed> $args
      * @return array{code: string, message: string, data: array<string, mixed>}
+     * @api pro
      */
     public static function refusal(string $gate, array $args, string $what): array
     {
@@ -209,6 +241,7 @@ final class Person_Confirmation
     /**
      * Approve a pending request as $approver: the user who asked, or a
      * WPMCP site manager. Called only from the wp-admin handler.
+     * @api pro
      */
     public static function approve(string $id, int $approver): bool|\WP_Error
     {
@@ -236,7 +269,11 @@ final class Person_Confirmation
         return true;
     }
 
-    /** Drop a request (the user who asked, or a site manager, declined it). */
+    /**
+     * Drop a request (the user who asked, or a site manager, declined it).
+     *
+     * @api pro
+     */
     public static function deny(string $id, int $approver): bool
     {
         $record = self::find($id);
@@ -253,6 +290,7 @@ final class Person_Confirmation
      * notice. Expired ones are dropped on the way.
      *
      * @return array<int, array<string, mixed>>
+     * @api pro
      */
     public static function pending_for(int $user): array
     {
@@ -284,6 +322,7 @@ final class Person_Confirmation
      * its HMAC does not verify (a tampered row is no approval).
      *
      * @return array<string, mixed>|null
+     * @api pro
      */
     public static function find(string $id): ?array
     {

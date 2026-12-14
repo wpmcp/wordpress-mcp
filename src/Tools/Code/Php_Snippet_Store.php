@@ -40,12 +40,16 @@ if (! defined('ABSPATH')) {
  * a stored snippet MUST re-run Php_Snippet_Guard and
  * Php_Snippet_Validator against the code at call time; it must never
  * treat the persisted status or validation report as proof of anything.
+ * @api pro
  */
 class Php_Snippet_Store
 {
+    /** @api pro */
     public const OPTION_NAME = 'wpmcp_php_snippets';
 
+    /** @api pro */
     public const STATUS_INACTIVE = 'inactive';
+    /** @api pro */
     public const STATUS_ACTIVE   = 'active';
 
     /**
@@ -53,8 +57,10 @@ class Php_Snippet_Store
      * copied into every agent-visible listing and the records are PHP
      * source, so a loop of create calls could grow wp_options without
      * limit. Both are filterable, matching Cli_Job_Store's cap precedent.
+     * @api pro
      */
     public const DEFAULT_MAX_SNIPPETS   = 200;
+    /** @api pro */
     public const DEFAULT_MAX_CODE_BYTES = 65536;
 
     /**
@@ -64,10 +70,15 @@ class Php_Snippet_Store
      * MySQL max_allowed_packet rejects the write. Bounding the total is what
      * actually keeps the store writable; the other two caps only bound its
      * shape.
+     * @api pro
      */
     public const DEFAULT_MAX_TOTAL_BYTES = 1048576;
 
-    /** @return array<string, array> All well-formed stored snippets keyed by id. */
+    /**
+     * @return array<string, array<mixed>> All well-formed stored snippets keyed by id.
+     *
+     * @api pro
+     */
     public static function all(): array
     {
         $snippets = get_option(self::OPTION_NAME, []);
@@ -88,7 +99,11 @@ class Php_Snippet_Store
         return $out;
     }
 
-    /** A single snippet record by id, or null when unknown or malformed. */
+    /**
+     * A single snippet record by id, or null when unknown or malformed.
+     *
+     * @api pro
+     */
     public static function get(string $id): ?array
     {
         $snippets = self::all();
@@ -141,6 +156,7 @@ class Php_Snippet_Store
      * Mutates ONE key of the raw option rather than writing back the filtered
      * read: a malformed sibling record is tolerated on read and must survive
      * an unrelated write instead of being quietly purged by it.
+     * @api pro
      */
     public static function save(array $snippet): void
     {
@@ -162,6 +178,7 @@ class Php_Snippet_Store
      * could land and be stamped active with the previous code's report.
      *
      * @param array<string, mixed> $fields
+     * @api pro
      */
     public static function update_fields(string $id, array $fields, ?string $expected_code_hash = null): array
     {
@@ -182,7 +199,11 @@ class Php_Snippet_Store
         return $snippet;
     }
 
-    /** Flip one snippet's status, re-reading it first. See update_fields(). */
+    /**
+     * Flip one snippet's status, re-reading it first. See update_fields().
+     *
+     * @api pro
+     */
     public static function set_status(string $id, string $status): array
     {
         return self::update_fields($id, ['status' => $status]);
@@ -192,6 +213,7 @@ class Php_Snippet_Store
      * Remove one snippet record; same Safe_Mutation expectation as save().
      * Same raw() base as save(), for the same reason: deleting snippet A must
      * not also delete a malformed sibling B that all() happens to reject.
+     * @api pro
      */
     public static function delete(string $id): void
     {
@@ -200,25 +222,41 @@ class Php_Snippet_Store
         self::persist($snippets);
     }
 
-    /** Whether a snippet id exists in the store. */
+    /**
+     * Whether a snippet id exists in the store.
+     *
+     * @api pro
+     */
     public static function exists(string $id): bool
     {
         return null !== self::get($id);
     }
 
-    /** Maximum number of stored snippets. */
+    /**
+     * Maximum number of stored snippets.
+     *
+     * @api pro
+     */
     public static function max_snippets(): int
     {
         return max(1, (int) apply_filters('wpmcp_php_snippet_max_count', self::DEFAULT_MAX_SNIPPETS));
     }
 
-    /** Maximum stored size, in bytes, of one snippet's code. */
+    /**
+     * Maximum stored size, in bytes, of one snippet's code.
+     *
+     * @api pro
+     */
     public static function max_code_bytes(): int
     {
         return max(1, (int) apply_filters('wpmcp_php_snippet_max_code_bytes', self::DEFAULT_MAX_CODE_BYTES));
     }
 
-    /** Maximum serialized size, in bytes, of the whole snippet store option. */
+    /**
+     * Maximum serialized size, in bytes, of the whole snippet store option.
+     *
+     * @api pro
+     */
     public static function max_total_bytes(): int
     {
         return max(1, (int) apply_filters('wpmcp_php_snippet_max_total_bytes', self::DEFAULT_MAX_TOTAL_BYTES));
@@ -229,6 +267,7 @@ class Php_Snippet_Store
      * Called by create and update with the record they are about to store, so
      * the refusal happens BEFORE Safe_Mutation snapshots anything: a write
      * rejected here leaves no operation_id claiming it happened.
+     * @api pro
      */
     public static function assert_total_within_limit(string $id, array $snippet): void
     {
@@ -247,6 +286,7 @@ class Php_Snippet_Store
     /**
      * Refuse a code body larger than the cap. Called by create and update
      * before anything is stored.
+     * @api pro
      */
     public static function assert_code_within_limit(string $code): void
     {
@@ -258,7 +298,11 @@ class Php_Snippet_Store
         }
     }
 
-    /** Refuse a new snippet once the store is full. Create only. */
+    /**
+     * Refuse a new snippet once the store is full. Create only.
+     *
+     * @api pro
+     */
     public static function assert_has_room(): void
     {
         $limit = self::max_snippets();

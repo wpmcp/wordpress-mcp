@@ -12,6 +12,7 @@ if (! defined('ABSPATH')) {
  * Walks decoded builder data (JSON trees, unserialized arrays, objects) for
  * the write checks: every string in it, and every array or object in it.
  * Pure functions of the argument.
+ * @api pro
  */
 final class Decoded_Tree
 {
@@ -20,6 +21,7 @@ final class Decoded_Tree
      *
      * @param mixed $value Decoded data (open data: trees and arrays of any shape).
      * @return list<string>
+     * @api pro
      */
     public static function strings(mixed $value): array
     {
@@ -40,6 +42,7 @@ final class Decoded_Tree
      *
      * @param mixed $value Decoded data (open data: trees and arrays of any shape).
      * @return list<array<mixed>>
+     * @api pro
      */
     public static function nodes(mixed $value): array
     {
@@ -61,6 +64,7 @@ final class Decoded_Tree
      *
      * @param mixed $value Decoded data.
      * @return array<mixed>
+     * @api pro
      */
     public static function fields(mixed $value): array
     {

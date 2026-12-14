@@ -22,18 +22,26 @@ if (! defined('ABSPATH')) {
  * into it. The read also carries the content hash a write can be pinned to
  * (expected_hash), the loaded plugin's version and the page's revisions,
  * which update-builder-content's restore operation addresses (issue #639).
+ * @api pro
  */
 class WPBakery_Content
 {
+    /** @api pro */
     public const JS_STATUS_META_KEY  = '_wpb_vc_js_status';
+    /** @api pro */
     public const CUSTOM_CSS_META_KEY = '_wpb_shortcodes_custom_css';
 
-    /** Whether the WPBakery plugin is loaded on this request. */
+    /**
+     * Whether the WPBakery plugin is loaded on this request.
+     *
+     * @api pro
+     */
     public static function plugin_active(): bool
     {
         return (bool) apply_filters('wpmcp_wpbakery_active', defined('WPB_VC_VERSION'));
     }
 
+    /** @api pro */
     public static function get_content(int $post_id): string
     {
         $post = get_post($post_id);
@@ -41,7 +49,11 @@ class WPBakery_Content
         return $post ? (string) $post->post_content : '';
     }
 
-    /** @return array<string,mixed> */
+    /**
+     * @return array<string,mixed>
+     *
+     * @api pro
+     */
     public static function read(int $post_id): array
     {
         $content = self::get_content($post_id);
@@ -64,6 +76,7 @@ class WPBakery_Content
      * Write post_content, mark the page as a WPBakery page when it carries no
      * editor flag yet, and recompile the custom CSS meta when the set of
      * `css` attribute rules changed (left untouched otherwise).
+     * @api pro
      */
     public static function save(int $post_id, string $content): void
     {

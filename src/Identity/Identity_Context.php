@@ -13,16 +13,19 @@ if (! defined('ABSPATH')) {
  * to the wpmcp_current_identity filter. Passing null clears the override
  * (no identity is active unless something, e.g. a transport/auth layer,
  * sets it via that filter).
+ * @api pro
  */
 class Identity_Context
 {
     private static ?string $test_override = null;
 
+    /** @api pro */
     public static function set_current_for_tests(?string $name): void
     {
         self::$test_override = $name;
     }
 
+    /** @api pro */
     public static function current(): ?string
     {
         if (null !== self::$test_override) {

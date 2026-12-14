@@ -36,10 +36,15 @@ if (! defined('ABSPATH')) {
  * Gates 1 and 2 also guard the EXECUTION site, not just this write: see
  * Compiled_Widget_Manifest::execution_allowed(). Turning the opt-in filter off
  * makes already-compiled files inert.
+ * @api pro
  */
 class Compile_Custom_Widget
 {
-    /** Off by default; writing PHP is opt-in per site. */
+    /**
+     * Off by default; writing PHP is opt-in per site.
+     *
+     * @api pro
+     */
     public static function is_enabled(): bool
     {
         /** Filter: allow compile-custom-widget to write generated PHP. */
@@ -48,6 +53,7 @@ class Compile_Custom_Widget
 
     /**
      * @return array|\WP_Error
+     * @api pro
      */
     public function handle(array $args)
     {

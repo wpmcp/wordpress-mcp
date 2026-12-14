@@ -30,6 +30,7 @@ if (! defined('ABSPATH')) {
  * Other builders that store the same kind of nested shortcode layout reuse
  * this parser through a subclass that overrides the three dialect constants
  * below.
+ * @api pro
  */
 class WPBakery_Shortcodes
 {
@@ -44,7 +45,11 @@ class WPBakery_Shortcodes
 
     private const TAG_TOKEN = '/\[(\/?)([A-Za-z][\w-]*)((?:\s[^\]]*?)?)(\/?)\]/';
 
-    /** Public tree: nodes with path, tag, attrs and children or text. */
+    /**
+     * Public tree: nodes with path, tag, attrs and children or text.
+     *
+     * @api pro
+     */
     public static function tree(string $content): array
     {
         return self::export(self::parse($content), '', $content);
@@ -56,6 +61,7 @@ class WPBakery_Shortcodes
      * _wpb_shortcodes_custom_css postmeta on save.
      *
      * @return string[]
+     * @api pro
      */
     public static function custom_css_rules(string $content): array
     {
@@ -73,6 +79,7 @@ class WPBakery_Shortcodes
     /**
      * Merge attributes into one element (a null value removes the key) and/or
      * replace its text body.
+     * @api pro
      */
     public static function update(string $content, string $path, ?array $attrs, ?string $text): string
     {
@@ -118,6 +125,7 @@ class WPBakery_Shortcodes
      * and the new element's path.
      *
      * @return array{0:string,1:string}
+     * @api pro
      */
     public static function add(string $content, string $parent_path, ?int $index, array $element): array
     {
@@ -131,6 +139,7 @@ class WPBakery_Shortcodes
      * of the first inserted element.
      *
      * @return array{0:string,1:string}
+     * @api pro
      */
     public static function insert(string $content, string $parent_path, ?int $index, string $markup): array
     {
@@ -148,7 +157,11 @@ class WPBakery_Shortcodes
         return [substr($content, 0, $offset) . $markup . substr($content, $offset), $path];
     }
 
-    /** The exact stored markup of one element, from its opening to its closing tag. */
+    /**
+     * The exact stored markup of one element, from its opening to its closing tag.
+     *
+     * @api pro
+     */
     public static function markup(string $content, string $path): string
     {
         $node = self::resolve($content, $path, false);
@@ -156,6 +169,7 @@ class WPBakery_Shortcodes
         return substr($content, $node['start'], $node['end'] - $node['start']);
     }
 
+    /** @api pro */
     public static function remove(string $content, string $path): string
     {
         $node = self::resolve($content, $path, false);
@@ -166,6 +180,7 @@ class WPBakery_Shortcodes
     /**
      * Move an element under a container ('' is the top level). The index is
      * the element's final position among that container's children.
+     * @api pro
      */
     public static function move(string $content, string $path, string $to, ?int $index): string
     {
@@ -198,6 +213,7 @@ class WPBakery_Shortcodes
     /**
      * Serialize an element spec: tag, optional attrs, and either text or
      * children (a list of specs).
+     * @api pro
      */
     public static function serialize(array $element): string
     {

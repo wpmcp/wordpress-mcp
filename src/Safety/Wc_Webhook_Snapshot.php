@@ -29,10 +29,13 @@ if (! defined('ABSPATH')) {
  * the webhook through WooCommerce's own webhook data store. date_created is
  * fixed at creation, so a mismatch means a different webhook holds the id,
  * and it is left alone.
+ * @api pro
  */
 final class Wc_Webhook_Snapshot
 {
+    /** @api pro */
     public const TYPE        = 'wc_webhook';
+    /** @api pro */
     public const CREATE_TYPE = 'wc_webhook_create';
 
     private const COLUMNS = [
@@ -52,6 +55,7 @@ final class Wc_Webhook_Snapshot
         'pending_delivery'  => '%d',
     ];
 
+    /** @api pro */
     public static function capture(int $webhook_id): array
     {
         $row = self::row($webhook_id);
@@ -62,7 +66,11 @@ final class Wc_Webhook_Snapshot
         ];
     }
 
-    /** Put a webhook back to a 'wc_webhook' snapshot. Returns a warning, or null. */
+    /**
+     * Put a webhook back to a 'wc_webhook' snapshot. Returns a warning, or null.
+     *
+     * @api pro
+     */
     public static function restore(array $snapshot): ?string
     {
         global $wpdb;
@@ -93,6 +101,7 @@ final class Wc_Webhook_Snapshot
     /**
      * Write the creation row for a webhook a tool just created. If the row
      * cannot be written the webhook is deleted again and the error rethrown.
+     * @api pro
      */
     public static function record_creation(int $webhook_id, string $tool_name, array $args, string $session_id): string
     {
@@ -120,7 +129,11 @@ final class Wc_Webhook_Snapshot
         return $operation_id;
     }
 
-    /** Undo a 'wc_webhook_create' row: delete the webhook. Returns a warning, or null. */
+    /**
+     * Undo a 'wc_webhook_create' row: delete the webhook. Returns a warning, or null.
+     *
+     * @api pro
+     */
     public static function undo_creation(array $snapshot): ?string
     {
         $id  = (int) ($snapshot['object_id'] ?? 0);
@@ -135,7 +148,11 @@ final class Wc_Webhook_Snapshot
         return null === self::row($id) ? null : "Webhook {$id} created by this operation could not be deleted; it was left in place.";
     }
 
-    /** The raw webhook row, secret included, or null. Never returned to a caller outside the safety layer. */
+    /**
+     * The raw webhook row, secret included, or null. Never returned to a caller outside the safety layer.
+     *
+     * @api pro
+     */
     public static function row(int $webhook_id): ?array
     {
         global $wpdb;
