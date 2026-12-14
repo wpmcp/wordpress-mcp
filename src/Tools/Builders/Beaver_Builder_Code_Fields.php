@@ -113,7 +113,7 @@ final class Beaver_Builder_Code_Fields implements Code_Fields
     /**
      * Values Beaver Builder uses as a class name or concatenates into a
      * shortcode or a block comment (wpmcp-pro#424): the Widget module's
-     * widget (instantiated after class_exists only), the Audio module's
+     * widget or widget_class (instantiated after class_exists only), the Audio module's
      * playlist ids and a reusable block's block_id. Only a registered widget
      * class, a list of ids and a numeric block id are plain values.
      *
@@ -122,10 +122,15 @@ final class Beaver_Builder_Code_Fields implements Code_Fields
      */
     private function plain_value_code(array $node): array
     {
-        $out    = [];
-        $type   = $node['type'] ?? null;
-        $widget = $node['widget'] ?? null;
-        if ('widget' === $type && is_string($widget) && '' !== $widget) {
+        $out  = [];
+        $type = $node['type'] ?? null;
+        // The Widget module reads widget, then widget_class when widget is
+        // not set (FLWidgetModule::extract_class(), wpmcp-pro#775): both are judged.
+        foreach (['widget', 'widget_class'] as $key) {
+            $widget = $node[ $key ] ?? null;
+            if ('widget' !== $type || ! is_string($widget) || '' === $widget) {
+                continue;
+            }
             $factory = $GLOBALS['wp_widget_factory'] ?? null;
             $widgets = $factory instanceof \WP_Widget_Factory ? $factory->widgets : [];
             if (! array_key_exists($widget, $widgets)) {
