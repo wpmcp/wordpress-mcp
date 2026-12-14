@@ -61,6 +61,8 @@ final class FunnelKit_Pages
             'tier'         => 'pro',
             'capability'   => 'manage_woocommerce',
             'requires'     => $requires,
+            // A step page is a post: the caller must be able to read it (wpmcp-pro#1007).
+            'objects'      => [ 'step_id' => [ 'type' => 'post', 'own_type' => true ] ],
             'input_schema' => [
                 'type'       => 'object',
                 'properties' => [ 'step_id' => [ 'type' => 'integer', 'minimum' => 1 ] ],

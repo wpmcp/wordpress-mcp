@@ -99,9 +99,16 @@ final class FunnelKit_Experiments
         $id   = [ 'type' => 'integer', 'minimum' => 1 ];
         $base   = [ 'mode' => 'read', 'tier' => 'pro', 'capability' => 'manage_woocommerce', 'requires' => $gate ];
         $target = static fn (array $args): array => [ 'object_type' => FunnelKit_Experiment_Snapshot::TYPE, 'object_id' => absint(self::text($args['experiment_id'] ?? null)) ];
+        // Experiments and funnels are rows of FunnelKit's own tables with no
+        // per-row WordPress capability: they take manage_woocommerce, the
+        // capability of FunnelKit's screens. A winner is a step page, a post
+        // the caller must be able to edit (wpmcp-pro#1007).
+        $row  = [ 'type' => 'entry', 'capability' => 'manage_woocommerce' ];
+        $step = [ 'type' => 'post', 'own_type' => true, 'access' => 'write' ];
 
         return [
             'list-funnelkit-experiments' => $base + [
+                'objects'      => [ 'funnel_id' => $row ],
                 'description'  => 'List FunnelKit A/B experiments newest first: title, status, type, start date, control step, funnel and variants with traffic. funnel_id and status filter; page and per_page (max 50) page it',
                 'input_schema' => [
                     'type'       => 'object',
@@ -115,6 +122,7 @@ final class FunnelKit_Experiments
                 'handler'      => static fn (array $args): array => self::list_experiments($args),
             ],
             'set-funnelkit-experiment-winner' => [ 'mode' => 'destructive', 'undoable' => false ] + $base + [
+                'objects'         => [ 'experiment_id' => $row, 'winner_id' => $step ],
                 'description'     => 'Declare a FunnelKit A/B experiment\'s winning variant: FunnelKit copies it into the control step, drafts the other variants and completes the experiment. Cannot be undone; needs confirm:true',
                 'input_schema'    => [ 'type' => 'object', 'properties' => [ 'experiment_id' => $id, 'winner_id' => $id ], 'required' => [ 'experiment_id', 'winner_id' ] ],
                 'validate'        => static fn (array $args): ?array => self::winner_refusal($args),
@@ -122,6 +130,7 @@ final class FunnelKit_Experiments
                 'handler'         => static fn (array $args): array => self::set_winner($args),
             ],
             'start-funnelkit-experiment' => [ 'mode' => 'write' ] + $base + [
+                'objects'      => [ 'experiment_id' => $row ],
                 'description'  => 'Start (or resume) a FunnelKit A/B experiment through FunnelKit, which checks its variants and traffic first. Snapshotted; rollback puts it back exactly',
                 'input_schema' => [ 'type' => 'object', 'properties' => [ 'experiment_id' => $id ], 'required' => [ 'experiment_id' ] ],
                 'validate'     => static fn (array $args): ?array => self::run_refusal($args, 'start'),
@@ -129,6 +138,7 @@ final class FunnelKit_Experiments
                 'handler'      => static fn (array $args, array $context): array => self::run($args, $context, 'start'),
             ],
             'stop-funnelkit-experiment'  => [ 'mode' => 'write' ] + $base + [
+                'objects'      => [ 'experiment_id' => $row ],
                 'description'  => 'Pause a running FunnelKit A/B experiment through FunnelKit. Snapshotted; rollback puts it back exactly',
                 'input_schema' => [ 'type' => 'object', 'properties' => [ 'experiment_id' => $id ], 'required' => [ 'experiment_id' ] ],
                 'validate'     => static fn (array $args): ?array => self::run_refusal($args, 'stop'),
@@ -136,6 +146,7 @@ final class FunnelKit_Experiments
                 'handler'      => static fn (array $args, array $context): array => self::run($args, $context, 'stop'),
             ],
             'get-funnelkit-experiment'   => $base + [
+                'objects'      => [ 'experiment_id' => $row ],
                 'description'  => 'One FunnelKit A/B experiment: title, status, dates, control step, funnel and each variant\'s title, traffic, control, winner, active and view link',
                 'input_schema' => [ 'type' => 'object', 'properties' => [ 'experiment_id' => $id ], 'required' => [ 'experiment_id' ] ],
                 'handler'      => static fn (array $args): array => self::get_experiment(absint(self::text($args['experiment_id'] ?? null))),
