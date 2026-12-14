@@ -276,7 +276,8 @@ abstract class CRM_Adapter
     /** Whether the site lets an agent add contacts, change their lists and tags, and switch automations (wpmcp-pro#595). */
     protected function contact_writes_enabled(): bool
     {
-        return (bool) apply_filters(self::WRITE_FILTER, false, $this->slug());
+        // The literal of self::WRITE_FILTER (self, so every CRM shares it): WPCS checks a hook's prefix only on a string literal.
+        return (bool) apply_filters('wpmcp_enable_crm_write', false, $this->slug());
     }
 
     /** Whether the site lets an agent send campaigns to real recipients. */

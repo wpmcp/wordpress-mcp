@@ -50,6 +50,7 @@ class ACF_Options
         // A named page needs its own capability (wpmcp-pro#344).
         $refusal = self::validate($args);
         if (null !== $refusal) {
+            // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- refusals are JSON tool errors surfaced by Integration_Dispatcher, never rendered as HTML; esc_html() would turn the quoted slug into &quot; entities.
             throw new Operation_Refused($refusal['code'], $refusal['message'], $refusal['data'] ?? []);
         }
         $post_id = self::post_id((string) $args['page']);

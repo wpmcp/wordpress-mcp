@@ -59,12 +59,9 @@ class Update_Fields
 
         foreach (array_keys($fields) as $selector) {
             if (null === ACF_Schema::resolve_field((string) $selector, $post_id)) {
+                $message = sprintf('"%s" is not an ACF field for post %d (a field name or key from list-field-groups), so nothing was written.', (string) $selector, $post_id);
                 // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Post_Write_Refused escapes the message it is given.
-                throw new Post_Write_Refused(new \WP_Error(
-                    'field_not_found',
-                    sprintf('"%s" is not an ACF field for post %d (a field name or key from list-field-groups), so nothing was written.', (string) $selector, $post_id),
-                    ['status' => 400]
-                ));
+                throw new Post_Write_Refused(new \WP_Error('field_not_found', $message, ['status' => 400]));
             }
         }
 

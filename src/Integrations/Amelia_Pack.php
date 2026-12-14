@@ -582,7 +582,8 @@ final class Amelia_Pack
 
         // Every write is off until the site opts in (wpmcp-pro#593): a
         // booking or customer write reaches real people and their calendars.
-        $writes = (bool) apply_filters(self::WRITE_FILTER, false);
+        // The literal of self::WRITE_FILTER: WPCS checks a hook's prefix only on a string literal.
+        $writes = (bool) apply_filters('wpmcp_enable_amelia_write', false);
         foreach ($ops as $op => $def) {
             if ('read' !== ($def['mode'] ?? 'read')) {
                 $ops[ $op ] = $def + [ 'enabled_by_default' => $writes, 'opt_in_filter' => self::WRITE_FILTER ];

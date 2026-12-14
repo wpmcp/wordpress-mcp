@@ -9,8 +9,8 @@
 #
 # Full run: PHPStan (phpstan.neon.dist: level max, strict rules, bleedingEdge,
 # the WPMCP module rules) and phpcs (phpcs-standard.xml.dist) on the v2 roots
-# and tools/phpstan, the gate rule tests, the central-list guard and the
-# registry check.
+# and tools/phpstan, the gate rule tests, the central-list guard, the
+# registry check and the WordPressCS ratchet (composer lint:wpcs).
 #
 # --diff=<ref>: the same tools on the PHP files under src/ and tools/ that
 # changed against the merge base with <ref> (working tree and untracked files
@@ -21,7 +21,9 @@
 # tests/golden or tests/support/golden), it also runs the golden group
 # (tests/golden, a targeted bin/test-local.sh run on the cached install) and
 # fails when the capture differs from tests/support/golden/baseline (rule 13,
-# ENG-053).
+# ENG-053). When it touches what the WordPressCS ratchet reads (src, the
+# plugin bootstraps, phpcs-wporg.xml.dist, .phpcs-baseline.json, the ratchet
+# itself or composer.lock), it also runs composer lint:wpcs (wpmcp-pro#732).
 #
 # Toolchain: vendor/bin/phpstan when the root vendor has it, else the pinned
 # phar cached in ${WPMCP_STANDARD_CACHE:-~/.cache/wpmcp-standard} (sha256
@@ -109,6 +111,13 @@ gate() { # name, then the command
 	if "$@"; then say "ok    $name"; else say "FAIL  $name"; failed=1; fi
 }
 
+# The WordPressCS ratchet (bin/check-phpcs-baseline.php): per sniff code
+# counts over the whole tree against .phpcs-baseline.json. phpcs runs in
+# parallel (about 8 s instead of 35 s); WPMCP_PHPCS_EXTRA_ARGS overrides it.
+wpcs_ratchet() {
+	WPMCP_PHPCS_EXTRA_ARGS="${WPMCP_PHPCS_EXTRA_ARGS:---parallel=8}" php bin/check-phpcs-baseline.php
+}
+
 guard_ref="${diff_ref:-origin/main}"
 if [ -z "$diff_ref" ]; then
 	full_paths=()
@@ -119,6 +128,7 @@ if [ -z "$diff_ref" ]; then
 	gate "phpcs (phpcs-standard.xml.dist)" "${PHPCS[@]}" -q "${full_paths[@]}"
 	gate "gate rule tests" vendor/bin/phpunit --no-configuration --bootstrap tools/phpstan/test-bootstrap.php tests/kernel/PHPStan
 	gate "registry check (every flavor)" php bin/build-registry.php --check --all-flavors --quiet
+	gate "wpcs ratchet (composer lint:wpcs)" wpcs_ratchet
 else
 	base="$(git merge-base "$diff_ref" HEAD)" || { say "no merge base with $diff_ref"; exit 2; }
 	changed=()
@@ -176,6 +186,12 @@ else
 	fi
 	if touched src/Modules pro/modules src/Api tools/registry; then
 		gate "registry check (every flavor)" php bin/build-registry.php --check --all-flavors --quiet
+	fi
+	# The ratchet counts the whole tree, so any change to what it reads runs
+	# it (wpmcp-pro#732: sweep merges added 19 findings across 5 sniff codes
+	# while nothing on the push path ran it).
+	if touched src wpmcp.php scripts/flavors/wporg/wpmcp.php phpcs-wporg.xml.dist .phpcs-baseline.json bin/check-phpcs-baseline.php tools/lint composer.lock; then
+		gate "wpcs ratchet (composer lint:wpcs)" wpcs_ratchet
 	fi
 	# Rule 13: a change to the code the tool surface comes from must leave the
 	# golden capture equal to tests/support/golden/baseline, so a surface

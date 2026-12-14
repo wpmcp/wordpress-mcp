@@ -115,8 +115,8 @@ class Php_Snippet_Bundle_Kind implements Bundle_Kind
         }
         $denial = null === $ability || ! Governance::is_ability_enabled($ability) ? 'governance' : 'capability';
         throw new Bundle_Item_Refused(
-            sprintf('Refused: %s is switched off on this site or not open to this user, so import-bundle may not create the snippet.', self::ABILITY),
-            [ 'code' => 'operation_denied', 'requires' => self::ABILITY, 'denial' => $denial ]
+            sprintf('Refused: %s is switched off on this site or not open to this user, so import-bundle may not create the snippet.', esc_html(self::ABILITY)),
+            [ 'code' => 'operation_denied', 'requires' => esc_html(self::ABILITY), 'denial' => esc_html($denial) ]
         );
     }
 

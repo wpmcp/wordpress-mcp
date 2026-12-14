@@ -489,7 +489,8 @@ class Build_Page
         $widget   = is_string($settings['widget'] ?? null) ? $settings['widget'] : '';
         $values   = is_array($settings['widget_settings'] ?? null) ? $settings['widget_settings'] : [];
 
-        $found = apply_filters(self::WIDGET_SETTINGS_FILTER, [], $widget, $values, $path);
+        // The literal of self::WIDGET_SETTINGS_FILTER: WPCS checks a hook's prefix only on a string literal.
+        $found = apply_filters('wpmcp_build_page_widget_settings_problems', [], $widget, $values, $path);
         $out   = [];
         foreach (is_array($found) ? $found : [] as $message) {
             if (is_string($message) && '' !== trim($message)) {
