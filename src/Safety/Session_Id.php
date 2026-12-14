@@ -34,6 +34,9 @@ final class Session_Id
     /** The prefix of a connection's automatic session (connection()). */
     public const CONNECTION_PREFIX = 'conn-';
 
+    /** The session_id that names the caller's own session (wpmcp-pro#598). */
+    public const CURRENT = 'current';
+
     /**
      * The caller's session_id, or null when none is given.
      *
@@ -87,5 +90,15 @@ final class Session_Id
     public static function record_under(string $session): string
     {
         return self::SHARED === $session ? (self::connection() ?? self::SHARED) : $session;
+    }
+
+    /**
+     * The session a write that names none records under right now, which
+     * session_id "current" stands for: the connection's own, else the
+     * shared one (wpmcp-pro#598).
+     */
+    public static function current(): string
+    {
+        return self::record_under(self::SHARED);
     }
 }

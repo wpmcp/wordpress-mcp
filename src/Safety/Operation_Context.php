@@ -28,13 +28,28 @@ class Operation_Context
     /** @var string[] Operation ids noted during this request, in creation order. */
     private static array $operation_ids = [];
 
-    /** Record one persisted snapshot's operation id. Empty ids are ignored. */
-    public static function note(string $operation_id): void
+    /** @var array<string, string> The session each noted operation id was recorded under, when known. */
+    private static array $sessions = [];
+
+    /**
+     * Record one persisted snapshot's operation id, and the session it was
+     * recorded under when the caller knows it. Empty ids are ignored.
+     */
+    public static function note(string $operation_id, string $session_id = ''): void
     {
         if ('' === $operation_id) {
             return;
         }
         self::$operation_ids[] = $operation_id;
+        if ('' !== $session_id) {
+            self::$sessions[ $operation_id ] = $session_id;
+        }
+    }
+
+    /** The session $operation_id was recorded under, or null when it was not noted with one. */
+    public static function session_of(?string $operation_id): ?string
+    {
+        return null === $operation_id ? null : (self::$sessions[ $operation_id ] ?? null);
     }
 
     /**
@@ -48,6 +63,7 @@ class Operation_Context
             self::$operation_ids,
             static fn (string $id): bool => $id !== $operation_id
         ));
+        unset(self::$sessions[ $operation_id ]);
     }
 
     /** A cursor into the current list, to be handed back to since() later. */
@@ -72,5 +88,6 @@ class Operation_Context
     public static function reset(): void
     {
         self::$operation_ids = [];
+        self::$sessions      = [];
     }
 }

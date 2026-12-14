@@ -5,6 +5,7 @@ namespace WPMCP\Tools;
 use WPMCP\Safety\Rollback_Conflict;
 use WPMCP\Safety\Rollback_Conflicts;
 use WPMCP\Safety\Rollback_Service;
+use WPMCP\Safety\Session_Id;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -19,6 +20,11 @@ class Rollback_Session
     public function handle(array $args): array|\WP_Error
     {
         $session_id = is_scalar($args['session_id'] ?? null) ? (string) $args['session_id'] : '';
+        // "current": the session this connection's writes record under when
+        // they name none (wpmcp-pro#598).
+        if (Session_Id::CURRENT === $session_id) {
+            $session_id = Session_Id::current();
+        }
         // A preview restores nothing (wpmcp-pro#225).
         if (true === ($args['preview'] ?? false)) {
             return Rollback_Service::preview_session($session_id);
