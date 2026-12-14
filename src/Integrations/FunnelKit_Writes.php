@@ -83,10 +83,17 @@ final class FunnelKit_Writes
             'capability' => 'manage_woocommerce',
             'requires'   => $requires,
         ];
+        // A step is a page post (wpmcp-pro#1012): reading one takes
+        // read_post, changing its status, products or place in the funnel
+        // takes edit_post, deleting it delete_post. FunnelKit's own funnel
+        // access still applies inside the op.
+        $step          = [ 'type' => 'post', 'own_type' => true ];
+        $edit_step     = $step + [ 'access' => 'write' ];
 
         return [
             'get-funnelkit-checkout-products'    => $base + [
                 'mode'         => 'read',
+                'objects'      => [ 'step_id' => $step ],
                 'description'  => 'A FunnelKit checkout step\'s products: quantity, discount, and the unit and line price a buyer pays after the discount',
                 'input_schema' => [ 'type' => 'object', 'properties' => [ 'step_id' => $id ], 'required' => [ 'step_id' ] ],
                 'validate'     => static fn (array $args): ?array => self::checkout_refusal((int) $args['step_id'], false),
@@ -147,6 +154,7 @@ final class FunnelKit_Writes
             ],
             'reorder-funnelkit-steps'            => $base + [
                 'mode'         => 'write',
+                'objects'      => [ 'step_ids' => $edit_step ],
                 'description'  => 'Reorder a FunnelKit funnel\'s steps: step_ids lists every step id once, in the new order. dry_run previews. Snapshotted',
                 'input_schema' => [
                     'type'       => 'object',
@@ -163,6 +171,7 @@ final class FunnelKit_Writes
             ],
             'set-funnelkit-step-status'          => $base + [
                 'mode'         => 'write',
+                'objects'      => [ 'step_id' => $edit_step ],
                 'description'  => 'Enable (publish) or disable (draft) one FunnelKit funnel step. dry_run previews. Snapshotted',
                 'input_schema' => [
                     'type'       => 'object',
@@ -175,6 +184,7 @@ final class FunnelKit_Writes
             ],
             'delete-funnelkit-step'              => $base + [
                 'mode'         => 'destructive',
+                'objects'      => [ 'step_id' => $step ],
                 'description'  => 'Delete one FunnelKit funnel step and its page. Snapshotted; rollback brings it back at its own id and place',
                 'input_schema' => $step_ref,
                 'validate'     => static fn (array $args): ?array => self::step_refusal((int) $args['funnel_id'], (int) $args['step_id']),
@@ -191,6 +201,7 @@ final class FunnelKit_Writes
             ],
             'set-funnelkit-checkout-products'    => $base + [
                 'mode'         => 'write',
+                'objects'      => [ 'step_id' => $edit_step ],
                 'description'  => 'Add products to a FunnelKit checkout step, or change the quantity and discount of ones already on it (discount_type percent_discount_sale, percent_discount_reg, fixed_discount_sale or fixed_discount_reg). Answers each line\'s effective price; dry_run previews them and writes nothing. Snapshotted',
                 'input_schema' => [
                     'type'       => 'object',
@@ -221,6 +232,7 @@ final class FunnelKit_Writes
             ],
             'remove-funnelkit-checkout-products' => $base + [
                 'mode'         => 'destructive',
+                'objects'      => [ 'step_id' => $edit_step ],
                 'description'  => 'Remove products from a FunnelKit checkout step by product id. Snapshotted and reversible',
                 'input_schema' => [
                     'type'       => 'object',

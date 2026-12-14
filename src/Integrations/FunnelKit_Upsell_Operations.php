@@ -77,10 +77,17 @@ final class FunnelKit_Upsell_Operations
         $by_offer  = fn (array $args): ?array => ! empty($args['dry_run']) ? null : [ 'object_type' => FunnelKit_Funnel_Snapshot::TYPE, 'object_id' => $this->store->location((int) $args['offer_id'])[0] ];
         $by_step   = fn (array $args): ?array => ! empty($args['dry_run']) ? null : [ 'object_type' => FunnelKit_Funnel_Snapshot::TYPE, 'object_id' => $this->store->upsell_funnel((int) $args['step_id']) ];
         $offer_arg = [ 'type' => 'object', 'properties' => [ 'offer_id' => $id ], 'required' => [ 'offer_id' ] ];
+        // An upsell step and an offer are posts (wpmcp-pro#1012): adding an
+        // offer to a step or changing an offer takes edit_post, deleting an
+        // offer delete_post. FunnelKit's own funnel access still applies
+        // inside the op.
+        $post      = [ 'type' => 'post', 'own_type' => true ];
+        $edit      = $post + [ 'access' => 'write' ];
 
         return [
             'create-funnelkit-upsell-offer'       => $base + [
                 'mode'         => 'write',
+                'objects'      => [ 'step_id' => $edit ],
                 'description'  => 'Add an upsell (default) or downsell offer, with no products yet, to the end of a FunnelKit upsell step. dry_run previews. Snapshotted',
                 'input_schema' => [
                     'type'       => 'object',
@@ -93,6 +100,7 @@ final class FunnelKit_Upsell_Operations
             ],
             'update-funnelkit-upsell-offer'       => $base + [
                 'mode'         => 'write',
+                'objects'      => [ 'offer_id' => $edit ],
                 'description'  => 'Rename a FunnelKit upsell offer or switch it on (enabled true) or off; fields not passed are kept. dry_run previews. Snapshotted',
                 'input_schema' => [
                     'type'       => 'object',
@@ -109,6 +117,7 @@ final class FunnelKit_Upsell_Operations
             ],
             'set-funnelkit-upsell-offer-products' => $base + [
                 'mode'         => 'write',
+                'objects'      => [ 'offer_id' => $edit ],
                 'description'  => 'Replace a FunnelKit upsell offer\'s products, each with quantity and discount; products not listed come off, ones kept keep their settings. Answers each line\'s price; dry_run previews. Snapshotted',
                 'input_schema' => [
                     'type'       => 'object',
@@ -139,6 +148,7 @@ final class FunnelKit_Upsell_Operations
             ],
             'delete-funnelkit-upsell-offer'       => $base + [
                 'mode'         => 'destructive',
+                'objects'      => [ 'offer_id' => $post ],
                 'description'  => 'Delete a FunnelKit upsell offer from its upsell step. Snapshotted; rollback brings it back at its own id and place',
                 'input_schema' => $offer_arg,
                 'validate'     => fn (array $args): ?array => $this->offer_refusal((int) $args['offer_id']),
