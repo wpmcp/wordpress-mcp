@@ -27,6 +27,7 @@ if (! defined('ABSPATH')) {
  * - {echo:...} dynamic data tags, which call PHP functions, in any value.
  * - Interactions with the javascript action: the global function they call
  *   and the arguments they pass it.
+ * - Custom CSS (_cssCustom and its breakpoint, state and variant keys).
  * - Custom attributes (settings._attributes): each name and value is
  *   printed on the element as an attribute, so they are judged as markup.
  * @api pro
@@ -48,9 +49,19 @@ final class Bricks_Code_Fields implements Code_Fields
             array_push($out, ...$this->element_code($node), ...$this->interaction_code($node));
             // Custom CSS on an element or a global class, printed as given
             // (wpmcp-pro#439). Global class writes take these code fields too.
-            $css = $node['_cssCustom'] ?? null;
-            if (is_string($css) && '' !== trim($css)) {
-                $out[] = Code_Values::of('bricks custom css', $css);
+            // Bricks reads the breakpoint, state and variant keys
+            // (_cssCustom:tablet_portrait, _cssCustom:variant-<id>, older
+            // _cssCustom_<breakpoint>) as the same control and prints them
+            // as plain CSS (wpmcp-pro#786).
+            foreach ($node as $key => $setting) {
+                if (! is_string($key) || 0 !== stripos($key, '_cssCustom')) {
+                    continue;
+                }
+                foreach (Decoded_Tree::strings($setting) as $css) {
+                    if ('' !== trim($css)) {
+                        $out[] = Code_Values::of('bricks custom css', $css);
+                    }
+                }
             }
         }
         foreach (Decoded_Tree::strings($value) as $string) {
