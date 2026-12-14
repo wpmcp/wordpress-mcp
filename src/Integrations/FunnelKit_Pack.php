@@ -17,7 +17,8 @@ if (! defined('ABSPATH')) {
  * checkout product read (FunnelKit_Writes) on the same pair, and issue #663
  * the order bump reads and writes (FunnelKit_Bumps), which also need Funnel
  * Builder Pro's order bump module. Issues #1482 and #1483 add the checkout
- * form and step page reads (FunnelKit_Pages).
+ * form and step page reads (FunnelKit_Pages), and #1479 the A/B experiment
+ * reads (FunnelKit_Experiments), which need Funnel Builder Pro's A/B module.
  *
  * Both run at manage_woocommerce and declare a 'requires' check, so while
  * FunnelKit is not loaded they stay documented in list-operations
@@ -103,7 +104,7 @@ final class FunnelKit_Pack
     {
         $requires = static fn () => Ops_Status_Packs::presence(self::is_active(), 'funnelkit_inactive', 'FunnelKit');
 
-        return FunnelKit_Writes::operations($requires) + FunnelKit_Bumps::operations($requires) + FunnelKit_Upsell_Operations::operations($requires) + FunnelKit_Pages::operations($requires) + [
+        return FunnelKit_Writes::operations($requires) + FunnelKit_Bumps::operations($requires) + FunnelKit_Upsell_Operations::operations($requires) + FunnelKit_Pages::operations($requires) + FunnelKit_Experiments::operations($requires) + [
             'list-funnelkit-funnels' => [
                 'mode'         => 'read',
                 'tier'         => 'pro',

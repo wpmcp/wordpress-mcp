@@ -71,6 +71,10 @@ class Delete_Rows
             throw new \RuntimeException(esc_html($store));
         }
 
+        // Raw rows cannot be judged by kses (wpmcp-pro#448): checked after the
+        // table and store refusals so those keep their specific reason.
+        Database_Guard::assert_raw_write_allowed();
+
         $probe  = Database_Guard::recoverability_probe($table, $where);
         $before = $probe['rows'];
 
