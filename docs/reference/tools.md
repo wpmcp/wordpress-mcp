@@ -13,7 +13,7 @@ The table covers the core tools. The full reference for all 407 is at [wpmcp-pro
 | `update-blocks` | write (safe) | Replace a page's Gutenberg block markup, snapshotted and verified |
 | `list-operations` | safety | List recent agent operations (no snapshot payload leaked); an undone one reports `rollback_available: false` and its `rolled_back_at` |
 | `rollback-operation` | safety | Undo a single operation by id; one that was already undone is refused with the reason and nothing changes |
-| `rollback-session` | safety | Unwind an entire agent session to its pre-session state; undo points already undone are skipped, never applied twice |
+| `rollback-session` | safety | Unwind an entire agent session to its pre-session state; undo points already undone are skipped, never applied twice. A write that names no `session_id` records under its connection's own session (`conn-...`, reported as `session_id` in the write's result), and `session_id: "current"` names that session |
 | `list-post-types` | read | List registered post types (posts, pages, custom post types) |
 | `list-taxonomies` | read | List registered taxonomies (categories, tags, custom taxonomies) |
 | `create-post` | write | Create a post, page, or custom post type, with terms and meta |

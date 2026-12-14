@@ -10,6 +10,7 @@ use WPMCP\Memory\Memory_Guard;
 use WPMCP\Pro\Gate;
 use WPMCP\RateLimit\Rate_Limiter;
 use WPMCP\Safety\Operation_Context;
+use WPMCP\Safety\Session_Id;
 use WPMCP\Tools\Content\Content_Guard;
 
 if (! defined('ABSPATH')) {
@@ -1174,6 +1175,15 @@ class Registrar
                 return self::exception_error($a, $e);
             } finally {
                 --self::$depth;
+            }
+
+            // A write recorded under its connection's automatic session
+            // (wpmcp-pro#597) says which, so the AI can undo it with
+            // rollback-session (wpmcp-pro#598).
+            $session = Operation_Context::session_of(Operation_Context::since($mark)) ?? '';
+            $report  = 0 === self::$depth && str_starts_with($session, Session_Id::CONNECTION_PREFIX);
+            if ($report && is_array($result) && ! array_key_exists('session_id', $result)) {
+                $result['session_id'] = $session;
             }
 
             $this->record_outcome(

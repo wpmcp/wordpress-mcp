@@ -103,7 +103,7 @@ class Safe_Mutation
         // Noted only now that the snapshot is persisted: observers wrapping
         // the call (MCP\Request_Log rows, issue #134) link to this id as an
         // undo point, so it must never be advertised before it exists.
-        Operation_Context::note($operation_id);
+        Operation_Context::note($op_id, is_string($context['session_id'] ?? null) ? $context['session_id'] : '');
         Snapshot_Store::prune();
 
         // Terms the write creates as a side effect (wp_set_object_terms()
