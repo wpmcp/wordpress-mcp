@@ -155,13 +155,14 @@ class Find_Replace_Content
         $statuses   = $this->statuses($args);
         $post_ids   = array_values(array_filter(array_map('intval', (array) ($args['post_ids'] ?? [])), static fn (int $id): bool => $id > 0));
 
+        $joined = $dry_run ? null : $this->joins_session($args);
         $backtrack = ini_get('pcre.backtrack_limit');
         if ($this->regex) {
             // phpcs:ignore WordPress.PHP.IniSet.Risky -- lowered (never raised) for the duration of one caller-supplied regex pass and restored below.
             ini_set('pcre.backtrack_limit', (string) self::REGEX_BACKTRACK_LIMIT);
         }
         try {
-            $scan = $this->scan($search, $case, $fields, $meta_keys, $post_types, $statuses, $post_ids, $max_matches);
+            $scan = $this->scan($search, $case, $fields, $meta_keys, $post_types, $statuses, $post_ids, $max_matches, $joined);
         } finally {
             if ($this->regex && false !== $backtrack) {
                 // phpcs:ignore WordPress.PHP.IniSet.Risky -- restores the value read above.
@@ -189,7 +190,6 @@ class Find_Replace_Content
 
         $this->assert_can_apply($scan, $confirm, $max_matches);
 
-        $joined     = $this->joins_session($args);
         $session_id = $joined ?? wp_generate_uuid4();
         $applied    = [];
         $failed     = [];
@@ -346,9 +346,14 @@ class Find_Replace_Content
     /**
      * Walk the scoped posts by primary key and plan every change in memory.
      *
+     * @param array<int, string> $fields
+     * @param array<int, string> $meta_keys
+     * @param array<int, string> $post_types
+     * @param array<int, string> $statuses
+     * @param array<int, int> $post_ids
      * @return array{scanned: int, total: int, truncated: bool, reason: ?string, plans: array<int, array{report: array<string, mixed>, writes: array<string, mixed>}>, skipped: array<int, array{post_id: int, field: string, reason: string, builder?: string}>}
      */
-    private function scan(string $search, bool $case, array $fields, array $meta_keys, array $post_types, array $statuses, array $post_ids, int $max_matches): array
+    private function scan(string $search, bool $case, array $fields, array $meta_keys, array $post_types, array $statuses, array $post_ids, int $max_matches, ?string $session_id): array
     {
         global $wpdb;
 
@@ -368,6 +373,13 @@ class Find_Replace_Content
         if ([] !== $post_ids) {
             $where[] = 'ID IN (' . implode(', ', array_fill(0, count($post_ids), '%d')) . ')';
             $params  = array_merge($params, $post_ids);
+        }
+        // On resume the replacement may still match. Exclude completed posts
+        // before scanning so they consume neither the match nor the time budget.
+        if (null !== $session_id) {
+            $where[] = "ID NOT IN (SELECT object_id FROM %i WHERE session_id = %s AND tool_name = 'find-replace-content' AND object_type = 'post' AND rolled_back_at IS NULL AND after_hash IS NOT NULL)";
+            $params[] = Snapshot_Store::table_name();
+            $params[] = $session_id;
         }
         // A plain search with no meta in scope can be narrowed in SQL. The
         // prefilter only has to be a superset; the PCRE decides.
