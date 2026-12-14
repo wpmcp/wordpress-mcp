@@ -84,6 +84,14 @@ class Rollback_Service
      * @api pro
      */
     public const REFUSED_ALREADY_UNDONE = 'rollback_already_undone';
+
+    /**
+     * Snapshot data key of a global class write's linked page undo points
+     * (wpmcp-pro#494). The same string as Global_Classes_Store::LINKED_KEY:
+     * the safety core never names an Elementor tool class, since not every
+     * release flavor ships one (the flavor class guard).
+     */
+    private const LINKED_OPERATIONS_KEY = 'linked_operations';
     /** @api pro */
     public const REFUSED_ERASED         = 'rollback_snapshot_erased';
     /** @api pro */
@@ -591,23 +599,71 @@ class Rollback_Service
     }
 
     /**
+     * The page undo points a global class write linked (wpmcp-pro#494), in
+     * any state. A linked id with no row (a page Elementor left unchanged,
+     * whose undo point was removed) is skipped.
+     *
+     * @param array<array-key, mixed> $row
+     * @return array<int, array<string, mixed>>
+     */
+    private static function linked_rows(array $row): array
+    {
+        $snapshot = is_array($row['snapshot'] ?? null) ? $row['snapshot'] : [];
+        if ('elementor_global_classes' !== ($snapshot['object_type'] ?? null)) {
+            return [];
+        }
+        $data = is_array($snapshot['data'] ?? null) ? $snapshot['data'] : [];
+        $ids  = is_array($data[ self::LINKED_OPERATIONS_KEY ] ?? null) ? $data[ self::LINKED_OPERATIONS_KEY ] : [];
+        $out  = [];
+        foreach ($ids as $id) {
+            $linked = is_string($id) && '' !== $id ? Snapshot_Store::get_by_operation($id) : null;
+            if (is_array($linked) && is_array($linked['snapshot'] ?? null) && 'post' === ($linked['snapshot']['object_type'] ?? null)) {
+                /** @var array<string, mixed> $linked */
+                $out[] = $linked;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * The undo unit of one operation (issue #869, wpmcp-pro#293, #311): its
-     * own row, or one half of a theme switch with its live partner. Strict
+     * own row, one half of a theme switch with its live partner, or a global
+     * class write with the live page undo points it linked (wpmcp-pro#494:
+     * the pages Elementor's cleanup rewrote when a class was deleted). Strict
      * undo and preview both resolve it here, so a preview checks, lists and
      * judges exactly the rows the undo would.
      *
-     * refusal: the caller may not undo the partner ([code, message]); the
-     * unit is then the row alone and nothing more is asked.
+     * refusal: the caller may not undo the partner or a linked page
+     * ([code, message]); the unit is then the row alone and nothing more is
+     * asked.
      * broken: why putting the pair back would leave a broken template and
      * stylesheet pair, or null.
+     * linked: the live linked rows, applied after the row itself.
      *
      * @param array<array-key, mixed> $row
-     * @return array{rows: array<int, array<string, mixed>>, partner: array<string, mixed>|null, refusal: array{0: string, 1: string}|null, broken: string|null}
+     * @return array{rows: array<int, array<string, mixed>>, partner: array<string, mixed>|null, refusal: array{0: string, 1: string}|null, broken: string|null, linked: array<int, array<string, mixed>>}
      */
     private static function operation_unit(array $row, string $operation_id): array
     {
         /** @var array<string, mixed> $row */
-        $unit = [ 'rows' => [ $row ], 'partner' => null, 'refusal' => null, 'broken' => null ];
+        $unit = [ 'rows' => [ $row ], 'partner' => null, 'refusal' => null, 'broken' => null, 'linked' => [] ];
+        foreach (self::linked_rows($row) as $linked) {
+            if (null !== Snapshot_Store::rolled_back_at($linked)) {
+                continue; // Undone on its own already: nothing of it to put back.
+            }
+            // The unit is undone together, so the caller must be allowed to
+            // undo every page in it.
+            $refused = self::operation_refusal($linked, (array) $linked['snapshot']);
+            if (null !== $refused) {
+                $unit['refusal'] = [ $refused[0], sprintf('operation %s refused: its linked page operation %s cannot be undone by you: %s Nothing was changed.', $operation_id, self::str_of($linked['operation_id'] ?? ''), $refused[1]) ];
+                $unit['linked']  = [];
+                $unit['rows']    = [ $row ];
+                return $unit;
+            }
+            $unit['linked'][] = $linked;
+            $unit['rows'][]   = $linked;
+        }
         if (! Theme_Switch_Snapshot::is_theme_option((array) ($row['snapshot'] ?? []))) {
             return $unit;
         }
@@ -658,7 +714,7 @@ class Rollback_Service
      *
      * @param array<array-key, mixed>                        $row
      * @param (callable(array<int, array<string, mixed>>): ?\WP_Error)|null $under_lock
-     * @return array{refusal: array{kind: string, code: string, message: string, error: \WP_Error|null, exception?: \Throwable}|null, unit: array{rows: array<int, array<string, mixed>>, partner: array<string, mixed>|null, refusal: array{0: string, 1: string}|null, broken: string|null}|null, entries: array<int, array<string, mixed>>}
+     * @return array{refusal: array{kind: string, code: string, message: string, error: \WP_Error|null, exception?: \Throwable}|null, unit: array{rows: array<int, array<string, mixed>>, partner: array<string, mixed>|null, refusal: array{0: string, 1: string}|null, broken: string|null, linked: array<int, array<string, mixed>>}|null, entries: array<int, array<string, mixed>>}
      */
     private static function operation_decision(array $row, string $operation_id, string $mode, ?callable $under_lock = null): array
     {
@@ -1483,6 +1539,9 @@ class Rollback_Service
         if (null !== $unit && null === $unit['refusal'] && null !== $unit['partner']) {
             $preview['paired_operation_id'] = self::str_of($unit['partner']['operation_id'] ?? '');
         }
+        if (null !== $unit && null === $unit['refusal'] && [] !== $unit['linked']) {
+            $preview['linked_operation_ids'] = array_map(static fn (array $r): string => self::str_of($r['operation_id'] ?? ''), $unit['linked']);
+        }
         if (null !== $refusal) {
             $preview['refused']      = $refusal['message'];
             $preview['refusal_code'] = $refusal['code'];
@@ -1573,9 +1632,10 @@ class Rollback_Service
         // landing between the check and the restore (wpmcp-pro#225).
         // A theme switch is one compound undo (issue #869, wpmcp-pro#293):
         // both option locks are taken, in Object_Lock's deterministic order.
+        // A global class write's linked pages are locked with it (wpmcp-pro#494).
         $row     = Snapshot_Store::get_by_operation($operation_id);
         $partner = is_array($row) ? self::theme_partner_row($row) : null;
-        $locked  = is_array($row) ? (null !== $partner ? [ $row, $partner ] : [ $row ]) : [];
+        $locked  = is_array($row) ? array_merge(null !== $partner ? [ $row, $partner ] : [ $row ], self::linked_rows($row)) : [];
 
         return Object_Lock::hold(
             Object_Lock::objects_of_rows($locked),
@@ -1707,6 +1767,9 @@ class Rollback_Service
             ));
             return true;
         }
+        if ([] !== $unit['linked']) {
+            return self::apply_linked_unit($rows, $restore_keys, $operation_id);
+        }
         if (! Snapshot_Store::claim_rollback($operation_id)) {
             $row = Snapshot_Store::get_by_operation($operation_id);
             self::warn(self::already_undone($operation_id, $row ? (string) Snapshot_Store::rolled_back_at($row) : ''));
@@ -1735,6 +1798,49 @@ class Rollback_Service
             self::$refusal_code = File_Write_Snapshot::TYPE === (self::map_of($row['snapshot'])['object_type'] ?? '') ? self::FAILED_FILE : self::FAILED_CREATION;
             return false;
         }
+        return true;
+    }
+
+    /**
+     * Undo a global class write and its linked page undo points as one unit
+     * (wpmcp-pro#494): every row is claimed in one write, so a racing undo
+     * either takes all of them or none, then the class set is put back
+     * first and each page after it, scoped to its own restore keys. A throw
+     * releases every claim, and each page records the state it was left in
+     * as its after-state, as the single-row restore does, so a retry is not
+     * refused as a conflict with this undo itself.
+     *
+     * @param array<int, array<string, mixed>>       $rows         The unit, the class row first.
+     * @param array<string, array<int, string>|null> $restore_keys
+     */
+    private static function apply_linked_unit(array $rows, array $restore_keys, string $operation_id): bool
+    {
+        $ids = array_map(static fn (array $r): int => self::int_of($r['id'] ?? 0), $rows);
+        if (! Snapshot_Store::claim_rows($ids)) {
+            self::warn(sprintf('operation %s refused: it or one of its linked page operations was undone by another request while this undo ran. Nothing was changed.', $operation_id));
+            self::$refusal_code = self::REFUSED_ALREADY_UNDONE;
+            return false;
+        }
+        try {
+            foreach ($rows as $unit_row) {
+                self::apply_for_caller(self::scoped(self::map_of($unit_row['snapshot'] ?? []), $restore_keys));
+            }
+        } catch (\Throwable $e) {
+            Snapshot_Store::release_rollback('', $ids);
+            if (null === self::$recovery) {
+                foreach (array_slice($rows, 1) as $page_row) {
+                    $page = self::map_of($page_row['snapshot'] ?? []);
+                    Conflict_State::record_after(self::str_of($page_row['operation_id'] ?? ''), 'post', $page['object_id'] ?? 0);
+                }
+            }
+            throw $e;
+        }
+        self::warn(sprintf(
+            'operation %s deleted a global class that %d page(s) used: their linked operations were undone with it, so the class and its references are back.',
+            $operation_id,
+            count($rows) - 1
+        ));
+
         return true;
     }
 
