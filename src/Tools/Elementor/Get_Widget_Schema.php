@@ -25,6 +25,9 @@ if (! defined('ABSPATH')) {
  *   conditions, dynamic support, repeater fields, defaults) of the
  *   `controls` and/or `sections` named.
  *
+ * Atomic (Elementor v4) e-* widgets answer with their typed props instead
+ * (wpmcp-pro#480, see atomic()).
+ *
  * `full: true` without a mode keeps the earlier flat list of every control
  * (type, label, default, section). Free Elementor's promotion placeholders
  * for Pro widgets are never answered as the widget: they report
@@ -98,11 +101,7 @@ class Get_Widget_Schema
             return new \WP_Error('widget_not_installed', "Widget '{$widget_name}' is not installed.", [ 'status' => 404 ]);
         }
         if (true === ($schema['atomic'] ?? false)) {
-            return new \WP_Error(
-                'atomic_widget',
-                "Widget '{$widget_name}' is an atomic (Elementor v4) widget: it has props, not controls. Use add-atomic-widget and update-atomic-widget.",
-                [ 'status' => 400 ]
-            );
+            return self::atomic($widget_name, $schema);
         }
 
         $head = [
@@ -126,6 +125,62 @@ class Get_Widget_Schema
         }
 
         return $head + Widget_Schema_View::summary($schema);
+    }
+
+    /**
+     * An atomic (Elementor v4) widget has props, not controls (wpmcp-pro#480):
+     * answer with each prop's `$$type`, enum, aliases and default, read from
+     * Elementor's own props schema (Atomic_Prop_Schema), so an agent can build
+     * add-atomic-widget settings without guessing. No metadata keeps the
+     * earlier refusal; a schema that failed to read is reported as such.
+     *
+     * @param array<string, mixed> $schema
+     * @return array<string, mixed>|\WP_Error
+     */
+    private static function atomic(string $widget_name, array $schema): array|\WP_Error
+    {
+        $props   = Atomic_Prop_Schema::for_type($widget_name);
+        $failure = Atomic_Prop_Schema::failure($widget_name);
+        if (null !== $failure) {
+            return new \WP_Error('atomic_schema_unreadable', $failure, [ 'status' => 500 ]);
+        }
+        if ([] === $props) {
+            return new \WP_Error(
+                'atomic_widget',
+                "Widget '{$widget_name}' is an atomic (Elementor v4) widget: it has props, not controls. Use add-atomic-widget and update-atomic-widget.",
+                [ 'status' => 400 ]
+            );
+        }
+
+        $rows = [];
+        foreach ($props as $name => $meta) {
+            $row = [ 'type' => $meta['kind'] ];
+            if (null !== $meta['enum']) {
+                $row['enum'] = $meta['enum'];
+            }
+            if ([] !== $meta['aliases']) {
+                $row['aliases'] = $meta['aliases'];
+            }
+            if (null !== $meta['default']) {
+                $row['default'] = $meta['default'];
+            }
+            $rows[ $name ] = $row;
+        }
+
+        $out = [
+            'widget_name' => $widget_name,
+            'title'       => $schema['title'],
+            'curated'     => false,
+            'atomic'      => true,
+            'source'      => $schema['source'],
+            'props'       => $rows,
+            'hint'        => 'Write with add-atomic-widget or update-atomic-widget; each prop value is {"$$type": <type>, "value": ...}, as in default.',
+        ];
+        if ('' === $out['source']) {
+            unset($out['source']);
+        }
+
+        return $out;
     }
 
     /**

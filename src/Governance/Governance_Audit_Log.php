@@ -2,6 +2,8 @@
 
 namespace WPMCP\Governance;
 
+use WPMCP\Auth\Bearer_Auth;
+
 if (! defined('ABSPATH')) {
     exit;
 }
@@ -18,7 +20,7 @@ if (! defined('ABSPATH')) {
  * empty unless a specific rule produced the outcome, e.g.
  * "memory-block:42", the id of the published project-memory entry that
  * denied the call, issue #131), source (string, the entry point the call
- * came in by, see Call_Source, issue #412) }. Site-wide rows for calls made
+ * came in by, see Call_Source, issue #412), user (WordPress ID), auth (method) }. Site-wide rows for calls made
  * outside the endpoint also carry duration_ms. Inputs and outputs are never
  * stored.
  *
@@ -65,7 +67,13 @@ class Governance_Audit_Log
      */
     public static function record(string $ability, string $identity, bool $allowed, string $reason = '', array $extra = []): void
     {
+        // Bearer validation itself runs inside determine_current_user. Asking
+        // WordPress to resolve the user there would re-enter authentication.
+        $validating = 'oauth/validate' === $ability || doing_filter('determine_current_user');
+        $user = $validating ? (Bearer_Auth::current_token()['user_id'] ?? 0) : get_current_user_id();
         $entry = [
+            'user'      => $user,
+            'auth'      => self::auth_method($user),
             'ability'   => $ability,
             'identity'  => $identity,
             'allowed'   => $allowed,
@@ -123,6 +131,26 @@ class Governance_Audit_Log
             ));
         }
         return array_slice($entries, 0, $limit);
+    }
+
+    private static function auth_method(int $user): string
+    {
+        $token = Bearer_Auth::current_token();
+        if (null !== $token && $token['user_id'] === $user) {
+            return 'oauth:' . $token['client_id'];
+        }
+        if (Call_Source::CLI === Call_Source::current()) {
+            return 'cli';
+        }
+        if (0 === $user) {
+            return 'none';
+        }
+        $uuid = rest_get_authenticated_app_password();
+        if (is_string($uuid) && '' !== $uuid) {
+            return 'application_password';
+        }
+
+        return true === ($GLOBALS['wp_rest_auth_cookie'] ?? null) ? 'cookie' : 'none';
     }
 
     private static function load(): array

@@ -73,4 +73,44 @@ class Network_Scope
             esc_html($what)
         ));
     }
+
+    /**
+     * The refusal for a whole-database write by a signed-in user without
+     * unfiltered_html, or null (wpmcp-pro#454). A restore, an incoming site
+     * archive or a URL rewrite stores every post, option and builder row as
+     * raw SQL, which kses cannot judge, so it needs the user WordPress trusts
+     * with unfiltered markup: on a single site with DISALLOW_UNFILTERED_HTML
+     * an administrator holds manage_options but not unfiltered_html. A
+     * request with no signed-in user is let through as in
+     * allows_current_user(); the restore job runs as the user who queued it.
+     */
+    public static function unfiltered_html_refusal(string $what): ?\WP_Error
+    {
+        if (0 === get_current_user_id() || current_user_can('unfiltered_html')) {
+            return null;
+        }
+
+        return new \WP_Error(
+            \WPMCP\Safety\Kses_Safety::CODE,
+            sprintf(
+                '%s refused: it writes the whole database as raw rows, which cannot be checked for markup or code, so it needs the unfiltered_html capability. Nothing was changed.',
+                $what
+            ),
+            ['status' => 403]
+        );
+    }
+
+    /**
+     * Throw unfiltered_html_refusal() when it applies.
+     *
+     * @throws \WPMCP\Safety\Post_Write_Refused
+     */
+    public static function assert_unfiltered_html(string $what): void
+    {
+        $refusal = self::unfiltered_html_refusal($what);
+        if (null !== $refusal) {
+            // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Post_Write_Refused escapes the message it is given.
+            throw new \WPMCP\Safety\Post_Write_Refused($refusal);
+        }
+    }
 }
