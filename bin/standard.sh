@@ -88,7 +88,7 @@ else
 	export WPMCP_PHPSTAN_PHAR="$phar"
 	PHPSTAN=(php "$phar")
 fi
-$plan_only || PHPCS=(tools/standard/vendor/bin/phpcs --standard=phpcs-standard.xml.dist --runtime-set installed_paths "$PWD/tools/standard/vendor/slevomat/coding-standard")
+$plan_only || PHPCS=(php -d memory_limit=1G tools/standard/vendor/bin/phpcs --standard=phpcs-standard.xml.dist --runtime-set installed_paths "$PWD/tools/standard/vendor/slevomat/coding-standard")
 $install_only && { say "toolchain ready"; exit 0; }
 
 failed=0
