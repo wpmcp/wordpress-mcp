@@ -832,13 +832,23 @@ final class Amelia_Pack
 
     private static function book_refusal(array $args): ?array
     {
+        return self::book_args_refusal($args) ?? self::appointment_integrations_refusal($args);
+    }
+
+    /**
+     * The booking's own checks: service, employee, customer, time and Lite limits.
+     *
+     * @param array<mixed> $args
+     * @return array{code: string, message: string, data: array<mixed>}|null
+     */
+    private static function book_args_refusal(array $args): ?array
+    {
         return self::service_refusal((int) $args['service_id'])
             ?? self::employee_refusal((int) $args['employee_id'], (int) $args['service_id'])
             ?? self::lite_employees_refusal([ (int) $args['employee_id'] ])
             ?? self::customer_refusal((int) $args['customer_id'])
             ?? self::time_refusal((string) $args['start'])
-            ?? self::lite_refusal((int) ($args['persons'] ?? 1) > 1 ? [ 'persons' => 'more than one person per booking' ] : [])
-            ?? self::appointment_integrations_refusal($args);
+            ?? self::lite_refusal((int) ($args['persons'] ?? 1) > 1 ? [ 'persons' => 'more than one person per booking' ] : []);
     }
 
     /**
