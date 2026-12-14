@@ -223,6 +223,10 @@ return [
         'src/Integrations/FunnelKit_Upsell_Operations.php',
         'src/Integrations/FunnelKit_Upsell_Store.php',
         'src/Integrations/FunnelKit_Offer_Line.php',
+        // And its step page reads (issues #1482, #1483) and A/B experiment
+        // ops (issues #1479, #1481, #1628), merged only by FunnelKit_Pack.
+        'src/Integrations/FunnelKit_Pages.php', // central-list-ok: legacy FunnelKit pack file (not a module), leaves with FunnelKit_Pack like FunnelKit_Writes
+        'src/Integrations/FunnelKit_Experiments.php', // central-list-ok: legacy FunnelKit pack file (not a module), leaves with FunnelKit_Pack like FunnelKit_Writes
         // LMS course structure and enrollments (issue #394), paid-tier.
         // strip.php takes out the lines in Plugin_Data_Integration that merge
         // the ops, count the pack towards availability and name it in the

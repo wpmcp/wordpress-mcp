@@ -19,16 +19,17 @@ if (! defined('ABSPATH')) {
  *    route also carries defaults, placeholders and option lists; none of
  *    those leave this read.
  *  - get-funnelkit-funnel-page: one step page (landing, optin, optin
- *    confirmation, checkout, thank you or upsell offer), from
+ *    confirmation, checkout, thank you or post-purchase offer), from
  *    funnelkit-app/funnel-<type>/<step_id>/design: title, status, the page
  *    builder and template in use, the editor and view links, and the tool
  *    to read the page with next.
  *
  * Both routes ship in the free Funnel Builder (3.20 checked). The design
  * route names the template from Funnel Builder's remote template catalogue
- * (WooFunnels_Dashboard::get_all_templates()), as its own step screen does. An upsell
- * step has no page of its own (its pages are its offers), and an offer page
- * needs the upsell add-on, which FunnelKit says itself when it is missing.
+ * (WooFunnels_Dashboard::get_all_templates()), as its own step screen does.
+ * A post-purchase offer step has no page of its own (its pages are its
+ * offers), and an offer page needs FunnelKit's post-purchase offers add-on,
+ * which FunnelKit says itself when it is missing.
  */
 final class FunnelKit_Pages
 {

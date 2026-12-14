@@ -490,9 +490,9 @@ final class FunnelKit_Funnel_Snapshot
     /**
      * The copies Funnel Builder Pro keeps of a restored step post's meta
      * (wordpress-mcp#500): the order bump module serves a bump's products
-     * from a day-long transient, and the upsell module its offers from its
-     * own transients, so a raw meta restore alone would leave the shop
-     * showing the undone products on the next requests.
+     * from a day-long transient, and the post-purchase offer module its
+     * offers from its own transients, so a raw meta restore alone would leave
+     * the shop showing the undone products on the next requests.
      */
     private static function flush_step_caches(int $post_id): void
     {
