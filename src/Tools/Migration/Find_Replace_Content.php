@@ -57,7 +57,9 @@ if (! defined('ABSPATH')) {
  * wpmcp_find_replace_time_budget). A scan past either budget is truncated.
  * An apply past its time budget stops between posts and reports how many
  * are left; the same call again with the returned session_id carries on, so
- * one rollback-session still undoes the whole pass.
+ * one rollback-session still undoes the whole pass. The rerun, and its dry
+ * run, skip the posts the same replacement already changed in that session;
+ * a different replacement in the same session is a new pass (issue #693).
  *
  * Every refusal (empty search, protected meta, unsafe regex, a truncated
  * scan, too many posts without confirm:true) happens before the first write.
@@ -155,7 +157,9 @@ class Find_Replace_Content
         $statuses   = $this->statuses($args);
         $post_ids   = array_values(array_filter(array_map('intval', (array) ($args['post_ids'] ?? [])), static fn (int $id): bool => $id > 0));
 
-        $joined = $dry_run ? null : $this->joins_session($args);
+        // The dry run joins the session too, so a preview of a resumed pass
+        // counts only the posts the rerun would still change (#693).
+        $joined = $this->joins_session($args);
         $backtrack = ini_get('pcre.backtrack_limit');
         if ($this->regex) {
             // phpcs:ignore WordPress.PHP.IniSet.Risky -- lowered (never raised) for the duration of one caller-supplied regex pass and restored below.
@@ -197,7 +201,7 @@ class Find_Replace_Content
         $deadline   = microtime(true) + $this->time_budget('apply');
         // Held so no write of the pass prunes an earlier one; the next write
         // after it prunes by whole sessions and keeps this one intact.
-        Snapshot_Store::hold_pruning(function () use ($scan, $session_id, $args, $deadline, &$applied, &$failed, &$remaining): void {
+        Snapshot_Store::hold_pruning(function () use ($scan, $session_id, $deadline, &$applied, &$failed, &$remaining): void {
             foreach ($scan['plans'] as $post_id => $plan) {
                 if ([] === $plan['writes']) {
                     continue;
@@ -208,7 +212,9 @@ class Find_Replace_Content
                     break;
                 }
                 $remaining--;
-                $result = $this->apply_post((int) $post_id, $plan['writes'], $session_id, $args);
+                /** @var array{post: array<string, array{from: string, to: string}>, meta: array<int, array{from: string, to: string}>} $writes */
+                $writes = $plan['writes'];
+                $result = $this->apply_post($post_id, $writes, $session_id);
                 if (isset($result['error'])) {
                     $failed[] = ['post_id' => (int) $post_id, 'reason' => $result['error']];
                     continue;
@@ -376,10 +382,14 @@ class Find_Replace_Content
         }
         // On resume the replacement may still match. Exclude completed posts
         // before scanning so they consume neither the match nor the time budget.
+        // Only posts this same replacement changed count as completed: the
+        // session is often a chat's (#1255), and another replacement in it is
+        // a new pass over every post it matches (#693).
         if (null !== $session_id) {
-            $where[] = "ID NOT IN (SELECT object_id FROM %i WHERE session_id = %s AND tool_name = 'find-replace-content' AND object_type = 'post' AND rolled_back_at IS NULL AND after_hash IS NOT NULL)";
+            $where[] = "ID NOT IN (SELECT object_id FROM %i WHERE session_id = %s AND tool_name = 'find-replace-content' AND object_type = 'post' AND args_hash = %s AND rolled_back_at IS NULL AND after_hash IS NOT NULL)";
             $params[] = Snapshot_Store::table_name();
             $params[] = $session_id;
+            $params[] = hash('sha256', (string) wp_json_encode($this->replacement()));
         }
         // A plain search with no meta in scope can be narrowed in SQL. The
         // prefilter only has to be a superset; the PCRE decides.
@@ -859,12 +869,25 @@ class Find_Replace_Content
     }
 
     /**
+     * What makes two calls the same pass: the search, the replacement and how
+     * the search matches. Recorded as each undo point's args (Safe_Mutation
+     * stores only its hash), so a rerun with the session_id, confirm or a
+     * different scope still recognises the posts it already changed (#693).
+     *
+     * @return array{tool: string, search: string, replace: string, regex: bool}
+     */
+    private function replacement(): array
+    {
+        return ['tool' => 'find-replace-content', 'search' => $this->pattern, 'replace' => $this->replace, 'regex' => $this->regex];
+    }
+
+    /**
      * Write one post's planned changes under its own snapshot.
      *
      * @param array{post: array<string, array{from: string, to: string}>, meta: array<int, array{from: string, to: string}>} $writes
      * @return array{operation_id?: string, error?: string}
      */
-    private function apply_post(int $post_id, array $writes, string $session_id, array $args): array
+    private function apply_post(int $post_id, array $writes, string $session_id): array
     {
         global $wpdb;
 
@@ -885,7 +908,7 @@ class Find_Replace_Content
                     'object_id'    => $post_id,
                     'session_id'   => $session_id,
                     'tool_name'    => 'find-replace-content',
-                    'args'         => $args,
+                    'args'         => $this->replacement(),
                     'operation_id' => $operation_id,
                 ],
                 function () use ($post_id, $writes, $wpdb): bool {
