@@ -285,7 +285,11 @@ class Registrar
 
             return Availability::memory_blocked($a, $entry)->to_wp_error('', [ 'memory_entry' => $entry ]);
         }
-        if ('' === $reason || 'insufficient_scope' === $reason) {
+        // General access denials belong in the audit log, not an object refusal.
+        if (
+            in_array($reason, ['', 'insufficient_scope', 'tier', 'governance_disabled', 'identity_scope'], true)
+            || str_starts_with($reason, 'capability_missing:')
+        ) {
             return null;
         }
 
@@ -726,7 +730,7 @@ class Registrar
 
     /**
      * Null when the ability is permitted for the current caller, otherwise
-     * the audit reason ('' for a capability/tier/governance/identity denial,
+     * the audit reason ('tier', 'capability_missing:<cap>', 'governance_disabled', 'identity_scope',
      * 'private-post' for an input naming a plugin-private post or post type,
      * 'post-capability' for a post the caller may not read, edit or delete,
      * 'protected-post' for password-protected content the caller may not
@@ -748,13 +752,17 @@ class Registrar
             return 'insufficient_scope';
         }
 
-        $allowed = self::tier_permitted($a->tier)
-            && current_user_can($a->capability)
-            && Governance::is_ability_enabled($a)
-            && Governance::is_within_identity_scope($a);
-
-        if (! $allowed) {
-            return '';
+        if (! self::tier_permitted($a->tier)) {
+            return 'tier';
+        }
+        if (! current_user_can($a->capability)) {
+            return 'capability_missing:' . $a->capability;
+        }
+        if (! Governance::is_ability_enabled($a)) {
+            return 'governance_disabled';
+        }
+        if (! Governance::is_within_identity_scope($a)) {
+            return 'identity_scope';
         }
 
         // Every post and post type the input names: plugin-private and
