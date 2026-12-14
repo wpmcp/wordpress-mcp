@@ -50,6 +50,23 @@ if (! defined('ABSPATH')) {
  *   (_background.image.useDynamicData) stays editable: Bricks renders it as
  *   an image and prints it through esc_url_raw() in quotes
  *   (Assets::generate_css_url_value()).
+ * - Selectors (wpmcp-pro#983): Bricks prints an element's or a class's
+ *   selectors[].selector, the element's CSS id (_cssId, after rendering its
+ *   dynamic data) and its id raw as the rule's selector
+ *   (Assets::generate_inline_css_from_element(), generate_global_classes(),
+ *   Helpers::get_element_attribute_id(), which only runs esc_attr()), so
+ *   each is judged with Code_Values::css_selector().
+ * - Global variables and palette colors, when the code fields read one of
+ *   those design lists (wpmcp-pro#983): Bricks prints them in :root as
+ *   "--name: value;" and "--bricks-color-<id>: value;"
+ *   (Assets::format_variables_as_css(), generate_inline_css_color_vars(),
+ *   which renders dynamic data in raw first), so a variable's name and
+ *   value and a color's values are judged with Code_Values::css_value().
+ *
+ * Not written by WP MCP for a user without unfiltered_html, so not read
+ * here: page settings (_bricks_page_settings, protected meta the generic
+ * meta writers refuse) and theme styles (bricks_theme_styles, an option
+ * update-option refuses with the other bricks_ options).
  * @api pro
  */
 final class Bricks_Code_Fields implements Code_Fields
@@ -68,8 +85,21 @@ final class Bricks_Code_Fields implements Code_Fields
      */
     private const NOT_STYLE = ['_attributes', '_interactions', '_conditions', '_cssGlobalClasses', '_cssClasses', '_cssId', '_children'];
 
+    /** The values of a palette color Bricks prints (light and dark modes, the raw value, its hex and rgb forms). */
+    private const COLOR_VALUES = ['light', 'dark', 'raw', 'hex', 'rgb', 'hsl'];
+
     /** @var array<string, array<mixed>|null> Controls read from the Bricks registry, by element name ('' for every element). */
     private array $controls = [];
+
+    /**
+     * @param string $design_list The design list the values are, 'variables' or 'palettes'
+     *                            (update-builder-content design_system), '' for elements and classes.
+     *
+     * @api pro
+     */
+    public function __construct(private readonly string $design_list = '')
+    {
+    }
 
     /**
      * @return list<string>
@@ -78,9 +108,9 @@ final class Bricks_Code_Fields implements Code_Fields
      */
     public function code(mixed $value): array
     {
-        $out = [];
+        $out = $this->design_code($value);
         foreach (Decoded_Tree::nodes($value) as $node) {
-            array_push($out, ...$this->element_code($node), ...$this->interaction_code($node), ...$this->style_code($node));
+            array_push($out, ...$this->element_code($node), ...$this->interaction_code($node), ...$this->style_code($node), ...$this->selector_code($node));
             // Custom CSS on an element or a global class, printed as given
             // (wpmcp-pro#439). Global class writes take these code fields too.
             // Bricks reads the breakpoint, state and variant keys
@@ -142,6 +172,68 @@ final class Bricks_Code_Fields implements Code_Fields
                 }
                 $text  = $attribute['value'] ?? '';
                 $out[] = Code_Values::attribute($name, is_scalar($text) ? (string) $text : '');
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The strings an element or a global class has printed as its rule's
+     * selector (wpmcp-pro#983): its id and name, its CSS id and each of its
+     * selectors' selector.
+     *
+     * @param array<mixed> $node
+     * @return list<string>
+     */
+    private function selector_code(array $node): array
+    {
+        if (! is_string($node['name'] ?? null) || ! is_array($node['settings'] ?? null)) {
+            return [];
+        }
+        $selectors = [$node['id'] ?? null, $node['name'], $node['settings']['_cssId'] ?? null];
+        foreach (Decoded_Tree::fields($node['selectors'] ?? null) as $selector) {
+            $selectors[] = Decoded_Tree::fields($selector)['selector'] ?? null;
+        }
+        $out = [];
+        foreach ($selectors as $selector) {
+            $code = is_string($selector) ? Code_Values::css_selector('bricks selector', $selector) : null;
+            if (null !== $code) {
+                $out[] = $code;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * A design list's variable names and values or palette color values
+     * that break out of :root (wpmcp-pro#983).
+     *
+     * @return list<string>
+     */
+    private function design_code(mixed $value): array
+    {
+        $values = [];
+        foreach (Decoded_Tree::fields($value) as $entry) {
+            $entry = Decoded_Tree::fields($entry);
+            if ('variables' === $this->design_list) {
+                $values[] = $entry['name'] ?? null;
+                $values[] = $entry['value'] ?? null;
+            } elseif ('palettes' === $this->design_list) {
+                foreach (Decoded_Tree::fields($entry['colors'] ?? null) as $color) {
+                    $color = Decoded_Tree::fields($color);
+                    foreach (self::COLOR_VALUES as $field) {
+                        $values[] = $color[ $field ] ?? null;
+                    }
+                }
+            }
+        }
+        $out = [];
+        foreach ($values as $css) {
+            $code = is_string($css) ? Code_Values::css_value('bricks design value', $css) : null;
+            if (null !== $code) {
+                $out[] = $code;
             }
         }
 

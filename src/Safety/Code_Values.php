@@ -69,13 +69,26 @@ final class Code_Values
         return self::css_breaks_out($value) ? self::of($kind, $value) : null;
     }
 
-    private static function css_breaks_out(string $value): bool
+    /**
+     * A selector a builder prints raw in front of its rule (a custom
+     * selector, a CSS id) as code, for Code_Fields::code(), when it does more
+     * than name what the rule styles: what css_value() refuses, and a ";" or
+     * "@" that ends the rule's prelude or starts an at-rule (wpmcp-pro#983).
+     * A selector that only names elements gives null and stays editable.
+     * @api pro
+     */
+    public static function css_selector(string $kind, string $value): ?string
     {
-        // The HTML parser ends a style element at "</" whatever CSS says.
-        if (false !== strpos($value, '</')) {
-            return true;
-        }
-        // CSS escapes and comments hide a function name from a plain search.
+        return self::css_breaks_out($value) || false !== strpbrk(self::css_text($value), ';@') ? self::of($kind, $value) : null;
+    }
+
+    /**
+     * CSS as the parser reads it, lower case: comments dropped and escapes
+     * decoded, since both hide a function name or a brace from a plain
+     * search.
+     */
+    private static function css_text(string $value): string
+    {
         $css = (string) preg_replace('~/\*.*?(\*/|$)~s', '', $value);
         $css = (string) preg_replace_callback(
             '~\\\\([0-9a-fA-F]{1,6})\s?|\\\\(.)~s',
@@ -83,7 +96,17 @@ final class Code_Values
             static fn (array $m): string => '' === $m[1] ? $m[2] : (hexdec($m[1]) < 0x80 ? chr((int) hexdec($m[1])) : 'x'),
             $css
         );
-        $css = strtolower($css);
+
+        return strtolower($css);
+    }
+
+    private static function css_breaks_out(string $value): bool
+    {
+        // The HTML parser ends a style element at "</" whatever CSS says.
+        if (false !== strpos($value, '</')) {
+            return true;
+        }
+        $css = self::css_text($value);
         if (strpbrk($css, '{}') !== false || false !== strpos($css, '@import') || false !== strpos($css, 'expression(')) {
             return true;
         }
