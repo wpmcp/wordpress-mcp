@@ -500,11 +500,13 @@ final class FunnelKit_Funnel_Snapshot
         if ('wfob_bump' === $type && is_callable([ 'WFOB_Common', 'delete_transient' ])) {
             call_user_func([ 'WFOB_Common', 'delete_transient' ], $post_id);
         }
-        if (in_array($type, [ 'wfocu_funnel', 'wfocu_offer' ], true) && class_exists('WooFunnels_Transient') && method_exists('WooFunnels_Transient', 'get_instance')) {
-            \WooFunnels_Transient::get_instance()->delete_all_transients('upstroke');
+        $transients = is_callable([ 'WooFunnels_Transient', 'get_instance' ]) ? call_user_func([ 'WooFunnels_Transient', 'get_instance' ]) : null;
+        if (in_array($type, [ 'wfocu_funnel', 'wfocu_offer' ], true) && is_object($transients) && is_callable([ $transients, 'delete_all_transients' ])) {
+            call_user_func([ $transients, 'delete_all_transients' ], 'upstroke');
         }
-        if (class_exists('WooFunnels_Cache') && method_exists('WooFunnels_Cache', 'get_instance')) {
-            \WooFunnels_Cache::get_instance()->reset_cache('', true);
+        $cache = is_callable([ 'WooFunnels_Cache', 'get_instance' ]) ? call_user_func([ 'WooFunnels_Cache', 'get_instance' ]) : null;
+        if (is_object($cache) && is_callable([ $cache, 'reset_cache' ])) {
+            call_user_func([ $cache, 'reset_cache' ], '', true);
         }
     }
 
