@@ -2030,7 +2030,7 @@ class Rollback_Service
 
     private static function is_funnelkit(array $snapshot): bool
     {
-        return in_array($snapshot['object_type'] ?? '', [ FunnelKit_Funnel_Snapshot::TYPE, FunnelKit_Funnel_Snapshot::CREATE_TYPE ], true);
+        return in_array($snapshot['object_type'] ?? '', [ FunnelKit_Funnel_Snapshot::TYPE, FunnelKit_Funnel_Snapshot::CREATE_TYPE, FunnelKit_Experiment_Snapshot::TYPE ], true);
     }
 
     /**
@@ -2062,8 +2062,10 @@ class Rollback_Service
         // step posts (checkout products and prices included), and every
         // funnel write takes manage_woocommerce, so restoring one takes it
         // too (issue #500), and FunnelKit's own access check as well, which
-        // may_restore() asks (issue #551).
-        if (in_array($type, [ FunnelKit_Funnel_Snapshot::TYPE, FunnelKit_Funnel_Snapshot::CREATE_TYPE ], true)) {
+        // may_restore() asks (issue #551). An A/B experiment snapshot is the
+        // experiment's row and its control step's run state, and its start
+        // and stop take the same (issue #1627).
+        if (in_array($type, [ FunnelKit_Funnel_Snapshot::TYPE, FunnelKit_Funnel_Snapshot::CREATE_TYPE, FunnelKit_Experiment_Snapshot::TYPE ], true)) {
             return [ [ 'manage_woocommerce' ] ];
         }
         // BuddyPress rows hold group memberships, activity content and
@@ -2888,12 +2890,13 @@ class Rollback_Service
 
     /**
      * Whether rollback-session undoes this snapshot on its own, newest
-     * first, because it covers only part of its object (pass 1 of
-     * restore_session()).
+     * first, because it covers only part of its object, or (an A/B
+     * experiment, issue #1627) is restored only while its object is as its
+     * own write left it (pass 1 of restore_session()).
      */
     private static function is_session_reverse_snapshot(array $snapshot): bool
     {
-        return in_array($snapshot['object_type'], [ 'db_rows', 'db_cleanup', 'acf_options', 'option_set', 'redirection_item', 'plugin_table_rows', 'buddypress_rows', 'bbpress_posts', 'crm_rows', 'funnelkit_automations', 'amelia_rows', 'helpdesk_ticket', 'action_scheduler', 'surecart_object', Wc_Shipping_Zone_Snapshot::TYPE, Wc_Shipping_Zone_Snapshot::CREATE_TYPE ], true)
+        return in_array($snapshot['object_type'], [ 'db_rows', 'db_cleanup', 'acf_options', 'option_set', 'redirection_item', 'plugin_table_rows', 'buddypress_rows', 'bbpress_posts', 'crm_rows', 'funnelkit_automations', 'funnelkit_experiment', 'amelia_rows', 'helpdesk_ticket', 'action_scheduler', 'surecart_object', Wc_Shipping_Zone_Snapshot::TYPE, Wc_Shipping_Zone_Snapshot::CREATE_TYPE ], true)
             || self::is_compiled_widget_snapshot($snapshot);
     }
 
@@ -3916,6 +3919,7 @@ class Rollback_Service
             'surecart_object',
             'funnelkit_funnel',
             'funnelkit_funnel_create',
+            'funnelkit_experiment',
             'amelia_rows',
             'db_cleanup',
             'wc_tax_rate',
@@ -4258,6 +4262,12 @@ class Rollback_Service
 
         if ('funnelkit_funnel_create' === $snapshot['object_type']) {
             self::warn_if(FunnelKit_Funnel_Snapshot::undo_creation($snapshot));
+            return;
+        }
+
+        // FunnelKit_Experiment_Snapshot::TYPE, spelled as a literal for the restorable-types parity test (issue #1627).
+        if ('funnelkit_experiment' === $snapshot['object_type']) {
+            self::warn_if(FunnelKit_Experiment_Snapshot::restore($snapshot));
             return;
         }
 
