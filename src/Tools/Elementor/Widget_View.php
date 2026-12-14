@@ -32,7 +32,11 @@ class Widget_View
         ];
     }
 
-    /** Whether a widget is an atomic (Elementor v4, e-*) element: props, not controls. */
+    /**
+     * Whether a widget is an atomic (Elementor v4, e-*) element: props, not controls.
+     *
+     * @api pro
+     */
     public static function is_atomic(object $widget): bool
     {
         return method_exists($widget, 'get_props_schema') || is_a($widget, '\\Elementor\\Modules\\AtomicWidgets\\Elements\\Atomic_Widget_Base');
@@ -43,6 +47,7 @@ class Widget_View
      * namespace, promotion placeholders included), elementor-pro, the slug
      * of the plugin whose directory holds the class, theme:<slug> for a
      * theme, or custom (anything else, such as a class loaded from mu-plugins).
+     * @api pro
      */
     public static function source(object $widget): string
     {
@@ -60,7 +65,11 @@ class Widget_View
         return self::in_plugins_dir($widget) ? $slug : 'theme:' . $slug;
     }
 
-    /** The plugin or theme directory the widget class lives in, or '' when neither. */
+    /**
+     * The plugin or theme directory the widget class lives in, or '' when neither.
+     *
+     * @api pro
+     */
     public static function plugin_slug(object $widget): string
     {
         $file = self::class_file($widget);

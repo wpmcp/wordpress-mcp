@@ -3921,6 +3921,21 @@
                     "required": 2,
                     "return": "string"
                 },
+                "css_selector": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "kind",
+                            "type": "string"
+                        },
+                        {
+                            "name": "value",
+                            "type": "string"
+                        }
+                    ],
+                    "required": 2,
+                    "return": "?string"
+                },
                 "css_value": {
                     "static": true,
                     "params": [
@@ -4884,6 +4899,7 @@
                 "REFUSED_CREATION_CHANGED",
                 "REFUSED_CRM",
                 "REFUSED_ERASED",
+                "REFUSED_EXPERIMENT_CHANGED",
                 "REFUSED_FILE",
                 "REFUSED_NOT_OWNER",
                 "REFUSED_POST",
@@ -5015,6 +5031,12 @@
                     "return": "array"
                 },
                 "take_outcome": {
+                    "static": true,
+                    "params": [],
+                    "required": 0,
+                    "return": "array"
+                },
+                "take_pages_not_restored": {
                     "static": true,
                     "params": [],
                     "required": 0,
@@ -5239,9 +5261,23 @@
         "WPMCP\\Safety\\Session_Id": {
             "kind": "class",
             "constants": [
+                "CONNECTION_PREFIX",
+                "CURRENT",
                 "SHARED"
             ],
             "methods": {
+                "connection": {
+                    "static": true,
+                    "params": [],
+                    "required": 0,
+                    "return": "?string"
+                },
+                "current": {
+                    "static": true,
+                    "params": [],
+                    "required": 0,
+                    "return": "string"
+                },
                 "given": {
                     "static": true,
                     "params": [
@@ -5259,6 +5295,17 @@
                         {
                             "name": "args",
                             "type": "array"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "string"
+                },
+                "record_under": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "session",
+                            "type": "string"
                         }
                     ],
                     "required": 1,
@@ -8371,6 +8418,11 @@
                             "name": "builder",
                             "type": "string",
                             "default": "'breakdance'"
+                        },
+                        {
+                            "name": "design_list",
+                            "type": "string",
+                            "default": "''"
                         }
                     ],
                     "required": 0,
@@ -8930,6 +8982,18 @@
             "kind": "class",
             "constants": [],
             "methods": {
+                "__construct": {
+                    "static": false,
+                    "params": [
+                        {
+                            "name": "design_list",
+                            "type": "string",
+                            "default": "''"
+                        }
+                    ],
+                    "required": 0,
+                    "return": null
+                },
                 "code": {
                     "static": false,
                     "params": [
@@ -11069,23 +11133,6 @@
                 }
             }
         },
-        "WPMCP\\Tools\\Compose\\Page_Composer": {
-            "kind": "interface",
-            "constants": [],
-            "methods": {
-                "compose": {
-                    "static": false,
-                    "params": [
-                        {
-                            "name": "sections",
-                            "type": "array"
-                        }
-                    ],
-                    "required": 1,
-                    "return": "array"
-                }
-            }
-        },
         "WPMCP\\Tools\\Compose\\Page_Composers": {
             "kind": "class",
             "constants": [
@@ -11119,6 +11166,29 @@
                     "params": [],
                     "required": 0,
                     "return": "WPMCP\\Tools\\Compose\\Page_Composers"
+                }
+            }
+        },
+        "WPMCP\\Tools\\Compose\\Permission_Gated_Composer": {
+            "kind": "interface",
+            "constants": [],
+            "methods": {
+                "compose": {
+                    "static": false,
+                    "params": [
+                        {
+                            "name": "sections",
+                            "type": "array"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "array"
+                },
+                "required_ability": {
+                    "static": false,
+                    "params": [],
+                    "required": 0,
+                    "return": "string"
                 }
             }
         },
@@ -11192,6 +11262,12 @@
                     ],
                     "required": 2,
                     "return": "void"
+                },
+                "code_meta_keys": {
+                    "static": true,
+                    "params": [],
+                    "required": 0,
+                    "return": "array"
                 },
                 "content_note": {
                     "static": true,
@@ -11279,6 +11355,57 @@
                     ],
                     "required": 1,
                     "return": "WP_Query"
+                }
+            }
+        },
+        "WPMCP\\Tools\\Context\\Get_Rendered_Html": {
+            "kind": "class",
+            "constants": [
+                "DEFAULT_CHUNK",
+                "MAX_BYTES",
+                "MAX_CHUNK",
+                "MIN_CHUNK"
+            ],
+            "methods": {
+                "__construct": {
+                    "static": false,
+                    "params": [
+                        {
+                            "name": "resolver",
+                            "type": "?callable",
+                            "default": "NULL"
+                        }
+                    ],
+                    "required": 0,
+                    "return": null
+                },
+                "get_last_pinned_ip": {
+                    "static": false,
+                    "params": [],
+                    "required": 0,
+                    "return": "?string"
+                },
+                "handle": {
+                    "static": false,
+                    "params": [
+                        {
+                            "name": "args",
+                            "type": "array"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "array"
+                },
+                "target": {
+                    "static": false,
+                    "params": [
+                        {
+                            "name": "args",
+                            "type": "array"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "string"
                 }
             }
         },
@@ -11547,12 +11674,19 @@
                 "INTERNAL_STORE_TABLE_SUFFIXES",
                 "MAX_ROWS",
                 "NETWORK_TABLES",
+                "SCRIPT_OPTIONS",
                 "SECRET_MASK",
                 "SECRET_META_KEYS",
                 "SECRET_USER_COLUMNS",
                 "SYSTEM_SCHEMAS"
             ],
             "methods": {
+                "assert_raw_write_allowed": {
+                    "static": true,
+                    "params": [],
+                    "required": 0,
+                    "return": "void"
+                },
                 "audit": {
                     "static": true,
                     "params": [
@@ -11596,6 +11730,25 @@
                     ],
                     "required": 2,
                     "return": "array"
+                },
+                "code_rows_refusal": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "table",
+                            "type": "string"
+                        },
+                        {
+                            "name": "where",
+                            "type": "array"
+                        },
+                        {
+                            "name": "data",
+                            "type": "array"
+                        }
+                    ],
+                    "required": 3,
+                    "return": "?string"
                 },
                 "columns": {
                     "static": true,
@@ -11668,6 +11821,17 @@
                     "required": 1,
                     "return": "void"
                 },
+                "is_code_snippets_table": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "table",
+                            "type": "string"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "bool"
+                },
                 "is_internal_store_table": {
                     "static": true,
                     "params": [
@@ -11722,6 +11886,17 @@
                     ],
                     "required": 1,
                     "return": "bool"
+                },
+                "js_gate_refusal": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "what",
+                            "type": "string"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "string"
                 },
                 "mask_gateway_secrets": {
                     "static": true,
@@ -11789,6 +11964,17 @@
                     "required": 1,
                     "return": "string"
                 },
+                "php_gate_refusal": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "what",
+                            "type": "string"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "string"
+                },
                 "primary_key": {
                     "static": true,
                     "params": [
@@ -11799,6 +11985,12 @@
                     ],
                     "required": 1,
                     "return": "array"
+                },
+                "raw_write_refusal": {
+                    "static": true,
+                    "params": [],
+                    "required": 0,
+                    "return": "?WP_Error"
                 },
                 "reads_option_value": {
                     "static": true,
@@ -12752,6 +12944,57 @@
                 }
             }
         },
+        "WPMCP\\Tools\\Elementor\\Elementor_Settings_Code_Fields": {
+            "kind": "class",
+            "constants": [],
+            "methods": {
+                "__construct": {
+                    "static": false,
+                    "params": [
+                        {
+                            "name": "kit",
+                            "type": "bool",
+                            "default": "true"
+                        }
+                    ],
+                    "required": 0,
+                    "return": null
+                },
+                "code": {
+                    "static": false,
+                    "params": [
+                        {
+                            "name": "value",
+                            "type": "mixed"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "array"
+                },
+                "is_kit": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "post_id",
+                            "type": "int"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "bool"
+                },
+                "markup": {
+                    "static": false,
+                    "params": [
+                        {
+                            "name": "value",
+                            "type": "mixed"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "array"
+                }
+            }
+        },
         "WPMCP\\Tools\\Elementor\\Global_Class_Schema": {
             "kind": "class",
             "constants": [
@@ -12761,6 +13004,12 @@
                 "STATES"
             ],
             "methods": {
+                "active_breakpoints": {
+                    "static": true,
+                    "params": [],
+                    "required": 0,
+                    "return": "array"
+                },
                 "is_supported": {
                     "static": true,
                     "params": [],
@@ -12851,6 +13100,7 @@
             "kind": "class",
             "constants": [
                 "LINKED_KEY",
+                "LINKED_POSTS_KEY",
                 "META_KEY",
                 "REPOSITORY",
                 "SNAPSHOT_TYPE",
@@ -13021,6 +13271,11 @@
                         {
                             "name": "params",
                             "type": "array"
+                        },
+                        {
+                            "name": "stored",
+                            "type": "array",
+                            "default": "array (\n)"
                         }
                     ],
                     "required": 2,
@@ -13226,6 +13481,17 @@
                     "required": 1,
                     "return": "array"
                 },
+                "is_atomic": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "widget",
+                            "type": "object"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "bool"
+                },
                 "is_promotion": {
                     "static": true,
                     "params": [
@@ -13236,6 +13502,17 @@
                     ],
                     "required": 1,
                     "return": "bool"
+                },
+                "plugin_slug": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "widget",
+                            "type": "object"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "string"
                 },
                 "shared_summary": {
                     "static": true,
@@ -13251,6 +13528,17 @@
                     ],
                     "required": 2,
                     "return": "array"
+                },
+                "source": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "widget",
+                            "type": "object"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "string"
                 },
                 "summary": {
                     "static": true,
@@ -13582,7 +13870,30 @@
         "WPMCP\\Tools\\Portable\\Bundle_Item_Refused": {
             "kind": "class",
             "constants": [],
-            "methods": []
+            "methods": {
+                "__construct": {
+                    "static": false,
+                    "params": [
+                        {
+                            "name": "message",
+                            "type": "string"
+                        },
+                        {
+                            "name": "data",
+                            "type": "array",
+                            "default": "array (\n)"
+                        }
+                    ],
+                    "required": 1,
+                    "return": null
+                },
+                "data": {
+                    "static": false,
+                    "params": [],
+                    "required": 0,
+                    "return": "array"
+                }
+            }
         },
         "WPMCP\\Tools\\Portable\\Bundle_Kind": {
             "kind": "interface",

@@ -31,10 +31,18 @@ final class Session_Id
      */
     public const SHARED = 'default';
 
-    /** The prefix of a connection's automatic session (connection()). */
+    /**
+     * The prefix of a connection's automatic session (connection()).
+     *
+     * @api pro
+     */
     public const CONNECTION_PREFIX = 'conn-';
 
-    /** The session_id that names the caller's own session (wpmcp-pro#598). */
+    /**
+     * The session_id that names the caller's own session (wpmcp-pro#598).
+     *
+     * @api pro
+     */
     public const CURRENT = 'current';
 
     /**
@@ -66,6 +74,7 @@ final class Session_Id
      * hex of the sha256 of the transport's Mcp-Session-Id, or, without one,
      * of the OAuth client and user of the bearer token. A reconnect gets a
      * new Mcp-Session-Id and so starts a new group (wpmcp-pro#597).
+     * @api pro
      */
     public static function connection(): ?string
     {
@@ -86,6 +95,7 @@ final class Session_Id
     /**
      * The session a write recorded under $session records under: the
      * connection's own in place of the shared one, when there is one.
+     * @api pro
      */
     public static function record_under(string $session): string
     {
@@ -96,6 +106,7 @@ final class Session_Id
      * The session a write that names none records under right now, which
      * session_id "current" stands for: the connection's own, else the
      * shared one (wpmcp-pro#598).
+     * @api pro
      */
     public static function current(): string
     {

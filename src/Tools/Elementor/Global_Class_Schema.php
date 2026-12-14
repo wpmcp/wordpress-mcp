@@ -194,6 +194,7 @@ class Global_Class_Schema
      * order. Every known breakpoint when Elementor cannot say.
      *
      * @return array<int,string>
+     * @api pro
      */
     public static function active_breakpoints(): array
     {
