@@ -114,11 +114,15 @@ final class FunnelKit_Experiment_Snapshot
         $data   = is_array($snapshot['data'] ?? null) ? $snapshot['data'] : [];
         $id     = self::id($snapshot);
         $before = self::as_state($data['before'] ?? null);
-        if ($id <= 0 || true !== ($data['exists'] ?? null) || null === $before) {
+        if ($id <= 0 || true !== ($data['exists'] ?? null)) {
             return null;
         }
         if (! self::may_restore()) {
             throw new Mutation_Failed('Rollback refused: restoring a FunnelKit A/B experiment requires the "manage_woocommerce" capability and FunnelKit\'s own permission to edit funnels.');
+        }
+        // Fails closed: a snapshot that says the experiment existed but holds no readable state restores nothing and says so.
+        if (null === $before) {
+            return sprintf('FunnelKit experiment %d was left as it is: its snapshot could not be read.', $id);
         }
         $after = self::as_state($data['after'] ?? null);
         if (null === $after) {
