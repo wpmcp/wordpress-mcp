@@ -31,6 +31,8 @@ class List_Widgets
 
         $widget_types = \Elementor\Plugin::instance()->widgets_manager->get_widget_types();
         $catalog      = Widget_Catalog::summaries();
+        $source       = is_string($args['source'] ?? null) ? $args['source'] : '';
+        $plugin       = is_string($args['plugin'] ?? null) ? $args['plugin'] : '';
 
         $rows = [];
         foreach ($widget_types as $widget) {
@@ -48,11 +50,11 @@ class List_Widgets
                 continue;
             }
 
-            if (! empty($args['source']) && $row['source'] !== $args['source']) {
+            if ('' !== $source && $row['source'] !== $source) {
                 continue;
             }
 
-            if (! empty($args['plugin']) && $row['plugin'] !== $args['plugin']) {
+            if ('' !== $plugin && $row['plugin'] !== $plugin) {
                 continue;
             }
 

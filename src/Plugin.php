@@ -5654,8 +5654,8 @@ final class Plugin
                 'type'       => 'object',
                 'properties' => [
                     'tier'     => [ 'type' => 'string' ],
-                    'source'   => [ 'type' => 'string' ],
-                    'plugin'   => [ 'type' => 'string' ],
+                    'source'   => [ 'type' => 'string' ], // central-list-ok: list-widgets filter input
+                    'plugin'   => [ 'type' => 'string' ], // central-list-ok: list-widgets filter input
                     'category' => [ 'type' => 'string' ],
                     'search'   => [ 'type' => 'string' ],
                 ],
