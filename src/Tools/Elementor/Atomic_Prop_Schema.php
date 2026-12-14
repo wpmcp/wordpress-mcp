@@ -34,7 +34,7 @@ if (! defined('ABSPATH')) {
  */
 class Atomic_Prop_Schema
 {
-    /** @var array<string, array<string, array{kind: string, aliases: array<int,string>, enum: ?array<int,string>}>> */
+    /** @var array<string, array<string, array{kind: string, aliases: array<int,string>, enum: ?array<int,string>, accepts: array<int,string>, default: ?array<string,mixed>}>> */
     private static array $cache = [];
 
     /** @var array<string, array|\Throwable>|null Recorded schemas that stand in for the live registry. */
@@ -81,7 +81,7 @@ class Atomic_Prop_Schema
     }
 
     /**
-     * @return array<string, array{kind: string, aliases: array<int,string>, enum: ?array<int,string>}>
+     * @return array<string, array{kind: string, aliases: array<int,string>, enum: ?array<int,string>, accepts: array<int,string>, default: ?array<string,mixed>}>
      *         Prop name => metadata. Empty when the type is unknown here
      *         (not an atomic element, or Elementor is not loaded).
      */
@@ -165,7 +165,7 @@ class Atomic_Prop_Schema
      * Elementor may be absent, pre-4.0, or the type may simply not be atomic,
      * and all of those mean "no metadata", never a fatal.
      *
-     * @return array<string, array{kind: string, aliases: array<int,string>, enum: ?array<int,string>}>
+     * @return array<string, array{kind: string, aliases: array<int,string>, enum: ?array<int,string>, accepts: array<int,string>, default: ?array<string,mixed>}>
      */
     private static function read_live(string $element_type): array
     {
@@ -205,6 +205,7 @@ class Atomic_Prop_Schema
                 'aliases' => $aliases,
                 'enum'    => self::enum_of($primary),
                 'accepts' => self::accepted_kinds($prop_type),
+                'default' => self::default_of($primary) ?? self::default_of($prop_type),
             ];
         }
 
@@ -307,6 +308,31 @@ class Atomic_Prop_Schema
         return array_values(array_filter(array_map('strval', $aliases), static fn ($alias) => '' !== $alias));
     }
 
+    /** @return array<string,mixed>|null The prop's default in stored `$$type` form, when Elementor declares one. */
+    private static function default_of(object $prop_type): ?array
+    {
+        if (! method_exists($prop_type, 'get_default')) {
+            return null;
+        }
+
+        try {
+            $default = $prop_type->get_default();
+        } catch (\Throwable $e) {
+            return null;
+        }
+
+        if (! is_array($default) || [] === $default) {
+            return null;
+        }
+
+        $out = [];
+        foreach ($default as $key => $value) {
+            $out[ (string) $key ] = $value;
+        }
+
+        return $out;
+    }
+
     /** @return array<int,string>|null */
     private static function enum_of(object $prop_type): ?array
     {
@@ -329,7 +355,7 @@ class Atomic_Prop_Schema
      * Recorded fixtures are written in the same shape the live reader emits,
      * with aliases/enum optional.
      *
-     * @return array<string, array{kind: string, aliases: array<int,string>, enum: ?array<int,string>}>
+     * @return array<string, array{kind: string, aliases: array<int,string>, enum: ?array<int,string>, accepts: array<int,string>, default: ?array<string,mixed>}>
      */
     private static function normalize_recorded(array $recorded): array
     {
@@ -351,6 +377,7 @@ class Atomic_Prop_Schema
                 'accepts' => isset($meta['accepts']) && is_array($meta['accepts']) && [] !== $meta['accepts']
                     ? array_values(array_map('strval', $meta['accepts']))
                     : [$kind],
+                'default' => isset($meta['default']) && is_array($meta['default']) ? $meta['default'] : null,
             ];
         }
 
