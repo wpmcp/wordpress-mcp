@@ -123,6 +123,9 @@ class Rewrite_Site_Urls
         // true, the string "false") stays on the side that writes nothing.
         $dry_run = false !== ($args['dry_run'] ?? true);
         $confirm = true === ($args['confirm'] ?? null);
+        if (! $dry_run) {
+            Network_Scope::assert_unfiltered_html('rewrite-site-urls');
+        }
 
         foreach (['from_url' => $from_url, 'to_url' => $to_url] as $name => $url) {
             if ('' === $url || ! preg_match('#^https?://#', $url)) {
