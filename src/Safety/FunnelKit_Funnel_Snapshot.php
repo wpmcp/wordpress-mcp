@@ -219,6 +219,7 @@ final class FunnelKit_Funnel_Snapshot
             }
             clean_post_cache($post_id);
             wp_cache_delete($post_id, 'post_meta');
+            self::flush_step_caches($post_id);
         }
 
         $row = (array) $data['row'];
@@ -483,6 +484,27 @@ final class FunnelKit_Funnel_Snapshot
             }
         } catch (\Throwable $e) {
             unset($e);
+        }
+    }
+
+    /**
+     * The copies Funnel Builder Pro keeps of a restored step post's meta
+     * (wordpress-mcp#500): the order bump module serves a bump's products
+     * from a day-long transient, and the upsell module its offers from its
+     * own transients, so a raw meta restore alone would leave the shop
+     * showing the undone products on the next requests.
+     */
+    private static function flush_step_caches(int $post_id): void
+    {
+        $type = (string) get_post_type($post_id);
+        if ('wfob_bump' === $type && is_callable([ 'WFOB_Common', 'delete_transient' ])) {
+            call_user_func([ 'WFOB_Common', 'delete_transient' ], $post_id);
+        }
+        if (in_array($type, [ 'wfocu_funnel', 'wfocu_offer' ], true) && class_exists('WooFunnels_Transient') && method_exists('WooFunnels_Transient', 'get_instance')) {
+            \WooFunnels_Transient::get_instance()->delete_all_transients('upstroke');
+        }
+        if (class_exists('WooFunnels_Cache') && method_exists('WooFunnels_Cache', 'get_instance')) {
+            \WooFunnels_Cache::get_instance()->reset_cache('', true);
         }
     }
 
