@@ -248,10 +248,9 @@ class Endpoints
      */
     private static function home_is(string $host, string $path): bool
     {
-        $home = (array) wp_parse_url(home_url());
-
-        return strtolower((string) ($home['host'] ?? '')) === strtolower($host)
-            && '/' . trim((string) ($home['path'] ?? ''), '/') === '/' . trim($path, '/');
+        // Host and port, as multisite stores the domain (wpmcp-pro#711).
+        return Network_Sites::host_of(home_url()) === strtolower($host)
+            && '/' . trim((string) wp_parse_url(home_url(), PHP_URL_PATH), '/') === '/' . trim($path, '/');
     }
 
     /**
