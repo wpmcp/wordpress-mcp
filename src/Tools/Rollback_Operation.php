@@ -64,6 +64,13 @@ class Rollback_Operation
             $out['partial']           = true;
             $out                      = Rollback_Service::skipped_result($out, $skipped);
         }
+        // A global class delete whose page undo points the history cap
+        // pruned: the class is back, those pages are not (wpmcp-pro#765).
+        $not_restored = Rollback_Service::take_pages_not_restored();
+        if ([] !== $not_restored) {
+            $out['partial']            = true;
+            $out['pages_not_restored'] = $not_restored;
+        }
         // A created post the undo moved to the trash is named (issue #822):
         // restore-post brings it back.
         $trashed = Rollback_Service::take_trashed();
