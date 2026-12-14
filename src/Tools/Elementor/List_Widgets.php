@@ -14,6 +14,10 @@ if (! defined('ABSPATH')) {
  * name/title. Elementor Pro promotion placeholders are reported as
  * unavailable pro widgets, never as free ones.
  *
+ * Rows say where a widget comes from (source, plugin) and whether it is an
+ * atomic e-* element; `source` and `plugin` filter on those, and
+ * counts_by_source tallies the rows returned (wpmcp-pro#478).
+ *
  * Never mutates anything, so this is not routed through the safety core.
  * Degrades gracefully with a WP_Error when Elementor is not loaded.
  */
@@ -27,6 +31,8 @@ class List_Widgets
 
         $widget_types = \Elementor\Plugin::instance()->widgets_manager->get_widget_types();
         $catalog      = Widget_Catalog::summaries();
+        $source       = is_string($args['source'] ?? null) ? $args['source'] : '';
+        $plugin       = is_string($args['plugin'] ?? null) ? $args['plugin'] : '';
 
         $rows = [];
         foreach ($widget_types as $widget) {
@@ -44,6 +50,14 @@ class List_Widgets
                 continue;
             }
 
+            if ('' !== $source && $row['source'] !== $source) {
+                continue;
+            }
+
+            if ('' !== $plugin && $row['plugin'] !== $plugin) {
+                continue;
+            }
+
             if (! empty($args['search']) && ! self::matches_search($row, (string) $args['search'])) {
                 continue;
             }
@@ -51,7 +65,10 @@ class List_Widgets
             $rows[] = $row;
         }
 
-        return [ 'widgets' => $rows ];
+        return [
+            'widgets'          => $rows,
+            'counts_by_source' => array_count_values(array_column($rows, 'source')),
+        ];
     }
 
     private static function matches_search(array $row, string $search): bool
