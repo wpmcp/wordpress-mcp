@@ -485,7 +485,7 @@ final class Amelia_Pack
                     'properties' => [ 'appointment_id' => $id, 'start' => $time, 'run_integrations' => [ 'type' => 'boolean' ] ] + $notify,
                     'required'   => [ 'appointment_id', 'start' ],
                 ],
-                'validate'     => static fn (array $args): ?array => self::exists('appointments', (int) $args['appointment_id'], 'Appointment') ?? self::time_refusal((string) $args['start']) ?? self::appointment_integrations_refusal($args, 'Moving an Amelia appointment', 'moved', 'move it'),
+                'validate'     => static fn (array $args): ?array => self::reschedule_refusal($args),
                 'snapshot'     => $rows('amelia_appointment', 'appointment_id'),
                 'handler'      => static fn (array $args, array $context): array => self::reschedule($args, $context),
             ],
@@ -498,7 +498,7 @@ final class Amelia_Pack
                     'properties' => [ 'appointment_id' => $id, 'status' => [ 'type' => 'string', 'enum' => self::STATUSES ], 'run_integrations' => [ 'type' => 'boolean' ] ] + $notify,
                     'required'   => [ 'appointment_id', 'status' ],
                 ],
-                'validate'     => static fn (array $args): ?array => self::exists('appointments', (int) $args['appointment_id'], 'Appointment') ?? self::status_refusal($args) ?? self::appointment_integrations_refusal($args, 'Changing an Amelia appointment\'s status', 'changed', 'change it'),
+                'validate'     => static fn (array $args): ?array => self::set_status_refusal($args),
                 'snapshot'     => $rows('amelia_appointment', 'appointment_id'),
                 'handler'      => static fn (array $args, array $context): array => self::set_status($args, $context),
             ],
@@ -872,6 +872,37 @@ final class Amelia_Pack
             'integrations_need_run_integrations',
             $action . ' always runs Amelia\'s integrations, which cannot be skipped: ' . self::APPOINTMENT_INTEGRATIONS . ' (as Amelia is set up). Nothing was ' . $done . '; pass run_integrations:true to ' . $verb . ' and let them run. Customer email and SMS stay held unless notify:true.'
         );
+    }
+
+    /**
+     * A move: the appointment and the time first, then Amelia's
+     * integrations (wpmcp-pro#1008).
+     *
+     * @param array<mixed> $args
+     * @return array<mixed>|null
+     */
+    private static function reschedule_refusal(array $args): ?array
+    {
+        $id    = is_scalar($args['appointment_id'] ?? null) ? (int) $args['appointment_id'] : 0;
+        $start = is_string($args['start'] ?? null) ? $args['start'] : '';
+        return self::exists('appointments', $id, 'Appointment')
+            ?? self::time_refusal($start)
+            ?? self::appointment_integrations_refusal($args, 'Moving an Amelia appointment', 'moved', 'move it');
+    }
+
+    /**
+     * A status change: the appointment and a real change first, then
+     * Amelia's integrations (wpmcp-pro#1008).
+     *
+     * @param array<mixed> $args
+     * @return array<mixed>|null
+     */
+    private static function set_status_refusal(array $args): ?array
+    {
+        $id = is_scalar($args['appointment_id'] ?? null) ? (int) $args['appointment_id'] : 0;
+        return self::exists('appointments', $id, 'Appointment')
+            ?? self::status_refusal($args)
+            ?? self::appointment_integrations_refusal($args, 'Changing an Amelia appointment\'s status', 'changed', 'change it');
     }
 
     private static function status_refusal(array $args): ?array
