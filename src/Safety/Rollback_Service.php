@@ -92,6 +92,13 @@ class Rollback_Service
      * release flavor ships one (the flavor class guard).
      */
     private const LINKED_OPERATIONS_KEY = 'linked_operations';
+
+    /**
+     * Snapshot data key of the same page undo points as operation id =>
+     * post id, the pages the write changed (wpmcp-pro#765). The same string
+     * as Global_Classes_Store::LINKED_POSTS_KEY.
+     */
+    private const LINKED_POSTS_KEY = 'linked_posts';
     /** @api pro */
     public const REFUSED_ERASED         = 'rollback_snapshot_erased';
     /** @api pro */
@@ -186,6 +193,15 @@ class Rollback_Service
      * @var array<int, array<string, mixed>>
      */
     private static array $skipped = [];
+
+    /**
+     * The pages the most recent undo of a global class write could not put
+     * back because their linked undo points were pruned (wpmcp-pro#765), so
+     * rollback-operation reports a partial restore naming them.
+     *
+     * @var array<int, int>
+     */
+    private static array $pages_not_restored = [];
 
     /**
      * The recovery session of the most recent forced undo, null when none
@@ -628,6 +644,68 @@ class Rollback_Service
         }
 
         return $out;
+    }
+
+    /**
+     * The pages a global class write changed whose linked undo point is no
+     * longer there (wpmcp-pro#765): the history cap pruned it, so an undo
+     * brings the class back without that page's references. Only rows that
+     * record their pages (LINKED_POSTS_KEY) can say; others list none.
+     *
+     * @param array<array-key, mixed> $row
+     * @return array<int, int> post ids
+     */
+    private static function pages_without_undo_point(array $row): array
+    {
+        $snapshot = is_array($row['snapshot'] ?? null) ? $row['snapshot'] : [];
+        if ('elementor_global_classes' !== ($snapshot['object_type'] ?? null)) {
+            return [];
+        }
+        $data  = is_array($snapshot['data'] ?? null) ? $snapshot['data'] : [];
+        $pages = is_array($data[ self::LINKED_POSTS_KEY ] ?? null) ? $data[ self::LINKED_POSTS_KEY ] : [];
+        $lost  = [];
+        foreach ($pages as $page_operation => $post_id) {
+            if (is_string($page_operation) && '' !== $page_operation && null === Snapshot_Store::get_by_operation($page_operation)) {
+                $lost[] = self::int_of($post_id);
+            }
+        }
+        sort($lost);
+
+        return $lost;
+    }
+
+    /**
+     * Report the pages a restored global class write could not put back
+     * (wpmcp-pro#765): a warning naming them, and the list rollback-operation
+     * returns as pages_not_restored with partial:true.
+     *
+     * @param array<int, int> $lost
+     */
+    private static function report_pages_not_restored(string $operation_id, array $lost): void
+    {
+        if ([] === $lost) {
+            return;
+        }
+        self::$pages_not_restored = $lost;
+        self::warn(sprintf(
+            'operation %s: %d page(s) using the deleted global class lost their undo points to the snapshot history limit and still lack its references: post id(s) %s. Re-apply the class on them by hand.',
+            $operation_id,
+            count($lost),
+            implode(', ', $lost)
+        ));
+    }
+
+    /**
+     * Return and clear the pages the most recent undo could not put back
+     * (wpmcp-pro#765).
+     *
+     * @return array<int, int>
+     */
+    public static function take_pages_not_restored(): array
+    {
+        $lost                     = self::$pages_not_restored;
+        self::$pages_not_restored = [];
+        return $lost;
     }
 
     /**
@@ -1554,6 +1632,10 @@ class Rollback_Service
         if (null !== $unit && null === $unit['refusal'] && [] !== $unit['linked']) {
             $preview['linked_operation_ids'] = array_map(static fn (array $r): string => self::str_of($r['operation_id'] ?? ''), $unit['linked']);
         }
+        $lost = self::pages_without_undo_point($row);
+        if ([] !== $lost) {
+            $preview['pages_not_restored'] = $lost;
+        }
         if (null !== $refusal) {
             $preview['refused']      = $refusal['message'];
             $preview['refusal_code'] = $refusal['code'];
@@ -1675,6 +1757,7 @@ class Rollback_Service
         self::$refusal   = null;
         self::$refusal_code = '';
         self::$skipped   = [];
+        self::$pages_not_restored = [];
         self::$recovery  = null;
         self::$force_via = '';
         self::$force_approval_id = '';
@@ -1779,8 +1862,13 @@ class Rollback_Service
             ));
             return true;
         }
+        $lost = self::pages_without_undo_point($row);
         if ([] !== $unit['linked']) {
-            return self::apply_linked_unit($rows, $restore_keys, $operation_id);
+            $applied = self::apply_linked_unit($rows, $restore_keys, $operation_id, [] === $lost);
+            if ($applied) {
+                self::report_pages_not_restored($operation_id, $lost);
+            }
+            return $applied;
         }
         if (! Snapshot_Store::claim_rollback($operation_id)) {
             $row = Snapshot_Store::get_by_operation($operation_id);
@@ -1814,6 +1902,7 @@ class Rollback_Service
             };
             return false;
         }
+        self::report_pages_not_restored($operation_id, $lost);
         return true;
     }
 
@@ -1828,8 +1917,9 @@ class Rollback_Service
      *
      * @param array<int, array<string, mixed>>       $rows         The unit, the class row first.
      * @param array<string, array<int, string>|null> $restore_keys
+     * @param bool                                   $complete     Every page the write changed still had its undo point (wpmcp-pro#765).
      */
-    private static function apply_linked_unit(array $rows, array $restore_keys, string $operation_id): bool
+    private static function apply_linked_unit(array $rows, array $restore_keys, string $operation_id, bool $complete = true): bool
     {
         $ids = array_map(static fn (array $r): int => self::int_of($r['id'] ?? 0), $rows);
         if (! Snapshot_Store::claim_rows($ids)) {
@@ -1852,7 +1942,9 @@ class Rollback_Service
             throw $e;
         }
         self::warn(sprintf(
-            'operation %s deleted a global class that %d page(s) used: their linked operations were undone with it, so the class and its references are back.',
+            $complete
+                ? 'operation %s deleted a global class that %d page(s) used: their linked operations were undone with it, so the class and its references are back.'
+                : 'operation %s deleted a global class: the class is back, with its references on the %d page(s) whose linked operations were undone with it.',
             $operation_id,
             count($rows) - 1
         ));
