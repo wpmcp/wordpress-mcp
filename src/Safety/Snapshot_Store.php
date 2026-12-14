@@ -1185,26 +1185,36 @@ class Snapshot_Store
      *
      * - Rows of the catch-all session ('default', or none) are ordinary
      *   single writes: each is its own unit, pruned oldest first to the cap.
+     * - A linked undo group in the catch-all session is one unit
+     *   (wpmcp-pro#915): a global class delete and the page undo points it
+     *   links (wpmcp-pro#494), and the two halves of a theme switch (issue
+     *   #869). rollback-operation undoes such a group as one undo, so a cut
+     *   one restored the class without its pages, or one theme option
+     *   without the other. See linked_groups().
      * - A named session is one unit, kept or dropped whole, never cut.
      * - Units are ranked by their newest row. Walking from the newest, each
      *   unit is kept while the rows kept so far plus its own stay within
      *   $keep; the first that does not fit, and every older unit, is dropped.
-     * - Two sessions are always kept, whatever their size: the newest named
+     * - Two units are always kept, whatever their size: the newest named
      *   session (the run being written, or the one that just finished), and
-     *   the newest session larger than $keep (the last bulk run). Both count
-     *   toward $keep, so ordinary history newer than them still fits the cap.
+     *   the newest unit larger than $keep (the last bulk run, or the last
+     *   linked group larger than the cap: a class delete on more pages than
+     *   the cap). Both count toward $keep, so ordinary history newer than
+     *   them still fits the cap.
      *
      * The upper bound: $keep rows of recent history, plus at most those two
-     * whole sessions. A run stays undoable until a newer run larger than the
-     * cap finishes and a later write prunes; then it is dropped whole. A
+     * whole units. A run or a group stays undoable until a newer one larger
+     * than the cap is written and a later write prunes; then it is dropped
+     * whole. A
      * dropped session is recorded (PRUNED_SESSIONS_OPTION, and for good in
      * PRUNED_SESSION_FILTER_OPTION) before any of its rows go, so
      * rollback-session refuses it instead of undoing part of it or reporting
      * nothing to undo, and a session larger than one batch is finished by
      * the next prunes.
      *
-     * At most PRUNE_BATCH_LIMIT rows go per call, never below the retention
-     * floor an upgrading install arrived with. $keep defaults to
+     * At most PRUNE_BATCH_LIMIT rows go per call (plus the rest of a linked
+     * group the batch reached into, so no call leaves one cut), never below
+     * the retention floor an upgrading install arrived with. $keep defaults to
      * history_limit(), so a call site cannot forget the cap. Each pruned
      * row's attachment file backup dir (if any) is deleted too, via
      * File_Backup::delete_backup_dir(), so a force-deleted attachment's
@@ -1251,19 +1261,33 @@ class Snapshot_Store
     }
 
     /**
+     * Snapshot object type of a global class write (wpmcp-pro#494), and the
+     * data key listing the page undo points it links. The same strings as
+     * Global_Classes_Store::SNAPSHOT_TYPE and ::LINKED_KEY: the safety core
+     * never names an Elementor tool class, since not every release flavor
+     * ships one (the flavor class guard).
+     */
+    private const LINKED_GROUP_TYPE = 'elementor_global_classes';
+    private const LINKED_GROUP_KEY  = 'linked_operations';
+
+    /**
      * Decide what prune() drops.
      *
-     * @return array{sessions: string[], loose_below: int} the named
-     *         sessions to drop, oldest first and only as many as one batch
-     *         can reach, and the row id below which catch-all rows go
-     *         (PHP_INT_MAX when none is kept)
+     * @return array{sessions: string[], loose_below: int, loose_kept: int[], loose_groups: array<int, array<int, int>>}
+     *         the named sessions to drop, oldest first and only as many as
+     *         one batch can reach; the row id below which catch-all rows go
+     *         (PHP_INT_MAX when none is kept); the rows of kept linked
+     *         groups below it, which stay; and the dropped linked groups,
+     *         which a batch takes whole
      */
     private static function plan_prune(int $keep): array
     {
+        /** @var \wpdb $wpdb */
         global $wpdb;
         $t     = self::table_name();
         $loose = self::LOOSE_SESSIONS;
 
+        /** @var array<int, array<string, string>> $sessions */
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wpmcp_snapshots is this plugin's own table; pruning must see the live row set.
         $sessions = (array) $wpdb->get_results($wpdb->prepare(
             'SELECT session_id, COUNT(*) AS n, MAX(id) AS last FROM %i WHERE session_id NOT IN (%s, %s) GROUP BY session_id',
@@ -1273,7 +1297,8 @@ class Snapshot_Store
         ), ARRAY_A);
 
         // Only the newest $keep catch-all rows can fit; every older one is
-        // dropped whatever else the walk decides.
+        // dropped whatever else the walk decides, unless it belongs to a
+        // linked group that is kept.
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wpmcp_snapshots is this plugin's own table; pruning must see the live row set.
         $loose_ids = array_map('intval', (array) $wpdb->get_col($wpdb->prepare(
             'SELECT id FROM %i WHERE session_id IN (%s, %s) ORDER BY id DESC LIMIT %d',
@@ -1283,34 +1308,52 @@ class Snapshot_Store
             $keep
         )));
 
-        $units  = [];
-        $newest = null;
-        $bulk   = null;
+        $units   = [];
+        $newest  = null;
         foreach ($sessions as $row) {
-            $unit = [ 'last' => (int) $row['last'], 'n' => (int) $row['n'], 'session' => (string) $row['session_id'] ];
+            $unit = [ 'last' => (int) ($row['last'] ?? 0), 'n' => (int) ($row['n'] ?? 0), 'session' => $row['session_id'] ?? '', 'ids' => [] ];
             $units[] = $unit;
             if (null === $newest || $unit['last'] > $newest['last']) {
                 $newest = $unit;
             }
-            if ($unit['n'] > $keep && (null === $bulk || $unit['last'] > $bulk['last'])) {
-                $bulk = $unit;
+        }
+        $grouped = [];
+        foreach (self::linked_groups([] === $loose_ids ? PHP_INT_MAX : min($loose_ids)) as $ids) {
+            $units[] = [ 'last' => max($ids), 'n' => count($ids), 'session' => null, 'ids' => $ids ];
+            foreach ($ids as $id) {
+                $grouped[ $id ] = true;
             }
         }
         foreach ($loose_ids as $id) {
-            $units[] = [ 'last' => $id, 'n' => 1, 'session' => null ];
+            if (! isset($grouped[ $id ])) {
+                $units[] = [ 'last' => $id, 'n' => 1, 'session' => null, 'ids' => [] ];
+            }
         }
         usort($units, static fn (array $a, array $b): int => $b['last'] <=> $a['last']);
 
-        $protected = array_filter([ $newest['session'] ?? null, $bulk['session'] ?? null ], 'is_string');
+        // The newest unit larger than $keep: the last bulk run, or the last
+        // linked group larger than the cap.
+        $bulk = null;
+        foreach ($units as $unit) {
+            if ($unit['n'] > $keep) {
+                $bulk = $unit;
+                break;
+            }
+        }
+        $always_kept = static fn (array $unit): bool => (null !== $unit['session'] && $unit['session'] === ($newest['session'] ?? null))
+            || (null !== $bulk && $unit['last'] === $bulk['last']);
 
         $kept_rows   = 0;
         $full        = false;
         $oldest_kept = null;
         $dropped     = [];
+        $spared      = [];
+        $groups_out  = [];
         foreach ($units as $unit) {
             $session = $unit['session'];
-            if (null !== $session && in_array($session, $protected, true)) {
+            if ($always_kept($unit)) {
                 $kept_rows += $unit['n'];
+                array_push($spared, ...$unit['ids']);
                 continue;
             }
             // Already partly deleted (a drop larger than one batch, or a
@@ -1320,6 +1363,7 @@ class Snapshot_Store
                 $kept_rows += $unit['n'];
                 if (null === $session) {
                     $oldest_kept = $unit['last'];
+                    array_push($spared, ...$unit['ids']);
                 }
                 continue;
             }
@@ -1328,6 +1372,8 @@ class Snapshot_Store
             }
             if (null !== $session) {
                 $dropped[] = $unit;
+            } elseif ([] !== $unit['ids']) {
+                $groups_out[] = $unit['ids'];
             }
         }
 
@@ -1340,21 +1386,30 @@ class Snapshot_Store
             if ($reach >= self::PRUNE_BATCH_LIMIT) {
                 break;
             }
-            $names[] = $unit['session'];
+            $names[] = (string) $unit['session'];
             $reach  += $unit['n'];
         }
 
-        // Kept catch-all rows are always the newest ones (the walk keeps
-        // them only until the first unit that does not fit), so everything
-        // below the oldest kept one goes; with none kept, all of them go.
-        return [ 'sessions' => $names, 'loose_below' => $oldest_kept ?? PHP_INT_MAX ];
+        // Kept catch-all units are always the newest ones (the walk keeps
+        // them only until the first unit that does not fit), so every
+        // catch-all row from the oldest kept unit's newest row up is kept,
+        // and below it everything goes but the rows of a kept linked group
+        // (its older rows can sit below a dropped single write).
+        $below = $oldest_kept ?? PHP_INT_MAX;
+
+        return [
+            'sessions'     => $names,
+            'loose_below'  => $below,
+            'loose_kept'   => array_values(array_filter($spared, static fn (int $id): bool => $id < $below)),
+            'loose_groups' => $groups_out,
+        ];
     }
 
     /**
      * Delete one batch of what plan_prune() dropped, oldest rows first, and
      * record per session what went before anything is deleted.
      *
-     * @param array{sessions: string[], loose_below: int} $plan
+     * @param array{sessions: string[], loose_below: int, loose_kept: int[], loose_groups: array<int, array<int, int>>} $plan
      */
     private static function delete_planned(array $plan): int
     {
@@ -1363,25 +1418,32 @@ class Snapshot_Store
         $loose = self::LOOSE_SESSIONS;
 
         $sessions = $plan['sessions'];
+        $kept     = $plan['loose_kept'];
         $values   = [ $t ];
         array_push($values, ...$sessions);
         array_push($values, $loose[0], $loose[1], $plan['loose_below']);
+        array_push($values, ...$kept);
         $values[] = self::PRUNE_BATCH_LIMIT;
 
         // The planned sessions, when there are any, OR the loose rows below
-        // the oldest kept one: literal fragments and placeholders only, one
-        // %s per session (issue #1147).
+        // the oldest kept one but those of a kept linked group: literal
+        // fragments and placeholders only, one %s per session and one %d per
+        // kept row (issue #1147).
         // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- wpmcp_snapshots is this plugin's own table; every value is bound through the spread.
+        /** @var array<int, array<string, string>> $batch */
         $batch = (array) $wpdb->get_results($wpdb->prepare(
             'SELECT id, operation_id, session_id FROM %i WHERE '
                 . ([] !== $sessions ? 'session_id IN (' . implode(', ', array_fill(0, count($sessions), '%s')) . ') OR ' : '')
-                . '(session_id IN (%s, %s) AND id < %d) ORDER BY id ASC LIMIT %d',
+                . '(session_id IN (%s, %s) AND id < %d'
+                . ([] !== $kept ? ' AND id NOT IN (' . implode(', ', array_fill(0, count($kept), '%d')) . ')' : '')
+                . ') ORDER BY id ASC LIMIT %d',
             ...$values
         ), ARRAY_A);
         // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
         if ([] === $batch) {
             return 0;
         }
+        $batch = self::finish_groups($batch, $plan['loose_groups']);
 
         $ids         = [];
         $per_session = [];
@@ -1408,5 +1470,160 @@ class Snapshot_Store
         }
 
         return $deleted;
+    }
+
+    /**
+     * A batch that reached into a dropped linked group takes the rest of it
+     * (wpmcp-pro#915): the batch ends at PRUNE_BATCH_LIMIT rows by id, and a
+     * group cut there would leave a class row without some of its pages
+     * until the next write. A group is at most one class delete's pages
+     * plus its class row, so this exceeds the batch by less than one group.
+     *
+     * @param array<int, array<string, string>> $batch
+     * @param array<int, array<int, int>>       $groups
+     * @return array<int, array<string, string>>
+     */
+    private static function finish_groups(array $batch, array $groups): array
+    {
+        if ([] === $groups) {
+            return $batch;
+        }
+        $in = [];
+        foreach ($batch as $row) {
+            $in[ (int) ($row['id'] ?? 0) ] = true;
+        }
+        $missing = [];
+        foreach ($groups as $ids) {
+            if ([] !== array_intersect_key(array_flip($ids), $in)) {
+                foreach ($ids as $id) {
+                    if (! isset($in[ $id ])) {
+                        $missing[] = $id;
+                    }
+                }
+            }
+        }
+        if ([] === $missing) {
+            return $batch;
+        }
+
+        /** @var \wpdb $wpdb */
+        global $wpdb;
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- wpmcp_snapshots is this plugin's own table; one %d placeholder per id, bound through the spread.
+        /** @var array<int, array<string, string>> $rest */
+        $rest = (array) $wpdb->get_results($wpdb->prepare(
+            'SELECT id, operation_id, session_id FROM %i WHERE id IN (' . implode(', ', array_fill(0, count($missing), '%d')) . ')',
+            self::table_name(),
+            ...$missing
+        ), ARRAY_A);
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+
+        return array_merge($batch, $rest);
+    }
+
+    /**
+     * The linked undo groups among the catch-all rows (wpmcp-pro#915), each
+     * as its live row ids, two or more. A global class write's row lists
+     * its page undo points (saved before it, so it is the group's newest
+     * row); each half of a theme switch names the other. Class rows are
+     * found anywhere by their object type, so the newest group larger than
+     * the cap is known wherever it sits. Theme option rows are only read
+     * from $from up (the newest catch-all rows the walk can keep): a pair
+     * wholly older than those is dropped whole by the cut below the oldest
+     * kept row anyway. A row that cannot be read is no group, only itself.
+     *
+     * @return list<non-empty-list<int>>
+     */
+    private static function linked_groups(int $from): array
+    {
+        /** @var \wpdb $wpdb */
+        global $wpdb;
+        $t     = self::table_name();
+        $loose = self::LOOSE_SESSIONS;
+
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wpmcp_snapshots is this plugin's own table; pruning must see the live row set.
+        /** @var array<int, array<string, string>> $heads */
+        $heads = (array) $wpdb->get_results($wpdb->prepare(
+            'SELECT id, before_blob FROM %i WHERE session_id IN (%s, %s) AND (object_type = %s OR (object_type = %s AND id >= %d))',
+            $t,
+            $loose[0],
+            $loose[1],
+            self::LINKED_GROUP_TYPE,
+            'option',
+            $from
+        ), ARRAY_A);
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+        /** @var array<int, list<string>> $links */
+        $links = [];
+        foreach ($heads as $head) {
+            try {
+                $snapshot = Snapshot::unserialize($head['before_blob'] ?? '');
+            } catch (\RuntimeException $e) {
+                continue;
+            }
+            $data = is_array($snapshot['data'] ?? null) ? $snapshot['data'] : [];
+            if (self::LINKED_GROUP_TYPE === ($snapshot['object_type'] ?? null)) {
+                $ids = is_array($data[ self::LINKED_GROUP_KEY ] ?? null) ? $data[ self::LINKED_GROUP_KEY ] : [];
+            } else {
+                $ids = [ Theme_Switch_Snapshot::partner_id($snapshot) ];
+            }
+            $ids = array_values(array_filter($ids, static fn (mixed $id): bool => is_string($id) && '' !== $id));
+            if ([] !== $ids) {
+                $links[ (int) ($head['id'] ?? 0) ] = $ids;
+            }
+        }
+        if ([] === $links) {
+            return [];
+        }
+
+        $wanted = array_values(array_unique(array_merge(...array_values($links))));
+        $values = [ $t, $loose[0], $loose[1] ];
+        array_push($values, ...$wanted);
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- wpmcp_snapshots is this plugin's own table; one %s per operation id, bound through the spread.
+        /** @var array<int, array<string, string>> $found */
+        $found = (array) $wpdb->get_results($wpdb->prepare(
+            'SELECT id, operation_id FROM %i WHERE session_id IN (%s, %s) AND operation_id IN (' . implode(', ', array_fill(0, count($wanted), '%s')) . ')',
+            ...$values
+        ), ARRAY_A);
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+        $row_of = [];
+        foreach ($found as $row) {
+            $row_of[ $row['operation_id'] ?? '' ] = (int) ($row['id'] ?? 0);
+        }
+
+        // Union the links: the two halves of a theme switch each name the
+        // other, so both land in one group.
+        /** @var array<int, int> $root */
+        $root = [];
+        $find = static function (int $id) use (&$root): int {
+            while (isset($root[ $id ]) && $root[ $id ] !== $id) {
+                $id = $root[ $id ];
+            }
+            return $id;
+        };
+        foreach ($links as $head_id => $ids) {
+            $root[ $head_id ] ??= $head_id;
+            foreach ($ids as $operation_id) {
+                if (! isset($row_of[ $operation_id ])) {
+                    continue; // Gone already: the group is what is left of it.
+                }
+                $member          = $row_of[ $operation_id ];
+                $root[ $member ] ??= $member;
+                $root[ $find($member) ] = $find($head_id);
+            }
+        }
+        /** @var array<int, list<int>> $by_root */
+        $by_root = [];
+        foreach (array_keys($root) as $id) {
+            $by_root[ $find($id) ][] = $id;
+        }
+        $groups = [];
+        foreach ($by_root as $ids) {
+            if (count($ids) > 1) {
+                $groups[] = $ids;
+            }
+        }
+
+        return $groups;
     }
 }
