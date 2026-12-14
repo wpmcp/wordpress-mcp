@@ -47,6 +47,9 @@ final class FunnelKit_Experiment_Snapshot
     /** The control step meta FunnelKit keeps an experiment's run state in. */
     public const META_KEY = '_experiment_status';
 
+    /** Whether the last restore() put the experiment back (wordpress-mcp#1652). */
+    private static bool $last_restored = true;
+
     public static function table(): string
     {
         return self::db()->prefix . 'bwf_ab_experiments';
@@ -104,24 +107,35 @@ final class FunnelKit_Experiment_Snapshot
     }
 
     /**
-     * Put the experiment back. Returns a warning naming what was left as it
-     * is, or null.
+     * Whether the most recent restore() put the experiment back (or found
+     * it already as it was before the write). False when it left the
+     * experiment as it is: Rollback_Service then keeps the undo point live
+     * instead of recording it as undone (wordpress-mcp#1652).
+     */
+    public static function last_restored(): bool
+    {
+        return self::$last_restored;
+    }
+
+    /**
+     * Why restoring $snapshot would leave the experiment as it is, read
+     * only, or null when restore() would put it back. Rollback_Service asks
+     * this before it claims the undo point (wordpress-mcp#1652), so an
+     * experiment changed since the write (stopped, a winner declared,
+     * started again) refuses the undo and the undo point stays live: once
+     * the later change is undone, this one can be undone too. Fails closed
+     * on a snapshot it cannot read.
      *
      * @param array<array-key, mixed> $snapshot
      */
-    public static function restore(array $snapshot): ?string
+    public static function refusal(array $snapshot): ?string
     {
-        $data   = is_array($snapshot['data'] ?? null) ? $snapshot['data'] : [];
-        $id     = self::id($snapshot);
-        $before = self::as_state($data['before'] ?? null);
+        $data = is_array($snapshot['data'] ?? null) ? $snapshot['data'] : [];
+        $id   = self::id($snapshot);
         if ($id <= 0 || true !== ($data['exists'] ?? null)) {
             return null;
         }
-        if (! self::may_restore()) {
-            throw new Mutation_Failed('Rollback refused: restoring a FunnelKit A/B experiment requires the "manage_woocommerce" capability and FunnelKit\'s own permission to edit funnels.');
-        }
-        // Fails closed: a snapshot that says the experiment existed but holds no readable state restores nothing and says so.
-        if (null === $before) {
+        if (null === self::as_state($data['before'] ?? null)) {
             return sprintf('FunnelKit experiment %d was left as it is: its snapshot could not be read.', $id);
         }
         $after = self::as_state($data['after'] ?? null);
@@ -133,14 +147,43 @@ final class FunnelKit_Experiment_Snapshot
             return sprintf('FunnelKit experiment %d was deleted since the write and was not restored.', $id);
         }
         if ($now !== $after) {
-            return sprintf('FunnelKit experiment %d was left as it is: it was changed since the write (status now %s).', $id, $now['row']['status'] ?? '');
+            return sprintf('FunnelKit experiment %d was left as it is: it was changed since the write (status now %s). Undo the later changes to it first, newest first, then undo this one.', $id, $now['row']['status'] ?? '');
         }
-        if ($now === $before) {
+        return null;
+    }
+
+    /**
+     * Put the experiment back. Returns a warning naming what was left as it
+     * is, or null. last_restored() says which.
+     *
+     * @param array<array-key, mixed> $snapshot
+     */
+    public static function restore(array $snapshot): ?string
+    {
+        self::$last_restored = false;
+        $data   = is_array($snapshot['data'] ?? null) ? $snapshot['data'] : [];
+        $id     = self::id($snapshot);
+        if ($id <= 0 || true !== ($data['exists'] ?? null)) {
+            self::$last_restored = true;
             return null;
         }
-
-        self::write_row($id, $before['row']);
-        self::write_meta(absint($before['row']['control'] ?? 0), $before['meta']);
+        if (! self::may_restore()) {
+            throw new Mutation_Failed('Rollback refused: restoring a FunnelKit A/B experiment requires the "manage_woocommerce" capability and FunnelKit\'s own permission to edit funnels.');
+        }
+        // Fails closed: rechecked here, under the undo's lock, so a restore
+        // reached without the pre-claim check still writes nothing over a
+        // later change.
+        $refused = self::refusal($snapshot);
+        if (null !== $refused) {
+            return $refused;
+        }
+        $before = self::as_state($data['before'] ?? null);
+        $now    = self::state($id);
+        if (null !== $before && $now !== $before) {
+            self::write_row($id, $before['row']);
+            self::write_meta(absint($before['row']['control'] ?? 0), $before['meta']);
+        }
+        self::$last_restored = true;
         return null;
     }
 
