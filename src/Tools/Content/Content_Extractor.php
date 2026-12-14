@@ -102,12 +102,22 @@ class Content_Extractor
             return null;
         }
 
+        // A render that throws leaves the buffers Elementor opened for it
+        // open; in a REST request their half-rendered HTML would be flushed
+        // around the JSON response. Only the buffers opened during the
+        // render and still open after it are discarded (wpmcp-pro#706, the
+        // pattern of #310 in Rollback_Service).
+        $ob_level = ob_get_level();
         try {
             $html = $frontend->get_builder_content_for_display($post_id);
         } catch (\Throwable $e) {
             // Elementor could not render the page (a broken kit or widget):
             // read post_content, and `source` says so.
             return null;
+        } finally {
+            while (ob_get_level() > $ob_level && ob_end_clean()) {
+                // Close only the buffers this render left open.
+            }
         }
         if (! is_string($html)) {
             return null;
