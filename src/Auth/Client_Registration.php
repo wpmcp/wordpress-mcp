@@ -36,6 +36,8 @@ if (! defined('ABSPATH')) {
  * 30 new registrations an hour for the whole site, tunable with
  * wpmcp_oauth_registration_global_limit. Rotating the caller key cannot
  * spend past it. Either budget being spent denies registration_rate_limited.
+ * Only attempts within the caller's own budget count toward the site-wide
+ * one, so a single caller cannot use it up for everyone else.
  */
 class Client_Registration
 {
@@ -248,25 +250,33 @@ class Client_Registration
 
     /**
      * True when both the per-key budget and the site-wide budget still have
-     * room. Both counters advance together, so a refused attempt is spent
-     * against each of them.
+     * room. The site-wide counter is charged only for an attempt the per-key
+     * budget lets through, so one caller retrying past its own limit cannot
+     * spend the site's budget and lock every other client out of
+     * registration for the rest of the window (wpmcp-pro#526).
      */
     private static function rate_limit_check(string $client_key): bool
     {
         $window = self::window();
         $bucket = (int) floor(self::now() / $window);
 
-        $per_key = self::charge(self::KEY_PREFIX . md5($client_key . ':' . $bucket), self::limit(), $window);
-        $global  = self::charge(self::KEY_PREFIX . 'global:' . $bucket, self::global_limit(), $window);
+        if (! self::charge(md5($client_key . ':' . $bucket), self::limit(), $window)) {
+            return false;
+        }
 
-        return $per_key && $global;
+        return self::charge('global:' . $bucket, self::global_limit(), $window);
     }
 
-    /** Increments one fixed-window counter and reports whether it is still within $limit. */
-    private static function charge(string $transient, int $limit, int $window): bool
+    /**
+     * Increments one fixed-window counter, the transient KEY_PREFIX . $suffix,
+     * and reports whether it is still within $limit. The name is built here
+     * so every counter stays under KEY_PREFIX (Data_Registry, wpmcp-pro#667).
+     */
+    private static function charge(string $suffix, int $limit, int $window): bool
     {
-        $stored = get_transient($transient);
-        $count  = is_numeric($stored) ? (int) $stored : 0;
+        $transient = self::KEY_PREFIX . $suffix;
+        $stored    = get_transient($transient);
+        $count     = is_numeric($stored) ? (int) $stored : 0;
         $count++;
         \WPMCP\Transients::set($transient, $count, $window);
 
