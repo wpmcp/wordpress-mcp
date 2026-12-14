@@ -28,6 +28,9 @@ if (! defined('ABSPATH')) {
  * - Interactions with the javascript action: the global function they call
  *   and the arguments they pass it.
  * - Custom CSS (_cssCustom and its breakpoint, state and variant keys).
+ * - Any other setting at a breakpoint whose value holds "{": Bricks prints
+ *   it as plain CSS when its control has no css rules, and an unknown key
+ *   has none (Assets::generate_css_rules_from_setting()).
  * - Custom attributes (settings._attributes): each name and value is
  *   printed on the element as an attribute, so they are judged as markup.
  * @api pro
@@ -36,6 +39,9 @@ final class Bricks_Code_Fields implements Code_Fields
 {
     /** The values of a running code element. */
     private const CODE_ELEMENT_KEYS = ['code', 'cssCode', 'javascriptCode', 'useDynamicData'];
+
+    /** Bricks' own breakpoints; custom ones are in the bricks_breakpoints option. */
+    private const BREAKPOINTS = ['desktop', 'tablet_portrait', 'mobile_landscape', 'mobile_portrait'];
 
     /**
      * @return list<string>
@@ -54,7 +60,18 @@ final class Bricks_Code_Fields implements Code_Fields
             // _cssCustom_<breakpoint>) as the same control and prints them
             // as plain CSS (wpmcp-pro#786).
             foreach ($node as $key => $setting) {
-                if (! is_string($key) || 0 !== stripos($key, '_cssCustom')) {
+                if (! is_string($key)) {
+                    continue;
+                }
+                // Any other value at a breakpoint that holds "{" Bricks prints
+                // as plain CSS when its control has no css rules
+                // (wpmcp-pro#876). The controls are not known here, so every
+                // such value is judged as code.
+                if (is_string($setting) && false !== strpos($setting, '{') && 0 !== stripos($key, '_cssCustom') && $this->at_breakpoint($key)) {
+                    $out[] = Code_Values::of('bricks breakpoint plain css', $setting);
+                    continue;
+                }
+                if (0 !== stripos($key, '_cssCustom')) {
                     continue;
                 }
                 foreach (Decoded_Tree::strings($setting) as $css) {
@@ -101,6 +118,43 @@ final class Bricks_Code_Fields implements Code_Fields
         }
 
         return $out;
+    }
+
+    /**
+     * A setting key Bricks reads as a breakpoint value, the way
+     * Assets::generate_css_rules_from_setting() parses it: the second
+     * ":" part names a breakpoint (_margin:tablet_portrait:hover), or a key
+     * without ":" holds "_<breakpoint>" after its first letter (the form
+     * before Bricks 1.3.5, _margin_tablet_portrait).
+     */
+    private function at_breakpoint(string $key): bool
+    {
+        $parts       = explode(':', $key);
+        $breakpoints = $this->breakpoints();
+        if (count($parts) > 1) {
+            return in_array($parts[1], $breakpoints, true);
+        }
+        foreach ($breakpoints as $breakpoint) {
+            if (false !== strpos(substr($key, 1), '_' . $breakpoint)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @return list<string> */
+    private function breakpoints(): array
+    {
+        $keys   = self::BREAKPOINTS;
+        $stored = get_option('bricks_breakpoints');
+        foreach (is_array($stored) ? $stored : [] as $breakpoint) {
+            if (is_array($breakpoint) && is_string($breakpoint['key'] ?? null) && '' !== $breakpoint['key']) {
+                $keys[] = $breakpoint['key'];
+            }
+        }
+
+        return $keys;
     }
 
     /**
