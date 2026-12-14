@@ -48,6 +48,22 @@ if (! defined('ABSPATH')) {
  * - a tree node's data.type, which the renderer uses as the element class
  *   whatever it names (plugin/render/renderer.php getElementFromNodeType()):
  *   anything but an engine element class is code.
+ *
+ * Global design data (update-builder-content design_system, given its list)
+ * is printed raw into the site's CSS, Twig autoescape off
+ * (plugin/render/twig.php), so (wpmcp-pro#992):
+ *
+ * - a selector's name (Breakdance ".breakdance <name>" or a custom name,
+ *   plugin/render/renderer.php cssForSelectors(); Oxygen ".<name>", a custom
+ *   name and each nested selector's name, plugin/breakdance-oxygen/
+ *   selectors.twig) is judged with Code_Values::css_selector(), and each of
+ *   its style values with css_value() (a whole {var-<id>} reference, which
+ *   Oxygen replaces, is left as it is);
+ * - an Oxygen variable's value (value.style, value, a color's value.value;
+ *   an image_url also as url(<value>), plugin/variables/template/macro.twig)
+ *   and a palette color's or gradient's value (value.value or value,
+ *   plugin/global-styles/other/global-css-vars.css.twig), with their
+ *   cssVariableName, are judged with css_value().
  * @api pro
  */
 final class Breakdance_Code_Fields implements Code_Fields
@@ -67,12 +83,21 @@ final class Breakdance_Code_Fields implements Code_Fields
     /** Interaction actions that run script in the browser. */
     private const SCRIPT_ACTIONS = ['javascript_function', 'set_attribute'];
 
+    /** Where the engine's global settings keep the palette's colors and gradients. */
+    private const PALETTE = ['settings', 'colors', 'palette'];
+
+    /** A whole variable reference, which Oxygen replaces with var(--<name>) before printing. */
+    private const VARIABLE_REFERENCE = '/^\{var-[A-Za-z0-9_-]+\}$/';
+
     /**
-     * @param string $builder 'breakdance' or 'oxygen', named in each code value's kind.
+     * @param string $builder     'breakdance' or 'oxygen', named in each code value's kind.
+     * @param string $design_list The design list the value is, 'classes', 'variables' or
+     *                            'palettes' (update-builder-content design_system), '' for
+     *                            a document tree.
      *
      * @api pro
      */
-    public function __construct(private readonly string $builder = 'breakdance')
+    public function __construct(private readonly string $builder = 'breakdance', private readonly string $design_list = '')
     {
     }
 
@@ -83,7 +108,7 @@ final class Breakdance_Code_Fields implements Code_Fields
      */
     public function code(mixed $value): array
     {
-        $out = [];
+        $out = $this->design_code($value);
         foreach (self::overrides($value) as [$path, , $properties]) {
             // The override placed at controlPath: a code property anywhere
             // in it, at the path's end or inside a value set at a parent
@@ -236,6 +261,91 @@ final class Breakdance_Code_Fields implements Code_Fields
                     $out[] = Code_Values::of("{$this->builder} css variable", $css);
                 }
             }
+        }
+
+        return $out;
+    }
+
+    /**
+     * A design list's selector names, style values, variable values and
+     * palette color values that break out of their rule (wpmcp-pro#992).
+     *
+     * @return list<string>
+     */
+    private function design_code(mixed $value): array
+    {
+        $selectors = [];
+        $values    = [];
+        if ('classes' === $this->design_list) {
+            foreach (Decoded_Tree::fields($value) as $entry) {
+                $entry       = Decoded_Tree::fields($entry);
+                $selectors[] = $entry['name'] ?? null;
+                $values      = [...$values, ...self::style_values($entry['properties'] ?? null)];
+                foreach (Decoded_Tree::fields($entry['children'] ?? null) as $child) {
+                    $child       = Decoded_Tree::fields($child);
+                    $selectors[] = $child['name'] ?? null;
+                    $values      = [...$values, ...self::style_values($child['properties'] ?? null)];
+                }
+            }
+        } elseif ('variables' === $this->design_list) {
+            foreach (Decoded_Tree::fields($value) as $entry) {
+                $entry    = Decoded_Tree::fields($entry);
+                $values[] = $entry['cssVariableName'] ?? null;
+                foreach (Decoded_Tree::strings($entry['value'] ?? null) as $string) {
+                    $values[] = $string;
+                    if ('image_url' === ($entry['type'] ?? null)) {
+                        $values[] = "url({$string})";
+                    }
+                }
+            }
+        } elseif ('palettes' === $this->design_list) {
+            $palette = Decoded_Tree::fields($value);
+            foreach (self::PALETTE as $step) {
+                $palette = Decoded_Tree::fields($palette[ $step ] ?? null);
+            }
+            foreach ([...Decoded_Tree::fields($palette['colors'] ?? null), ...Decoded_Tree::fields($palette['gradients'] ?? null)] as $color) {
+                $color  = Decoded_Tree::fields($color);
+                $values = [...$values, ...Decoded_Tree::strings($color['cssVariableName'] ?? null), ...Decoded_Tree::strings($color['value'] ?? null)];
+            }
+        }
+
+        $out = [];
+        foreach ($selectors as $selector) {
+            $code = is_string($selector) ? Code_Values::css_selector("{$this->builder} selector", $selector) : null;
+            if (null !== $code) {
+                $out[] = $code;
+            }
+        }
+        foreach ($values as $css) {
+            $code = is_string($css) ? Code_Values::css_value("{$this->builder} design value", $css) : null;
+            if (null !== $code) {
+                $out[] = $code;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Every style value under a selector's properties but its custom CSS
+     * (judged whole as code) and whole variable references.
+     *
+     * @return list<string>
+     */
+    private static function style_values(mixed $properties): array
+    {
+        $out = [];
+        foreach (Decoded_Tree::fields($properties) as $key => $item) {
+            if ('custom_css' === $key) {
+                continue;
+            }
+            if (is_string($item)) {
+                if (1 !== preg_match(self::VARIABLE_REFERENCE, $item)) {
+                    $out[] = $item;
+                }
+                continue;
+            }
+            array_push($out, ...self::style_values($item));
         }
 
         return $out;
