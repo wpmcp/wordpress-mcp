@@ -254,7 +254,7 @@ final class Opt_In_Settings
             'wpmcp_enable_consent_write'           => __('Cookie consent banners: banner text writes and a Complianz scan restart', 'wpmcp'),
             'wpmcp_enable_action_scheduler_write'  => __('Action Scheduler: run and cancel actions', 'wpmcp'),
             'wpmcp_enable_crm_send'                => __('CRM: send email', 'wpmcp'),
-            'wpmcp_enable_crm_write'               => __('CRM: add contacts, change their lists and tags, switch automations', 'wpmcp'), // central-list-ok: CRM_Adapter is a legacy plugin-data pack, not a module, like wpmcp_enable_crm_send.
+            'wpmcp_enable_crm_write'               => __('CRM: contact, list, tag and campaign draft writes, test sends, automations', 'wpmcp'), // central-list-ok: CRM_Adapter is a legacy plugin-data pack, not a module, like wpmcp_enable_crm_send.
             'wpmcp_enable_amelia_write'            => __('Amelia: bookings, customers, services and settings', 'wpmcp'), // central-list-ok: Amelia_Pack is a legacy plugin-data pack, not a module.
             'wpmcp_enable_funnelkit_automations_write' => __('FunnelKit Automations: contact tags and lists, automation status', 'wpmcp'),
             'wpmcp_enable_helpdesk_write'          => __('Helpdesk: ticket writes', 'wpmcp'),
