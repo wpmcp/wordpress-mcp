@@ -47,6 +47,12 @@ class Safe_Mutation
      */
     public static function run(array $context, callable $mutation, ?callable $verify = null): array
     {
+        // A write that names no session records under its connection's own
+        // session, so one chat's writes undo together (wpmcp-pro#597).
+        if (is_string($context['session_id'] ?? null)) {
+            $context['session_id'] = Session_Id::record_under($context['session_id']);
+        }
+
         // Every WPMCP write of a post or option holds that object's mutation
         // lock from the edit-lock check to the end of any automatic recovery
         // (wpmcp-pro#225, Object_Lock), so a competing WPMCP write or undo
