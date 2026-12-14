@@ -48,6 +48,8 @@
  * Usage: WPMCP_SITE=prod php bin/wpmcp-proxy.php
  */
 
+declare(strict_types=1);
+
 namespace WPMCP\Proxy;
 
 const ENDPOINT_PATH = '/wp-json/mcp/wpmcp-server';
@@ -285,11 +287,30 @@ function status_code(array $headers): int
  */
 final class Session
 {
-    /** @var string|null */
-    public $id = null;
+    private ?string $id;
 
-    /** @var string|null */
-    public $protocol_version = null;
+    private ?string $protocol_version;
+
+    /**
+     * A session already learned (or none yet: both null).
+     */
+    public function __construct(?string $id = null, ?string $protocol_version = null)
+    {
+        $this->id               = $id;
+        $this->protocol_version = $protocol_version;
+    }
+
+    /** The Mcp-Session-Id the adapter issued, or null before initialize. */
+    public function id(): ?string
+    {
+        return $this->id;
+    }
+
+    /** The negotiated MCP protocol version, or null before initialize. */
+    public function protocol_version(): ?string
+    {
+        return $this->protocol_version;
+    }
 
     /**
      * Learns the session from an initialize exchange.
@@ -297,7 +318,7 @@ final class Session
      * @param array<int,string> $headers Raw response header lines.
      * @param mixed             $decoded Decoded response body.
      */
-    public function learn(array $headers, $decoded): void
+    public function learn(array $headers, mixed $decoded): void
     {
         $id = header_value($headers, 'Mcp-Session-Id');
         if (null !== $id && '' !== $id) {
@@ -461,7 +482,11 @@ function checked_header_lines(array $headers): array
     return $headers;
 }
 
-/** Stderr debug logging, enabled by WPMCP_PROXY_DEBUG=1. */
+/**
+ * Stderr debug logging, enabled by WPMCP_PROXY_DEBUG=1.
+ *
+ * @param array<string,string> $env Environment snapshot (getenv() shape).
+ */
 function debug_log(array $env, string $message): void
 {
     if (($env['WPMCP_PROXY_DEBUG'] ?? '') === '1') {
@@ -501,7 +526,7 @@ function one_line_response(string $body): ?string
  *
  * @param mixed $request Decoded request (or null when it did not parse).
  */
-function error_line($request, string $message): ?string
+function error_line(mixed $request, string $message): ?string
 {
     if (! is_array($request) || ! array_key_exists('id', $request)) {
         return null;
@@ -614,7 +639,7 @@ final class Router // phpcs:ignore PSR1.Classes.ClassDeclaration.MultipleClasses
      * @param mixed $request Decoded request, or null when the line did not parse.
      * @throws \RuntimeException On a transport, auth or routing failure.
      */
-    public function dispatch(string $line, $request): string
+    public function dispatch(string $line, mixed $request): string
     {
         $method = is_array($request) && isset($request['method']) ? (string) $request['method'] : '';
 
@@ -622,7 +647,7 @@ final class Router // phpcs:ignore PSR1.Classes.ClassDeclaration.MultipleClasses
             $this->init_params = is_array($request['params'] ?? null) ? $request['params'] : [];
             $result            = $this->send($this->default, $line, []);
             $this->sessions[ $this->default ]->learn($result['headers'], json_decode($result['body'], true));
-            debug_log($this->env, 'session(' . $this->default . '): ' . (string) $this->sessions[ $this->default ]->id);
+            debug_log($this->env, 'session(' . $this->default . '): ' . (string) $this->sessions[ $this->default ]->id());
             return $result['body'];
         }
 
@@ -913,7 +938,7 @@ final class Router // phpcs:ignore PSR1.Classes.ClassDeclaration.MultipleClasses
     private function ensure_session(string $alias): void
     {
         $session = $this->sessions[ $alias ] ?? null;
-        if (null !== $session && (null !== $session->id || $alias === $this->default)) {
+        if (null !== $session && (null !== $session->id() || $alias === $this->default)) {
             return;
         }
 

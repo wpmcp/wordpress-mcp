@@ -46,6 +46,8 @@
  * success for a third it never ran is worse than one that did not run.
  */
 
+declare(strict_types=1);
+
 $strict      = false;
 $noManifest  = false;
 $manifestArg = null;
@@ -330,12 +332,14 @@ foreach ($scanFiles as $path) {
     if (preg_match('/^\s*namespace\s+([A-Za-z0-9_\\\\]+)\s*;/m', $sources[$path], $nm)) {
         $ns = $nm[1] . '\\';
     }
-    if (preg_match_all('/^\s*(?:final\s+|abstract\s+|readonly\s+)*(?:class|interface|trait|enum)\s+([A-Za-z0-9_]+)/m', $sources[$path], $cm)) {
-        foreach ($cm[1] as $short) {
-            $fqcn                        = $ns . $short;
-            $declared[strtolower($fqcn)] = $path;
-            $shortToF[$short][]          = $fqcn;
-        }
+    if (!preg_match_all('/^\s*(?:final\s+|abstract\s+|readonly\s+)*(?:class|interface|trait|enum)\s+([A-Za-z0-9_]+)/m', $sources[$path], $cm)) {
+        continue;
+    }
+
+    foreach ($cm[1] as $short) {
+        $fqcn                        = $ns . $short;
+        $declared[strtolower($fqcn)] = $path;
+        $shortToF[$short][]          = $fqcn;
     }
 }
 
@@ -381,14 +385,16 @@ foreach ($scanFiles as $path) {
         if (isset($guarded[strtolower($fqcn)])) {
             continue;
         }
-        if (! isset($declared[strtolower($fqcn)])) {
-            $expect       = str_replace('\\', '/', substr($fqcn, strlen('WPMCP\\')));
-            if (isset($proManifest['src/' . $expect . '.php']) && ! is_dir($root . '/pro/src')) {
-                continue;
-            }
-            $undeclared[] = 'named but not declared on disk: ' . $fqcn
-                . ' (from ' . $rel . ', expected src/' . $expect . '.php)';
+        if (isset($declared[strtolower($fqcn)])) {
+            continue;
         }
+
+        $expect       = str_replace('\\', '/', substr($fqcn, strlen('WPMCP\\')));
+        if (isset($proManifest['src/' . $expect . '.php']) && ! is_dir($root . '/pro/src')) {
+            continue;
+        }
+        $undeclared[] = 'named but not declared on disk: ' . $fqcn
+            . ' (from ' . $rel . ', expected src/' . $expect . '.php)';
     }
 }
 $undeclared   = array_values(array_unique($undeclared));
@@ -529,11 +535,13 @@ if ($noManifest) {
                 $unknown++;
                 continue;
             }
-            if ($pinned[$name] !== $tier) {
-                $abilityFailures[] = "ability re-tiered without regenerating the manifest: {$name}"
-                    . " (code says {$tier}, manifest says {$pinned[$name]})";
-                $retiered++;
+            if ($pinned[$name] === $tier) {
+                continue;
             }
+
+            $abilityFailures[] = "ability re-tiered without regenerating the manifest: {$name}"
+                . " (code says {$tier}, manifest says {$pinned[$name]})";
+            $retiered++;
         }
         $manifestSay = sprintf(
             '%d literal registrations vs %d pinned, %d unknown, %d re-tiered',

@@ -162,18 +162,20 @@ function wpmcp_referenced_names(string $code): array
             $names[] = $resolve($t[1]);
             continue;
         }
-        if (T_STRING === $t[0]) {
-            $prev = $tokens[ $i - 1 ] ?? null;
-            $next = $tokens[ $i + 1 ] ?? null;
-            $after_keyword = is_array($prev) && in_array($prev[0], [T_NEW, T_EXTENDS, T_IMPLEMENTS, T_INSTANCEOF], true);
-            $in_list = (',' === $prev || '(' === $prev || '|' === $prev) && wpmcp_in_class_list($tokens, $i);
-            $static = is_array($next) && T_DOUBLE_COLON === $next[0];
-            // A type: `Foo $x`, `?Foo`, or a return type `): Foo`.
-            $type = (is_array($next) && in_array($next[0], [T_VARIABLE, T_ELLIPSIS], true)) || '?' === $prev
-                || (':' === $prev && ')' === ($tokens[ $i - 2 ] ?? null));
-            if (($after_keyword || $static || $in_list || $type) && ! in_array(strtolower($t[1]), ['self', 'static', 'parent'], true)) {
-                $names[] = $resolve($t[1]);
-            }
+        if (T_STRING !== $t[0]) {
+            continue;
+        }
+
+        $prev = $tokens[ $i - 1 ] ?? null;
+        $next = $tokens[ $i + 1 ] ?? null;
+        $after_keyword = is_array($prev) && in_array($prev[0], [T_NEW, T_EXTENDS, T_IMPLEMENTS, T_INSTANCEOF], true);
+        $in_list = (',' === $prev || '(' === $prev || '|' === $prev) && wpmcp_in_class_list($tokens, $i);
+        $static = is_array($next) && T_DOUBLE_COLON === $next[0];
+        // A type: `Foo $x`, `?Foo`, or a return type `): Foo`.
+        $type = (is_array($next) && in_array($next[0], [T_VARIABLE, T_ELLIPSIS], true)) || '?' === $prev
+            || (':' === $prev && ')' === ($tokens[ $i - 2 ] ?? null));
+        if (($after_keyword || $static || $in_list || $type) && ! in_array(strtolower($t[1]), ['self', 'static', 'parent'], true)) {
+            $names[] = $resolve($t[1]);
         }
     }
     return array_values(array_filter($names, static fn (string $n): bool => str_starts_with($n, 'WPMCP\\')));
