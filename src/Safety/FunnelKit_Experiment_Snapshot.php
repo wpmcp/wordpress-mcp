@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 // phpcs:disable Squiz.Classes.ValidClassName.NotCamelCaps -- WP-style snake_case class name is intentional (matches the rest of WPMCP\Safety).
 // phpcs:disable PSR1.Methods.CamelCapsMethodName.NotCamelCaps -- WP-style snake_case method names are intentional (matches the rest of WPMCP\Safety).
 
@@ -34,6 +36,9 @@ if (! defined('ABSPATH')) {
  * do neither. Restoring takes what the experiment writes take:
  * manage_woocommerce, and FunnelKit's own funnel write access, the check its
  * experiment routes go through.
+ *
+ * @phpstan-type Meta array{exists: bool, values: list<mixed>}
+ * @phpstan-type State array{row: array<string, ?string>, meta: Meta}
  */
 final class FunnelKit_Experiment_Snapshot
 {
@@ -44,10 +49,10 @@ final class FunnelKit_Experiment_Snapshot
 
     public static function table(): string
     {
-        global $wpdb;
-        return $wpdb->prefix . 'bwf_ab_experiments';
+        return self::db()->prefix . 'bwf_ab_experiments';
     }
 
+    /** @return array{object_type: string, object_id: int, data: array{exists: bool, before: State|null}} */
     public static function capture(int $experiment_id): array
     {
         $state = self::state($experiment_id);
@@ -61,14 +66,19 @@ final class FunnelKit_Experiment_Snapshot
         ];
     }
 
-    /** $snapshot with the state its write left, read now. */
+    /**
+     * $snapshot with the state its write left, read now.
+     *
+     * @param array<array-key, mixed> $snapshot
+     * @return array<array-key, mixed>
+     */
     public static function with_after(array $snapshot): array
     {
         if (self::TYPE !== ($snapshot['object_type'] ?? null)) {
             return $snapshot;
         }
-        $data             = (array) ($snapshot['data'] ?? []);
-        $data['after']    = self::state((int) ($snapshot['object_id'] ?? 0));
+        $data             = is_array($snapshot['data'] ?? null) ? $snapshot['data'] : [];
+        $data['after']    = self::state(self::id($snapshot));
         $snapshot['data'] = $data;
         return $snapshot;
     }
@@ -79,11 +89,12 @@ final class FunnelKit_Experiment_Snapshot
      */
     public static function record(string $operation_id): void
     {
-        $stored = '' === $operation_id ? null : Snapshot_Store::get_by_operation($operation_id);
-        if (! is_array($stored['snapshot'] ?? null) || self::TYPE !== ($stored['snapshot']['object_type'] ?? null)) {
+        $stored   = '' === $operation_id ? null : Snapshot_Store::get_by_operation($operation_id);
+        $snapshot = is_array($stored) && is_array($stored['snapshot'] ?? null) ? $stored['snapshot'] : null;
+        if (null === $snapshot || self::TYPE !== ($snapshot['object_type'] ?? null)) {
             return;
         }
-        Snapshot_Store::update_snapshot($operation_id, self::with_after((array) $stored['snapshot']));
+        Snapshot_Store::update_snapshot($operation_id, self::with_after($snapshot));
     }
 
     /** Whether the current user may put an experiment back. */
@@ -95,20 +106,22 @@ final class FunnelKit_Experiment_Snapshot
     /**
      * Put the experiment back. Returns a warning naming what was left as it
      * is, or null.
+     *
+     * @param array<array-key, mixed> $snapshot
      */
     public static function restore(array $snapshot): ?string
     {
-        $data   = (array) ($snapshot['data'] ?? []);
-        $id     = (int) ($snapshot['object_id'] ?? 0);
-        $before = $data['before'] ?? null;
-        if ($id <= 0 || empty($data['exists']) || ! is_array($before)) {
+        $data   = is_array($snapshot['data'] ?? null) ? $snapshot['data'] : [];
+        $id     = self::id($snapshot);
+        $before = self::as_state($data['before'] ?? null);
+        if ($id <= 0 || true !== ($data['exists'] ?? null) || null === $before) {
             return null;
         }
         if (! self::may_restore()) {
             throw new Mutation_Failed('Rollback refused: restoring a FunnelKit A/B experiment requires the "manage_woocommerce" capability and FunnelKit\'s own permission to edit funnels.');
         }
-        $after = $data['after'] ?? null;
-        if (! is_array($after)) {
+        $after = self::as_state($data['after'] ?? null);
+        if (null === $after) {
             return sprintf('FunnelKit experiment %d was left as it is: this operation did not record what it changed.', $id);
         }
         $now = self::state($id);
@@ -116,14 +129,14 @@ final class FunnelKit_Experiment_Snapshot
             return sprintf('FunnelKit experiment %d was deleted since the write and was not restored.', $id);
         }
         if ($now !== $after) {
-            return sprintf('FunnelKit experiment %d was left as it is: it was changed since the write (status now %s).', $id, (string) ($now['row']['status'] ?? ''));
+            return sprintf('FunnelKit experiment %d was left as it is: it was changed since the write (status now %s).', $id, $now['row']['status'] ?? '');
         }
         if ($now === $before) {
             return null;
         }
 
-        self::write_row($id, (array) $before['row']);
-        self::write_meta((int) ($before['row']['control'] ?? 0), (array) $before['meta']);
+        self::write_row($id, $before['row']);
+        self::write_meta(absint($before['row']['control'] ?? 0), $before['meta']);
         return null;
     }
 
@@ -135,70 +148,117 @@ final class FunnelKit_Experiment_Snapshot
      * The experiment's row, verbatim, and its control step's meta, or null
      * when FunnelKit's table or the row is missing.
      *
-     * @return array{row: array<string, ?string>, meta: array{exists: bool, values: list<mixed>}}|null
+     * @return State|null
      */
     private static function state(int $experiment_id): ?array
     {
-        global $wpdb;
-
         if ($experiment_id <= 0 || ! self::table_exists()) {
             return null;
         }
+        $db = self::db();
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the plugin's own table, read live around a write.
-        $row = $wpdb->get_row($wpdb->prepare('SELECT * FROM %i WHERE id = %d', self::table(), $experiment_id), ARRAY_A);
-        if (! is_array($row)) {
+        $raw = $db->get_row($db->prepare('SELECT * FROM %i WHERE id = %d', self::table(), $experiment_id), ARRAY_A);
+        if (! is_array($raw)) {
             return null;
         }
-        return [ 'row' => $row, 'meta' => self::meta((int) ($row['control'] ?? 0)) ];
+        $row = self::cells($raw);
+        return [ 'row' => $row, 'meta' => self::meta(absint($row['control'] ?? 0)) ];
     }
 
-    /** @return array{exists: bool, values: list<mixed>} */
+    /**
+     * A row as column => string, NULL kept.
+     *
+     * @param array<array-key, mixed> $raw
+     * @return array<string, ?string>
+     */
+    private static function cells(array $raw): array
+    {
+        $row = [];
+        foreach ($raw as $column => $value) {
+            $row[ (string) $column ] = null === $value ? null : (is_scalar($value) ? (string) $value : '');
+        }
+        return $row;
+    }
+
+    /** @return Meta */
     private static function meta(int $step_id): array
     {
         if ($step_id <= 0) {
             return [ 'exists' => false, 'values' => [] ];
         }
+        $values = get_post_meta($step_id, self::META_KEY, false);
         return [
             'exists' => metadata_exists('post', $step_id, self::META_KEY),
-            'values' => array_values((array) get_post_meta($step_id, self::META_KEY, false)),
+            'values' => is_array($values) ? array_values($values) : [],
         ];
+    }
+
+    /**
+     * A stored state read back, or null when it is not one.
+     *
+     * @return State|null
+     */
+    private static function as_state(mixed $value): ?array
+    {
+        if (! is_array($value) || ! is_array($value['row'] ?? null) || ! is_array($value['meta'] ?? null)) {
+            return null;
+        }
+        $values = $value['meta']['values'] ?? [];
+        return [
+            'row'  => self::cells($value['row']),
+            'meta' => [ 'exists' => true === ($value['meta']['exists'] ?? null), 'values' => is_array($values) ? array_values($values) : [] ],
+        ];
+    }
+
+    /** @param array<array-key, mixed> $snapshot */
+    private static function id(array $snapshot): int
+    {
+        $id = $snapshot['object_id'] ?? 0;
+        return is_numeric($id) ? (int) $id : 0;
     }
 
     /** @param array<string, ?string> $row */
     private static function write_row(int $id, array $row): void
     {
-        global $wpdb;
-
+        $db = self::db();
         unset($row['id']);
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the plugin's own table; the captured row set back raw, NULL columns included.
-        if (false === $wpdb->update(self::table(), $row, [ 'id' => $id ])) {
-            throw new Mutation_Failed('Could not restore a FunnelKit A/B experiment: ' . esc_html($wpdb->last_error));
+        if (false === $db->update(self::table(), $row, [ 'id' => $id ])) {
+            throw new Mutation_Failed('Could not restore a FunnelKit A/B experiment: ' . esc_html($db->last_error));
         }
     }
 
-    /** @param array{exists?: bool, values?: list<mixed>} $meta */
+    /** @param Meta $meta */
     private static function write_meta(int $step_id, array $meta): void
     {
         if ($step_id <= 0) {
             return;
         }
         delete_post_meta($step_id, self::META_KEY);
-        if (empty($meta['exists'])) {
+        if (! $meta['exists']) {
             return;
         }
-        foreach ((array) ($meta['values'] ?? []) as $value) {
+        foreach ($meta['values'] as $value) {
             add_post_meta($step_id, self::META_KEY, wp_slash($value));
         }
     }
 
     private static function table_exists(): bool
     {
-        global $wpdb;
-
-        $suppress = $wpdb->suppress_errors(true);
+        $db       = self::db();
+        $suppress = $db->suppress_errors(true);
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- probing a third-party table's live shape; nothing to cache.
-        $columns = $wpdb->get_col($wpdb->prepare('SHOW COLUMNS FROM %i', self::table()));
-        $wpdb->suppress_errors($suppress);
-        return [] !== (array) $columns;
+        $columns = $db->get_col($db->prepare('SHOW COLUMNS FROM %i', self::table()));
+        $db->suppress_errors($suppress);
+        return [] !== $columns;
+    }
+
+    private static function db(): \wpdb
+    {
+        $db = $GLOBALS['wpdb'] ?? null;
+        if (! $db instanceof \wpdb) {
+            throw new \RuntimeException('wpdb is not loaded.');
+        }
+        return $db;
     }
 }

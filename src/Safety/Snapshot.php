@@ -110,7 +110,7 @@ class Snapshot
             return FunnelKit_Automations_Snapshot::capture((string) $object_id);
         }
         if (FunnelKit_Experiment_Snapshot::TYPE === $object_type) {
-            return FunnelKit_Experiment_Snapshot::capture((int) $object_id);
+            return FunnelKit_Experiment_Snapshot::capture(is_numeric($object_id) ? (int) $object_id : 0);
         }
         if (Amelia_Rows_Snapshot::TYPE === $object_type) {
             return Amelia_Rows_Snapshot::capture((string) $object_id);
