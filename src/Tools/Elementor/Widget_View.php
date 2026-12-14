@@ -13,7 +13,7 @@ if (! defined('ABSPATH')) {
 class Widget_View
 {
     /**
-     * @return array{name: string, title: string, categories: array<int, string>, icon: string, tier: string, available: bool}
+     * @return array{name: string, title: string, categories: array<int, string>, icon: string, tier: string, available: bool, plugin: string, source: string, atomic: bool}
      */
     public static function summary(\Elementor\Widget_Base $widget): array
     {
@@ -26,7 +26,14 @@ class Widget_View
             'available'  => ! self::is_promotion($widget),
             'plugin'     => self::in_plugins_dir($widget) ? self::plugin_slug($widget) : '',
             'source'     => self::source($widget),
+            'atomic'     => self::is_atomic($widget),
         ];
+    }
+
+    /** Whether a widget is an atomic (Elementor v4, e-*) element: props, not controls. */
+    public static function is_atomic(object $widget): bool
+    {
+        return method_exists($widget, 'get_props_schema') || is_a($widget, '\\Elementor\\Modules\\AtomicWidgets\\Elements\\Atomic_Widget_Base');
     }
 
     /**
