@@ -23,6 +23,10 @@ if (! defined('ABSPATH')) {
  * tags, custom field definitions, campaigns (status, schedule, recipient
  * count) and automations (status, enrolled count).
  *
+ * Every write and send is off until the site opts in with
+ * wpmcp_enable_crm_write (send-campaign with wpmcp_enable_crm_send instead),
+ * wpmcp-pro#595 and #1001; reads are always on.
+ *
  * Writes run through the plugin's API, so its hooks, automations and opt-in
  * rules run, and each is snapshotted first as a 'crm_rows' image
  * (rollback-operation): create, update and delete a contact, tag and untag
@@ -64,7 +68,7 @@ if (! defined('ABSPATH')) {
  */
 abstract class CRM_Adapter
 {
-    /** The opt-in for contact, list, tag and automation writes (wpmcp-pro#595). */
+    /** The opt-in for every write and send but send-campaign, which has its own (wpmcp-pro#595, #1001). */
     public const WRITE_FILTER = 'wpmcp_enable_crm_write';
 
     // phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- refusals are JSON tool errors surfaced by Integration_Dispatcher, never rendered as HTML.
@@ -273,7 +277,7 @@ abstract class CRM_Adapter
         return null;
     }
 
-    /** Whether the site lets an agent add contacts, change their lists and tags, and switch automations (wpmcp-pro#595). */
+    /** Whether the site lets an agent write to the CRM or send it a test (wpmcp-pro#595, #1001). */
     protected function contact_writes_enabled(): bool
     {
         // The literal of self::WRITE_FILTER (self, so every CRM shares it): WPCS checks a hook's prefix only on a string literal.
@@ -509,12 +513,16 @@ abstract class CRM_Adapter
             ];
         }
 
-        // Writes that start double opt-in mail or automations are off until
-        // the site opts in (wpmcp-pro#595).
+        // Every write and send is off until the site opts in: contacts,
+        // lists, tags, campaign drafts, test sends and automations reach
+        // real people (wpmcp-pro#595, #1001). send-campaign keeps its own
+        // wpmcp_enable_crm_send.
         $writes = $this->contact_writes_enabled();
-        foreach ([ 'create-contact', 'import-contacts', 'update-contact-lists', 'update-contact-tags', 'set-automation-status' ] as $op) {
-            if (isset($ops[ "{$p}-{$op}" ])) {
-                $ops[ "{$p}-{$op}" ] += [ 'enabled_by_default' => $writes, 'opt_in_filter' => self::WRITE_FILTER ];
+        foreach ($ops as $op => $def) {
+            if ('read' !== ($def['mode'] ?? 'read') && ! isset($def['opt_in_filter'])) {
+                $text               = $def['description'] ?? '';
+                $def['description'] = ( is_string($text) ? $text : '' ) . '. Off unless ' . self::WRITE_FILTER;
+                $ops[ $op ]         = $def + [ 'enabled_by_default' => $writes, 'opt_in_filter' => self::WRITE_FILTER ];
             }
         }
 
