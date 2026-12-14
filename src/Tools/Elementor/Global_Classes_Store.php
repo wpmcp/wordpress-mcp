@@ -58,6 +58,15 @@ class Global_Classes_Store
     public const LINKED_KEY = 'linked_operations';
 
     /**
+     * Snapshot data key of the same page undo points as a map, operation id
+     * => post id, rewritten once the write has run to the pages Elementor's
+     * cleanup changed. An id listed here with no row left was pruned by the
+     * history cap, so an undo can name the page it cannot put back
+     * (wpmcp-pro#765). Rollback_Service reads it under the same string.
+     */
+    public const LINKED_POSTS_KEY = 'linked_posts';
+
+    /**
      * Whether this install can author global classes: Elementor 4.0+ with the
      * global classes repository, the v4 style schema every write is validated
      * against, AND atomic elements turned on. Elementor only boots its global
@@ -234,22 +243,7 @@ class Global_Classes_Store
 
         $pages = self::save_page_snapshots($page_ids, $session_id, $tool_name, $args_hash);
         try {
-            Snapshot_Store::save(
-                $operation_id,
-                $session_id,
-                [
-                    'object_type' => self::SNAPSHOT_TYPE,
-                    'object_id'   => $kit_id,
-                    'data'        => [
-                        'kit_id'         => $kit_id,
-                        'items'          => $before['items'],
-                        'order'          => $before['order'],
-                        self::LINKED_KEY => array_keys($pages),
-                    ],
-                ],
-                $tool_name,
-                $args_hash
-            );
+            Snapshot_Store::save($operation_id, $session_id, self::class_snapshot($kit_id, $before, $pages), $tool_name, $args_hash);
         } catch (\Throwable $e) {
             // Nothing was written: no page undo point may describe a change.
             foreach (array_keys($pages) as $page_operation) {
@@ -257,7 +251,11 @@ class Global_Classes_Store
             }
             throw $e;
         }
-        Snapshot_Store::prune();
+        // Never below this write's own undo points: they are the newest
+        // rows, and with the cap below the pages using a class a plain prune
+        // deleted the page undo points just saved, so the undo brought the
+        // class back without its references (wpmcp-pro#765).
+        Snapshot_Store::prune(max(Snapshot_Store::history_limit(), count($pages) + 1));
 
         try {
             self::persist($items, $order);
@@ -271,8 +269,12 @@ class Global_Classes_Store
         }
 
         // Elementor's cleanup ran inside persist(): the after-state of each
-        // page is what it left.
-        self::record_pages($pages);
+        // page is what it left. The class undo point then lists exactly the
+        // pages that kept an undo point, so a missing one is a pruned one.
+        $kept = self::record_pages($pages);
+        if ($kept !== $pages) {
+            Snapshot_Store::update_snapshot($operation_id, self::class_snapshot($kit_id, $before, $kept));
+        }
 
         $after = self::read();
         if (is_wp_error($after) || ! self::matches($items, $order, $after['items'], $after['order'])) {
@@ -287,6 +289,29 @@ class Global_Classes_Store
             'operation_id' => $operation_id,
             'kit_id'       => $kit_id,
             'state_hash'   => self::state_hash($after['items'], $after['order']),
+        ];
+    }
+
+    /**
+     * The class undo point: the class set before the write and the page
+     * undo points linked to it.
+     *
+     * @param array{kit_id: int, items: array<string, array<array-key, mixed>>, order: array<int, string>} $before
+     * @param array<string, int> $pages page operation id => post id
+     * @return array{object_type: string, object_id: int, data: array<string, mixed>}
+     */
+    private static function class_snapshot(int $kit_id, array $before, array $pages): array
+    {
+        return [
+            'object_type' => self::SNAPSHOT_TYPE,
+            'object_id'   => $kit_id,
+            'data'        => [
+                'kit_id'               => $kit_id,
+                'items'                => $before['items'],
+                'order'                => $before['order'],
+                self::LINKED_KEY       => array_keys($pages),
+                self::LINKED_POSTS_KEY => $pages,
+            ],
         ];
     }
 
@@ -329,9 +354,11 @@ class Global_Classes_Store
      * write that changed nothing.
      *
      * @param array<string, int> $pages page operation id => post id
+     * @return array<string, int> the pages that kept their undo point
      */
-    private static function record_pages(array $pages): void
+    private static function record_pages(array $pages): array
     {
+        $kept = [];
         foreach ($pages as $page_operation => $post_id) {
             $scope          = Conflict_State::scope_now($page_operation, 'post', $post_id);
             if (is_array($scope) && [ 'post' ] === array_keys($scope)) {
@@ -339,7 +366,10 @@ class Global_Classes_Store
                 continue;
             }
             Conflict_State::record_after($page_operation, 'post', $post_id, null, null, $scope);
+            $kept[ $page_operation ] = $post_id;
         }
+
+        return $kept;
     }
 
     /**
