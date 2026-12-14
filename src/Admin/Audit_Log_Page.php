@@ -521,6 +521,7 @@ class Audit_Log_Page
         echo '<table class="widefat striped"><thead><tr>'
             . '<th>' . esc_html__('When', 'wpmcp') . '</th>'
             . '<th>' . esc_html__('Tool', 'wpmcp') . '</th>'
+            . '<th>' . esc_html__('User ID', 'wpmcp') . '</th>'
             . '<th>' . esc_html__('Client', 'wpmcp') . '</th>'
             . '<th>' . esc_html__('Outcome', 'wpmcp') . '</th>'
             . '<th>' . esc_html__('Duration', 'wpmcp') . '</th>'
@@ -534,6 +535,7 @@ class Audit_Log_Page
                 esc_html(self::site_time_ts((int) ($row['timestamp'] ?? 0)))
             );
             printf('<td>%s</td>', esc_html((string) ($row['tool'] ?? '')));
+            printf('<td>%s</td>', esc_html(is_numeric($row['user_id'] ?? null) ? (string) (int) $row['user_id'] : ''));
             printf('<td>%s</td>', esc_html((string) ($row['client'] ?? '')));
             /* translators: %s: machine-readable error code. */
             $error_label = __('Error: %s', 'wpmcp');
