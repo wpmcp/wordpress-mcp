@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace WPMCP\Integrations;
 
+use WPMCP\Safety\FunnelKit_Experiment_Snapshot;
+use WPMCP\Safety\Snapshot_Store;
+
 if (! defined('ABSPATH')) {
     exit;
 }
@@ -50,6 +53,19 @@ if (! defined('ABSPATH')) {
  * destructive and not undoable: an unconfirmed call answers
  * confirmation_required with a preview that says so, and only confirm:true
  * in the call's own arguments runs it.
+ *
+ * Issue #1628 adds start-funnelkit-experiment and stop-funnelkit-experiment,
+ * through POST experiment/<id>/start and experiment/<id>/pause, the routes
+ * FunnelKit's own Start and Pause buttons call. FunnelKit has no route back
+ * to draft, so each is snapshotted first as a 'funnelkit_experiment' image
+ * (FunnelKit_Experiment_Snapshot: the experiment row and its control step's
+ * _experiment_status meta) and rollback-operation puts that back exactly.
+ * What a snapshot cannot hold is refused before anything is written: a first
+ * start (activity still empty) runs FunnelKit's stats reset, which deletes
+ * the variants' report view rows from the start day (or the last reset) on,
+ * so it is refused while such rows exist. FunnelKit's own readiness answer
+ * (variants, traffic, templates) is passed on as funnelkit_refused, and the
+ * undo point of a refused call that changed nothing is voided.
  */
 final class FunnelKit_Experiments
 {
@@ -81,7 +97,8 @@ final class FunnelKit_Experiments
             return true === $out ? Ops_Status_Packs::presence(self::is_active(), 'funnelkit_pro_inactive', 'FunnelKit Funnel Builder Pro') : $out;
         };
         $id   = [ 'type' => 'integer', 'minimum' => 1 ];
-        $base = [ 'mode' => 'read', 'tier' => 'pro', 'capability' => 'manage_woocommerce', 'requires' => $gate ];
+        $base   = [ 'mode' => 'read', 'tier' => 'pro', 'capability' => 'manage_woocommerce', 'requires' => $gate ];
+        $target = static fn (array $args): array => [ 'object_type' => FunnelKit_Experiment_Snapshot::TYPE, 'object_id' => absint(self::text($args['experiment_id'] ?? null)) ];
 
         return [
             'list-funnelkit-experiments' => $base + [
@@ -103,6 +120,20 @@ final class FunnelKit_Experiments
                 'validate'        => static fn (array $args): ?array => self::winner_refusal($args),
                 'confirm_preview' => static fn (array $args): array => self::winner_preview($args),
                 'handler'         => static fn (array $args): array => self::set_winner($args),
+            ],
+            'start-funnelkit-experiment' => [ 'mode' => 'write' ] + $base + [
+                'description'  => 'Start (or resume) a FunnelKit A/B experiment through FunnelKit, which checks its variants and traffic first. Snapshotted; rollback puts it back exactly',
+                'input_schema' => [ 'type' => 'object', 'properties' => [ 'experiment_id' => $id ], 'required' => [ 'experiment_id' ] ],
+                'validate'     => static fn (array $args): ?array => self::run_refusal($args, 'start'),
+                'snapshot'     => $target,
+                'handler'      => static fn (array $args, array $context): array => self::run($args, $context, 'start'),
+            ],
+            'stop-funnelkit-experiment'  => [ 'mode' => 'write' ] + $base + [
+                'description'  => 'Pause a running FunnelKit A/B experiment through FunnelKit. Snapshotted; rollback puts it back exactly',
+                'input_schema' => [ 'type' => 'object', 'properties' => [ 'experiment_id' => $id ], 'required' => [ 'experiment_id' ] ],
+                'validate'     => static fn (array $args): ?array => self::run_refusal($args, 'stop'),
+                'snapshot'     => $target,
+                'handler'      => static fn (array $args, array $context): array => self::run($args, $context, 'stop'),
             ],
             'get-funnelkit-experiment'   => $base + [
                 'description'  => 'One FunnelKit A/B experiment: title, status, dates, control step, funnel and each variant\'s title, traffic, control, winner, active and view link',
@@ -265,6 +296,113 @@ final class FunnelKit_Experiments
             'winner_title'  => sanitize_text_field(self::text($data['winner_title'] ?? null)),
             'status'        => null !== $after ? $after['status'] : null,
             'recoverable'   => false,
+        ];
+    }
+
+    /**
+     * Why an experiment cannot be started or stopped undoably: no such
+     * experiment, completed, already in the state asked for, its row cannot
+     * be snapshotted, or (a first start) FunnelKit's stats reset would delete
+     * report rows the snapshot does not hold.
+     *
+     * @param array<array-key,mixed> $args
+     * @return array{code:string,message:string,data:array<string,mixed>}|null
+     */
+    private static function run_refusal(array $args, string $action): ?array
+    {
+        $experiment_id = absint(self::text($args['experiment_id'] ?? null));
+        $experiment    = self::read($experiment_id);
+        $data          = [ 'experiment_id' => $experiment_id ];
+        if (null === $experiment) {
+            return [ 'code' => 'experiment_not_found', 'message' => 'No FunnelKit A/B experiment has that id.', 'data' => $data ];
+        }
+        $status = $experiment['status'];
+        if ('completed' === $status) {
+            return [ 'code' => 'experiment_completed', 'message' => 'This experiment is completed: FunnelKit has declared its winner, so it cannot be started or stopped.', 'data' => $data ];
+        }
+        if ('start' === $action && 'started' === $status) {
+            return [ 'code' => 'experiment_already_started', 'message' => 'This experiment is already running.', 'data' => $data ];
+        }
+        if ('stop' === $action && 'started' !== $status) {
+            return [ 'code' => 'experiment_not_started', 'message' => sprintf('Only a running experiment can be stopped; this one is %s.', $status), 'data' => $data + [ 'status' => $status ] ];
+        }
+        $before = FunnelKit_Experiment_Snapshot::capture($experiment_id)['data']['before'];
+        if (null === $before) {
+            return [ 'code' => 'experiment_not_undoable', 'message' => 'FunnelKit\'s experiment table could not be read, so this change could not be undone; it was not made.', 'data' => $data ];
+        }
+        if ('start' === $action && null === ($before['row']['activity'] ?? null)) {
+            $rows = self::reset_rows($before['row']);
+            if ($rows > 0) {
+                return [
+                    'code'    => 'experiment_start_not_undoable',
+                    'message' => sprintf('Starting this experiment for the first time makes FunnelKit reset its stats, deleting %d report row(s) of its variants that an undo could not bring back. Start it from FunnelKit\'s A/B screen if that is intended.', $rows),
+                    'data'    => $data + [ 'report_rows' => $rows ],
+                ];
+            }
+        }
+        return null;
+    }
+
+    /**
+     * How many report view rows FunnelKit's first start stats reset would
+     * delete: its variants' rows dated from the last reset (or today, the
+     * start date) on, of any type (a superset of the types each step kind
+     * resets, so the check never undercounts).
+     *
+     * @param array<string,?string> $row
+     */
+    private static function reset_rows(array $row): int
+    {
+        $db = $GLOBALS['wpdb'] ?? null;
+        if (! $db instanceof \wpdb) {
+            return 0;
+        }
+        $variants = json_decode($row['variants'] ?? '', true);
+        $ids      = is_array($variants) ? array_values(array_filter(array_map('absint', array_keys($variants)), static fn (int $id): bool => $id > 0)) : [];
+        if ([] === $ids) {
+            return 0;
+        }
+        $reset = $row['last_reset_date'] ?? '';
+        $from  = '' !== $reset && ! str_starts_with($reset, '0000-00-00') ? substr($reset, 0, 10) : current_time('Y-m-d');
+        $table = $db->prefix . 'wfco_report_views';
+
+        $suppress = $db->suppress_errors(true);
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- FunnelKit's own table, counted live before a write; the id list is one %d per id.
+        $count = $db->get_var($db->prepare('SELECT COUNT(*) FROM %i WHERE date >= %s AND object_id IN (' . implode(',', array_fill(0, count($ids), '%d')) . ')', $table, $from, ...$ids));
+        $db->suppress_errors($suppress);
+        return absint(self::text($count));
+    }
+
+    /**
+     * Start or pause through FunnelKit's own route. A refusal that changed
+     * nothing voids the undo point; anything that landed is recorded into it.
+     *
+     * @param array<array-key,mixed> $args
+     * @param array<array-key,mixed> $context
+     * @return array<string,mixed>
+     */
+    private static function run(array $args, array $context, string $action): array
+    {
+        $experiment_id = absint(self::text($args['experiment_id'] ?? null));
+        $operation_id  = self::text($context['operation_id'] ?? null);
+        $before        = FunnelKit_Experiment_Snapshot::capture($experiment_id);
+        $data          = FunnelKit_Writes::rest('POST', sprintf('/funnelkit-app/experiment/%d/%s', $experiment_id, 'start' === $action ? 'start' : 'pause'));
+
+        if (true !== ($data['status'] ?? null)) {
+            if ('' !== $operation_id && FunnelKit_Experiment_Snapshot::capture($experiment_id) === $before) {
+                Snapshot_Store::delete_operation($operation_id);
+            } else {
+                FunnelKit_Experiment_Snapshot::record($operation_id);
+            }
+            FunnelKit_Writes::refuse('funnelkit_refused', FunnelKit_Writes::message($data, 'start' === $action ? 'FunnelKit did not start the experiment.' : 'FunnelKit did not pause the experiment.'), [ 'experiment_id' => $experiment_id ]);
+        }
+        FunnelKit_Experiment_Snapshot::record($operation_id);
+        $after = self::read($experiment_id);
+
+        return [
+            'experiment_id' => $experiment_id,
+            'status'        => null !== $after ? $after['status'] : null,
+            'date_started'  => null !== $after ? $after['date_started'] : null,
         ];
     }
 
