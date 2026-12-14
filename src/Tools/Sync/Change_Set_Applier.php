@@ -252,6 +252,10 @@ class Change_Set_Applier
             return;
         }
 
+        if ($this->dependency_refused($key, 'wpmcp/create-term', [ 'taxonomy' => $taxonomy ])) {
+            return;
+        }
+
         if ($this->dry) {
             $this->available[ $key ] = true;
             $this->dep($key, 'would_apply', 'create', 'missing on the target; would be created');
@@ -584,6 +588,11 @@ class Change_Set_Applier
         if ([] !== $missing) {
             $this->available[ $key ] = false;
             $this->dep($key, 'skipped', 'none', 'its own dependencies are unavailable on the target: ' . implode(', ', $missing));
+            return;
+        }
+
+        $tool = self::post_tool($post_type, null);
+        if (null !== $tool && $this->dependency_refused($key, $tool[0], $tool[1])) {
             return;
         }
 
@@ -1370,6 +1379,26 @@ class Change_Set_Applier
         }
         $this->refused[] = [ 'key' => is_scalar($entry['key'] ?? null) ? (string) $entry['key'] : '', 'code' => 'operation_denied', 'requires' => $name ];
         $this->obj($entry, 'skipped', 'none', $why);
+        return true;
+    }
+
+    /**
+     * Refuse a missing dependency whose creating tool the caller may not
+     * run (wpmcp-pro#753): it is marked unavailable, so the objects that
+     * need it skip as for any unavailable dependency, and refused names
+     * the tool.
+     *
+     * @param array<string, mixed> $input
+     */
+    private function dependency_refused(string $key, string $name, array $input): bool
+    {
+        $why = $this->tool_refusal($name, $input);
+        if (null === $why) {
+            return false;
+        }
+        $this->available[ $key ] = false;
+        $this->refused[]         = [ 'key' => $key, 'code' => 'operation_denied', 'requires' => $name ];
+        $this->dep($key, 'skipped', 'none', $why);
         return true;
     }
 
