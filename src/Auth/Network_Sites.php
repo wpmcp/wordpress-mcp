@@ -97,7 +97,25 @@ class Network_Sites
     /** The current site's host, as multisite stores it, for matching against $host. */
     public static function current_host(): string
     {
-        return strtolower((string) wp_parse_url(home_url(), PHP_URL_HOST));
+        return self::host_of(home_url());
+    }
+
+    /**
+     * The host of $url as multisite stores a site's domain: lower case, with
+     * the port kept unless it is 80 or 443. WordPress strips only those two
+     * from HTTP_HOST (ms-settings.php), so a network at localhost:8888 stores
+     * its sites as localhost:8888 (wpmcp-pro#711).
+     */
+    public static function host_of(string $url): string
+    {
+        $parts = wp_parse_url($url);
+        if (! is_array($parts)) {
+            return '';
+        }
+        $host = strtolower($parts['host'] ?? '');
+        $port = $parts['port'] ?? 0;
+
+        return '' !== $host && $port > 0 && 80 !== $port && 443 !== $port ? $host . ':' . $port : $host;
     }
 
     /**
