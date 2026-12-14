@@ -434,6 +434,33 @@ function revision_headers(string $body, array $extra): array
     return $headers;
 }
 
+/**
+ * The header lines unchanged, or an exception when any carries a control
+ * character (C0 or DEL). forward() joins the lines with CRLF, so a CR or LF
+ * inside a value copied from a request or a server response would add a
+ * header line of its own. Rejecting the request is safer than dropping the
+ * value: the server needs those headers, and a silent drop would hide the
+ * cause behind its own error.
+ *
+ * @param array<int,string> $headers Request header lines.
+ * @return array<int,string>
+ * @throws \RuntimeException When a header line contains a control character.
+ */
+function checked_header_lines(array $headers): array
+{
+    foreach ($headers as $header) {
+        if (1 === preg_match('/[\x00-\x1F\x7F]/', (string) $header)) {
+            $name = explode(':', (string) $header, 2)[0];
+            throw new \RuntimeException(sprintf(
+                'Refused to forward the request: the %s header value contains a control character.',
+                (string) preg_replace('/[^A-Za-z0-9-]/', '?', $name)
+            ));
+        }
+    }
+
+    return $headers;
+}
+
 /** Stderr debug logging, enabled by WPMCP_PROXY_DEBUG=1. */
 function debug_log(array $env, string $message): void
 {
@@ -931,7 +958,7 @@ final class Router // phpcs:ignore PSR1.Classes.ClassDeclaration.MultipleClasses
             ? $this->sites[ $alias ]
             : validate_site($alias, $this->sites[ $alias ], $this->env);
         debug_log($this->env, '-> ' . $alias . ' ' . substr($body, 0, 200));
-        $result = ($this->transport)($site, $body, revision_headers($body, $extra));
+        $result = ($this->transport)($site, $body, checked_header_lines(revision_headers($body, $extra)));
         debug_log($this->env, '<- ' . $alias . ' ' . substr((string) $result['body'], 0, 200));
 
         return $result;
