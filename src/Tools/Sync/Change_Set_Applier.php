@@ -1253,6 +1253,7 @@ class Change_Set_Applier
             $why = $this->meta_refusal($target, $key, $decoded);
             if (null !== $why) {
                 $label            = is_scalar($entry['key'] ?? null) ? (string) $entry['key'] : '';
+                // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- a field of the tool's refused[] result, not a query argument.
                 $this->refused[]  = [ 'key' => $label, 'meta_key' => $key, 'code' => Kses_Safety::CODE ];
                 $this->warnings[] = sprintf('%s: meta "%s" was not written: %s Only users with the unfiltered_html capability (on a network, super admins) may carry it.', $label, $key, $why);
                 continue;

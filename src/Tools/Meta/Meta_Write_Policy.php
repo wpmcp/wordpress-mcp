@@ -77,10 +77,10 @@ final class Meta_Write_Policy
             } else {
                 $user_id = get_current_user_id();
                 $allowed = ! is_protected_meta($stored, 'post');
-                // The filters core's map_meta_cap() applies for this capability.
-                $allowed = false !== has_filter($typed)
-                    ? (bool) apply_filters($typed, $allowed, $stored, 0, $user_id, $capability, [])
-                    : (bool) apply_filters($generic, $allowed, $stored, 0, $user_id, $capability, []);
+                // The filter core's map_meta_cap() applies for this capability.
+                $hook = false !== has_filter($typed) ? $typed : $generic;
+                // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- core's own auth_post_meta_{$meta_key}[_for_{$post_type}] filter, applied as map_meta_cap() does; wpmcp adds no callback to it.
+                $allowed = (bool) apply_filters($hook, $allowed, $stored, 0, $user_id, $capability, []);
                 // Core then asks the capability itself, which only a super admin holds.
                 $allowed = $allowed || (is_multisite() && is_super_admin($user_id));
             }

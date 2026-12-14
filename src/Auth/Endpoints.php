@@ -485,7 +485,7 @@ class Endpoints
     private static function client_key(): string
     {
         $header_ip = self::proxy_header_ip();
-        $remote = self::validated_ip($_SERVER['REMOTE_ADDR'] ?? null);
+        $remote = self::server_ip('REMOTE_ADDR');
         $ip = '' !== $header_ip ? $header_ip : $remote;
 
         return 'ip:' . ('' !== $ip ? $ip : 'unknown');
@@ -495,19 +495,20 @@ class Endpoints
     private static function proxy_header_ip(): string
     {
         $name = apply_filters('wpmcp_oauth_client_ip_header', '');
-        if (! is_string($name) || 1 !== preg_match('/\AHTTP_[A-Z0-9_]+\z/', $name) || ! isset($_SERVER[ $name ])) {
+        if (! is_string($name) || 1 !== preg_match('/\AHTTP_[A-Z0-9_]+\z/', $name)) {
             return '';
         }
 
-        return self::validated_ip($_SERVER[ $name ]);
+        return self::server_ip($name);
     }
 
-    private static function validated_ip(mixed $raw): string
+    /** $_SERVER[$key] when it is a string holding one valid IP, otherwise nothing. */
+    private static function server_ip(string $key): string
     {
-        if (! is_string($raw)) {
+        if (! isset($_SERVER[ $key ]) || ! is_string($_SERVER[ $key ])) {
             return '';
         }
-        $ip = filter_var(wp_unslash($raw), FILTER_VALIDATE_IP);
+        $ip = filter_var(wp_unslash($_SERVER[ $key ]), FILTER_VALIDATE_IP);
 
         return is_string($ip) ? $ip : '';
     }

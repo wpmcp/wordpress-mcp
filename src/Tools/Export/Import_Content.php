@@ -104,6 +104,7 @@ class Import_Content
             foreach ($item['meta'] as $key => $value) {
                 $why = $this->meta_refusal($key, $value);
                 if (null !== $why) {
+                    // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- a field of the tool's meta_refused result, not a query argument.
                     $meta_refused[] = [ 'post_id' => $post_id, 'meta_key' => $key, 'reason' => $why ];
                     continue;
                 }
