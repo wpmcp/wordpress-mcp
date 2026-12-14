@@ -15,7 +15,8 @@ if (! defined('ABSPATH')) {
  * check: on free ACF they stay in the catalog flagged dependency_met:false
  * and refuse cleanly instead of reaching an undefined function. Values are
  * read and written with get_fields() / update_field() against the page's
- * own post_id (usually "options"), and a write is snapshotted as an
+ * own post_id (usually "options"); a read keeps only the fields of the
+ * groups located on that page, and a write is snapshotted as an
  * 'acf_options' target covering every option row under the named fields.
  */
 class ACF_Options
@@ -47,19 +48,59 @@ class ACF_Options
             return [ 'pages' => $pages ];
         }
 
+        $slug = is_scalar($args['page']) ? (string) $args['page'] : '';
+        // @phpstan-ignore function.notFound (ACF Pro is not in the analysis stubs; requirement() checked it.)
+        return self::read_page($slug, acf_get_options_page($slug));
+    }
+
+    /**
+     * One page's values, given the page as acf_get_options_page() returns
+     * it. Split out of get() so the read runs without ACF Pro in tests.
+     *
+     * @return array{page: string, post_id: string, fields: array<array-key, mixed>}
+     */
+    public static function read_page(string $slug, mixed $page): array
+    {
         // A named page needs its own capability (wpmcp-pro#344).
-        $refusal = self::validate($args);
+        $refusal = self::refusal_for($page, $slug);
         if (null !== $refusal) {
             // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- refusals are JSON tool errors surfaced by Integration_Dispatcher, never rendered as HTML; esc_html() would turn the quoted slug into &quot; entities.
             throw new Operation_Refused($refusal['code'], $refusal['message'], $refusal['data'] ?? []);
         }
-        $post_id = self::post_id((string) $args['page']);
+        $stored  = is_array($page) ? ($page['post_id'] ?? '') : '';
+        $post_id = is_scalar($stored) && '' !== (string) $stored ? (string) $stored : 'options';
         $fields  = get_fields($post_id);
         return [
-            'page'    => (string) $args['page'],
+            'page'    => $slug,
             'post_id' => $post_id,
-            'fields'  => is_array($fields) ? $fields : [],
+            'fields'  => is_array($fields) ? array_intersect_key($fields, self::page_field_names($slug)) : [],
         ];
+    }
+
+    /**
+     * The names of the fields in the field groups located on one options
+     * page, matched the way ACF Pro picks the groups it shows there.
+     * Pages often share a post_id (ACF Pro's default is "options" for every
+     * page), so get_fields() on it also returns other pages' values; a read
+     * keeps only these, and a page the caller may open never hands out a
+     * field of a page they may not (wpmcp-pro#751).
+     *
+     * @return array<string, true>
+     */
+    private static function page_field_names(string $slug): array
+    {
+        $names = [];
+        // @phpstan-ignore function.notFound (ACF is not in the analysis stubs; requirement() checked it.)
+        foreach ((array) acf_get_field_groups([ 'options_page' => $slug ]) as $group) {
+            // @phpstan-ignore function.notFound (ACF is not in the analysis stubs; requirement() checked it.)
+            foreach ((array) acf_get_fields($group) as $field) {
+                $name = is_array($field) && is_string($field['name'] ?? null) ? $field['name'] : '';
+                if ('' !== $name) {
+                    $names[ $name ] = true;
+                }
+            }
+        }
+        return $names;
     }
 
     /**
