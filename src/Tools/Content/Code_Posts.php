@@ -217,6 +217,7 @@ final class Code_Posts
      * row tools (wpmcp-pro#592).
      *
      * @return array<string, string[]>
+     * @api pro
      */
     public static function code_meta_keys(): array
     {

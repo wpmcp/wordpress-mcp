@@ -50,12 +50,17 @@ if (! defined('ABSPATH')) {
  * next_offset (null on the last read) and content_hash, the sha256 of the
  * whole served document, so a caller can continue and detect that the page
  * changed between reads.
+ * @api pro
  */
 class Get_Rendered_Html
 {
+    /** @api pro */
     public const MAX_BYTES     = 1048576;
+    /** @api pro */
     public const MIN_CHUNK     = 1000;
+    /** @api pro */
     public const MAX_CHUNK     = 50000;
+    /** @api pro */
     public const DEFAULT_CHUNK = 20000;
 
     private const TIMEOUT       = 8;
@@ -69,13 +74,18 @@ class Get_Rendered_Html
     /**
      * @param null|callable(string):string[] $resolver Test seam for the DNS
      *        lookup. Defaults to the system resolver.
+     * @api pro
      */
     public function __construct(?callable $resolver = null)
     {
         $this->resolver = $resolver ?? static fn(string $host): array => (array) gethostbynamel($host);
     }
 
-    /** The IP the last handle() call pinned, or null. Test seam only. */
+    /**
+     * The IP the last handle() call pinned, or null. Test seam only.
+     *
+     * @api pro
+     */
     public function get_last_pinned_ip(): ?string
     {
         return $this->last_pinned_ip;
@@ -85,12 +95,14 @@ class Get_Rendered_Html
      * The URL a post_id, path or full URL names, after the same site-only
      * guard this tool applies (issue #703: the Query Monitor page profile
      * fetches through the same rules). Throws InvalidArgumentException.
+     * @api pro
      */
     public function target(array $args): string
     {
         return $this->resolve_target($args);
     }
 
+    /** @api pro */
     public function handle(array $args): array
     {
         $has_chunk  = isset($args['chunk']) && '' !== $args['chunk'];

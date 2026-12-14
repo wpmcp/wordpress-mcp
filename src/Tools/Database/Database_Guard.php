@@ -93,6 +93,7 @@ class Database_Guard
      * (on a network, a site admin who turned the opt-in on for their site),
      * or null (wpmcp-pro#448). Raw rows cannot be judged by kses, so only a
      * user WordPress trusts with unfiltered markup may write them.
+     * @api pro
      */
     public static function raw_write_refusal(): ?\WP_Error
     {
@@ -111,6 +112,7 @@ class Database_Guard
      * Throw raw_write_refusal() when it applies.
      *
      * @throws \WPMCP\Safety\Post_Write_Refused
+     * @api pro
      */
     public static function assert_raw_write_allowed(): void
     {
@@ -1549,10 +1551,15 @@ class Database_Guard
      * The header, body and footer script options WPCode (Insert Headers and
      * Footers) prints into every page (WPCode_Pack::HEADER_FOOTER). Listed
      * here because this class ships in every build.
+     * @api pro
      */
     public const SCRIPT_OPTIONS = [ 'ihaf_insert_header', 'ihaf_insert_body', 'ihaf_insert_footer' ];
 
-    /** Whether $table is the Code Snippets plugin's {prefix}snippets table. */
+    /**
+     * Whether $table is the Code Snippets plugin's {prefix}snippets table.
+     *
+     * @api pro
+     */
     public static function is_code_snippets_table(string $table): bool
     {
         /** @var \wpdb $wpdb */
@@ -1561,13 +1568,21 @@ class Database_Guard
         return strtolower($table) === strtolower($wpdb->prefix . 'snippets');
     }
 
-    /** The refusal for code the PHP execution gate keeps (wpmcp-pro#591, #592). */
+    /**
+     * The refusal for code the PHP execution gate keeps (wpmcp-pro#591, #592).
+     *
+     * @api pro
+     */
     public static function php_gate_refusal(string $what): string
     {
         return 'Refusing to write ' . $what . ': it is code the site runs and PHP execution is off. Turn it on with WPMCP_ALLOW_PHP_EXEC (or the wpmcp_allow_php_exec filter) first. Nothing was written.';
     }
 
-    /** The refusal for scripts the code injection gate keeps (wpmcp-pro#592). */
+    /**
+     * The refusal for scripts the code injection gate keeps (wpmcp-pro#592).
+     *
+     * @api pro
+     */
     public static function js_gate_refusal(string $what): string
     {
         return 'Refusing to write ' . $what . ': it is code printed into every page and custom code injection is off. Turn it on with WPMCP_ALLOW_JS_INJECTION (or the wpmcp_allow_js_injection filter) first. Nothing was written.';
@@ -1583,6 +1598,7 @@ class Database_Guard
      *
      * @param array<string, mixed> $where
      * @param array<string, mixed> $data
+     * @api pro
      */
     public static function code_rows_refusal(string $table, array $where, array $data): ?string
     {

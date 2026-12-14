@@ -135,6 +135,7 @@ class Rollback_Service
     public const REFUSED_THEME_PAIR_TAKEN = 'rollback_theme_pair_taken';
     /**
      * A FunnelKit A/B experiment is not as the write left it (changed or deleted since, or its snapshot is unreadable): nothing changed, the undo point stays live (wordpress-mcp#1652).
+     * @api pro
      */
     public const REFUSED_EXPERIMENT_CHANGED = 'rollback_experiment_changed';
     /**
@@ -700,6 +701,7 @@ class Rollback_Service
      * (wpmcp-pro#765).
      *
      * @return array<int, int>
+     * @api pro
      */
     public static function take_pages_not_restored(): array
     {

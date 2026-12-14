@@ -63,6 +63,7 @@ class Global_Classes_Store
      * cleanup changed. An id listed here with no row left was pruned by the
      * history cap, so an undo can name the page it cannot put back
      * (wpmcp-pro#765). Rollback_Service reads it under the same string.
+     * @api pro
      */
     public const LINKED_POSTS_KEY = 'linked_posts';
 
