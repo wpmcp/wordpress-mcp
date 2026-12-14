@@ -127,6 +127,10 @@ class Rollback_Service
      */
     public const REFUSED_THEME_PAIR_TAKEN = 'rollback_theme_pair_taken';
     /**
+     * A FunnelKit A/B experiment is not as the write left it (changed or deleted since, or its snapshot is unreadable): nothing changed, the undo point stays live (wordpress-mcp#1652).
+     */
+    public const REFUSED_EXPERIMENT_CHANGED = 'rollback_experiment_changed';
+    /**
      * A file write's restore was attempted and kept by its own checks (issue #602): nothing changed.
      *
      * @api pro
@@ -865,6 +869,14 @@ class Rollback_Service
         if (Page_Build_Undo::TYPE === $type) {
             $refused = Page_Build_Undo::reclaimed_refusal($snapshot);
             return null === $refused ? null : self::decided('warn', self::REFUSED_CREATION_CHANGED, $refused);
+        }
+        // An A/B experiment changed since its write (stopped or started
+        // again, a winner declared) is refused before the claim, in every
+        // mode, so the undo point stays live: undoing the later change
+        // first makes this one undoable again (wordpress-mcp#1652).
+        if (FunnelKit_Experiment_Snapshot::TYPE === $type) {
+            $refused = FunnelKit_Experiment_Snapshot::refusal($snapshot);
+            return null === $refused ? null : self::decided('warn', self::REFUSED_EXPERIMENT_CHANGED, $refused);
         }
         return null;
     }
@@ -1795,7 +1807,11 @@ class Rollback_Service
         }
         if (self::restore_failed($row['snapshot'])) {
             Snapshot_Store::release_rollback($operation_id);
-            self::$refusal_code = File_Write_Snapshot::TYPE === (self::map_of($row['snapshot'])['object_type'] ?? '') ? self::FAILED_FILE : self::FAILED_CREATION;
+            self::$refusal_code = match (self::map_of($row['snapshot'])['object_type'] ?? '') {
+                File_Write_Snapshot::TYPE           => self::FAILED_FILE,
+                FunnelKit_Experiment_Snapshot::TYPE => self::REFUSED_EXPERIMENT_CHANGED,
+                default                             => self::FAILED_CREATION,
+            };
             return false;
         }
         return true;
@@ -1848,14 +1864,19 @@ class Rollback_Service
      * Whether the restore of $snapshot just now left its object as it was:
      * a file write whose file its own site check kept (issue #602), or a
      * creation whose post was left untouched (issue #756, and a build-page's
-     * page, wpmcp-pro#326). Such an undo point was not applied, so it is not
-     * recorded as undone.
+     * page, wpmcp-pro#326), or an A/B experiment left as it is because it
+     * changed since the write (wordpress-mcp#1652; rollback-session reaches
+     * it without the pre-claim check). Such an undo point was not applied,
+     * so it is not recorded as undone.
      */
     private static function restore_failed(array $snapshot): bool
     {
         $type = $snapshot['object_type'] ?? '';
         if (File_Write_Snapshot::TYPE === $type) {
             return ! File_Write_Snapshot::last_restored();
+        }
+        if (FunnelKit_Experiment_Snapshot::TYPE === $type) {
+            return ! FunnelKit_Experiment_Snapshot::last_restored();
         }
         return in_array($type, [ Post_Creation_Snapshot::OBJECT_TYPE, Page_Build_Undo::TYPE ], true) && self::$creation_untouched;
     }
