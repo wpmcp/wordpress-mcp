@@ -18,6 +18,10 @@ if (! defined('ABSPATH')) {
  * atomic e-* element; `source` and `plugin` filter on those, and
  * counts_by_source tallies the rows returned (wpmcp-pro#478).
  *
+ * With `icons` (a search string, '' for all) it searches Elementor's icon
+ * libraries instead and returns {value, library, label} rows, filtered by
+ * `library` and capped by `limit` (Icon_Library, wpmcp-pro#29).
+ *
  * Never mutates anything, so this is not routed through the safety core.
  * Needs the Elementor runtime: the ability declares it in requires, and
  * the Registrar refuses with elementor_not_active when it is not loaded.
@@ -26,6 +30,14 @@ class List_Widgets
 {
     public function handle(array $args)
     {
+        if (is_string($args['icons'] ?? null)) {
+            return (new Icon_Library())->search(
+                $args['icons'],
+                is_string($args['library'] ?? null) ? $args['library'] : '',
+                is_numeric($args['limit'] ?? null) ? (int) $args['limit'] : Icon_Library::DEFAULT_LIMIT
+            );
+        }
+
         $widget_types = \Elementor\Plugin::instance()->widgets_manager->get_widget_types();
         $catalog      = Widget_Catalog::summaries();
         $source       = is_string($args['source'] ?? null) ? $args['source'] : '';

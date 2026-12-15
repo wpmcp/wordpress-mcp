@@ -3878,7 +3878,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/list-rest-routes',
             'free',
-            'List routes on this site\'s REST server (core and plugin namespaces): path, methods and a short args summary. Optional namespace and search filter by substring; limit caps rows (default 50, max 200). Read-only: never executes a route',
+            'List this site\'s REST routes (core and plugin namespaces): path, methods and a short args summary. Optional namespace and search filter by substring; limit caps rows (default 50, max 200). Never executes a route',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -4750,7 +4750,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-backup-manifest',
             'free',
-            'Read a completed site-backup archive\'s manifest by job id or path: origin site_url/home_url, table prefix, multisite, WordPress/PHP/plugin versions, scope, per-table row counts, BLOB tables and file count. Read-only; paths outside the site-backup dir are refused',
+            'Read a completed site-backup archive\'s manifest by job id or path: origin site_url/home_url, table prefix, multisite, WordPress/PHP/plugin versions, scope, per-table row counts, BLOB tables and file count. Paths outside the site-backup dir are refused',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5023,7 +5023,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-change-set',
             'free',
-            'Inspect a change-set artifact before it is applied: origin, objects, dependencies, exclusions, truncation. include_objects=true adds full data; raw=true returns the artifact to pass to apply-change-set on the target. Read-only; site-backup dir only',
+            'Inspect a change-set artifact before it is applied: origin, objects, dependencies, exclusions, truncation. include_objects=true adds full data; raw=true returns the artifact to pass to apply-change-set on the target. Site-backup dir only',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5171,7 +5171,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/delete-identity',
             'free',
-            'Delete a scoped identity by name. Returns an error if no identity with that name exists',
+            'Delete a scoped identity by name; an unknown name is an error',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5378,7 +5378,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-analytics-summary',
             'free',
-            'Read-only sessions/users/pageviews summary over a date range (Y-m-d; default: 28 days to yesterday) from the stats plugin in source (default: first active) or Google Site Kit. Site Kit reads run as the signed-in user; one not connected to Google needs wpmcp_enable_sitekit_shared_reads. A failed read is an error, never zeros',
+            'Sessions/users/pageviews summary over a date range (Y-m-d; default: 28 days to yesterday) from the stats plugin in source (default: first active) or Google Site Kit. Site Kit reads run as the signed-in user; one not connected to Google needs wpmcp_enable_sitekit_shared_reads. A failed read is an error, never zeros',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5396,7 +5396,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-top-pages',
             'free',
-            'Read-only top pages by pageviews over a date range (Y-m-d; default: 28 days to yesterday) from the stats plugin in source or Google Site Kit; limit default 10, max 100. Site Kit reads run as the signed-in user; one not connected to Google needs wpmcp_enable_sitekit_shared_reads. A failed read is an error, never an empty list',
+            'Top pages by pageviews over a date range (Y-m-d; default: 28 days to yesterday) from the stats plugin in source or Google Site Kit; limit default 10, max 100. Site Kit reads run as the signed-in user; one not connected to Google needs wpmcp_enable_sitekit_shared_reads. A failed read is an error, never an empty list',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5690,7 +5690,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/list-widgets',
             'free',
-            'List Elementor widgets (name, title, tier, source, atomic, catalog purpose). Filter by tier (free/pro/unknown), source, plugin, category or search (name, title, catalog keywords); counts_by_source',
+            'List Elementor widgets (name, title, tier, source, atomic, purpose). Filter by tier (free/pro/unknown), source, plugin, category or search (name, title, keywords); counts_by_source. icons: search icon {value, library} instead (library, limit)',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5699,6 +5699,9 @@ final class Plugin
                     'plugin'   => [ 'type' => 'string' ], // central-list-ok: list-widgets filter input
                     'category' => [ 'type' => 'string' ],
                     'search'   => [ 'type' => 'string' ],
+                    'icons'    => [ 'type' => 'string' ], // central-list-ok: list-widgets icon search input (wpmcp-pro#29)
+                    'library'  => [ 'type' => 'string' ], // central-list-ok: list-widgets icon search input (wpmcp-pro#29)
+                    'limit'    => [ 'type' => 'integer' ], // central-list-ok: list-widgets icon search input (wpmcp-pro#29)
                 ],
             ],
             [$list_widgets, 'handle'],
@@ -6029,7 +6032,7 @@ final class Plugin
         $register(new Ability(
             'wpmcp/get-sales-report',
             'free',
-            'Read-only sales summary over a date range: order count, gross sales, items sold and top products by quantity. Aggregated over wc_get_orders() (HPOS- and CPT-safe)',
+            'Sales summary over a date range: order count, gross sales, items sold and top products by quantity. Aggregated over wc_get_orders() (HPOS- and CPT-safe)',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -6315,7 +6318,7 @@ final class Plugin
         $register(new Ability(
             'wpmcp/list-tax-rates',
             'free',
-            'List the store\'s tax classes and tax rates, filterable by class or country, with paging. Read-only',
+            'List the store\'s tax classes and rates, filterable by class or country, with paging',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -7098,7 +7101,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/list-redirects',
             'free',
-            'List this site\'s redirects (the active redirect plugin\'s, else WPMCP\'s own: source path, resolved target, status code, enabled, hit count), plus pending suggestions raised when a published post was deleted or moved. Filters: enabled, search. Read-only',
+            'List redirects (the active redirect plugin\'s, else WPMCP\'s own: source path, resolved target, status code, enabled, hit count), plus pending suggestions raised when a published post was deleted or moved. Filters: enabled, search',
             [
                 'type'       => 'object',
                 'properties' => [
