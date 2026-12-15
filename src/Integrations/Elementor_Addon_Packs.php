@@ -224,9 +224,11 @@ final class Elementor_Addon_Packs
                 'requires'     => static fn () => self::requirement($suite, true),
                 'handler'      => static fn (array $args): array => self::widgets($suite, $args),
             ];
+            // Free since wpmcp-pro#30: reading
+            // which modules a suite has on is an Elementor read.
             $ops[ "get-{$suite}-modules" ] = [
                 'mode'         => 'read',
-                'tier'         => 'pro',
+                'tier'         => 'free',
                 'description'  => sprintf('Read every %1$s module\'s on/off state from the suite\'s own settings option (%2$s), resolved the way the suite resolves it', $label, $def['option']),
                 'input_schema' => [ 'type' => 'object', 'properties' => [] ],
                 'requires'     => $requires,
