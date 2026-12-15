@@ -357,7 +357,7 @@ abstract class Integration_Dispatcher
             "wpmcp/{$slug}-write",
             $this->tier(),
             sprintf(
-                'Write op on %s: operation + args (schemas: list-operations on the read half). Snapshot-first if possible (undo: rollback-operation); destructive ops need confirm:true',
+                'Write op on %s: operation + args (schemas: read half\'s list-operations). Snapshot-first if possible, undo: rollback-operation; destructive ops: confirm:true',
                 $this->summary()
             ),
             $this->dispatcher_schema(true),
