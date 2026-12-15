@@ -104,7 +104,7 @@ class Get_Page_Snapshot
     private const CORE_KEYS = [
         'post_id', 'builder', 'content_coverage', 'structure',
         'outline', 'media', 'links', 'seo_lite', 'truncated', 'sections',
-        'elementor', 'warnings',
+        'elementor', 'elementor_tree', 'warnings',
     ];
 
     /** Heavy sections that only render when explicitly requested. */
@@ -254,6 +254,13 @@ class Get_Page_Snapshot
         // a write (wpmcp-pro#452). Not for a withheld body.
         if ('elementor' === $builder && ! $locked) {
             $snapshot['elementor'] = ['data_hash' => self::elementor_data_hash($post_id)];
+
+            // Summary page tree, settings left out, cut at its own byte
+            // budget with the left-out count (wpmcp-pro#460).
+            if (is_array($tree)) {
+                $snapshot['elementor_tree'] = Elementor_Tree_Summary::summarize($tree);
+                $truncated                  = $truncated || $snapshot['elementor_tree']['truncated'];
+            }
 
             // Widgets that cannot render here (wpmcp-pro#457). "In this
             // request": a plugin may register a widget only on the pages
