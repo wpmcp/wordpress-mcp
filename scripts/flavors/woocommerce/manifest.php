@@ -83,6 +83,14 @@ return [
     ],
 
     'edits' => [
+        // Detailed output schemas of tools this build does not ship (wordpress-mcp#1715).
+        'src/MCP/Output_Schemas.php' => [
+            [
+                "            'wpmcp/query'              => self::record([ 'rows' => \$list(\$o), 'row_count' => \$i, 'truncated' => \$b ], [ 'rows', 'row_count', 'truncated' ]),\n",
+                '',
+                1,
+            ],
+        ],
         'src/MCP/Hidden_Tool_Refusal.php' => [
             [
                 "    private static function rewrite(array \$message, array \$answer): array\n    {\n",

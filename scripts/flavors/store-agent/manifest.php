@@ -336,6 +336,16 @@ $store_agent = [
                 '',
                 1,
             ],
+            [
+                "            'wpmcp/list-plugins'       => self::record([ 'plugins' => \$list(self::record([ 'file' => \$s, 'name' => \$s, 'version' => \$s, 'active' => \$b, 'update_available' => \$b ], [ 'file', 'name', 'active' ])) ], [ 'plugins' ]),\n",
+                '',
+                1,
+            ],
+            [
+                "            'wpmcp/scan-security'      => self::record([ 'summary' => self::record([ 'score' => \$i, 'grade' => \$s, 'counts' => \$o ], [ 'score', 'grade' ]), 'sections' => \$o, 'scan_meta' => \$o ], [ 'summary', 'sections', 'scan_meta' ]),\n",
+                '',
+                1,
+            ],
         ],
         'src/MCP/Tasks.php' => [
             [

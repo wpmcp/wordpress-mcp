@@ -21,7 +21,8 @@ if (! defined('ABSPATH')) {
  *    bytes a tool) and never wrong.
  *  - A detailed contract for the tools whose results are fixed records a
  *    client can act on without parsing text: the backup and CLI job tools,
- *    which are also the tools that run as Tasks.
+ *    which are also the tools that run as Tasks, and the most used read
+ *    tools (read_tools(), wordpress-mcp#1136).
  *
  * The schemas are applied at the wire, on the tools/list the client sees,
  * and deliberately NOT handed to wp_register_ability() as output_schema:
@@ -267,7 +268,7 @@ final class Output_Schemas
         $dispatched['properties']['command'] = [ 'type' => 'string' ];
         $dispatched['properties']['timeout'] = [ 'type' => 'integer' ];
 
-        return [
+        return self::read_tools() + [
             'wpmcp/trigger-backup'    => $triggered,
             'wpmcp/cancel-backup-job' => $handle,
             'wpmcp/get-backup-status' => $backup_job,
@@ -277,6 +278,49 @@ final class Output_Schemas
             'wpmcp/get-cli-job'       => $cli_job,
             'wpmcp/list-cli-jobs'     => self::listing($cli_job),
         ];
+    }
+
+    /**
+     * Detailed contracts for the most used read tools (wordpress-mcp#1136,
+     * ranked in #1714), batch 1 (#1715). Kept compact: the fields a client
+     * acts on, with only the fields every result has marked required, so
+     * the schema never promises more than the tool returns.
+     *
+     * @return array<string,array<string,mixed>>
+     */
+    private static function read_tools(): array
+    {
+        $s    = [ 'type' => 'string' ];
+        $i    = [ 'type' => 'integer' ];
+        $b    = [ 'type' => 'boolean' ];
+        $o    = [ 'type' => 'object' ];
+        $list = static fn (array $item): array => [ 'type' => 'array', 'items' => $item ];
+
+        $post = self::record([ 'post_id' => $i, 'post_type' => $s, 'title' => $s, 'status' => $s, 'permalink' => $s ], [ 'post_id', 'title', 'status' ]);
+        $hit  = self::record([ 'object_type' => $s, 'object_id' => $i, 'title' => $s, 'score' => [ 'type' => 'number' ], 'snippet' => $s ], [ 'object_type', 'object_id' ]);
+
+        return [
+            'wpmcp/list-posts'         => self::record([ 'posts' => $list($post), 'total' => $i, 'pages' => $i, 'page' => $i ], [ 'posts', 'total', 'pages', 'page' ]),
+            'wpmcp/search-content'     => self::record([ 'query' => $s, 'results' => $list($hit), 'count' => $i, 'total' => $i, 'truncated' => $b ], [ 'query', 'results', 'count', 'total' ]),
+            'wpmcp/query'              => self::record([ 'rows' => $list($o), 'row_count' => $i, 'truncated' => $b ], [ 'rows', 'row_count', 'truncated' ]),
+            'wpmcp/list-plugins'       => self::record([ 'plugins' => $list(self::record([ 'file' => $s, 'name' => $s, 'version' => $s, 'active' => $b, 'update_available' => $b ], [ 'file', 'name', 'active' ])) ], [ 'plugins' ]),
+            'wpmcp/get-site-context'   => self::record([ 'site' => $o, 'wordpress_version' => $s, 'php_version' => $s, 'theme' => $o, 'plugins' => $o, 'post_types' => $list($o), 'is_multisite' => $b, 'wpmcp' => $o ], [ 'site', 'wordpress_version', 'theme', 'plugins', 'wpmcp' ]),
+            'wpmcp/get-elementor-data' => self::record([ 'post_id' => $i, 'elements' => $list($o), 'total_elements' => $i, 'returned_elements' => $i, 'truncated' => $b, 'data_hash' => $s ], [ 'post_id', 'elements', 'data_hash' ]),
+            'wpmcp/list-operations'    => self::record([ 'operations' => $list($o), 'total_count' => $i ], [ 'operations', 'total_count' ]),
+            'wpmcp/scan-security'      => self::record([ 'summary' => self::record([ 'score' => $i, 'grade' => $s, 'counts' => $o ], [ 'score', 'grade' ]), 'sections' => $o, 'scan_meta' => $o ], [ 'summary', 'sections', 'scan_meta' ]),
+            'wpmcp/get-rendered-html'  => self::record([ 'final_url' => $s, 'status_code' => $i, 'mode' => [ 'type' => 'string', 'enum' => [ 'html', 'stripped', 'text' ] ], 'total_bytes' => $i, 'chunk_count' => $i, 'offset' => $i, 'content_hash' => $s, 'content' => $s ], [ 'final_url', 'status_code', 'mode', 'total_bytes', 'chunk_count', 'content' ]),
+            'wpmcp/get-seo-meta'       => self::record([ 'post_id' => $i, 'title' => $s, 'description' => $s, 'focus_keyword' => $s, 'canonical' => $s, 'noindex' => $b ], [ 'post_id' ]),
+        ];
+    }
+
+    /**
+     * @param array<string,array<string,mixed>> $properties
+     * @param list<string>                      $required
+     * @return array<string,mixed>
+     */
+    private static function record(array $properties, array $required): array
+    {
+        return [ 'type' => 'object', 'properties' => $properties, 'required' => $required ];
     }
 
     /**
