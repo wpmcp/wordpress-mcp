@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace WPMCP\Tools\Dispatch;
 
 use WPMCP\MCP\Ability;
+use WPMCP\MCP\Plan_Context;
 use WPMCP\MCP\Result_Limits;
 use WPMCP\MCP\Result_Path;
 use WPMCP\MCP\Tool_Exposure;
@@ -34,8 +35,11 @@ if (! defined('ABSPATH')) {
  *    tools); in compact mode it is reached through call-tool, and its
  *    steps still each run their own checks.
  *  - Only read tools run for now: a step whose tool changes the site is
- *    refused before ANY step runs. Write steps wait on whole-plan undo
+ *    refused before ANY step runs, or with dry_run listed with its
+ *    resolved args and never called (#1696). Write steps wait on whole-plan undo
  *    (#1134, #1700), so run-plan itself is a read tool.
+ *  - Every request log and audit row a step writes carries the plan run
+ *    id (Plan_Context, #1698), which the result reports.
  *  - The first failing step stops the plan with that step's own error
  *    code, the same one call-tool returns, plus which step failed and
  *    which steps completed. Later steps do not run.
@@ -68,13 +72,14 @@ final class Run_Plan
         return new Ability(
             self::NAME,
             'free',
-            'Up to 20 read tool calls in one request, each under its own checks. steps: [{id,tool,args,when,foreach}]; an arg "${id.path}" is an earlier result (select paths). return: paths',
+            'Up to 20 read tool calls in one request, each under its own checks. steps: [{id,tool,args,when,foreach}]; an arg "${id.path}" is an earlier result (select paths). return: paths. dry_run: list writes',
             [
                 'type'       => 'object',
                 'properties' => [
                     'steps'     => [ 'type' => 'array', 'items' => [ 'type' => 'object' ] ],
                     'return'    => [ 'type' => 'array', 'items' => [ 'type' => 'string' ] ],
                     'max_bytes' => [ 'type' => 'integer' ],
+                    'dry_run'   => [ 'type' => 'boolean' ],
                 ],
                 'required'   => [ 'steps' ],
             ],
@@ -102,32 +107,77 @@ final class Run_Plan
 
         /** @var list<Step> $steps checked by Plan_Validator above */
         $steps   = $args['steps'];
-        $refused = self::refuse_unrunnable($steps);
+        $dry     = true === ($args['dry_run'] ?? false);
+        $refused = self::refuse_unrunnable($steps, $dry);
         if (null !== $refused) {
             return $refused;
         }
 
-        $results = [];
-        $report  = [];
-        $call    = new Call_Tool();
+        // Every log and audit row written while the steps run carries this
+        // id (#1698); the result reports it.
+        $run = Plan_Context::begin();
+        try {
+            $out = self::run_steps($steps, $dry);
+        } finally {
+            Plan_Context::end();
+        }
+        if ($out instanceof \WP_Error) {
+            return $out;
+        }
+
+        $value = $out['results'];
+        if (isset($args['return']) && is_array($args['return'])) {
+            $value = self::project($out['results'], $out['not_run'], $args['return']);
+            if ($value instanceof \WP_Error) {
+                return $value;
+            }
+        }
+
+        return [
+            'plan_run' => $run,
+            'steps'    => $out['report'],
+            'result'   => Result_Limits::apply($value, 0, $limits[1]),
+        ] + ($dry ? ['dry_run' => true, 'writes' => $out['writes']] : []);
+    }
+
+    /**
+     * The steps, in order. In a dry run a write step is not called: it is
+     * listed with its resolved args instead (#1696), and a later step that
+     * reads its result fails.
+     *
+     * @param list<Step> $steps
+     * @return array{results: array<string,mixed>, not_run: array<string,string>, report: list<array<string,mixed>>, writes: list<array<string,mixed>>}|\WP_Error
+     */
+    private static function run_steps(array $steps, bool $dry): array|\WP_Error
+    {
+        $registrar = Plugin::instance()->registrar();
+        $results   = [];
+        $not_run   = [];
+        $report    = [];
+        $writes    = [];
+        $call      = new Call_Tool();
         foreach ($steps as $step) {
             $id   = $step['id'];
             $tool = $step['tool'];
 
             if (isset($step['when'])) {
-                $go = self::guard($step['when'], $results);
+                $go = self::guard($step['when'], $results, $not_run);
                 if ($go instanceof \WP_Error) {
                     return self::fail($id, $tool, $go, $report);
                 }
                 if (! $go) {
-                    $report[] = ['id' => $id, 'tool' => $tool, 'status' => 'skipped'];
+                    $report[]       = ['id' => $id, 'tool' => $tool, 'status' => 'skipped'];
+                    $not_run[ $id ] = 'was skipped by its when guard';
                     continue;
                 }
             }
 
+            $ability  = $registrar->get($tool);
+            $write    = $dry && null !== $ability && ! self::is_read($ability);
             $template = $step['args'] ?? [];
+            $items    = [null];
             if (isset($step['foreach'])) {
-                $items = self::lookup($results, $step['foreach']);
+                $items = self::lookup($results, $step['foreach'], $not_run);
                 if ($items instanceof \WP_Error) {
                     return self::fail($id, $tool, $items, $report);
                 }
@@ -137,39 +187,38 @@ final class Run_Plan
                 if (count($items) > self::MAX_FOREACH) {
                     return self::fail($id, $tool, self::error(sprintf('foreach "%s" has %d items; the most is %d, so the loop did not start', $step['foreach'], count($items), self::MAX_FOREACH)), $report);
                 }
-                $out = [];
-                foreach ($items as $item) {
-                    $result = self::call($call, $tool, $template, $results, $item, true);
-                    if ($result instanceof \WP_Error) {
-                        return self::fail($id, $tool, $result, $report);
-                    }
-                    $out[] = $result;
+            }
+
+            $out = [];
+            foreach ($items as $item) {
+                $arguments = self::resolve($template, $results, $not_run, $item, isset($step['foreach']));
+                if ($arguments instanceof \WP_Error) {
+                    return self::fail($id, $tool, $arguments, $report);
                 }
-                $results[ $id ] = $out;
-                $report[]       = ['id' => $id, 'tool' => $tool, 'status' => 'ok', 'calls' => count($items)];
+                if ($write) {
+                    $writes[] = ['id' => $id, 'tool' => $tool, 'args' => $arguments];
+                    continue;
+                }
+                $result = $call->handle(['name' => $tool, 'arguments' => (array) $arguments]);
+                if ($result instanceof \WP_Error) {
+                    return self::fail($id, $tool, $result, $report);
+                }
+                $out[] = $result;
+            }
+
+            $entry = ['id' => $id, 'tool' => $tool, 'status' => $write ? 'dry_run' : 'ok'];
+            if (isset($step['foreach'])) {
+                $entry['calls'] = count($items);
+            }
+            $report[] = $entry;
+            if ($write) {
+                $not_run[ $id ] = 'is a write step, which a dry run does not call';
                 continue;
             }
-
-            $result = self::call($call, $tool, $template, $results, null, false);
-            if ($result instanceof \WP_Error) {
-                return self::fail($id, $tool, $result, $report);
-            }
-            $results[ $id ] = $result;
-            $report[]       = ['id' => $id, 'tool' => $tool, 'status' => 'ok'];
+            $results[ $id ] = isset($step['foreach']) ? $out : $out[0];
         }
 
-        $value = $results;
-        if (isset($args['return']) && is_array($args['return'])) {
-            $value = self::project($results, $args['return']);
-            if ($value instanceof \WP_Error) {
-                return $value;
-            }
-        }
-
-        return [
-            'steps'  => $report,
-            'result' => Result_Limits::apply($value, 0, $limits[1]),
-        ];
+        return ['results' => $results, 'not_run' => $not_run, 'report' => $report, 'writes' => $writes];
     }
 
     /**
@@ -179,7 +228,7 @@ final class Run_Plan
      *
      * @param list<Step> $steps
      */
-    private static function refuse_unrunnable(array $steps): ?\WP_Error
+    private static function refuse_unrunnable(array $steps, bool $dry): ?\WP_Error
     {
         $registrar = Plugin::instance()->registrar();
         foreach ($steps as $step) {
@@ -192,10 +241,10 @@ final class Run_Plan
                 );
             }
             $ability = $registrar->get($tool);
-            if (null !== $ability && ! self::is_read($ability)) {
+            if (! $dry && null !== $ability && ! self::is_read($ability)) {
                 return new \WP_Error(
                     'wpmcp_run_plan_write',
-                    sprintf('Step "%s": %s changes the site, and a plan runs read tools only for now. Call it directly or through call-tool. Nothing ran.', $step['id'], $tool),
+                    sprintf('Step "%s": %s changes the site, and a plan runs read tools only for now. Call it directly or through call-tool, or list it with dry_run. Nothing ran.', $step['id'], $tool),
                     ['status' => 400, 'plan_step' => $step['id']]
                 );
             }
@@ -210,32 +259,17 @@ final class Run_Plan
     }
 
     /**
-     * One call through call-tool, with the references in $template resolved.
-     *
-     * @param array<mixed>        $template
-     * @param array<string,mixed> $results
-     */
-    private static function call(Call_Tool $call, string $tool, array $template, array $results, mixed $item, bool $loop): mixed
-    {
-        $arguments = self::resolve($template, $results, $item, $loop);
-        if ($arguments instanceof \WP_Error) {
-            return $arguments;
-        }
-
-        return $call->handle(['name' => $tool, 'arguments' => (array) $arguments]);
-    }
-
-    /**
      * $value with every "${path}" string replaced by the value at the path.
      *
      * @param array<string,mixed> $results
+     * @param array<string,string> $not_run why each step without a result has none
      */
-    private static function resolve(mixed $value, array $results, mixed $item, bool $loop): mixed
+    private static function resolve(mixed $value, array $results, array $not_run, mixed $item, bool $loop): mixed
     {
         if (is_array($value)) {
             $out = [];
             foreach ($value as $key => $inner) {
-                $resolved = self::resolve($inner, $results, $item, $loop);
+                $resolved = self::resolve($inner, $results, $not_run, $item, $loop);
                 if ($resolved instanceof \WP_Error) {
                     return $resolved;
                 }
@@ -251,7 +285,7 @@ final class Run_Plan
             return $value;
         }
 
-        return $loop ? self::lookup($results + [Plan_Validator::ITEM => $item], $path) : self::lookup($results, $path);
+        return $loop ? self::lookup($results + [Plan_Validator::ITEM => $item], $path, $not_run) : self::lookup($results, $path, $not_run);
     }
 
     /**
@@ -259,8 +293,9 @@ final class Run_Plan
      * guard has no result, and a path into it says so.
      *
      * @param array<string,mixed> $results
+     * @param array<string,string> $not_run why each step without a result has none
      */
-    private static function lookup(array $results, string $path): mixed
+    private static function lookup(array $results, string $path, array $not_run): mixed
     {
         $steps = Result_Path::parse($path);
         if ($steps instanceof \WP_Error) {
@@ -268,7 +303,7 @@ final class Run_Plan
         }
         $first = $steps[0]['key'];
         if (! array_key_exists($first, $results)) {
-            return self::error(sprintf('"%s" reads step "%s", which was skipped by its when guard', $path, $first));
+            return self::error(sprintf('"%s" reads step "%s", which %s', $path, $first, $not_run[ $first ] ?? 'did not run'));
         }
 
         return Result_Path::get($results, $path);
@@ -279,10 +314,11 @@ final class Run_Plan
      *
      * @param array<string,mixed> $when
      * @param array<string,mixed> $results
+     * @param array<string,string> $not_run why each step without a result has none
      */
-    private static function guard(array $when, array $results): bool|\WP_Error
+    private static function guard(array $when, array $results, array $not_run): bool|\WP_Error
     {
-        $value = self::lookup($results, self::text($when['path'] ?? ''));
+        $value = self::lookup($results, self::text($when['path'] ?? ''), $not_run);
         if ($value instanceof \WP_Error) {
             return $value;
         }
@@ -316,15 +352,16 @@ final class Run_Plan
      * The return paths, keyed by path.
      *
      * @param array<string,mixed> $results
+     * @param array<string,string> $not_run why each step without a result has none
      * @param array<mixed>        $paths
      * @return array<string,mixed>|\WP_Error
      */
-    private static function project(array $results, array $paths): array|\WP_Error
+    private static function project(array $results, array $not_run, array $paths): array|\WP_Error
     {
         $out = [];
         foreach ($paths as $path) {
             $path  = self::text($path);
-            $value = self::lookup($results, $path);
+            $value = self::lookup($results, $path, $not_run);
             if ($value instanceof \WP_Error) {
                 return new \WP_Error(self::ERROR, 'Every step ran, but a return path failed: ' . $value->get_error_message(), ['status' => 400, 'return_path' => $path]);
             }
@@ -354,6 +391,7 @@ final class Run_Plan
                 'plan_step'  => $id,
                 'plan_tool'  => $tool,
                 'plan_steps' => $report,
+                'plan_run'   => Plan_Context::run(),
             ]
         );
     }

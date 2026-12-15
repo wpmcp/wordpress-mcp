@@ -51,7 +51,7 @@ final class Plan_Validator
     /** The name that refers to the current value inside a foreach step. */
     public const ITEM = 'item';
 
-    private const PLAN_KEYS = ['steps', 'return', 'max_bytes'];
+    private const PLAN_KEYS = ['steps', 'return', 'max_bytes', 'dry_run'];
     private const STEP_KEYS = ['id', 'tool', 'args', 'when', 'foreach'];
     private const WHEN_KEYS = ['path', 'op', 'value'];
 
@@ -97,6 +97,10 @@ final class Plan_Validator
                     return self::error('return: ' . $problem);
                 }
             }
+        }
+
+        if (array_key_exists('dry_run', $plan) && ! is_bool($plan['dry_run'])) {
+            return self::error('dry_run must be true or false');
         }
 
         return null;

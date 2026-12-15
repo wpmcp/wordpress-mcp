@@ -89,6 +89,10 @@ class Governance_Audit_Log
         if (isset($extra['duration_ms'])) {
             $entry['duration_ms'] = (int) $extra['duration_ms'];
         }
+        // A run-plan step names its plan run (#1698).
+        if ('' !== \WPMCP\MCP\Plan_Context::run()) {
+            $entry['plan_run'] = \WPMCP\MCP\Plan_Context::run();
+        }
         // Compare-and-swap append: a row another request records at the same
         // moment is kept, not overwritten (wpmcp-pro#229).
         \WPMCP\Auth\Atomic_Option::append(self::OPTION, $entry, self::CAP);

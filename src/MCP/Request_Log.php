@@ -129,6 +129,10 @@ class Request_Log
             'duration_ms'  => max(0, (int) ($entry['duration_ms'] ?? 0)),
             'operation_id' => (string) ($entry['operation_id'] ?? ''),
         ];
+        // A run-plan step names its plan run (#1698).
+        if ('' !== Plan_Context::run()) {
+            $row['plan_run'] = Plan_Context::run();
+        }
 
         if (self::is_capturing_arguments()) {
             $args = is_array($entry['args'] ?? null) ? $entry['args'] : [];
