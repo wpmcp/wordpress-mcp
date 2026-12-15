@@ -15,10 +15,44 @@ if (! defined('ABSPATH')) {
  * Pods and TablePress are ops on plugin-data-read/-write and Redirection is
  * ops on theme-read/-write, so "pods" finds the plugin-data pair through
  * pods-list-fields and friends. Only a dispatcher pair has operations; for
- * every other tool the operation list is empty.
+ * every other tool the operation list is empty. Intent words with no
+ * literal match (refund, voucher, 301, serp) also try their SYNONYMS.
  */
 final class Tool_Search
 {
+    /**
+     * Intent words that appear in no tool's name or description, and the
+     * terms that find their tools (wordpress-mcp#1681). A search for a key
+     * also matches, and ranks on, each of its terms. Keys are lower case.
+     */
+    public const SYNONYMS = [
+        'refund'           => ['order-status'],
+        'refunds'          => ['order-status'],
+        'money back'       => ['refund', 'order-status'],
+        'reimburse'        => ['refund', 'order-status'],
+        'discount'         => ['coupon'],
+        'voucher'          => ['coupon'],
+        'promo code'       => ['coupon'],
+        '301'              => ['redirect'],
+        '302'              => ['redirect'],
+        'url forwarding'   => ['redirect'],
+        'meta description' => ['seo'],
+        'serp'             => ['seo'],
+        'title tag'        => ['seo'],
+        'search engine'    => ['seo'],
+    ];
+
+    /**
+     * The search term and its synonyms, lower case.
+     *
+     * @return list<string>
+     */
+    public static function terms(string $search): array
+    {
+        $needle = strtolower(trim($search));
+        return array_values(array_unique(array_merge([$needle], self::SYNONYMS[ $needle ] ?? [])));
+    }
+
     /**
      * Null when the ability does not match $search, otherwise the names of
      * its operations that matched (empty when only the name or description
@@ -28,19 +62,22 @@ final class Tool_Search
      */
     public static function match(Ability $ability, string $search): ?array
     {
-        $needle = strtolower(trim($search));
-        if ('' === $needle) {
+        if ('' === strtolower(trim($search))) {
             return [];
         }
+        $terms = self::terms($search);
+        $has   = static function (string $haystack) use ($terms): bool {
+            foreach ($terms as $term) {
+                if (str_contains(strtolower($haystack), $term)) {
+                    return true;
+                }
+            }
+            return false;
+        };
 
-        $ops = array_values(array_filter(
-            self::operation_names($ability),
-            static fn (string $op): bool => str_contains(strtolower($op), $needle)
-        ));
+        $ops = array_values(array_filter(self::operation_names($ability), $has));
 
-        $hit = [] !== $ops
-            || str_contains(strtolower($ability->name), $needle)
-            || str_contains(strtolower($ability->description), $needle);
+        $hit = [] !== $ops || $has($ability->name) || $has($ability->description);
 
         return $hit ? $ops : null;
     }
@@ -54,15 +91,17 @@ final class Tool_Search
      */
     public static function score(Ability $ability, string $search, array $matched_ops): int
     {
-        $needle = strtolower(trim($search));
-        $name   = strtolower($ability->name);
-        if ($name === $needle || $name === 'wpmcp/' . $needle) {
-            return 4;
+        $name = strtolower($ability->name);
+        $best = [] !== $matched_ops ? 2 : 1;
+        foreach (self::terms($search) as $term) {
+            if ($name === $term || $name === 'wpmcp/' . $term) {
+                return 4;
+            }
+            if (str_contains($name, $term)) {
+                $best = 3;
+            }
         }
-        if (str_contains($name, $needle)) {
-            return 3;
-        }
-        return [] !== $matched_ops ? 2 : 1;
+        return $best;
     }
 
     /**
