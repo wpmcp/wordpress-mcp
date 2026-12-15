@@ -62,6 +62,10 @@ class Duplicate_Post
         if (! empty($args['publish_stage'])) {
             return Post_Stage::publish((int) $args['publish_stage'], $args);
         }
+        $diff_stage = $args['diff_stage'] ?? null;
+        if (is_int($diff_stage) || (is_string($diff_stage) && ctype_digit($diff_stage))) {
+            return Post_Stage::diff((int) $diff_stage);
+        }
         if (! empty($args['discard_stage'])) {
             return Post_Stage::discard((int) $args['discard_stage']);
         }

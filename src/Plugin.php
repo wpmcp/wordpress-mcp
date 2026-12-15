@@ -1532,7 +1532,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/duplicate-post',
             'free',
-            'Copy a post, page or CPT entry (content, meta but _edit_lock and _wp_old_slug, terms, builder data; children optional) as a draft, or with status. stage:true: one linked draft to edit; publish_stage:<stage id> writes it over the original (same ID, URL, comments; refused if the original changed, unless force; undo: rollback-operation); discard_stage deletes it',
+            'Copy a post or CPT entry (content, meta, terms, builder data; children optional) as a draft or with status. stage:true: a linked draft to edit; diff_stage: what publishing it changes; publish_stage:<stage id> writes it over the original (same ID, URL; refused if the original changed, unless force; undo: rollback-operation); discard_stage deletes it',
             [
                 'type'       => 'object',
                 // post_id is not required: publish_stage and discard_stage
@@ -1544,6 +1544,7 @@ final class Plugin
                     'include_children' => [ 'type' => 'boolean' ],
                     'stage'            => [ 'type' => 'boolean' ],
                     'publish_stage'    => [ 'type' => 'integer' ],
+                    'diff_stage'       => [ 'type' => 'integer' ],
                     'discard_stage'    => [ 'type' => 'integer' ],
                     'force'            => [ 'type' => 'boolean' ],
                     'session_id'       => [ 'type' => 'string' ],
