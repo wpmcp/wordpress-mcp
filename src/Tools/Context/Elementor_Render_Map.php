@@ -16,8 +16,11 @@ if (! defined('ABSPATH')) {
  * (removed, hidden by a condition, or broken), which a stored-data read
  * cannot show. Rendered elements are also checked for faults a data read
  * misses: a widget with no text or media, an image with an empty src or a
- * deleted attachment (wpmcp-pro#794); and, from settings, a px width wider
- * than the tablet or mobile viewport (wpmcp-pro#795).
+ * deleted attachment (wpmcp-pro#794). There is no fixed-width check
+ * (wpmcp-pro#795 had one): Elementor caps every px width at its parent
+ * (max-width 100% on widgets in containers and columns, min(100%, width) on
+ * top-level containers), so a width wider than the viewport never overflows;
+ * the #797 browser run measured it (ENG-070).
  *
  * Sits in src/Tools/Context beside Elementor_Token_Scan for the same reason:
  * the WooCommerce flavor prunes src/Tools/Elementor.
@@ -27,9 +30,6 @@ final class Elementor_Render_Map
     /** At most this many elements are listed. */
     public const LIMIT = 300;
 
-    /** Viewport widths the fixed-width check uses (wpmcp-pro#795). */
-    private const VIEWPORTS = ['tablet' => 768, 'mobile' => 360];
-
     /** Viewports for the client-side screenshot recipe (wpmcp-pro#796). */
     public const SHOT_VIEWPORTS = [360, 768, 1440];
 
@@ -37,7 +37,7 @@ final class Elementor_Render_Map
     private const EMPTY_BY_DESIGN = ['spacer', 'divider', 'menu-anchor'];
 
     /**
-     * @return array{elements:list<array{id:string, el_type:string, widget_type:string, hidden_on:list<string>, present:bool}>, missing:list<string>, empty:list<string>, broken_images:list<array{id:string, src:string}>, fixed_widths:list<array<string, int|string>>, truncated:bool}|null
+     * @return array{elements:list<array{id:string, el_type:string, widget_type:string, hidden_on:list<string>, present:bool}>, missing:list<string>, empty:list<string>, broken_images:list<array{id:string, src:string}>, truncated:bool}|null
      *         null when the post has no Elementor data.
      */
     public static function for_post(int $post_id, string $html): ?array
@@ -52,8 +52,8 @@ final class Elementor_Render_Map
     }
 
     /**
-     * @param list<array{id:string, el_type:string, widget_type:string, hidden_on:list<string>, settings?:array<array-key, mixed>, parent_type?:string}> $elements
-     * @return array{elements:list<array{id:string, el_type:string, widget_type:string, hidden_on:list<string>, present:bool}>, missing:list<string>, empty:list<string>, broken_images:list<array{id:string, src:string}>, fixed_widths:list<array<string, int|string>>, truncated:bool}
+     * @param list<array{id:string, el_type:string, widget_type:string, hidden_on:list<string>, settings?:array<array-key, mixed>}> $elements
+     * @return array{elements:list<array{id:string, el_type:string, widget_type:string, hidden_on:list<string>, present:bool}>, missing:list<string>, empty:list<string>, broken_images:list<array{id:string, src:string}>, truncated:bool}
      */
     public static function build(array $elements, string $html): array
     {
@@ -64,11 +64,9 @@ final class Elementor_Render_Map
         $missing = [];
         $empty   = [];
         $broken  = [];
-        $wide    = [];
         foreach (array_slice($elements, 0, self::LIMIT) as $element) {
             $settings = $element['settings'] ?? [];
-            $parent   = $element['parent_type'] ?? '';
-            unset($element['settings'], $element['parent_type']);
+            unset($element['settings']);
             $id      = $element['id'];
             $present = isset($rendered[ $id ]);
             $out[]   = $element + ['present' => $present];
@@ -88,78 +86,9 @@ final class Elementor_Render_Map
             if (null !== $bad) {
                 $broken[] = ['id' => $id, 'src' => $bad];
             }
-            $over = self::wider_than_viewport($element['el_type'], $parent, $settings);
-            if ([] !== $over) {
-                $wide[] = ['id' => $id] + $over;
-            }
         }
 
-        return ['elements' => $out, 'missing' => $missing, 'empty' => $empty, 'broken_images' => $broken, 'fixed_widths' => $wide, 'truncated' => count($elements) > self::LIMIT];
-    }
-
-    /**
-     * wpmcp-pro#795: the px width an element is fixed at on each device where
-     * it is wider than the viewport, with no override bringing it under.
-     * A widget's custom width (_element_width "initial") carries down from
-     * desktop to tablet to mobile. A full-width container's width carries
-     * down to tablet only: Elementor does not inherit it on mobile, and a
-     * boxed container ignores it. Widths Elementor caps are skipped (found
-     * by the wpmcp-pro#797 browser run): a widget inside a container gets
-     * max-width 100%, and a nested container (min-width 0) shrinks as a flex
-     * item, so neither overflows; a widget in a legacy column and a top-level
-     * container do.
-     *
-     * @param array<array-key, mixed> $settings
-     * @return array<string, int>
-     */
-    private static function wider_than_viewport(string $el_type, string $parent_type, array $settings): array
-    {
-        if ('container' === $parent_type) {
-            return [];
-        }
-        if ('container' === $el_type) {
-            if ('full' !== ($settings['content_width'] ?? '')) {
-                return [];
-            }
-            $chain = ['tablet' => ['width_tablet', 'width'], 'mobile' => ['width_mobile']];
-        } elseif ('widget' === $el_type) {
-            $chain = [
-                'tablet' => ['_element_custom_width_tablet', '_element_custom_width'],
-                'mobile' => ['_element_custom_width_mobile', '_element_custom_width_tablet', '_element_custom_width'],
-            ];
-        } else {
-            return [];
-        }
-
-        $out = [];
-        foreach (self::VIEWPORTS as $device => $viewport) {
-            if ('widget' === $el_type && 'initial' !== self::first_set($settings, ['_element_width_' . $device, '_element_width_tablet', '_element_width'])) {
-                continue;
-            }
-            $value = self::first_set($settings, $chain[ $device ]);
-            if (is_array($value) && 'px' === ($value['unit'] ?? '') && is_numeric($value['size'] ?? null) && (float) $value['size'] > $viewport) {
-                $out[ $device ] = (int) $value['size'];
-            }
-        }
-        return $out;
-    }
-
-    /**
-     * The first of the keys whose value is set (a slider whose size is not
-     * blank, or a non-empty string): Elementor's responsive inheritance.
-     *
-     * @param array<array-key, mixed> $settings
-     * @param list<string>            $keys
-     */
-    private static function first_set(array $settings, array $keys): mixed
-    {
-        foreach ($keys as $key) {
-            $value = $settings[ $key ] ?? null;
-            if (is_array($value) ? '' !== ($value['size'] ?? '') : (is_string($value) && '' !== $value)) {
-                return $value;
-            }
-        }
-        return null;
+        return ['elements' => $out, 'missing' => $missing, 'empty' => $empty, 'broken_images' => $broken, 'truncated' => count($elements) > self::LIMIT];
     }
 
     /**
@@ -278,9 +207,9 @@ final class Elementor_Render_Map
      * Depth-first list of the tree's elements.
      *
      * @param array<array-key, mixed> $tree
-     * @return list<array{id:string, el_type:string, widget_type:string, hidden_on:list<string>, settings:array<array-key, mixed>, parent_type:string}>
+     * @return list<array{id:string, el_type:string, widget_type:string, hidden_on:list<string>, settings:array<array-key, mixed>}>
      */
-    private static function flatten(array $tree, string $parent_type = ''): array
+    private static function flatten(array $tree): array
     {
         $out = [];
         foreach ($tree as $node) {
@@ -297,11 +226,10 @@ final class Elementor_Render_Map
                     'widget_type' => is_scalar($node['widgetType'] ?? null) ? (string) $node['widgetType'] : '',
                     'hidden_on'   => self::hidden_on($settings),
                     'settings'    => $settings,
-                    'parent_type' => $parent_type,
                 ];
             }
             if (is_array($node['elements'] ?? null)) {
-                $out = array_merge($out, self::flatten($node['elements'], $el_type));
+                $out = array_merge($out, self::flatten($node['elements']));
             }
         }
         return $out;
