@@ -1196,6 +1196,10 @@ class Snapshot_Store
      *   one restored the class without its pages, or one theme option
      *   without the other. See linked_groups().
      * - A named session is one unit, kept or dropped whole, never cut.
+     *   A run-plan run (its session is the plan run id, MCP\Plan_Context)
+     *   counts as ONE entry toward $keep however many writes it made
+     *   (wordpress-mcp#1134, owner decision): the person sees one action
+     *   with one undo. Every other unit counts its rows.
      * - Units are ranked by their newest row. Walking from the newest, each
      *   unit is kept while the rows kept so far plus its own stay within
      *   $keep; the first that does not fit, and every older unit, is dropped.
@@ -1315,7 +1319,11 @@ class Snapshot_Store
         $units   = [];
         $newest  = null;
         foreach ($sessions as $row) {
-            $unit = [ 'last' => (int) ($row['last'] ?? 0), 'n' => (int) ($row['n'] ?? 0), 'session' => $row['session_id'] ?? '', 'ids' => [] ];
+            $name = $row['session_id'] ?? '';
+            $rows = (int) ($row['n'] ?? 0);
+            // A run-plan run is one entry, however many writes it made
+            // (wordpress-mcp#1134): it weighs 1 against the cap.
+            $unit = [ 'last' => (int) ($row['last'] ?? 0), 'n' => $rows, 'w' => \WPMCP\MCP\Plan_Context::is_run($name) ? 1 : $rows, 'session' => $name, 'ids' => [] ];
             $units[] = $unit;
             if (null === $newest || $unit['last'] > $newest['last']) {
                 $newest = $unit;
@@ -1323,14 +1331,14 @@ class Snapshot_Store
         }
         $grouped = [];
         foreach (self::linked_groups([] === $loose_ids ? PHP_INT_MAX : min($loose_ids)) as $ids) {
-            $units[] = [ 'last' => max($ids), 'n' => count($ids), 'session' => null, 'ids' => $ids ];
+            $units[] = [ 'last' => max($ids), 'n' => count($ids), 'w' => count($ids), 'session' => null, 'ids' => $ids ];
             foreach ($ids as $id) {
                 $grouped[ $id ] = true;
             }
         }
         foreach ($loose_ids as $id) {
             if (! isset($grouped[ $id ])) {
-                $units[] = [ 'last' => $id, 'n' => 1, 'session' => null, 'ids' => [] ];
+                $units[] = [ 'last' => $id, 'n' => 1, 'w' => 1, 'session' => null, 'ids' => [] ];
             }
         }
         usort($units, static fn (array $a, array $b): int => $b['last'] <=> $a['last']);
@@ -1339,7 +1347,7 @@ class Snapshot_Store
         // linked group larger than the cap.
         $bulk = null;
         foreach ($units as $unit) {
-            if ($unit['n'] > $keep) {
+            if ($unit['w'] > $keep) {
                 $bulk = $unit;
                 break;
             }
@@ -1356,15 +1364,15 @@ class Snapshot_Store
         foreach ($units as $unit) {
             $session = $unit['session'];
             if ($always_kept($unit)) {
-                $kept_rows += $unit['n'];
+                $kept_rows += $unit['w'];
                 array_push($spared, ...$unit['ids']);
                 continue;
             }
             // Already partly deleted (a drop larger than one batch, or a
             // flat prune before this one): the rest goes too.
             $doomed = null !== $session && self::pruned_rows_for_session($session) > 0;
-            if (! $doomed && ! $full && $kept_rows + $unit['n'] <= $keep) {
-                $kept_rows += $unit['n'];
+            if (! $doomed && ! $full && $kept_rows + $unit['w'] <= $keep) {
+                $kept_rows += $unit['w'];
                 if (null === $session) {
                     $oldest_kept = $unit['last'];
                     array_push($spared, ...$unit['ids']);

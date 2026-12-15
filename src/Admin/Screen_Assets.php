@@ -47,6 +47,7 @@ final class Screen_Assets
             self::add(self::HISTORY_HANDLE, 'history.js', 'wpmcpHistory', [
                 'ajaxUrl'       => admin_url('admin-ajax.php'),
                 'restoreAction' => 'wpmcp_restore',
+                'sessionAction' => Restore_Controller::SESSION_ACTION,
                 'i18n'          => [
                     'restoring' => __('Restoring…', 'wpmcp'),
                     'failed'    => __('The change could not be restored. Reload the page and try again.', 'wpmcp'),
