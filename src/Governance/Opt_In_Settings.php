@@ -50,7 +50,7 @@ final class Opt_In_Settings
      * Groups that are a behaviour, not operations an agent runs, so no
      * opt_in_filter declares them. Each is named by its owner file.
      */
-    public const BEHAVIOUR_GROUPS = [ 'wpmcp_enable_user_credential_restore', 'wpmcp_enable_sitekit_shared_reads', 'wpmcp_enable_install_activation', 'wpmcp_enable_run_cron_event' ];
+    public const BEHAVIOUR_GROUPS = [ 'wpmcp_enable_user_credential_restore', 'wpmcp_enable_sitekit_shared_reads', 'wpmcp_enable_install_activation', 'wpmcp_enable_run_cron_event', 'wpmcp_require_stage_first' ]; // central-list-ok: wpmcp-pro#840, stage-first editing is a behaviour switch, not an operation
 
     /**
      * Groups a network decides as a whole: on multisite only the network
