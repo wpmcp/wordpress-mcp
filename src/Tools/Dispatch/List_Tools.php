@@ -7,6 +7,7 @@ use WPMCP\MCP\Registrar;
 use WPMCP\MCP\Tool_Availability;
 use WPMCP\MCP\Tool_Exposure;
 use WPMCP\MCP\Tool_Search;
+use WPMCP\MCP\Tool_Signature;
 use WPMCP\Plugin;
 
 if (! defined('ABSPATH')) {
@@ -37,6 +38,12 @@ if (! defined('ABSPATH')) {
  * operation names contain the term (Tool_Search); a dispatcher pair matched
  * through its ops lists them as matched_operations.
  *
+ * include_schema (issue #1131, default true when search is set) gives each
+ * entry its compact call signature (Tool_Signature), so a search hit says
+ * how to call the tool without a get-tool-schema round trip. The full
+ * schema stays behind get-tool-schema; a listing without search is
+ * unchanged unless include_schema:true asks for signatures.
+ *
  * Unavailable tools (issue #629): every reply ends with unavailable_summary,
  * one line naming what this site cannot run; include_unavailable:true adds
  * the full Tool_Availability report, grouped by reason (a tier this
@@ -60,6 +67,7 @@ class List_Tools
         $domain = isset($args['domain']) ? (string) $args['domain'] : '';
         $full   = ! empty($args['full']);
         $search = isset($args['search']) ? trim((string) $args['search']) : '';
+        $sigs   = array_key_exists('include_schema', $args) ? true === $args['include_schema'] : '' !== $search;
 
         $registrar = $registrar ?? Plugin::instance()->registrar();
         $abilities = $registrar->all();
@@ -84,6 +92,9 @@ class List_Tools
                 'tier'      => $ability->tier,
             ];
 
+            if ($sigs) {
+                $entry['signature'] = Tool_Signature::of($ability->name, $ability->input_schema);
+            }
             if ([] !== $matched_ops) {
                 $entry['matched_operations'] = $matched_ops;
             }

@@ -7258,7 +7258,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/list-tools',
             'free',
-            'List tools: name, summary, domain, operation, tier. Filters: domain, search. full:true adds descriptions, annotations; include_unavailable:true, what cannot run and why. Read-only',
+            'List tools: name, summary, domain, operation, tier. Filters: domain, search. full:true adds descriptions, annotations; include_unavailable:true, what cannot run, why. Read-only',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -7266,6 +7266,7 @@ final class Plugin
                     'full'   => [ 'type' => 'boolean' ],
                     'search' => [ 'type' => 'string' ],
                     'include_unavailable' => [ 'type' => 'boolean' ],
+                    'include_schema' => [ 'type' => 'boolean' ],
                 ],
             ],
             [$list_tools, 'handle'],
@@ -7276,7 +7277,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-tool-schema',
             'free',
-            'One tool\'s input schema, description, annotations, tier and availability, by name. Read-only; list-tools finds names',
+            'One tool\'s input schema, description, annotations, tier, availability, by name. Read-only',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -7292,7 +7293,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/call-tool',
             'free',
-            'Run any wpmcp tool by name and arguments, hidden ones too, under all its own checks (never wider access). select: paths to keep, e.g. items[*].id, items[*]{id,title}. Not for meta-tools',
+            'Run any wpmcp tool by name and arguments, hidden ones too, under all its own checks (never wider access). select: paths to keep, e.g. items[*].id, items[*]{id,title}',
             [
                 'type'       => 'object',
                 'properties' => [
