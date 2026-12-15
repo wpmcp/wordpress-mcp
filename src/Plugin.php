@@ -1531,7 +1531,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/duplicate-post',
             'free',
-            'Copy a post, page or CPT entry (content, meta but _edit_lock and _wp_old_slug, terms, builder data; children optional) as a draft unless status is set. stage:true: one linked draft to edit; publish_stage:<stage id> writes it over the original (same ID, URL, comments; refused if the original changed, unless force; undo: rollback-operation); discard_stage deletes it',
+            'Copy a post, page or CPT entry (content, meta but _edit_lock and _wp_old_slug, terms, builder data; children optional) as a draft, or with status. stage:true: one linked draft to edit; publish_stage:<stage id> writes it over the original (same ID, URL, comments; refused if the original changed, unless force; undo: rollback-operation); discard_stage deletes it',
             [
                 'type'       => 'object',
                 // post_id is not required: publish_stage and discard_stage
@@ -4772,7 +4772,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/restore-site-backup',
             'free',
-            'Restore this site from a site-backup archive (job_id or site-backup path). dry_run (default true) reports format, scope, prefix, multisite, WP downgrade, BLOB tables and a full db.sql parse (truncated dumps refused). dry_run=false queues a restore job and returns its job_id at once (wait=true runs inline); poll get-backup-status. The job takes a database safety archive (none: no restore), holds maintenance, rolls back on failure. preserve_session (default true) keeps you signed in; include_files (default false, scope all) swaps in staged wp-content',
+            'Restore this site from a site-backup archive (job_id or site-backup path). dry_run (default true) reports format, scope, prefix, multisite, WP downgrade, BLOB tables and a full db.sql parse (truncated dumps refused). dry_run=false queues a restore job, returning its job_id (wait=true runs inline); poll get-backup-status. The job takes a database safety archive (none: no restore), holds maintenance, rolls back on failure. preserve_session (default true) keeps you signed in; include_files (default false, scope all) swaps in staged wp-content',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -4831,7 +4831,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/rewrite-site-urls',
             'free',
-            'Rewrite one site URL to another across the database (options, postmeta, posts, termmeta, usermeta, comments), serialization-aware for plain, JSON-escaped, percent-encoded and scheme-relative forms; object values are refused and reported. dry_run (default) reports per-table counts; dry_run:false + confirm:true takes a database safety archive first or refuses, returning its job_id for restore-site-backup. Skips wpmcp_db_protected_tables (usermeta by default); never rewrites GUIDs',
+            'Rewrite one site URL to another across the database (options, postmeta, posts, termmeta, usermeta, comments), serialization-aware for plain, JSON-escaped, percent-encoded and scheme-relative forms; object values are refused and reported. dry_run (default): per-table counts; dry_run:false + confirm:true takes a database safety archive first or refuses, returning its job_id for restore-site-backup. Skips wpmcp_db_protected_tables (usermeta by default); never rewrites GUIDs',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -4860,7 +4860,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/push-site-archive',
             'free',
-            'Push a site-backup archive (job_id or path; scope all or database) to another wpmcp site at target_url as its admin (target_user + target_app_password, or target_token). dry_run (default) only checks the target; dry_run:false + confirm:true uploads resumable chunks for max_seconds (call again to continue); apply:true has the target restore it (safety archive first) and rewrite URLs. The target needs its incoming opt-in. Off until the site enables wpmcp_allow_outgoing_migrations',
+            'Push a site-backup archive (job_id or path; scope all or database) to another wpmcp site at target_url as its admin (target_user + target_app_password, or target_token). dry_run (default) checks the target only; dry_run:false + confirm:true uploads resumable chunks for max_seconds (call again to continue); apply:true has the target restore it (safety archive first) and rewrite URLs. The target needs its incoming opt-in. Off until the site enables wpmcp_allow_outgoing_migrations',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5084,7 +5084,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/update-governance-settings',
             'free',
-            'Batch-update stored governance toggles by ability, domain and operation, e.g. {ability: {"wpmcp/delete-post": false}, domain: {"database": false}}. Undoable; refuses unknown names and disabling the governance or undo tools. site_wide audits ability calls outside MCP; enforce also refuses abilities toggled off by name. auto_enable_new_tools: updates switch their new safe tools on',
+            'Batch-update governance toggles by ability, domain and operation, e.g. {ability: {"wpmcp/delete-post": false}, domain: {"database": false}}. Undoable; refuses unknown names and disabling the governance or undo tools. site_wide audits ability calls outside MCP; enforce also refuses abilities toggled off by name. auto_enable_new_tools: updates switch their new safe tools on',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5366,7 +5366,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-analytics-summary',
             'free',
-            'Read-only sessions/users/pageviews summary over a date range (Y-m-d; default the 28 days ending yesterday) from the stats plugin named in source (default: first active) or Google Site Kit. Site Kit reads run as the signed-in user; one not connected to Google needs wpmcp_enable_sitekit_shared_reads. A failed read is an error, never zeros',
+            'Read-only sessions/users/pageviews summary over a date range (Y-m-d; default: 28 days to yesterday) from the stats plugin in source (default: first active) or Google Site Kit. Site Kit reads run as the signed-in user; one not connected to Google needs wpmcp_enable_sitekit_shared_reads. A failed read is an error, never zeros',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5384,7 +5384,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-top-pages',
             'free',
-            'Read-only top pages by pageviews over a date range (Y-m-d; default the 28 days ending yesterday) from the stats plugin named in source or Google Site Kit; limit default 10, max 100. Site Kit reads run as the signed-in user; one not connected to Google needs wpmcp_enable_sitekit_shared_reads. A failed read is an error, never an empty list',
+            'Read-only top pages by pageviews over a date range (Y-m-d; default: 28 days to yesterday) from the stats plugin in source or Google Site Kit; limit default 10, max 100. Site Kit reads run as the signed-in user; one not connected to Google needs wpmcp_enable_sitekit_shared_reads. A failed read is an error, never an empty list',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5479,7 +5479,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-debug-log',
             'free',
-            'Bounded tail (max 200 lines / 64KB) of the debug log, by default WP_CONTENT_DIR/debug.log or the WP_DEBUG_LOG path. A path argument is confined to WP_CONTENT_DIR. source:access searches the access log, newest first (opt-in, IPs masked): filter {ip,path,status,method,agent,since,until,around_file,window minutes}, lines max 200, cursor; summary:true: top IPs, paths, wp-content PHP POSTs',
+            'Bounded tail (max 200 lines / 64KB) of the debug log: WP_CONTENT_DIR/debug.log or the WP_DEBUG_LOG path by default; a path argument stays in WP_CONTENT_DIR. source:access searches the access log, newest first (opt-in, IPs masked): filter {ip,path,status,method,agent,since,until,around_file,window minutes}, lines max 200, cursor; summary:true: top IPs, paths, wp-content PHP POSTs',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5516,7 +5516,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/delete-transient',
             'free',
-            'Delete one named transient (cache data, not snapshotted) or run cleanup: expired_transients, revisions (beyond keep newest per post, default 5), auto_drafts (7+ days old), trash (older than days, default 0), spam_comments, orphaned_meta. Dry run by default (counts, bytes, sample ids); dry_run:false+confirm applies up to 200 items/10s, returning a cursor to resume. rollback-operation undoes all but transients; attachments and parents are skipped',
+            'Delete one named transient (cache data, not snapshotted) or run cleanup: expired_transients, revisions (beyond keep newest per post, default 5), auto_drafts (7+ days old), trash (older than days, default 0), spam_comments, orphaned_meta. Dry run by default (counts, bytes, sample ids); dry_run:false+confirm applies up to 200 items/10s, with a cursor to resume. rollback-operation undoes all but transients; attachments and parents are skipped',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -7314,6 +7314,7 @@ final class Plugin
             true,
             false
         ));
+        $registrar->register(\WPMCP\Tools\Dispatch\Run_Plan::ability());
     }
 
     /**

@@ -1,0 +1,371 @@
+<?php
+
+declare(strict_types=1);
+
+namespace WPMCP\Tools\Dispatch;
+
+use WPMCP\MCP\Ability;
+use WPMCP\MCP\Result_Limits;
+use WPMCP\MCP\Result_Path;
+use WPMCP\MCP\Tool_Exposure;
+use WPMCP\Plugin;
+
+if (! defined('ABSPATH')) {
+    exit;
+}
+
+/**
+ * wpmcp/run-plan (issue #1133): several tool calls in one request, the
+ * later ones reading values from the earlier ones. The plan's shape is
+ * Plan_Validator's; this class runs it.
+ *
+ * SECURITY MODEL - a plan can do nothing a direct call could not:
+ *
+ *  - Every call a step makes goes through Call_Tool::handle(), so through
+ *    the target's registered WP_Ability::execute(): input validation, the
+ *    target's own permission callback (capability, live Governance,
+ *    identity scope, the Pro licence re-check, audited under the TARGET's
+ *    name), the rate limiter and the tool's own safety path. A foreach step
+ *    makes one such call per item. Nothing here touches a raw handler.
+ *  - Only wpmcp's own registered tools can be steps (Call_Tool's
+ *    allowlist). The meta-tools and run-plan itself are refused, so a plan
+ *    cannot nest or wrap the dispatcher. run-plan is not one of the
+ *    compact-mode meta-tools (the compact surface stays the same five
+ *    tools); in compact mode it is reached through call-tool, and its
+ *    steps still each run their own checks.
+ *  - Only read tools run for now: a step whose tool changes the site is
+ *    refused before ANY step runs. Write steps wait on whole-plan undo
+ *    (#1134, #1700), so run-plan itself is a read tool.
+ *  - The first failing step stops the plan with that step's own error
+ *    code, the same one call-tool returns, plus which step failed and
+ *    which steps completed. Later steps do not run.
+ *  - Limits: Plan_Validator::MAX_STEPS steps, MAX_FOREACH items per loop
+ *    (checked before the loop runs), and every call spends the caller's
+ *    shared rate-limit budget, so a plan never gets more calls than the
+ *    same requests made one by one.
+ *
+ * References ("${step.path}"), when guards, foreach and return all use the
+ * call-tool select grammar (Result_Path). A path that does not resolve
+ * fails the plan naming the step, never an empty value.
+ *
+ * @phpstan-type Step array{id: string, tool: string, args?: array<mixed>, when?: array<string,mixed>, foreach?: string}
+ */
+final class Run_Plan
+{
+    public const NAME  = 'wpmcp/run-plan';
+    public const ERROR = 'wpmcp_run_plan_failed';
+
+    /** The most items one foreach step may loop over. */
+    public const MAX_FOREACH = 50;
+
+    /**
+     * The wpmcp/run-plan ability. A read tool while it refuses write steps.
+     * Not a compact-mode meta-tool: compact clients reach it through
+     * call-tool, and the compact surface stays the same.
+     */
+    public static function ability(): Ability
+    {
+        return new Ability(
+            self::NAME,
+            'free',
+            'Up to 20 read tool calls in one request, each under its own checks. steps: [{id,tool,args,when,foreach}]; an arg "${id.path}" is an earlier result (select paths). return: paths',
+            [
+                'type'       => 'object',
+                'properties' => [
+                    'steps'     => [ 'type' => 'array', 'items' => [ 'type' => 'object' ] ],
+                    'return'    => [ 'type' => 'array', 'items' => [ 'type' => 'string' ] ],
+                    'max_bytes' => [ 'type' => 'integer' ],
+                ],
+                'required'   => [ 'steps' ],
+            ],
+            [new self(), 'handle'],
+            'edit_posts',
+            'dispatch',
+            'read'
+        );
+    }
+
+    /**
+     * @param array<mixed> $args
+     * @return array<string,mixed>|\WP_Error
+     */
+    public function handle(array $args): array|\WP_Error
+    {
+        $invalid = Plan_Validator::check($args);
+        if (null !== $invalid) {
+            return $invalid;
+        }
+        $limits = Result_Limits::parse(array_intersect_key($args, ['max_bytes' => true]));
+        if ($limits instanceof \WP_Error) {
+            return $limits;
+        }
+
+        /** @var list<Step> $steps checked by Plan_Validator above */
+        $steps   = $args['steps'];
+        $refused = self::refuse_unrunnable($steps);
+        if (null !== $refused) {
+            return $refused;
+        }
+
+        $results = [];
+        $report  = [];
+        $call    = new Call_Tool();
+        foreach ($steps as $step) {
+            $id   = $step['id'];
+            $tool = $step['tool'];
+
+            if (isset($step['when'])) {
+                $go = self::guard($step['when'], $results);
+                if ($go instanceof \WP_Error) {
+                    return self::fail($id, $tool, $go, $report);
+                }
+                if (! $go) {
+                    $report[] = ['id' => $id, 'tool' => $tool, 'status' => 'skipped'];
+                    continue;
+                }
+            }
+
+            $template = $step['args'] ?? [];
+            if (isset($step['foreach'])) {
+                $items = self::lookup($results, $step['foreach']);
+                if ($items instanceof \WP_Error) {
+                    return self::fail($id, $tool, $items, $report);
+                }
+                if (! is_array($items) || ! array_is_list($items)) {
+                    return self::fail($id, $tool, self::error(sprintf('foreach "%s" is not a list', $step['foreach'])), $report);
+                }
+                if (count($items) > self::MAX_FOREACH) {
+                    return self::fail($id, $tool, self::error(sprintf('foreach "%s" has %d items; the most is %d, so the loop did not start', $step['foreach'], count($items), self::MAX_FOREACH)), $report);
+                }
+                $out = [];
+                foreach ($items as $item) {
+                    $result = self::call($call, $tool, $template, $results, $item, true);
+                    if ($result instanceof \WP_Error) {
+                        return self::fail($id, $tool, $result, $report);
+                    }
+                    $out[] = $result;
+                }
+                $results[ $id ] = $out;
+                $report[]       = ['id' => $id, 'tool' => $tool, 'status' => 'ok', 'calls' => count($items)];
+                continue;
+            }
+
+            $result = self::call($call, $tool, $template, $results, null, false);
+            if ($result instanceof \WP_Error) {
+                return self::fail($id, $tool, $result, $report);
+            }
+            $results[ $id ] = $result;
+            $report[]       = ['id' => $id, 'tool' => $tool, 'status' => 'ok'];
+        }
+
+        $value = $results;
+        if (isset($args['return']) && is_array($args['return'])) {
+            $value = self::project($results, $args['return']);
+            if ($value instanceof \WP_Error) {
+                return $value;
+            }
+        }
+
+        return [
+            'steps'  => $report,
+            'result' => Result_Limits::apply($value, 0, $limits[1]),
+        ];
+    }
+
+    /**
+     * Refuse the whole plan, before anything runs, when a step names a
+     * meta-tool or a tool that changes the site. A tool this site does not
+     * have is left to its step, which fails with call-tool's own error.
+     *
+     * @param list<Step> $steps
+     */
+    private static function refuse_unrunnable(array $steps): ?\WP_Error
+    {
+        $registrar = Plugin::instance()->registrar();
+        foreach ($steps as $step) {
+            $tool = $step['tool'];
+            if (self::NAME === $tool || in_array($tool, Tool_Exposure::META_ABILITIES, true)) {
+                return new \WP_Error(
+                    'wpmcp_run_plan_meta',
+                    sprintf('Step "%s": %s is a meta-tool and cannot be a plan step. Nothing ran.', $step['id'], $tool),
+                    ['status' => 400, 'plan_step' => $step['id']]
+                );
+            }
+            $ability = $registrar->get($tool);
+            if (null !== $ability && ! self::is_read($ability)) {
+                return new \WP_Error(
+                    'wpmcp_run_plan_write',
+                    sprintf('Step "%s": %s changes the site, and a plan runs read tools only for now. Call it directly or through call-tool. Nothing ran.', $step['id'], $tool),
+                    ['status' => 400, 'plan_step' => $step['id']]
+                );
+            }
+        }
+
+        return null;
+    }
+
+    private static function is_read(Ability $ability): bool
+    {
+        return 'read' === $ability->operation && $ability->read_only_hint;
+    }
+
+    /**
+     * One call through call-tool, with the references in $template resolved.
+     *
+     * @param array<mixed>        $template
+     * @param array<string,mixed> $results
+     */
+    private static function call(Call_Tool $call, string $tool, array $template, array $results, mixed $item, bool $loop): mixed
+    {
+        $arguments = self::resolve($template, $results, $item, $loop);
+        if ($arguments instanceof \WP_Error) {
+            return $arguments;
+        }
+
+        return $call->handle(['name' => $tool, 'arguments' => (array) $arguments]);
+    }
+
+    /**
+     * $value with every "${path}" string replaced by the value at the path.
+     *
+     * @param array<string,mixed> $results
+     */
+    private static function resolve(mixed $value, array $results, mixed $item, bool $loop): mixed
+    {
+        if (is_array($value)) {
+            $out = [];
+            foreach ($value as $key => $inner) {
+                $resolved = self::resolve($inner, $results, $item, $loop);
+                if ($resolved instanceof \WP_Error) {
+                    return $resolved;
+                }
+                $out[ $key ] = $resolved;
+            }
+            return $out;
+        }
+        if (! is_string($value)) {
+            return $value;
+        }
+        $path = Plan_Validator::reference($value);
+        if (null === $path) {
+            return $value;
+        }
+
+        return $loop ? self::lookup($results + [Plan_Validator::ITEM => $item], $path) : self::lookup($results, $path);
+    }
+
+    /**
+     * The value at $path in the results so far; a step skipped by its when
+     * guard has no result, and a path into it says so.
+     *
+     * @param array<string,mixed> $results
+     */
+    private static function lookup(array $results, string $path): mixed
+    {
+        $steps = Result_Path::parse($path);
+        if ($steps instanceof \WP_Error) {
+            return $steps;
+        }
+        $first = $steps[0]['key'];
+        if (! array_key_exists($first, $results)) {
+            return self::error(sprintf('"%s" reads step "%s", which was skipped by its when guard', $path, $first));
+        }
+
+        return Result_Path::get($results, $path);
+    }
+
+    /**
+     * Whether a when guard lets its step run.
+     *
+     * @param array<string,mixed> $when
+     * @param array<string,mixed> $results
+     */
+    private static function guard(array $when, array $results): bool|\WP_Error
+    {
+        $value = self::lookup($results, self::text($when['path'] ?? ''));
+        if ($value instanceof \WP_Error) {
+            return $value;
+        }
+        if (! isset($when['op'])) {
+            return ! (null === $value || false === $value || 0 === $value || 0.0 === $value || '' === $value || [] === $value);
+        }
+
+        $op    = self::text($when['op']);
+        $other = $when['value'] ?? null;
+        if (is_numeric($value) && is_numeric($other)) {
+            $cmp = (float) $value <=> (float) $other;
+        } elseif (is_string($value) && is_string($other)) {
+            $cmp = strcmp($value, $other) <=> 0;
+        } elseif ('==' === $op || '!=' === $op) {
+            return ('==' === $op) === ($value === $other);
+        } else {
+            return self::error(sprintf('when "%s" %s %s: only numbers or only strings can be ordered', self::text($when['path'] ?? ''), $op, (string) wp_json_encode($other)));
+        }
+
+        return match ($op) {
+            '=='    => 0 === $cmp,
+            '!='    => 0 !== $cmp,
+            '<'     => $cmp < 0,
+            '>'     => $cmp > 0,
+            '<='    => $cmp <= 0,
+            default => $cmp >= 0,
+        };
+    }
+
+    /**
+     * The return paths, keyed by path.
+     *
+     * @param array<string,mixed> $results
+     * @param array<mixed>        $paths
+     * @return array<string,mixed>|\WP_Error
+     */
+    private static function project(array $results, array $paths): array|\WP_Error
+    {
+        $out = [];
+        foreach ($paths as $path) {
+            $path  = self::text($path);
+            $value = self::lookup($results, $path);
+            if ($value instanceof \WP_Error) {
+                return new \WP_Error(self::ERROR, 'Every step ran, but a return path failed: ' . $value->get_error_message(), ['status' => 400, 'return_path' => $path]);
+            }
+            $out[ $path ] = $value;
+        }
+
+        return $out;
+    }
+
+    /**
+     * The failing step's own error, with the step named in the message and
+     * which step failed and which completed in the data. The code is kept,
+     * so it is the same one a direct call or call-tool gives.
+     *
+     * @param list<array<string,mixed>> $report
+     */
+    private static function fail(string $id, string $tool, \WP_Error $error, array $report): \WP_Error
+    {
+        $code = $error->get_error_code();
+        $data = $error->get_error_data($code);
+        $data = is_array($data) ? $data : (null === $data ? [] : ['detail' => $data]);
+
+        return new \WP_Error(
+            $code,
+            sprintf('Plan step "%s" (%s) failed, so the steps after it did not run: %s', $id, $tool, $error->get_error_message($code)),
+            $data + [
+                'plan_step'  => $id,
+                'plan_tool'  => $tool,
+                'plan_steps' => $report,
+            ]
+        );
+    }
+
+    /** A scalar as a string; anything else as ''. */
+    private static function text(mixed $value): string
+    {
+        return is_scalar($value) ? (string) $value : '';
+    }
+
+    private static function error(string $message): \WP_Error
+    {
+        return new \WP_Error(self::ERROR, $message . '.', ['status' => 400]);
+    }
+}
