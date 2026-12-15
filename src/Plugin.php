@@ -2822,7 +2822,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-cache-status',
             'free',
-            'Report active caching layers: the object cache backend (external or internal), OPcache and any page-cache plugin (WP Rocket, W3 Total Cache, WP Super Cache, LiteSpeed Cache, WP Fastest Cache) detected by functions or constants',
+            'Report active caching layers: the object cache backend (external or internal), OPcache and any page-cache plugin (WP Rocket, W3 Total Cache, WP Super Cache, LiteSpeed Cache, WP Fastest Cache)',
             [
                 'type'       => 'object',
                 'properties' => [],
@@ -3615,7 +3615,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/list-cron-events',
             'free',
-            'List the scheduled WP-Cron events (hook, next-run timestamp, recurrence/schedule, interval in seconds, callback args) from the cron array, plus the available schedules from wp_get_schedules(). Optional hook filter',
+            'List scheduled WP-Cron events (hook, next-run timestamp, recurrence/schedule, interval in seconds, callback args) plus the available schedules (wp_get_schedules()). Optional hook filter',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -3721,7 +3721,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/enable-maintenance',
             'free',
-            'Turn maintenance mode on (wpmcp_maintenance option: enabled, message, retry_after seconds). Logged-out visitors and users without manage_options get a 503 with the message until disabled. Snapshotted; rollback-operation restores the prior state',
+            'Turn maintenance mode on (wpmcp_maintenance option: enabled, message, retry_after seconds). Anyone without manage_options gets a 503 with the message until disabled. Snapshotted; rollback-operation restores the prior state',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -3968,7 +3968,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/parse-blocks',
             'free',
-            'Parse block markup into its block tree via parse_blocks(). Takes "blocks" (raw markup) or "id" (parses that post\'s post_content). Each node reports blockName, attrs, recursively parsed innerBlocks, and an innerHTML summary',
+            'Parse block markup into its block tree via parse_blocks(). Takes "blocks" (raw markup) or "id" (parses that post\'s post_content). Each node: blockName, attrs, parsed innerBlocks and an innerHTML summary',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -4766,7 +4766,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/delete-backup-archive',
             'free',
-            'Delete a site-backup archive by job id or path and report bytes freed. The job record stays, flagged deleted, so history never points at a missing file. Paths outside the site-backup directory are refused',
+            'Delete a site-backup archive by job id or path and report bytes freed. The job record stays, flagged deleted. Paths outside the site-backup dir are refused',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5735,10 +5735,10 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-global-settings',
             'free',
-            'Read the Elementor kit\'s colors, typography, spacing, layout, buttons, form fields, images and lightbox, with the settings_hash kit writes require',
+            'Read the Elementor kit\'s colors, typography, spacing, layout, buttons, form fields, images, lightbox and the settings_hash kit writes need; analyze: site design audit by page batch (cursor); format guide: compact guide',
             [
                 'type'       => 'object',
-                'properties' => [],
+                'properties' => [ 'analyze' => [ 'type' => 'boolean' ], 'cursor' => [ 'type' => 'integer' ], 'format' => [ 'type' => 'string', 'enum' => [ 'guide' ] ] ],
             ],
             [$get_global_settings, 'handle'],
             'edit_posts',
@@ -7142,7 +7142,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/update-redirect',
             'free',
-            'Change one redirect: its source, target/target_post_id, status code, enabled state or notes. Only the fields you pass change. Retargeting re-runs chain flattening and loop detection. Snapshotted and reversible',
+            'Change one redirect: its source, target/target_post_id, status code, enabled state or notes. Only passed fields change. Retargeting re-runs chain flattening and loop detection. Snapshotted and reversible',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -7167,7 +7167,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/delete-redirect',
             'free',
-            'Delete one redirect. The whole row is snapshotted first, so rollback-operation brings the same redirect back; use update-redirect with enabled:false instead to stop it firing while keeping its hit history',
+            'Delete one redirect, whole row snapshotted first (rollback-operation brings it back). To stop it firing but keep its hit history, use update-redirect enabled:false',
             [
                 'type'       => 'object',
                 'properties' => [
