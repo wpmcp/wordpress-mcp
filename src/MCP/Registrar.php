@@ -620,31 +620,12 @@ class Registrar
     }
 
     /**
-     * Governance domains whose every tool needs one plugin loaded, keyed by
-     * domain: the plugin's name for the refusal, its slug for the error
-     * data, and the class or function that is present only while the plugin
-     * is active (issue #631). Named as strings: the directory build strips
-     * some of these integrations, and this core class must not name a class
-     * a build lacks. Being retired (wordpress-mcp#1114): an integration
-     * moves its tools onto Ability::$requires (plugin, plus the class or
-     * function that proves it is loaded) and leaves this list.
-     *
-     * Integration dispatcher pairs are not listed: they answer
-     * integration_unavailable themselves, and their list-operations op works
-     * without the plugin. Neither is Elementor: its tools read stored
-     * Elementor data and detect the version without Elementor loaded, and
-     * each one that needs the runtime declares it in requires with the
-     * elementor_not_active refusal (wordpress-mcp#1672).
-     *
-     * @var array<string, array{name: string, slug: string, class?: string, function?: string}>
-     */
-    private const PLUGIN_DOMAINS = [
-        'woocommerce' => [ 'name' => 'WooCommerce', 'slug' => 'woocommerce', 'class' => 'WooCommerce' ],
-    ];
-
-    /**
-     * Test seam: per domain (PLUGIN_DOMAINS) or per plugin slug an ability
-     * requires, stands in for whether that plugin is loaded.
+     * Test seam: per plugin slug an ability requires (Ability::$requires),
+     * stands in for whether that plugin is loaded. Every tool that needs a
+     * plugin declares it there (wordpress-mcp#1114); the per-domain list
+     * this replaced is gone. Integration dispatcher pairs answer
+     * integration_unavailable themselves, and Elementor tools that only read
+     * stored data need no plugin at all.
      *
      * @var array<string, bool>
      */
@@ -667,22 +648,6 @@ class Registrar
     public static function set_woocommerce_loaded_for_tests(?bool $loaded): void
     {
         self::set_plugin_loaded_for_tests('woocommerce', $loaded);
-    }
-
-    /** Whether the plugin a domain depends on is loaded; true for a domain with none. */
-    private static function plugin_loaded(string $domain): bool
-    {
-        $dependency = self::PLUGIN_DOMAINS[ $domain ] ?? null;
-        if (null === $dependency) {
-            return true;
-        }
-        if (isset(self::$plugin_loaded_for_tests[ $domain ])) {
-            return self::$plugin_loaded_for_tests[ $domain ];
-        }
-        if (isset($dependency['class'])) {
-            return class_exists($dependency['class']);
-        }
-        return function_exists($dependency['function'] ?? '');
     }
 
     /**
@@ -728,25 +693,25 @@ class Registrar
     }
 
     /**
-     * The plugin a domain's tools need, by name, when it is not loaded, or
-     * null when it is loaded or the domain needs none (issue #629: the
-     * availability report names it).
+     * Kept for the Pro API: no domain depends on a plugin any more, since
+     * each tool declares its plugin in requires (wordpress-mcp#1675). Use
+     * missing_plugin().
      * @api pro
      */
     public static function missing_domain_plugin(string $domain): ?string
     {
-        return self::plugin_loaded($domain) ? null : self::PLUGIN_DOMAINS[ $domain ]['name'];
+        unset($domain);
+        return null;
     }
 
     /**
-     * The plugin $a needs, by name, when it is not loaded: one its requires
-     * names, else the one its domain depends on. Null when nothing is
-     * missing (issue #629, wordpress-mcp#1114).
+     * The plugin $a's requires names, by name, when it is not loaded, or
+     * null (issue #629: the availability report names it; #1114).
      * @api pro
      */
     public static function missing_plugin(Ability $a): ?string
     {
-        return self::unloaded_requirement($a)['name'] ?? self::missing_domain_plugin($a->domain);
+        return self::unloaded_requirement($a)['name'] ?? null;
     }
 
     /**
@@ -757,21 +722,17 @@ class Registrar
      * every callback, because a deactivated plugin (WooCommerce) leaves its
      * capabilities on the administrator role, so the permission check passes
      * and the callback would call functions that are not there. It never
-     * allows anything. The plugin comes from $a->requires, else from the
-     * domain (PLUGIN_DOMAINS).
+     * allows anything. The plugin comes from $a->requires.
      */
     private static function plugin_missing(Ability $a): ?\WP_Error
     {
         $missing = self::unloaded_requirement($a);
-        if (null === $missing && ! self::plugin_loaded($a->domain)) {
-            $missing = [ 'slug' => self::PLUGIN_DOMAINS[ $a->domain ]['slug'], 'name' => self::PLUGIN_DOMAINS[ $a->domain ]['name'] ];
-        }
         if (null === $missing) {
             return null;
         }
         $unavailable = new Unavailable('plugin_missing', '', 'A site administrator installs and activates the plugin.', [ 'admin_url' => admin_url('plugins.php') ]);
         $refusal     = $a->requires['refusal'] ?? null;
-        if (is_string($refusal) && '' !== $refusal) {
+        if (is_string($refusal) && '' !== $refusal && 'plugin_missing' !== $refusal) {
             // The code and message the tool's handler answered before its
             // check moved onto requires (wordpress-mcp#1672).
             return $unavailable->attach(new \WP_Error($refusal, sprintf('%s is not active on this site.', $missing['name']), [ 'status' => 403, 'plugin' => $missing['slug'] ]));
@@ -789,9 +750,8 @@ class Registrar
     }
 
     /**
-     * plugin_missing() for Availability::explain() (issue #627): the
-     * refusal when the plugin the ability's domain depends on is not
-     * loaded, or null.
+     * plugin_missing() for callers outside the Registrar (issue #627): the
+     * refusal when a plugin the ability requires is not loaded, or null.
      * @api pro
      */
     public static function domain_plugin_missing(Ability $a): ?\WP_Error

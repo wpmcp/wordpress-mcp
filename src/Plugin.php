@@ -5793,6 +5793,14 @@ final class Plugin
      */
     private function register_woocommerce_abilities(Registrar $registrar): void
     {
+        // WooCommerce is declared on each tool's requires (wordpress-mcp#1675):
+        // listed without it, refused with plugin_missing at call time.
+        $requires = [ 'plugin' => [ 'woocommerce' => 'WooCommerce' ], 'class' => 'WooCommerce', 'refusal' => 'plugin_missing' ]; // central-list-ok: WooCommerce check moved onto requires (wordpress-mcp#1675)
+        $register = static function (Ability $ability) use ($registrar, $requires): void {
+            $ability->requires += $requires; // central-list-ok: WooCommerce check moved onto requires (wordpress-mcp#1675)
+            $registrar->register($ability); // central-list-ok: WooCommerce check moved onto requires (wordpress-mcp#1675)
+        };
+
         $list_products           = new List_Products();
         $get_product             = new Get_Product();
         $create_product          = new Create_Product();
@@ -5808,7 +5816,7 @@ final class Plugin
         $update_variation        = new Update_Variation();
         $list_low_stock          = new List_Low_Stock_Products();
 
-        $registrar->register(new Ability(
+        $register(new Ability(
             'wpmcp/list-products',
             'free',
             'List WooCommerce products as safe summary rows (id, name, sku, price, stock status), filterable by search, status, type, or category, with paging',
@@ -5828,7 +5836,7 @@ final class Plugin
             'woocommerce',
             'read'
         ));
-        $registrar->register(new Ability(
+        $register(new Ability(
             'wpmcp/get-product',
             'free',
             'Read full detail for one WooCommerce product (prices, stock, description, categories, tags)',
@@ -5844,7 +5852,7 @@ final class Plugin
             'woocommerce',
             'read'
         ));
-        $registrar->register(new Ability(
+        $register(new Ability(
             'wpmcp/create-product',
             'free',
             'Create a simple WooCommerce product via the CRUD layer. rollback-operation on the returned operation_id trashes it',
@@ -5869,7 +5877,7 @@ final class Plugin
             'woocommerce',
             'create'
         ));
-        $registrar->register(new Ability(
+        $register(new Ability(
             'wpmcp/update-product',
             'free',
             'Update a WooCommerce product\'s fields (price, stock, description, etc.). stock_status is accepted only while stock is unmanaged and never on a variable product. Snapshotted as a post; rollback-operation restores the prior price and stock exactly',
@@ -5896,7 +5904,7 @@ final class Plugin
             'woocommerce',
             'update'
         ));
-        $registrar->register(new Ability(
+        $register(new Ability(
             'wpmcp/delete-product',
             'free',
             'Delete a WooCommerce product (trash by default, force for permanent). Off until the wpmcp_enable_delete_product filter opts in; needs confirm:true. Snapshotted: rollback resurrects a force-deleted product at its id with price, stock and terms',
@@ -5915,7 +5923,7 @@ final class Plugin
             'woocommerce',
             'delete'
         ));
-        $registrar->register(new Ability(
+        $register(new Ability(
             'wpmcp/list-product-categories',
             'free',
             'List WooCommerce product categories (the product_cat taxonomy) as summary rows (id, name, slug, parent, count)',
@@ -5930,7 +5938,7 @@ final class Plugin
             'woocommerce',
             'read'
         ));
-        $registrar->register(new Ability(
+        $register(new Ability(
             'wpmcp/list-orders',
             'free',
             'List WooCommerce orders as safe summary rows (id, number, status, total, currency, date), filterable by status and customer, with paging. HPOS- and CPT-safe',
@@ -5948,7 +5956,7 @@ final class Plugin
             'woocommerce',
             'read'
         ));
-        $registrar->register(new Ability(
+        $register(new Ability(
             'wpmcp/get-order',
             'free',
             'Read full detail for one WooCommerce order (status, billing email, payment method, line items, customer note). HPOS- and CPT-safe',
@@ -5964,7 +5972,7 @@ final class Plugin
             'woocommerce',
             'read'
         ));
-        $registrar->register(new Ability(
+        $register(new Ability(
             'wpmcp/update-order-status',
             'free',
             'Set a WooCommerce order status. Customer email only with notify:true, else follow_up: ask the user. Paid or closing statuses ask the user (prompt or wp-admin approval_id). Undo: status only',
@@ -5986,7 +5994,7 @@ final class Plugin
             'woocommerce',
             'update'
         ));
-        $registrar->register(new Ability(
+        $register(new Ability(
             'wpmcp/add-order-note',
             'free',
             'Add a private or customer note to a WooCommerce order. Emails only with notify:true, else follow_up: ask the user',
@@ -6006,7 +6014,7 @@ final class Plugin
             'woocommerce',
             'create'
         ));
-        $registrar->register(new Ability(
+        $register(new Ability(
             'wpmcp/get-sales-report',
             'free',
             'Read-only sales summary over a date range: order count, gross sales, items sold and top products by quantity. Aggregated over wc_get_orders() (HPOS- and CPT-safe)',
@@ -6022,7 +6030,7 @@ final class Plugin
             'woocommerce',
             'read'
         ));
-        $registrar->register(new Ability(
+        $register(new Ability(
             'wpmcp/list-variations',
             'free',
             'List the variations of one variable WooCommerce product as safe summary rows (id, sku, attributes, prices, stock), with paging',
@@ -6040,7 +6048,7 @@ final class Plugin
             'woocommerce',
             'read'
         ));
-        $registrar->register(new Ability(
+        $register(new Ability(
             'wpmcp/update-variation',
             'free',
             'Update a WooCommerce variation: regular_price, sale_price, sku, status (publish/private), manage_stock, stock_quantity and stock_status (only while stock is unmanaged). Snapshotted; rollback-operation restores price and stock, keeps it attached to its parent and re-syncs the parent\'s price range',
@@ -6064,7 +6072,7 @@ final class Plugin
             'woocommerce',
             'update'
         ));
-        $registrar->register(new Ability(
+        $register(new Ability(
             'wpmcp/list-low-stock-products',
             'free',
             'List products and variations at or below a managed-stock threshold (default: the store\'s low-stock setting) or out of stock, as rows whose ids feed update-product/update-variation. Page while has_more is true',
@@ -6081,7 +6089,7 @@ final class Plugin
             'woocommerce',
             'read'
         ));
-        $registrar->register(new Ability(
+        $register(new Ability(
             'wpmcp/create-variation',
             'free',
             'Add a variation to a variable product. attributes maps each variation attribute to one of its options ("" or omitted = any); unknown attributes or options are refused. Prices, sku, status and stock follow update-variation\'s rules. rollback-operation trashes it',
@@ -6107,7 +6115,7 @@ final class Plugin
             'woocommerce',
             'create'
         ));
-        $registrar->register(new Ability(
+        $register(new Ability(
             'wpmcp/delete-variation',
             'free',
             'Permanently delete a product variation (there is no variation trash). Disabled until the site opts in via the wpmcp_enable_delete_variation filter; needs confirm:true. Snapshotted: rollback-operation resurrects it at the same id, attached to its parent',
@@ -6125,7 +6133,7 @@ final class Plugin
             'woocommerce',
             'delete'
         ));
-        $registrar->register(new Ability(
+        $register(new Ability(
             'wpmcp/bulk-update-products',
             'free',
             'Update up to 50 products and variations in one call; each item {id, ...fields} as update-product/update-variation take them, same rules and permission checks. Per item: ok, operation_id or error; one failure does not stop the rest. rollback-session on the returned session_id undoes the batch',
@@ -6150,7 +6158,7 @@ final class Plugin
             'woocommerce',
             'update'
         ));
-        $registrar->register(new Ability(
+        $register(new Ability(
             'wpmcp/list-coupons',
             'free',
             'List coupons as summary rows (id, code, status, type, amount, usage, expiry), with code search, status filter and paging',
@@ -6168,7 +6176,7 @@ final class Plugin
             'woocommerce',
             'read'
         ));
-        $registrar->register(new Ability(
+        $register(new Ability(
             'wpmcp/get-coupon',
             'free',
             'Read one coupon\'s full settings by id or code (limits, restrictions, usage)',
@@ -6184,7 +6192,7 @@ final class Plugin
             'woocommerce',
             'read'
         ));
-        $registrar->register(new Ability(
+        $register(new Ability(
             'wpmcp/create-coupon',
             'free',
             'Create a coupon. Refuses a code already in use, an unknown discount_type, a percent over 100 or an invalid email restriction. Status defaults to draft. rollback-operation trashes it',
@@ -6219,7 +6227,7 @@ final class Plugin
             'woocommerce',
             'create'
         ));
-        $registrar->register(new Ability(
+        $register(new Ability(
             'wpmcp/update-coupon',
             'free',
             'Update a coupon\'s fields with the same checks as create-coupon. Snapshotted: rollback-operation restores every setting and usage history',
@@ -6255,7 +6263,7 @@ final class Plugin
             'woocommerce',
             'update'
         ));
-        $registrar->register(new Ability(
+        $register(new Ability(
             'wpmcp/delete-coupon',
             'free',
             'Delete a coupon (trash by default, force for permanent). Disabled until the site opts in via the wpmcp_enable_delete_coupon filter; needs confirm:true. Snapshotted: rollback-operation restores it at the same id',
@@ -6274,7 +6282,7 @@ final class Plugin
             'woocommerce',
             'delete'
         ));
-        $registrar->register(new Ability(
+        $register(new Ability(
             'wpmcp/validate-coupon',
             'free',
             'Check whether a coupon code would be accepted: published, expiry, usage limits, and (when email or subtotal is given) per-customer limit, email allow-list and spend rules. Each rule reports pass, fail or skipped; cart-dependent rules are flagged',
@@ -6292,7 +6300,7 @@ final class Plugin
             'woocommerce',
             'read'
         ));
-        $registrar->register(new Ability(
+        $register(new Ability(
             'wpmcp/list-tax-rates',
             'free',
             'List the store\'s tax classes and tax rates, filterable by class or country, with paging. Read-only',
@@ -6310,7 +6318,7 @@ final class Plugin
             'woocommerce',
             'read'
         ));
-        $registrar->register(new Ability(
+        $register(new Ability(
             'wpmcp/create-tax-rate',
             'free',
             'Create a tax rate. rate is a percentage from 0 to 100; country must be a known ISO code or "" for all; class must be standard or an existing class. rollback-operation deletes it while unchanged',
@@ -6337,7 +6345,7 @@ final class Plugin
             'woocommerce',
             'create'
         ));
-        $registrar->register(new Ability(
+        $register(new Ability(
             'wpmcp/update-tax-rate',
             'free',
             'Update a tax rate with the same checks as create-tax-rate; postcodes and cities replace the whole list. Snapshotted: rollback-operation restores the row and its locations',
@@ -6365,7 +6373,7 @@ final class Plugin
             'woocommerce',
             'update'
         ));
-        $registrar->register(new Ability(
+        $register(new Ability(
             'wpmcp/delete-tax-rate',
             'free',
             'Delete a tax rate. Disabled until the site opts in via the wpmcp_enable_delete_tax_rate filter; needs confirm:true. Snapshotted: rollback-operation restores it at the same id',
@@ -6383,7 +6391,7 @@ final class Plugin
             'woocommerce',
             'delete'
         ));
-        $registrar->register(new Ability(
+        $register(new Ability(
             'wpmcp/plan-product-import',
             'free',
             'Plan a product import; writes nothing. Rows: sku, name, type (simple/variable), regular_price, sale_price, stock, categories, attributes, variations, images (media ids or https URLs), status. Per row: create, update (diff), skip or error; plus a plan_hash',
@@ -6400,7 +6408,7 @@ final class Plugin
             'woocommerce',
             'read'
         ));
-        $registrar->register(new Ability(
+        $register(new Ability(
             'wpmcp/apply-product-import',
             'free',
             'Apply a plan-product-import plan: same rows and mode plus its plan_hash. Refused if the store or rows changed; confirm:true above the threshold. rollback-session on its session_id undoes it',
