@@ -451,6 +451,7 @@ class Registrar
         'wpmcp/delete-global-variable'     => [ 'wpmcp/list-global-variables', 'state_hash' ],
         'wpmcp/update-global-colors'       => [ 'wpmcp/get-global-settings', 'settings_hash' ],
         'wpmcp/update-global-typography'   => [ 'wpmcp/get-global-settings', 'settings_hash' ],
+        'wpmcp/update-kit-settings'        => [ 'wpmcp/get-global-settings', 'settings_hash' ],
         'wpmcp/replace-system-colors'      => [ 'wpmcp/get-global-settings', 'settings_hash' ],
         'wpmcp/replace-system-typography'  => [ 'wpmcp/get-global-settings', 'settings_hash' ],
         'wpmcp/update-page-settings'       => [ 'wpmcp/get-elementor-data', 'settings_hash' ],

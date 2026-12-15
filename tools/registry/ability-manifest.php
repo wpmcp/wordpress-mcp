@@ -15,9 +15,9 @@
  */
 
 return [
-    'total'     => 409,
+    'total'     => 410,
     'free'      => 276,
-    'pro'       => 133,
+    'pro'       => 134,
     'abilities' => [
         'wpmcp/acf-read' => 'free',
         'wpmcp/acf-write' => 'free',
@@ -394,6 +394,7 @@ return [
         'wpmcp/update-global-typography' => 'pro',
         'wpmcp/update-global-variable' => 'pro',
         'wpmcp/update-governance-settings' => 'free',
+        'wpmcp/update-kit-settings' => 'pro',
         'wpmcp/update-media' => 'free',
         'wpmcp/update-menu-item' => 'free',
         'wpmcp/update-option' => 'free',
