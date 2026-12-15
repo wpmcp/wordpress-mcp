@@ -34,8 +34,9 @@ if (! defined('ABSPATH')) {
  *  - `[n]` past the end of a list, a key on a list and an index on a record
  *    are misses.
  *
- * A miss is a WP_Error (code wpmcp_select_path) whose data names the path,
- * the prefix where it failed and the keys that exist there.
+ * A miss is a WP_Error (code wpmcp_select_path) whose message and data
+ * name the path, the prefix where it failed and the fields that exist
+ * there (issue #1710), so the caller can correct the path in one try.
  *
  * @phpstan-type Step array{kind: string, key: string, index: int, names: list<string>}
  * @phpstan-type Resolved array{ok: bool, value: mixed, at: string, reason: string, available: list<string>}
@@ -44,6 +45,9 @@ final class Result_Path
 {
     public const ERROR_SYNTAX = 'wpmcp_select_syntax';
     public const ERROR_PATH   = 'wpmcp_select_path';
+
+    /** How many field names a miss lists before it says "and N more". */
+    private const MAX_NAMED_FIELDS = 25;
 
     /**
      * Parse a path into steps of kind key, index, all or pick.
@@ -275,11 +279,17 @@ final class Result_Path
     /** @param Resolved $resolved */
     private static function miss(string $path, array $resolved): \WP_Error
     {
-        $where = '' === $resolved['at'] ? 'the top of the result' : '"' . $resolved['at'] . '"';
+        $where     = '' === $resolved['at'] ? 'the top of the result' : '"' . $resolved['at'] . '"';
+        $available = $resolved['available'];
+        $fields    = [] === $available ? '' : sprintf(
+            ' Fields there: %s%s.',
+            implode(', ', array_slice($available, 0, self::MAX_NAMED_FIELDS)),
+            count($available) > self::MAX_NAMED_FIELDS ? sprintf(' and %d more', count($available) - self::MAX_NAMED_FIELDS) : ''
+        );
 
         return new \WP_Error(
             self::ERROR_PATH,
-            sprintf('select path "%s" did not resolve at %s: %s.', $path, $where, $resolved['reason']),
+            sprintf('select path "%s" did not resolve at %s: %s.%s', $path, $where, $resolved['reason'], $fields),
             [
                 'path'      => $path,
                 'at'        => $resolved['at'],
