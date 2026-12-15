@@ -4407,7 +4407,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/list-shortcodes',
             'free',
-            'List registered shortcode tags ($shortcode_tags): tag name and a short description of its callback where resolvable. Optional search (substring of the tag name) narrows the result',
+            'List registered shortcode tags ($shortcode_tags): tag name and a short description of its callback where resolvable. search: substring of the tag name',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -7267,6 +7267,7 @@ final class Plugin
                     'search' => [ 'type' => 'string' ],
                     'include_unavailable' => [ 'type' => 'boolean' ],
                     'include_schema' => [ 'type' => 'boolean' ],
+                    'limit' => [ 'type' => 'integer' ],
                 ],
             ],
             [$list_tools, 'handle'],
