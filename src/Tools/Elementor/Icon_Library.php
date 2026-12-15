@@ -54,8 +54,11 @@ final class Icon_Library
     public function tabs(): array
     {
         if (null === $this->tabs) {
+            // Callers run behind the Elementor runtime requires (list-widgets,
+            // the Elementor write tools); the native tabs are empty only
+            // when Elementor is not loaded, so its icon manager is not asked.
             $tabs = self::native_tabs();
-            if (class_exists('\\Elementor\\Icons_Manager')) {
+            if ([] !== $tabs) {
                 $tabs = array_replace($tabs, (array) \Elementor\Icons_Manager::get_icon_manager_tabs());
             }
             $this->tabs = [];
