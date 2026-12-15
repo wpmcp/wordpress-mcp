@@ -59,7 +59,10 @@ class Ability
      * 'multisite' => true or 'network', 'tier' => a tier name, 'php' => a minimum
      * version, 'extension' => PHP extension names. Scalars and lists only,
      * so it can be sent as _meta. Empty means nothing beyond the tier and
-     * the capability.
+     * the capability. With 'plugin', 'class' or 'function' names a symbol
+     * present only while that plugin is loaded, so a Pro edition or fork
+     * under another slug counts; an ability whose plugin is not loaded is
+     * held rather than registered (Registrar::register(), wordpress-mcp#1114).
      * @api pro
      */
     public function __construct(
