@@ -346,6 +346,11 @@ $store_agent = [
                 '',
                 1,
             ],
+            [
+                "            'wpmcp/get-site-health'           => self::record([ 'cached' => \$b, 'summary' => self::record([ 'good' => \$i, 'recommended' => \$i, 'critical' => \$i ], [ 'good', 'recommended', 'critical' ]), 'results' => \$list(\$o) ], []),\n",
+                '',
+                1,
+            ],
         ],
         'src/MCP/Tasks.php' => [
             [
