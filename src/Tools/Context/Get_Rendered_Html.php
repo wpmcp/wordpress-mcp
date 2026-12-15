@@ -131,6 +131,9 @@ class Get_Rendered_Html
         if ($want_map) {
             $map_post   = is_numeric($args['post_id'] ?? null) ? (int) $args['post_id'] : url_to_postid($final_url);
             $render_map = $map_post > 0 ? Elementor_Render_Map::for_post($map_post, $body) : null;
+            if (null !== $render_map) {
+                $render_map['screenshot'] = Elementor_Render_Map::recipe($final_url, $render_map['elements']);
+            }
         }
 
         $text_only = ! empty($args['text_only']);

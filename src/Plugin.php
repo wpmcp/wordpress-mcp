@@ -3816,7 +3816,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-rendered-html',
             'free',
-            'Visitor-view HTML of a site page (post_id or url/path), chunked; render_map: Elementor elements missing',
+            'Visitor-view HTML of a page (post_id or url/path), chunked; render_map: Elementor faults, screenshot recipe',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -7016,7 +7016,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/suggest-internal-links',
             'free',
-            'Suggest related published posts a given post should link to, ranked by shared categories/tags and title keyword overlap, excluding posts it already links to',
+            'Suggest related published posts a post should link to, ranked by shared categories/tags and title keyword overlap, excluding posts it already links to',
             [
                 'type'       => 'object',
                 'properties' => [
