@@ -282,7 +282,7 @@ final class Output_Schemas
 
     /**
      * Detailed contracts for the most used read tools (wordpress-mcp#1136,
-     * ranked in #1714), batches 1 to 3 (#1715 to #1717). Kept compact: the
+     * ranked in #1714), batches 1 to 4 (#1715 to #1718). Kept compact: the
      * fields a client acts on, with only the fields every result has marked
      * required, so the schema never promises more than the tool returns.
      *
@@ -334,6 +334,17 @@ final class Output_Schemas
             'wpmcp/describe-table'   => self::record([ 'table' => $s, 'columns' => $list($o) ], [ 'table', 'columns' ]),
             'wpmcp/get-option'       => self::record([ 'name' => $s ], [ 'name', 'value' ]),
             'wpmcp/get-debug-log'    => self::record([ 'path' => $s, 'exists' => $b, 'content' => $s ], []),
+            // Batch 4 (#1718).
+            'wpmcp/get-site-health'           => self::record([ 'cached' => $b, 'summary' => self::record([ 'good' => $i, 'recommended' => $i, 'critical' => $i ], [ 'good', 'recommended', 'critical' ]), 'results' => $list($o) ], []),
+            'wpmcp/get-governance-settings'   => self::record([ 'site_wide' => $s, 'auto_enable_new_tools' => $b ], [ 'ability', 'domain', 'operation', 'site_wide', 'auto_enable_new_tools' ]),
+            'wpmcp/list-governance-audit-log' => self::record([ 'entries' => $list($o) ], [ 'entries' ]),
+            'wpmcp/get-page'                  => self::record([ 'id' => $i, 'title' => $s, 'content' => $s, 'is_elementor' => $b ], [ 'id', 'title', 'content', 'is_elementor' ]),
+            'wpmcp/list-revisions'            => self::record([ 'revisions' => $list(self::record([ 'revision_id' => $i, 'author_id' => $i, 'date' => $s, 'excerpt' => $s ], [ 'revision_id', 'date' ])) ], [ 'revisions' ]),
+            'wpmcp/list-users'                => self::record([ 'users' => $list(self::record([ 'id' => $i, 'username' => $s, 'roles' => $list($s) ], [ 'id', 'username', 'roles' ])), 'total' => $i, 'page' => $i ], [ 'users', 'total', 'page' ]),
+            'wpmcp/list-products'             => self::record([ 'products' => $list(self::record([ 'id' => $i, 'name' => $s, 'sku' => $s, 'type' => $s, 'status' => $s, 'price' => $s ], [ 'id', 'name', 'type', 'status' ])), 'total' => $i, 'page' => $i ], [ 'products', 'total', 'page' ]),
+            'wpmcp/list-orders'               => self::record([ 'orders' => $list(self::record([ 'id' => $i, 'number' => $s, 'status' => $s, 'currency' => $s ], [ 'id', 'status' ])), 'total' => $i, 'page' => $i ], [ 'orders', 'total', 'page' ]),
+            'wpmcp/get-widget-schema'         => self::record([ 'widget_name' => $s, 'curated' => $b ], [ 'widget_name', 'curated' ]),
+            'wpmcp/find-element'              => self::record([ 'post_id' => $i, 'matches' => $list(self::record([ 'element_id' => $s, 'el_type' => $s ], [ 'element_id', 'el_type' ])), 'match_count' => $i, 'data_hash' => $s ], [ 'post_id', 'matches', 'match_count', 'data_hash' ]),
         ];
     }
 
