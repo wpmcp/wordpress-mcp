@@ -110,8 +110,7 @@ final class Availability
 
     /**
      * requires['plugin'] (slug => name, every one needed; loaded as
-     * Registrar::requirement_loaded() decides), then the plugin the
-     * ability's domain depends on (Registrar::PLUGIN_DOMAINS).
+     * Registrar::requirement_loaded() decides).
      */
     private static function plugin(Ability $a): ?Unavailable
     {
@@ -134,15 +133,6 @@ final class Availability
             );
         }
 
-        $missing = Registrar::domain_plugin_missing($a);
-        if (null !== $missing) {
-            return new Unavailable(
-                'plugin_missing',
-                $missing->get_error_message(),
-                '',
-                [ 'admin_url' => $plugins_url ]
-            );
-        }
         return null;
     }
 

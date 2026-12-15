@@ -64,7 +64,9 @@ class Ability
      * under another slug counts; an ability whose plugin is not loaded is
      * held rather than registered (Registrar::register(), wordpress-mcp#1114),
      * unless 'refusal' names the error code it answers instead: it is then
-     * listed and refused at call time, as its handler did before.
+     * listed and refused at call time, with the Registrar's own message for
+     * plugin_missing and "<Plugin> is not active on this site." for another
+     * code, as its handler said before.
      * @api pro
      */
     public function __construct(
