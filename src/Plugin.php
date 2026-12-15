@@ -1827,7 +1827,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/resize-media',
             'free',
-            'Regenerate the given registered image sizes of an attachment from its original and report each file (name, dimensions, URL). Omit sizes to fill the missing ones; media_ids: up to 20 attachments. Snapshot-first with a file backup (undoable)',
+            'Regenerate given registered image sizes of an attachment from its original; reports each file (name, dimensions, URL). Omit sizes to fill the missing ones; media_ids: up to 20 attachments. Snapshot-first with a file backup (undoable)',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -2009,7 +2009,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/create-user',
             'free',
-            'Create a new non-admin user. Auto-generates a strong password (never returned) and emails the new user so they can set their own. Rejects admin and unknown roles; defaults to subscriber. Undoable while it has no content and is unchanged',
+            'Create a new non-admin user. Generates a strong password (never returned) and emails the user to set their own. Rejects admin and unknown roles; defaults to subscriber. Undoable while it has no content and is unchanged',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -2735,7 +2735,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/analyze-performance',
             'free',
-            'Scan server config, WordPress internals (database size, autoloaded options, cron backlog, object cache, OPcache, plugin count) and a page (frontpage, url or post_id) for performance bottlenecks. Returns a scored report with ranked fixes',
+            'Scan server config, WordPress internals (database size, autoloaded options, cron backlog, object cache, OPcache, plugin count) and a page (frontpage, url or post_id) for bottlenecks; returns a scored report with ranked fixes',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -2822,7 +2822,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-cache-status',
             'free',
-            'Report active caching layers: the object cache backend (external or internal), OPcache and any page-cache plugin (WP Rocket, W3 Total Cache, WP Super Cache, LiteSpeed Cache, WP Fastest Cache) detected by its functions or constants',
+            'Report active caching layers: the object cache backend (external or internal), OPcache and any page-cache plugin (WP Rocket, W3 Total Cache, WP Super Cache, LiteSpeed Cache, WP Fastest Cache) detected by functions or constants',
             [
                 'type'       => 'object',
                 'properties' => [],
@@ -3669,7 +3669,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/run-event',
             'free',
-            'Fire a scheduled cron hook now via do_action(), for debugging. Off until the wpmcp_enable_run_cron_event filter opts in; fires only hooks present in the cron array, always with their stored args. Not snapshotted: firing a hook is irreversible',
+            'Fire a scheduled cron hook now via do_action(), for debugging. Off until the wpmcp_enable_run_cron_event filter opts in; fires only hooks in the cron array, with their stored args. Not snapshotted: firing a hook is irreversible',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -4000,7 +4000,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/convert-html-to-blocks',
             'free',
-            'Convert raw HTML to Gutenberg block markup: h1-h6, p, img, ul/ol, blockquote, pre/code, hr and table map to core blocks; anything else is wrapped in core/html so nothing is lost. Pure transform, never touches a post; write it with update-blocks',
+            'Convert raw HTML to Gutenberg block markup: h1-h6, p, img, ul/ol, blockquote, pre/code, hr and table map to core blocks; anything else goes in core/html, so nothing is lost. Pure transform, never touches a post; write it with update-blocks',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -4171,7 +4171,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/move-block',
             'free',
-            'Move the block at from_path to position to_index among its own siblings (same parent only; compose remove-block + add-block to move across parents). Needs expected_hash (content_hash from parse-blocks); stale reads refused. Snapshot-first',
+            'Move the block at from_path to position to_index among its own siblings (same parent only; across parents: remove-block + add-block). Needs expected_hash (content_hash from parse-blocks); stale reads refused. Snapshot-first',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -4332,7 +4332,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/update-term',
             'free',
-            'Update a term\'s name, slug, description or parent, snapshot-first. Refuses a slug held by another term, and refuses reparenting onto itself or a descendant: core permits that and the resulting cycle makes the taxonomy unrenderable',
+            'Update a term\'s name, slug, description or parent, snapshot-first. Refuses a slug held by another term, or reparenting onto itself or a descendant (core allows it; the cycle makes the taxonomy unrenderable)',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -4782,7 +4782,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/restore-site-backup',
             'free',
-            'Restore this site from a site-backup archive (job_id or site-backup path). dry_run (default true) reports format, scope, prefix, multisite, WP downgrade, BLOB tables and a full db.sql parse (truncated dumps refused). dry_run=false queues a restore job, returning its job_id (wait=true runs inline); poll get-backup-status. The job takes a database safety archive (none: no restore), holds maintenance, rolls back on failure. preserve_session (default true) keeps you signed in; include_files (default false, scope all) swaps in staged wp-content',
+            'Restore this site from a site-backup archive (job_id or path). dry_run (default true) reports format, scope, prefix, multisite, WP downgrade, BLOB tables and a full db.sql parse (truncated dumps refused). dry_run=false queues a restore job, returning its job_id (wait=true runs inline); poll get-backup-status. The job takes a database safety archive (none: no restore), holds maintenance, rolls back on failure. preserve_session (default true) keeps you signed in; include_files (default false, scope all) swaps in staged wp-content',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -4870,7 +4870,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/push-site-archive',
             'free',
-            'Push a site-backup archive (job_id or path; scope all or database) to another wpmcp site at target_url as its admin (target_user + target_app_password, or target_token). dry_run (default) checks the target only; dry_run:false + confirm:true uploads resumable chunks for max_seconds (call again to continue); apply:true has the target restore it (safety archive first) and rewrite URLs. The target needs its incoming opt-in. Off until the site enables wpmcp_allow_outgoing_migrations',
+            'Push a site-backup archive (job_id or path; scope all or database) to another wpmcp site at target_url as its admin (target_user + target_app_password, or target_token). dry_run (default) checks the target only; dry_run:false + confirm:true uploads resumable chunks for max_seconds (call again to continue); apply:true: the target restores it (safety archive first) and rewrites URLs. Needs the target\'s incoming opt-in and wpmcp_allow_outgoing_migrations here',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5415,7 +5415,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-search-console-summary',
             'free',
-            'Clicks/impressions/ctr/position summary over a date range (Y-m-d; default the 28 days ending yesterday) from Google Site Kit Search Console, read as the signed-in user; one not connected to Google needs wpmcp_enable_sitekit_shared_reads. A failed read is an error, never zeros',
+            'Clicks/impressions/ctr/position summary over a date range (Y-m-d; default: 28 days to yesterday) from Google Site Kit Search Console, read as the signed-in user; one not connected to Google needs wpmcp_enable_sitekit_shared_reads. A failed read is an error, never zeros',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5432,7 +5432,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-search-console-queries',
             'free',
-            'Top search queries by clicks over a date range (Y-m-d; default the 28 days ending yesterday) from Google Site Kit Search Console, read as the signed-in user; limit default 10, max 100. One not connected to Google needs wpmcp_enable_sitekit_shared_reads. A failed read is an error, never an empty list',
+            'Top search queries by clicks over a date range (Y-m-d; default: 28 days to yesterday) from Google Site Kit Search Console, read as the signed-in user; limit default 10, max 100. One not connected to Google needs wpmcp_enable_sitekit_shared_reads. A failed read is an error, never an empty list',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -6130,7 +6130,7 @@ final class Plugin
         $register(new Ability(
             'wpmcp/delete-variation',
             'free',
-            'Permanently delete a product variation (there is no variation trash). Disabled until the site opts in via the wpmcp_enable_delete_variation filter; needs confirm:true. Snapshotted: rollback-operation resurrects it at the same id, attached to its parent',
+            'Permanently delete a product variation (there is no variation trash). Off until the wpmcp_enable_delete_variation filter opts in; needs confirm:true. Snapshotted: rollback-operation resurrects it at the same id, attached to its parent',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -7098,7 +7098,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/list-redirects',
             'free',
-            'List this site\'s redirects (the active redirect plugin\'s, else WPMCP\'s own: source path, resolved target, status code, enabled, hit count), plus pending suggestions raised when a published post was deleted or moved. Filter by enabled state or a search string. Read-only',
+            'List this site\'s redirects (the active redirect plugin\'s, else WPMCP\'s own: source path, resolved target, status code, enabled, hit count), plus pending suggestions raised when a published post was deleted or moved. Filters: enabled, search. Read-only',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -7118,7 +7118,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/create-redirect',
             'free',
-            'Create a redirect (in the active redirect plugin, else WPMCP\'s own table) from a source path to a target URL or target_post_id (which survives slug changes). Chains are flattened to one hop and loops refused; the stored target is reported. Snapshotted; rollback-operation removes it',
+            'Create a redirect (in the active redirect plugin, else WPMCP\'s own table) from a source path to a target URL or target_post_id (survives slug changes). Chains flatten to one hop, loops are refused; the stored target is reported. Snapshotted; rollback-operation removes it',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -7341,6 +7341,7 @@ final class Plugin
             false
         ));
         $registrar->register(\WPMCP\Tools\Dispatch\Run_Plan::ability());
+        $registrar->register(\WPMCP\Tools\Dispatch\Get_Tool_Types::ability());
     }
 
     /**

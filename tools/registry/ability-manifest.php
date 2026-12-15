@@ -15,8 +15,8 @@
  */
 
 return [
-    'total'     => 408,
-    'free'      => 275,
+    'total'     => 409,
+    'free'      => 276,
     'pro'       => 133,
     'abilities' => [
         'wpmcp/acf-read' => 'free',
@@ -213,6 +213,7 @@ return [
         'wpmcp/get-term-seo-meta' => 'pro',
         'wpmcp/get-theme-template' => 'pro',
         'wpmcp/get-tool-schema' => 'free',
+        'wpmcp/get-tool-types' => 'free',
         'wpmcp/get-top-pages' => 'free',
         'wpmcp/get-user' => 'free',
         'wpmcp/get-widget-schema' => 'free',
