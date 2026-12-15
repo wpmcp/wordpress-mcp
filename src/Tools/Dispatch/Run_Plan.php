@@ -25,7 +25,7 @@ if (! defined('ABSPATH')) {
  *  - Every call a step makes goes through Call_Tool::handle(), so through
  *    the target's registered WP_Ability::execute(): input validation, the
  *    target's own permission callback (capability, live Governance,
- *    identity scope, the Pro licence re-check, audited under the TARGET's
+ *    identity scope, the tier re-check, audited under the TARGET's
  *    name), the rate limiter and the tool's own safety path. A foreach step
  *    makes one such call per item. Nothing here touches a raw handler.
  *  - Only wpmcp's own registered tools can be steps (Call_Tool's
@@ -70,7 +70,7 @@ final class Run_Plan
     public static function ability(): Ability
     {
         return new Ability(
-            self::NAME,
+            'wpmcp/run-plan',
             'free',
             'Up to 20 read tool calls in one request, each under its own checks. steps: [{id,tool,args,when,foreach}]; an arg "${id.path}" is an earlier result (select paths). return: paths. dry_run: list writes',
             [
