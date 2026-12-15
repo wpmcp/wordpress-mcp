@@ -88,7 +88,7 @@ final class Run_Plan
         return new Ability(
             'wpmcp/run-plan',
             'free',
-            'Up to 20 tool calls in one request, each under its own checks; rollback-session plan_run undoes its writes. steps: [{id,tool,args,when,foreach}]; an arg "${id.path}" is an earlier result (select paths). return: paths. dry_run: list writes',
+            'Up to 20 tool calls in one request, each under its own checks. steps: [{id,tool,args,when,foreach}]; an arg "${id.path}" is an earlier result (select paths). return: paths. dry_run: list writes',
             [
                 'type'       => 'object',
                 'properties' => [
