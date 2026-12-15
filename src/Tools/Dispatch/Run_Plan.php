@@ -118,6 +118,10 @@ final class Run_Plan
         $run = Plan_Context::begin();
         try {
             $out = self::run_steps($steps, $dry);
+            // The undo points the steps created, in order (#1134): all
+            // under the run's own session, so rollback-session with the
+            // plan_run id undoes the whole plan.
+            $operations = Plan_Context::operations();
         } finally {
             Plan_Context::end();
         }
@@ -137,7 +141,8 @@ final class Run_Plan
             'plan_run' => $run,
             'steps'    => $out['report'],
             'result'   => Result_Limits::apply($value, 0, $limits[1]),
-        ] + ($dry ? ['dry_run' => true, 'writes' => $out['writes']] : []);
+        ] + ([] === $operations ? [] : ['operations' => $operations])
+            + ($dry ? ['dry_run' => true, 'writes' => $out['writes']] : []);
     }
 
     /**
@@ -392,7 +397,7 @@ final class Run_Plan
                 'plan_tool'  => $tool,
                 'plan_steps' => $report,
                 'plan_run'   => Plan_Context::run(),
-            ]
+            ] + ([] === Plan_Context::operations() ? [] : ['plan_operations' => Plan_Context::operations()])
         );
     }
 

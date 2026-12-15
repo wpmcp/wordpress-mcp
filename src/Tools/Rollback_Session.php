@@ -2,6 +2,7 @@
 
 namespace WPMCP\Tools;
 
+use WPMCP\MCP\Plan_Context;
 use WPMCP\Safety\Rollback_Conflict;
 use WPMCP\Safety\Rollback_Conflicts;
 use WPMCP\Safety\Rollback_Service;
@@ -29,8 +30,18 @@ class Rollback_Session
         if (true === ($args['preview'] ?? false)) {
             return Rollback_Service::preview_session($session_id);
         }
+        $mode     = Rollback_Conflicts::mode($args['mode'] ?? null);
+        $approval = is_string($args['approval_id'] ?? null) ? $args['approval_id'] : '';
+        $plan     = null;
         try {
-            $count = Rollback_Service::restore_session($session_id, Rollback_Conflicts::mode($args['mode'] ?? null), is_string($args['approval_id'] ?? null) ? $args['approval_id'] : '');
+            // A run-plan run (issue #1134) is undone as one action, with
+            // what happened to each of its operations.
+            if (Plan_Context::is_run($session_id)) {
+                $plan  = Rollback_Service::restore_plan_run($session_id, $mode, $approval);
+                $count = $plan['restored_count'];
+            } else {
+                $count = Rollback_Service::restore_session($session_id, $mode, $approval);
+            }
         } catch (Rollback_Conflict $e) {
             // An object changed since: refused before anything changed.
             Rollback_Service::take_warnings();
@@ -50,6 +61,10 @@ class Rollback_Session
         // read back verified separately (restorations_verified,
         // wpmcp-pro#293).
         $out = array_merge($out, Rollback_Service::take_session_counts());
+        if (null !== $plan) {
+            $out['plan_run']   = $plan['plan_run'];
+            $out['operations'] = $plan['operations'];
+        }
         // mode non_conflicting skipped the objects that changed since: a
         // partial restore, never reported as a full one (wpmcp-pro#225).
         $skipped = Rollback_Service::take_skipped();

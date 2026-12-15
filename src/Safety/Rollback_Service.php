@@ -2771,6 +2771,60 @@ class Rollback_Service
         );
     }
 
+    /**
+     * Undo a whole run-plan run (issue #1134): every undo point its steps
+     * created, newest first, as one undo. A plan run records its undo
+     * points under its own session (MCP\Plan_Context), so this is the
+     * session undo, with all its refusals (ownership, pruning, approval,
+     * conflicts, edit locks), plus what happened to each operation, so a
+     * partial undo is never silent: "restored", "already_undone" (undone
+     * before, by its own Restore or rollback-operation, so not applied
+     * again) or "not_restored" (left as it was: skipped as changed since in
+     * non_conflicting mode, or not applied). A plan that failed at a step
+     * has undo points only for the steps that completed, so only those are
+     * undone.
+     *
+     * @return array{plan_run: string, restored_count: int, operations: list<array{operation_id: string, tool_name: string, object_type: string, object_id: int, status: string}>}
+     * @throws Mutation_Failed When $run is not a plan run id, or as restore_session().
+     */
+    public static function restore_plan_run(string $run, string $mode = Rollback_Conflicts::STRICT, string $approval_id = ''): array
+    {
+        if (! \WPMCP\MCP\Plan_Context::is_run($run)) {
+            throw new Mutation_Failed(sprintf('"%s" is not a plan run id. Nothing was restored.', esc_html($run)));
+        }
+        $undone_before = [];
+        foreach (self::plan_rows($run) as $row) {
+            $undone_before[ self::str_of($row['operation_id'] ?? '') ] = null !== Snapshot_Store::rolled_back_at($row);
+        }
+
+        $count = self::restore_session($run, $mode, $approval_id);
+
+        $operations = [];
+        foreach (self::plan_rows($run) as $row) { // newest first: the order they were undone in
+            $id           = self::str_of($row['operation_id'] ?? '');
+            $object_id    = $row['object_id'] ?? 0;
+            $operations[] = [
+                'operation_id' => $id,
+                'tool_name'    => self::str_of($row['tool_name'] ?? ''),
+                'object_type'  => self::str_of($row['object_type'] ?? ''),
+                'object_id'    => is_numeric($object_id) ? (int) $object_id : 0,
+                'status'       => ($undone_before[ $id ] ?? false) ? 'already_undone' : (null !== Snapshot_Store::rolled_back_at($row) ? 'restored' : 'not_restored'),
+            ];
+        }
+
+        return [ 'plan_run' => $run, 'restored_count' => $count, 'operations' => $operations ];
+    }
+
+    /**
+     * A plan run's ledger rows, newest first.
+     *
+     * @return list<array<mixed>>
+     */
+    private static function plan_rows(string $run): array
+    {
+        return array_values(array_filter(Snapshot_Store::list_by_session($run), 'is_array'));
+    }
+
     /** restore_session() with the locks of its objects held. */
     private static function restore_session_locked(string $session_id, string $mode, string $approval_id): int
     {
