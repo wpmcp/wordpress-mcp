@@ -16,4 +16,4 @@ The full reference that used to live in the repository README. The user document
 | [Roadmap and limitations](roadmap-and-limitations.md) | What is planned and the known limitations |
 | [Development](development.md) | Local setup and the static gates |
 
-Other pages in [docs/](..): [mcp-clients.md](../mcp-clients.md), [connect-chatgpt.md](../connect-chatgpt.md).
+Other pages in [docs/](..): [mcp-clients.md](../mcp-clients.md), [connect-chatgpt.md](../connect-chatgpt.md), [code-mode.md](../code-mode.md) (typed tools for clients that run model-written code).
