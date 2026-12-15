@@ -26,7 +26,9 @@ if (! defined('ABSPATH')) {
  *    unit (slider default unit), on/off (switcher stored values),
  *    sets (other control values written with the param, e.g. a toggle it needs),
  *    template_type (integer: the id must be a published Elementor library
- *    template of that type, e.g. loop-item)
+ *    template of that type, e.g. loop-item),
+ *    element (the value is written on the element under this key, such as
+ *    a global widget's templateID, not in its settings; see element_keys())
  *
  * Drift is tested, not impossible: tests/free/Elementor/
  * WidgetCatalogDriftTest.php validates every satisfiable entry against the
@@ -476,7 +478,7 @@ class Widget_Catalog
             }
 
             $spec = $entry['params'][ $base ] ?? null;
-            if (! is_array($spec)) {
+            if (! is_array($spec) || isset($spec['element'])) {
                 continue;
             }
 
@@ -490,6 +492,27 @@ class Widget_Catalog
         }
 
         return $settings;
+    }
+
+    /**
+     * Validated params that belong on the element itself rather than in its
+     * settings (spec key `element`), such as a global widget instance's
+     * templateID (wpmcp-pro#839), keyed by that element key.
+     *
+     * @param array<mixed> $params
+     * @return array<string, mixed>
+     * @api pro
+     */
+    public static function element_keys(string $type, array $params): array
+    {
+        $out   = [];
+        $specs = self::get($type)['params'] ?? [];
+        foreach (is_array($specs) ? $specs : [] as $name => $spec) {
+            if (is_array($spec) && is_string($spec['element'] ?? null) && array_key_exists((string) $name, $params)) {
+                $out[ $spec['element'] ] = self::build_value($spec, $params[ (string) $name ]);
+            }
+        }
+        return $out;
     }
 
     /**
