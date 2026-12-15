@@ -2296,7 +2296,8 @@ final class Plugin
             'update',
             false,
             true,
-            false
+            false,
+            requires: [ 'opt_in' => 'wpmcp_enable_update_plugin' ] // central-list-ok: opt-in gate declared on requires (wordpress-mcp#1673)
         ));
         $registrar->register(new Ability(
             'wpmcp/delete-plugin',
@@ -2313,7 +2314,8 @@ final class Plugin
             [$delete_plugin, 'handle'],
             'delete_plugins',
             'packages',
-            'delete'
+            'delete',
+            requires: [ 'opt_in' => 'wpmcp_enable_delete_plugin' ] // central-list-ok: opt-in gate declared on requires (wordpress-mcp#1673)
         ));
 
         $registrar->register(new Ability(
@@ -2382,7 +2384,8 @@ final class Plugin
             'update',
             false,
             true,
-            false
+            false,
+            requires: [ 'opt_in' => 'wpmcp_enable_update_theme' ] // central-list-ok: opt-in gate declared on requires (wordpress-mcp#1673)
         ));
         $registrar->register(new Ability(
             'wpmcp/delete-theme',
@@ -2399,7 +2402,8 @@ final class Plugin
             [$delete_theme, 'handle'],
             'delete_themes',
             'packages',
-            'delete'
+            'delete',
+            requires: [ 'opt_in' => 'wpmcp_enable_delete_theme' ] // central-list-ok: opt-in gate declared on requires (wordpress-mcp#1673)
         ));
         $registrar->register(new Ability(
             'wpmcp/manage-updates',
@@ -2560,7 +2564,8 @@ final class Plugin
             [$insert_row, 'handle'],
             'manage_options',
             'database',
-            'create'
+            'create',
+            requires: [ 'opt_in' => 'wpmcp_enable_db_writes' ] // central-list-ok: opt-in gate declared on requires (wordpress-mcp#1673)
         ));
         $registrar->register(new Ability(
             'wpmcp/update-rows',
@@ -2580,7 +2585,8 @@ final class Plugin
             [$update_rows, 'handle'],
             'manage_options',
             'database',
-            'update'
+            'update',
+            requires: [ 'opt_in' => 'wpmcp_enable_db_writes' ] // central-list-ok: opt-in gate declared on requires (wordpress-mcp#1673)
         ));
         $registrar->register(new Ability(
             'wpmcp/delete-rows',
@@ -2599,7 +2605,8 @@ final class Plugin
             [$delete_rows, 'handle'],
             'manage_options',
             'database',
-            'delete'
+            'delete',
+            requires: [ 'opt_in' => 'wpmcp_enable_db_writes' ] // central-list-ok: opt-in gate declared on requires (wordpress-mcp#1673)
         ));
 
         $read_file      = new Read_File();
@@ -2678,7 +2685,8 @@ final class Plugin
             [$write_file, 'handle'],
             'manage_options',
             'filesystem',
-            'update'
+            'update',
+            requires: [ 'opt_in' => 'wpmcp_enable_fs_writes' ] // central-list-ok: opt-in gate declared on requires (wordpress-mcp#1673)
         ));
         $registrar->register(new Ability(
             'wpmcp/edit-file',
@@ -2699,7 +2707,8 @@ final class Plugin
             [$edit_file, 'handle'],
             'manage_options',
             'filesystem',
-            'update'
+            'update',
+            requires: [ 'opt_in' => 'wpmcp_enable_fs_writes' ] // central-list-ok: opt-in gate declared on requires (wordpress-mcp#1673)
         ));
         $registrar->register(new Ability(
             'wpmcp/delete-file',
@@ -2717,7 +2726,8 @@ final class Plugin
             [$delete_file, 'handle'],
             'manage_options',
             'filesystem',
-            'delete'
+            'delete',
+            requires: [ 'opt_in' => 'wpmcp_enable_fs_writes' ] // central-list-ok: opt-in gate declared on requires (wordpress-mcp#1673)
         ));
 
         $analyze_performance = new Analyze_Performance();
@@ -4887,7 +4897,8 @@ final class Plugin
             'update',
             false,
             true,
-            false
+            false,
+            requires: [ 'opt_in' => 'wpmcp_allow_outgoing_migrations' ] // central-list-ok: opt-in gate declared on requires (wordpress-mcp#1673)
         ));
         $registrar->register(new Ability(
             'wpmcp/receive-site-archive',
@@ -4920,7 +4931,8 @@ final class Plugin
             'update',
             false,
             true,
-            false
+            false,
+            requires: [ 'opt_in' => 'wpmcp_accept_incoming_migrations' ] // central-list-ok: opt-in gate declared on requires (wordpress-mcp#1673)
         ));
 
         // Snapshot-backed per post: every changed post goes through
@@ -7367,7 +7379,8 @@ final class Plugin
             [$list_site_abilities, 'handle'],
             'edit_posts',
             'bridge',
-            'read'
+            'read',
+            requires: [ 'opt_in' => 'wpmcp_enable_ability_bridge' ] // central-list-ok: opt-in gate declared on requires (wordpress-mcp#1673)
         ));
         $registrar->register(new Ability(
             'wpmcp/get-site-ability',
@@ -7383,7 +7396,8 @@ final class Plugin
             [$get_site_ability, 'handle'],
             'edit_posts',
             'bridge',
-            'read'
+            'read',
+            requires: [ 'opt_in' => 'wpmcp_enable_ability_bridge' ] // central-list-ok: opt-in gate declared on requires (wordpress-mcp#1673)
         ));
         $registrar->register(new Ability(
             'wpmcp/execute-site-ability',
@@ -7403,7 +7417,8 @@ final class Plugin
             'update',
             false,
             true,
-            false
+            false,
+            requires: [ 'opt_in' => 'wpmcp_enable_ability_bridge' ] // central-list-ok: opt-in gate declared on requires (wordpress-mcp#1673)
         ));
     }
 

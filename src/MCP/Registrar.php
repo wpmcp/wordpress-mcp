@@ -908,6 +908,18 @@ class Registrar
     }
 
     /**
+     * One ability by name, whether registered, declared but not registered
+     * (tier, governance) or held for its plugin; null when this registrar
+     * never saw it. Grants nothing: for reading what an ability declares,
+     * such as its opt-in gate (Opt_In_Gates, wordpress-mcp#1673).
+     * @api pro
+     */
+    public function find(string $name): ?Ability
+    {
+        return $this->abilities[ $name ] ?? $this->declared[ $name ] ?? $this->held_for_plugin[ $name ]['ability'] ?? null;
+    }
+
+    /**
      * Look up one registered ability by name. Used by the meta-tools
      * (issue #79): list-tools/get-tool-schema read the registered contract,
      * and call-tool allowlists dispatch to wpmcp's own surface with it.

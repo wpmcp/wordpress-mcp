@@ -201,8 +201,8 @@ final class Availability
     /** The default-off opt-in gate, requires['opt_in'], then requires['constant']. */
     private static function opt_in(Ability $a): ?Unavailable
     {
-        $filter = Opt_In_Gates::filter_for($a->name);
-        $closed = null !== $filter && ! Opt_In_Gates::is_open($a->name);
+        $filter = Opt_In_Gates::gate_of($a);
+        $closed = ! Opt_In_Gates::gate_open($filter);
         if (null === $filter && is_string($a->requires['opt_in'] ?? null) && '' !== $a->requires['opt_in']) {
             $filter = $a->requires['opt_in'];
             // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- the ability's own declared wpmcp_* opt-in filter.

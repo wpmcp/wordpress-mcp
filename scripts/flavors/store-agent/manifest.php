@@ -313,16 +313,11 @@ $store_agent = [
         ],
         'src/Governance/Opt_In_Gates.php' => [
             [
-                "            // Installing a plugin or theme from an uploaded ZIP (issue #282) puts\n"
-                    . "            // code from outside the directory on the site.\n"
-                    . "            'wpmcp/install-package-from-zip' => ['filter' => 'wpmcp_enable_zip_install', 'is_open' => [Package_Guard::class, 'zip_install_enabled']],\n"
-                    . "            // Deleting or updating a plugin or theme (issue #631) replaces or\n"
-                    . "            // removes code on disk, and each tool is default-off behind its\n"
-                    . "            // own filter, so each is a gate the grid must not appear to open.\n"
-                    . "            'wpmcp/delete-plugin' => ['filter' => 'wpmcp_enable_delete_plugin', 'is_open' => [Delete_Plugin::class, 'is_enabled']],\n"
-                    . "            'wpmcp/update-plugin' => ['filter' => 'wpmcp_enable_update_plugin', 'is_open' => [Update_Plugin::class, 'is_enabled']],\n"
-                    . "            'wpmcp/delete-theme'  => ['filter' => 'wpmcp_enable_delete_theme', 'is_open' => [Delete_Theme::class, 'is_enabled']],\n"
-                    . "            'wpmcp/update-theme'  => ['filter' => 'wpmcp_enable_update_theme', 'is_open' => [Update_Theme::class, 'is_enabled']],\n",
+                "            'wpmcp_enable_zip_install' => [Package_Guard::class, 'zip_install_enabled'],\n"
+                    . "            'wpmcp_enable_delete_plugin' => [Delete_Plugin::class, 'is_enabled'],\n"
+                    . "            'wpmcp_enable_update_plugin' => [Update_Plugin::class, 'is_enabled'],\n"
+                    . "            'wpmcp_enable_delete_theme' => [Delete_Theme::class, 'is_enabled'],\n"
+                    . "            'wpmcp_enable_update_theme' => [Update_Theme::class, 'is_enabled'],\n",
                 '',
                 1,
             ],
