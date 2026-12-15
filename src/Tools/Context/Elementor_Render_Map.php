@@ -14,7 +14,9 @@ if (! defined('ABSPATH')) {
  * HTML carries it. Elementor prints each element's id as data-id on its
  * wrapper, so an element whose id is not in the render did not render
  * (removed, hidden by a condition, or broken), which a stored-data read
- * cannot show.
+ * cannot show. Rendered elements are also checked for faults a data read
+ * misses: a widget with no text or media, an image with an empty src or a
+ * deleted attachment (wpmcp-pro#794).
  *
  * Sits in src/Tools/Context beside Elementor_Token_Scan for the same reason:
  * the WooCommerce flavor prunes src/Tools/Elementor.
@@ -24,8 +26,11 @@ final class Elementor_Render_Map
     /** At most this many elements are listed. */
     public const LIMIT = 300;
 
+    /** Widgets that render no text or media by design. */
+    private const EMPTY_BY_DESIGN = ['spacer', 'divider', 'menu-anchor'];
+
     /**
-     * @return array{elements:list<array{id:string, el_type:string, widget_type:string, hidden_on:list<string>, present:bool}>, missing:list<string>, truncated:bool}|null
+     * @return array{elements:list<array{id:string, el_type:string, widget_type:string, hidden_on:list<string>, present:bool}>, missing:list<string>, empty:list<string>, broken_images:list<array{id:string, src:string}>, truncated:bool}|null
      *         null when the post has no Elementor data.
      */
     public static function for_post(int $post_id, string $html): ?array
@@ -40,24 +45,127 @@ final class Elementor_Render_Map
     }
 
     /**
-     * @param list<array{id:string, el_type:string, widget_type:string, hidden_on:list<string>}> $elements
-     * @return array{elements:list<array{id:string, el_type:string, widget_type:string, hidden_on:list<string>, present:bool}>, missing:list<string>, truncated:bool}
+     * @param list<array{id:string, el_type:string, widget_type:string, hidden_on:list<string>, settings?:array<array-key, mixed>}> $elements
+     * @return array{elements:list<array{id:string, el_type:string, widget_type:string, hidden_on:list<string>, present:bool}>, missing:list<string>, empty:list<string>, broken_images:list<array{id:string, src:string}>, truncated:bool}
      */
     public static function build(array $elements, string $html): array
     {
         $rendered = array_flip(self::rendered_ids($html));
+        $nodes    = self::nodes_by_id($html);
 
         $out     = [];
         $missing = [];
+        $empty   = [];
+        $broken  = [];
         foreach (array_slice($elements, 0, self::LIMIT) as $element) {
-            $present = isset($rendered[ $element['id'] ]);
+            $settings = $element['settings'] ?? [];
+            unset($element['settings']);
+            $id      = $element['id'];
+            $present = isset($rendered[ $id ]);
             $out[]   = $element + ['present' => $present];
             if (! $present) {
-                $missing[] = $element['id'];
+                $missing[] = $id;
+            }
+
+            $node = $nodes[ $id ] ?? null;
+            $srcs = null !== $node ? self::img_srcs($node) : [];
+            if (null !== $node && 'widget' === $element['el_type'] && self::renders_nothing($node, $element['widget_type'])) {
+                $empty[] = $id;
+            }
+            $bad = self::missing_attachment_url($settings);
+            if (null === $bad) {
+                $bad = in_array('', $srcs, true) ? '' : null;
+            }
+            if (null !== $bad) {
+                $broken[] = ['id' => $id, 'src' => $bad];
             }
         }
 
-        return ['elements' => $out, 'missing' => $missing, 'truncated' => count($elements) > self::LIMIT];
+        return ['elements' => $out, 'missing' => $missing, 'empty' => $empty, 'broken_images' => $broken, 'truncated' => count($elements) > self::LIMIT];
+    }
+
+    /**
+     * wpmcp-pro#794: a widget wrapper with no visible text and no media.
+     */
+    private static function renders_nothing(\DOMElement $node, string $widget_type): bool
+    {
+        if (in_array($widget_type, self::EMPTY_BY_DESIGN, true)) {
+            return false;
+        }
+        if ('' !== trim(str_replace("\u{a0}", ' ', $node->textContent))) {
+            return false;
+        }
+        foreach (['img', 'svg', 'video', 'audio', 'iframe', 'picture', 'canvas', 'object', 'embed', 'input', 'select', 'textarea', 'button'] as $tag) {
+            if ($node->getElementsByTagName($tag)->length > 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * The src of each img in the wrapper; a lazy-load data-src stands in
+     * for a missing src.
+     *
+     * @return list<string>
+     */
+    private static function img_srcs(\DOMElement $node): array
+    {
+        $out = [];
+        foreach ($node->getElementsByTagName('img') as $img) {
+            $src   = $img->hasAttribute('src') ? $img->getAttribute('src') : $img->getAttribute('data-src');
+            $out[] = trim($src);
+        }
+        return $out;
+    }
+
+    /**
+     * The url of the first media setting ({id, url}) whose attachment no
+     * longer exists, or null.
+     *
+     * @param array<array-key, mixed> $settings
+     */
+    private static function missing_attachment_url(array $settings): ?string
+    {
+        foreach ($settings as $value) {
+            if (! is_array($value) || ! array_key_exists('url', $value) || ! is_numeric($value['id'] ?? null)) {
+                continue;
+            }
+            $attachment = (int) $value['id'];
+            if ($attachment > 0 && 'attachment' !== get_post_type($attachment)) {
+                return is_string($value['url']) ? $value['url'] : '';
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The first element carrying each data-id, in one pass over the HTML.
+     *
+     * @return array<string, \DOMElement>
+     */
+    private static function nodes_by_id(string $html): array
+    {
+        if ('' === trim($html)) {
+            return [];
+        }
+        $previous = libxml_use_internal_errors(true);
+        $dom      = new \DOMDocument();
+        $loaded   = $dom->loadHTML('<?xml encoding="UTF-8">' . $html, LIBXML_NOWARNING | LIBXML_NOERROR);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        if (! $loaded) {
+            return [];
+        }
+
+        $out   = [];
+        $found = (new \DOMXPath($dom))->query('//*[@data-id]');
+        foreach (false === $found ? [] : $found as $node) {
+            if ($node instanceof \DOMElement && ! isset($out[ $node->getAttribute('data-id') ])) {
+                $out[ $node->getAttribute('data-id') ] = $node;
+            }
+        }
+        return $out;
     }
 
     /**
@@ -75,7 +183,7 @@ final class Elementor_Render_Map
      * Depth-first list of the tree's elements.
      *
      * @param array<array-key, mixed> $tree
-     * @return list<array{id:string, el_type:string, widget_type:string, hidden_on:list<string>}>
+     * @return list<array{id:string, el_type:string, widget_type:string, hidden_on:list<string>, settings:array<array-key, mixed>}>
      */
     private static function flatten(array $tree): array
     {
@@ -86,11 +194,13 @@ final class Elementor_Render_Map
             }
             $id = is_scalar($node['id'] ?? null) ? (string) $node['id'] : '';
             if ('' !== $id) {
-                $out[] = [
+                $settings = is_array($node['settings'] ?? null) ? $node['settings'] : [];
+                $out[]    = [
                     'id'          => $id,
                     'el_type'     => is_scalar($node['elType'] ?? null) ? (string) $node['elType'] : '',
                     'widget_type' => is_scalar($node['widgetType'] ?? null) ? (string) $node['widgetType'] : '',
-                    'hidden_on'   => self::hidden_on(is_array($node['settings'] ?? null) ? $node['settings'] : []),
+                    'hidden_on'   => self::hidden_on($settings),
+                    'settings'    => $settings,
                 ];
             }
             if (is_array($node['elements'] ?? null)) {
