@@ -282,7 +282,7 @@ final class Output_Schemas
 
     /**
      * Detailed contracts for the most used read tools (wordpress-mcp#1136,
-     * ranked in #1714), batches 1 (#1715) and 2 (#1716). Kept compact: the
+     * ranked in #1714), batches 1 to 3 (#1715 to #1717). Kept compact: the
      * fields a client acts on, with only the fields every result has marked
      * required, so the schema never promises more than the tool returns.
      *
@@ -323,6 +323,17 @@ final class Output_Schemas
             'wpmcp/detect-builder'        => self::record([ 'post_id' => $i, 'builder' => $s ], [ 'post_id', 'builder' ]),
             'wpmcp/list-languages'        => self::record([ 'languages' => $list($o) ], [ 'languages' ]),
             'wpmcp/get-post-translations' => self::record([ 'post_id' => $i, 'translations' => $o ], [ 'post_id', 'translations' ]),
+            // Batch 3 (#1717).
+            'wpmcp/get-preview-link' => self::record([ 'post_id' => $i, 'status' => $s, 'preview_url' => $s ], [ 'post_id', 'status', 'preview_url' ]),
+            'wpmcp/get-user'         => self::record([ 'id' => $i, 'username' => $s, 'display_name' => $s, 'email' => $s, 'roles' => $list($s), 'is_admin' => $b ], [ 'id', 'username', 'roles' ]),
+            'wpmcp/get-cache-status' => self::record([ 'object_cache' => $o, 'opcache' => $o, 'page_cache' => $o ], [ 'object_cache', 'opcache', 'page_cache' ]),
+            'wpmcp/get-product'      => self::record([ 'id' => $i, 'name' => $s, 'sku' => $s, 'type' => $s, 'status' => $s, 'price' => $s, 'permalink' => $s ], [ 'id', 'name', 'type', 'status' ]),
+            'wpmcp/list-patterns'    => self::record([ 'patterns' => $list(self::record([ 'name' => $s, 'title' => $s, 'categories' => $list($s) ], [ 'name' ])) ], [ 'patterns' ]),
+            'wpmcp/get-post'         => self::record([ 'post_id' => $i, 'post_type' => $s, 'title' => $s, 'status' => $s, 'content' => $s, 'permalink' => $s ], [ 'post_id', 'post_type', 'title', 'status', 'content' ]),
+            'wpmcp/list-tables'      => self::record([ 'tables' => $list(self::record([ 'table' => $s, 'rows' => $i, 'size_bytes' => $i ], [ 'table' ])) ], [ 'tables' ]),
+            'wpmcp/describe-table'   => self::record([ 'table' => $s, 'columns' => $list($o) ], [ 'table', 'columns' ]),
+            'wpmcp/get-option'       => self::record([ 'name' => $s ], [ 'name', 'value' ]),
+            'wpmcp/get-debug-log'    => self::record([ 'path' => $s, 'exists' => $b, 'content' => $s ], []),
         ];
     }
 
