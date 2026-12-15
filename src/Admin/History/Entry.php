@@ -9,8 +9,9 @@ if (! defined('ABSPATH')) {
 }
 
 /**
- * One entry on the Agent History screen: a single change, or several edits
- * in a row to the same item in one session folded together.
+ * One entry on the Agent History screen: a single change, several edits in
+ * a row to the same item in one session folded together, or every change of
+ * one run-plan run (wordpress-mcp#1134), which is undone as one.
  */
 final class Entry
 {
@@ -36,7 +37,18 @@ final class Entry
 
     public function is_group(): bool
     {
-        return count($this->steps) > 1;
+        return count($this->steps) > 1 || $this->is_plan();
+    }
+
+    /** The run-plan run this entry is, or '' when it is not one. */
+    public function plan_run(): string
+    {
+        return $this->steps[0]->op->plan_run();
+    }
+
+    public function is_plan(): bool
+    {
+        return '' !== $this->plan_run();
     }
 
     /** Restorable when any step is, else undone when any step is, else kept. */

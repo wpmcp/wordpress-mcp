@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace WPMCP\Admin\History;
 
+use WPMCP\MCP\Plan_Context;
+
 if (! defined('ABSPATH')) {
     exit;
 }
@@ -83,9 +85,22 @@ final class Operation
             && $this->object_ref === $other->object_ref;
     }
 
-    /** Edits sharing this key, close together, fold into one entry. */
+    /** The run-plan run this change was part of (its session), or '' (wordpress-mcp#1134). */
+    public function plan_run(): string
+    {
+        return Plan_Context::is_run($this->session_id) ? $this->session_id : '';
+    }
+
+    /**
+     * Edits sharing this key, close together, fold into one entry. Every
+     * change of one plan run shares one key, whatever it changed.
+     */
     public function group_key(): string
     {
+        if ('' !== $this->plan_run()) {
+            return $this->session_id;
+        }
+
         return implode('|', [ $this->session_id, $this->tool_name, $this->object_type, (string) $this->object_id ]);
     }
 

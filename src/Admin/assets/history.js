@@ -1,7 +1,8 @@
 /*
  * WPMCP Agent History screen.
  *
- * Restore posts the operation id and its nonce to the restore AJAX action,
+ * Restore posts the operation id and its nonce to the restore AJAX action
+ * (a plan run's one Restore posts its session to the session undo action),
  * shows progress on the button, and reloads on success or shows the reason
  * on failure. The filter buttons show all changes, only those that can still
  * be restored, or only undone ones. A link to one change (#wpmcp-op-...)
@@ -42,8 +43,14 @@
 		btn.textContent = i18n.restoring || label;
 
 		var body = new URLSearchParams();
-		body.set('action', settings.restoreAction);
-		body.set('operation_id', btn.dataset.op);
+		if (btn.dataset.session) {
+			// A plan run's one Restore undoes the whole run.
+			body.set('action', settings.sessionAction);
+			body.set('session_id', btn.dataset.session);
+		} else {
+			body.set('action', settings.restoreAction);
+			body.set('operation_id', btn.dataset.op);
+		}
 		body.set('nonce', btn.dataset.nonce);
 		fetch(settings.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: body })
 			.then(function (response) {

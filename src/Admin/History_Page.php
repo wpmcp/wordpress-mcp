@@ -182,10 +182,11 @@ class History_Page
         $steps = $entry->steps;
         $first = $entry->newest();
         $group = $entry->is_group();
+        $plan  = $entry->is_plan();
 
         printf(
             '<li class="wpmcp-history__entry%s" data-state="%s"%s>',
-            $group ? ' is-group' : '',
+            $group ? ' is-group' . ($plan ? ' is-plan' : '') : '',
             esc_attr($entry->state()->value),
             $group ? '' : ' id="' . esc_attr(self::row_anchor($first->op->operation_id)) . '"'
         );
@@ -196,19 +197,28 @@ class History_Page
             echo '<details class="wpmcp-history__group"><summary>';
         }
 
-        echo '<p class="wpmcp-history__action"><strong>' . esc_html(Change_Summary::action($first->op->tool_name)) . '</strong>';
-        if ($group) {
-            /* translators: %d: number of edits folded into this entry. */
-            echo '<span class="wpmcp-history__count">' . esc_html(sprintf(_n('%d edit', '%d edits', count($steps), 'wpmcp'), count($steps))) . '</span>';
+        if ($plan) {
+            // A run-plan run (wordpress-mcp#1134): one action, undone as one.
+            echo '<p class="wpmcp-history__action"><strong>' . esc_html__('Ran a plan', 'wpmcp') . '</strong>';
+            /* translators: %d: number of changes the plan run made. */
+            echo '<span class="wpmcp-history__count">' . esc_html(sprintf(_n('%d step', '%d steps', count($steps), 'wpmcp'), count($steps))) . '</span>';
+            echo '</p>';
+            $this->render_meta($first->op, $first->client);
+        } else {
+            echo '<p class="wpmcp-history__action"><strong>' . esc_html(Change_Summary::action($first->op->tool_name)) . '</strong>';
+            if ($group) {
+                /* translators: %d: number of edits folded into this entry. */
+                echo '<span class="wpmcp-history__count">' . esc_html(sprintf(_n('%d edit', '%d edits', count($steps), 'wpmcp'), count($steps))) . '</span>';
+            }
+            echo '</p>';
+
+            $this->render_target($first->op);
+
+            // One edit: its own change. Several: the net change from before the
+            // oldest to after the newest, so the summary names each part once.
+            $this->render_details($group ? $entry->net : $first->details);
+            $this->render_meta($first->op, $first->client);
         }
-        echo '</p>';
-
-        $this->render_target($first->op);
-
-        // One edit: its own change. Several: the net change from before the
-        // oldest to after the newest, so the summary names each part once.
-        $this->render_details($group ? $entry->net : $first->details);
-        $this->render_meta($first->op, $first->client);
 
         if ($group) {
             echo '<span class="wpmcp-history__toggle" aria-hidden="true"></span></summary>';
@@ -217,16 +227,25 @@ class History_Page
                 printf('<li class="wpmcp-history__step" id="%s" data-state="%s">', esc_attr(self::row_anchor($step->op->operation_id)), esc_attr($step->state()->value));
                 $this->render_time($step->op);
                 echo '<div class="wpmcp-history__step-body">';
+                if ($plan) {
+                    echo '<p class="wpmcp-history__action"><strong>' . esc_html(Change_Summary::action($step->op->tool_name)) . '</strong></p>';
+                    $this->render_target($step->op);
+                }
                 $this->render_details($step->details, __('No visible difference recorded', 'wpmcp'));
                 echo '</div>';
-                $this->render_restore($step->op);
+                // A plan run's steps are undone together, by the run's one Restore.
+                if (! $plan) {
+                    $this->render_restore($step->op);
+                }
                 echo '</li>';
             }
             echo '</ol></details>';
         }
         echo '</div>';
 
-        if (! $group) {
+        if ($plan) {
+            $this->render_plan_restore($entry);
+        } elseif (! $group) {
             $this->render_restore($first->op);
         } else {
             echo '<div class="wpmcp-history__actions"></div>';
@@ -358,6 +377,29 @@ class History_Page
     }
 
     /**
+     * A plan run's one Restore (wordpress-mcp#1134): it undoes the whole run
+     * through rollback-session with the plan run id, as the Audit Log's
+     * Undo session button does, while any step can still be undone.
+     */
+    private function render_plan_restore(Entry $entry): void
+    {
+        echo '<div class="wpmcp-history__actions">';
+        $state = $entry->state();
+        if (State::Restorable === $state) {
+            printf(
+                '<button class="button wpmcp-restore" data-session="%s" data-nonce="%s" title="%s">%s</button>',
+                esc_attr($entry->plan_run()),
+                esc_attr(wp_create_nonce(Restore_Controller::SESSION_ACTION)),
+                esc_attr__('Undo every change this plan made, newest first', 'wpmcp'),
+                esc_html__('Restore', 'wpmcp')
+            );
+        } elseif (State::Undone === $state) {
+            echo '<span class="wpmcp-history__undone">' . esc_html__('Undone', 'wpmcp') . '</span>';
+        }
+        echo '</div>';
+    }
+
+    /**
      * The rows of List_Operations::handle(), typed. Mixed because handle()
      * returns an untyped array; anything that is not a row is skipped.
      *
@@ -433,7 +475,7 @@ class History_Page
         foreach ($groups as $group) {
             $entry  = new Entry($group);
             $oldest = $entry->oldest();
-            $entries[] = $entry->is_group() && 'post_create' !== $oldest->op->object_type
+            $entries[] = $entry->is_group() && ! $entry->is_plan() && 'post_create' !== $oldest->op->object_type
                 ? new Entry($group, Change_Summary::details($oldest->before, $entry->newest()->after))
                 : $entry;
         }
