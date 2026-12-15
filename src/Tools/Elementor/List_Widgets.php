@@ -19,16 +19,13 @@ if (! defined('ABSPATH')) {
  * counts_by_source tallies the rows returned (wpmcp-pro#478).
  *
  * Never mutates anything, so this is not routed through the safety core.
- * Degrades gracefully with a WP_Error when Elementor is not loaded.
+ * Needs the Elementor runtime: the ability declares it in requires, and
+ * the Registrar refuses with elementor_not_active when it is not loaded.
  */
 class List_Widgets
 {
     public function handle(array $args)
     {
-        if (! class_exists('\\Elementor\\Plugin')) {
-            return new \WP_Error('elementor_not_active', 'Elementor is not active on this site.');
-        }
-
         $widget_types = \Elementor\Plugin::instance()->widgets_manager->get_widget_types();
         $catalog      = Widget_Catalog::summaries();
         $source       = is_string($args['source'] ?? null) ? $args['source'] : '';

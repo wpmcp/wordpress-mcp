@@ -143,8 +143,9 @@ class Registrar
         // An ability whose requires names a plugin that is not loaded is
         // held, not declared (wordpress-mcp#1114): it stays off tools/list
         // and the ability grid, as a 2.0 module whose Requires is unmet does,
-        // and a call to it is told which plugin to activate (#790).
-        if (self::tier_permitted($a->tier)) {
+        // and a call to it is told which plugin to activate (#790). One that
+        // declares a refusal code stays listed and is refused at call time.
+        if (self::tier_permitted($a->tier) && ! isset($a->requires['refusal'])) {
             $missing = self::unloaded_requirement($a);
             if (null !== $missing) {
                 $this->hold_for_plugin($a, $missing['name']);
@@ -613,7 +614,8 @@ class Registrar
      * integration_unavailable themselves, and their list-operations op works
      * without the plugin. Neither is Elementor: its tools read stored
      * Elementor data and detect the version without Elementor loaded, and
-     * each one that needs the runtime refuses with elementor_not_active.
+     * each one that needs the runtime declares it in requires with the
+     * elementor_not_active refusal (wordpress-mcp#1672).
      *
      * @var array<string, array{name: string, slug: string, class?: string, function?: string}>
      */
@@ -749,6 +751,12 @@ class Registrar
             return null;
         }
         $unavailable = new Unavailable('plugin_missing', '', 'A site administrator installs and activates the plugin.', [ 'admin_url' => admin_url('plugins.php') ]);
+        $refusal     = $a->requires['refusal'] ?? null;
+        if (is_string($refusal) && '' !== $refusal) {
+            // The code and message the tool's handler answered before its
+            // check moved onto requires (wordpress-mcp#1672).
+            return $unavailable->attach(new \WP_Error($refusal, sprintf('%s is not active on this site.', $missing['name']), [ 'status' => 403, 'plugin' => $missing['slug'] ]));
+        }
 
         return $unavailable->attach(new \WP_Error(
             'plugin_missing',
