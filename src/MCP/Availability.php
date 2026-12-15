@@ -97,8 +97,7 @@ final class Availability
 
     private static function license(Ability $a): ?Unavailable
     {
-        $tier = (string) ($a->requires['tier'] ?? $a->tier);
-        if (Registrar::tier_permitted($tier)) {
+        if (Registrar::ability_permitted($a)) {
             return null;
         }
         return new Unavailable(

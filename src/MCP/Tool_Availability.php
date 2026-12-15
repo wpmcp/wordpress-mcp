@@ -61,7 +61,7 @@ final class Tool_Availability
                 }
                 continue;
             }
-            if (! Registrar::tier_permitted($ability->tier)) {
+            if (! Registrar::ability_permitted($ability)) {
                 $pro[ $ability->domain ] = ( $pro[ $ability->domain ] ?? 0 ) + 1;
                 continue;
             }
@@ -142,7 +142,7 @@ final class Tool_Availability
 
         $out = [];
         foreach ($candidates as $name => [ $ability, $held ]) {
-            if (null !== $registrar->get($name) || ! Registrar::tier_permitted($ability->tier)) {
+            if (null !== $registrar->get($name) || ! Registrar::ability_permitted($ability)) {
                 continue;
             }
             if (null !== $held) {

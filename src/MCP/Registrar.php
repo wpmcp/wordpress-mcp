@@ -131,6 +131,25 @@ class Registrar
         return 'pro' !== $tier || Gate::is_pro();
     }
 
+    /**
+     * The tier an ability needs: requires['tier'] when it declares one,
+     * else its own tier (wordpress-mcp#1674). Registration, execution, the
+     * availability report, the ability grid and Availability::explain() all
+     * ask ability_permitted(), so they cannot disagree about one ability.
+     * @api pro
+     */
+    public static function ability_tier(Ability $a): string
+    {
+        $tier = $a->requires['tier'] ?? null;
+        return is_string($tier) && '' !== $tier ? $tier : $a->tier;
+    }
+
+    /** tier_permitted() for one ability's tier (ability_tier()). @api pro */
+    public static function ability_permitted(Ability $a): bool
+    {
+        return self::tier_permitted(self::ability_tier($a));
+    }
+
     /** @api pro */
     public function register(Ability $a): void
     {
@@ -145,7 +164,7 @@ class Registrar
         // and the ability grid, as a 2.0 module whose Requires is unmet does,
         // and a call to it is told which plugin to activate (#790). One that
         // declares a refusal code stays listed and is refused at call time.
-        if (self::tier_permitted($a->tier) && ! isset($a->requires['refusal'])) {
+        if (self::ability_permitted($a) && ! isset($a->requires['refusal'])) {
             $missing = self::unloaded_requirement($a);
             if (null !== $missing) {
                 $this->hold_for_plugin($a, $missing['name']);
@@ -153,7 +172,7 @@ class Registrar
             }
         }
         $this->declared[ $a->name ] = $a;
-        if (! self::tier_permitted($a->tier)) {
+        if (! self::ability_permitted($a)) {
             return;
         }
         if (! Governance::is_ability_enabled($a)) {
@@ -561,7 +580,7 @@ class Registrar
      */
     private static function capability_refusal(Ability $a, array $input): ?\WP_Error
     {
-        if (! self::tier_permitted($a->tier)) {
+        if (! self::ability_permitted($a)) {
             return null;
         }
         $capability = $a->capability;
@@ -860,7 +879,7 @@ class Registrar
             return 'insufficient_scope';
         }
 
-        if (! self::tier_permitted($a->tier)) {
+        if (! self::ability_permitted($a)) {
             return 'tier';
         }
         if (! current_user_can($a->capability)) {
@@ -955,7 +974,7 @@ class Registrar
     {
         $declared = $this->declared[ $name ] ?? $this->held_for_plugin[ $name ]['ability'] ?? null;
         $not_here = null === $declared && ! isset($this->abilities[ $name ]) && $this->pro_catalog()->has($name);
-        if (! $not_here && (null === $declared || isset($this->abilities[ $name ]) || self::tier_permitted($declared->tier))) {
+        if (! $not_here && (null === $declared || isset($this->abilities[ $name ]) || self::ability_permitted($declared))) {
             return null;
         }
 
@@ -1026,7 +1045,7 @@ class Registrar
     public function plugin_inactive(string $name, array $arguments = []): ?\WP_Error
     {
         $held = $this->held_for_plugin[ $name ] ?? null;
-        if (null === $held || isset($this->abilities[ $name ]) || ! self::tier_permitted($held['ability']->tier)) {
+        if (null === $held || isset($this->abilities[ $name ]) || ! self::ability_permitted($held['ability'])) {
             return null;
         }
 
@@ -1145,7 +1164,7 @@ class Registrar
     public function governance_disabled(string $name): ?\WP_Error
     {
         $declared = $this->declared[ $name ] ?? null;
-        if (null === $declared || isset($this->abilities[ $name ]) || ! self::tier_permitted($declared->tier)) {
+        if (null === $declared || isset($this->abilities[ $name ]) || ! self::ability_permitted($declared)) {
             return null;
         }
         $layer = Governance::explain($declared)['layer'];
