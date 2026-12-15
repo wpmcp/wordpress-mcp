@@ -23,7 +23,9 @@ if (! defined('ABSPATH')) {
  *    responsive (accepts {name}_tablet / {name}_mobile variants, and the
  *    suffixes of other active breakpoints such as _laptop),
  *    unit (slider default unit), on/off (switcher stored values),
- *    sets (other control values written with the param, e.g. a toggle it needs)
+ *    sets (other control values written with the param, e.g. a toggle it needs),
+ *    template_type (integer: the id must be a published Elementor library
+ *    template of that type, e.g. loop-item)
  *
  * Drift is tested, not impossible: tests/free/Elementor/
  * WidgetCatalogDriftTest.php validates every satisfiable entry against the
@@ -300,8 +302,13 @@ class Widget_Catalog
                     ? null : $fail('a number');
 
             case 'integer':
-                return is_int($value) || (is_string($value) && ctype_digit($value))
-                    ? null : $fail('an integer');
+                if (! is_int($value) && ! (is_string($value) && ctype_digit($value))) {
+                    return $fail('an integer');
+                }
+                $template_type = is_string($spec['template_type'] ?? null) ? $spec['template_type'] : '';
+                return '' !== $template_type && ! self::is_library_template((int) $value, $template_type)
+                    ? $fail("the id of a published {$template_type} template")
+                    : null;
 
             case 'bool':
                 return is_bool($value) ? null : $fail('a boolean');
@@ -397,6 +404,16 @@ class Widget_Catalog
         }
 
         return $fail('a supported value');
+    }
+
+    /** A published Elementor library template of the given type (wpmcp-pro#823). */
+    private static function is_library_template(int $id, string $template_type): bool
+    {
+        $post = $id > 0 ? get_post($id) : null;
+        return $post instanceof \WP_Post
+            && 'elementor_library' === $post->post_type
+            && 'publish' === $post->post_status
+            && $template_type === get_post_meta($id, '_elementor_template_type', true);
     }
 
     /** An absolute http(s) URL, or a site path such as /thanks/ (never //host or a script scheme). */
