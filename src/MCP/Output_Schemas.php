@@ -297,7 +297,8 @@ final class Output_Schemas
         $list = static fn (array $item): array => [ 'type' => 'array', 'items' => $item ];
 
         $post = self::record([ 'post_id' => $i, 'post_type' => $s, 'title' => $s, 'status' => $s, 'permalink' => $s ], [ 'post_id', 'title', 'status' ]);
-        $skill = self::record([ 'slug' => $s, 'name' => $s, 'description' => $s, 'tier' => $s, 'tags' => $list($s), 'available' => $b ], [ 'slug', 'name' ]);
+        $skill_fields = [ 'slug' => $s, 'name' => $s, 'description' => $s, 'tier' => $s, 'tags' => $list($s), 'available' => $b ];
+        $skill        = self::record($skill_fields, [ 'slug', 'name' ]);
         $hit  = self::record([ 'object_type' => $s, 'object_id' => $i, 'title' => $s, 'score' => [ 'type' => 'number' ], 'snippet' => $s ], [ 'object_type', 'object_id' ]);
 
         return [
@@ -315,7 +316,7 @@ final class Output_Schemas
             'wpmcp/get-connection-info'   => self::record([ 'endpoint' => $s, 'application_passwords_available' => $b, 'auth' => $o, 'clients' => $o ], [ 'endpoint', 'auth', 'clients' ]),
             'wpmcp/list-tool-catalog'     => self::record([ 'domains' => $o, 'summary' => $o, 'total' => $i ], [ 'domains', 'total' ]),
             'wpmcp/list-skills'           => self::record([ 'skills' => $list($skill), 'count' => $i ], [ 'skills', 'count' ]),
-            'wpmcp/get-skill'             => self::record($skill['properties'] + [ 'body' => $s ], [ 'slug', 'name', 'body' ]),
+            'wpmcp/get-skill'             => self::record($skill_fields + [ 'body' => $s ], [ 'slug', 'name', 'body' ]),
             'wpmcp/parse-blocks'          => self::record([ 'blocks' => $list(self::record([ 'innerHTML' => $s, 'innerBlocks' => $list($o) ], [ 'innerHTML' ])), 'content_hash' => $s ], [ 'blocks', 'content_hash' ]),
             'wpmcp/analyze-performance'   => self::record([ 'target' => $o, 'summary' => self::record([ 'score' => $i, 'grade' => $s, 'counts' => $o ], [ 'score', 'grade' ]), 'sections' => $o ], [ 'target', 'summary', 'sections' ]),
             'wpmcp/memory-recall'         => self::record([ 'guidance' => $list($o), 'sessions' => $list($o), 'enforced' => $list($o), 'pending_count' => $i ], [ 'guidance', 'sessions', 'enforced', 'pending_count' ]),
