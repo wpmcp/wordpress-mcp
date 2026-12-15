@@ -30,6 +30,9 @@ final class Elementor_Render_Map
     /** Viewport widths the fixed-width check uses (wpmcp-pro#795). */
     private const VIEWPORTS = ['tablet' => 768, 'mobile' => 360];
 
+    /** Viewports for the client-side screenshot recipe (wpmcp-pro#796). */
+    public const SHOT_VIEWPORTS = [360, 768, 1440];
+
     /** Widgets that render no text or media by design. */
     private const EMPTY_BY_DESIGN = ['spacer', 'divider', 'menu-anchor'];
 
@@ -233,6 +236,23 @@ final class Elementor_Render_Map
             }
         }
         return $out;
+    }
+
+    /**
+     * wpmcp-pro#796: what the agent's own browser tool (Playwright, Chrome)
+     * needs to capture the page and attribute a defect to an element: the
+     * URL, the viewports, and a CSS selector per element id.
+     *
+     * @param list<array{id:string, el_type:string, widget_type:string, hidden_on:list<string>, present:bool}> $elements
+     * @return array{url:string, viewports:list<int>, selectors:array<string, string>}
+     */
+    public static function recipe(string $url, array $elements): array
+    {
+        $selectors = [];
+        foreach ($elements as $element) {
+            $selectors[ $element['id'] ] = '[data-id="' . str_replace(['\\', '"'], ['\\\\', '\\"'], $element['id']) . '"]';
+        }
+        return ['url' => $url, 'viewports' => self::SHOT_VIEWPORTS, 'selectors' => $selectors];
     }
 
     /**
