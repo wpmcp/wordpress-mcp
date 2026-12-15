@@ -64,8 +64,8 @@ final class Tool_Annotations
      * 200 tools would cost about 7 KB a listing for nothing. The plugin
      * stays in _meta but is not stated in the description, for the same
      * reason: a tool whose plugin is not loaded is held, not listed
-     * (wordpress-mcp#1114). class and function are how the plugin is
-     * detected, not requirements, and are left out.
+     * (wordpress-mcp#1114). class, function and refusal say how the plugin
+     * is detected and refused, not what is required, and are left out.
      *
      * @return array<string,mixed>
      */
@@ -74,7 +74,7 @@ final class Tool_Annotations
         $requires = [];
         if (property_exists($ability, 'requires') && is_array($ability->requires)) {
             $requires = $ability->requires;
-            unset($requires['tier'], $requires['class'], $requires['function']);
+            unset($requires['tier'], $requires['class'], $requires['function'], $requires['refusal']);
         }
         $filter = Opt_In_Gates::filter_for($ability->name);
         if (null !== $filter && ! isset($requires['opt_in'])) {

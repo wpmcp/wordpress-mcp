@@ -5669,6 +5669,9 @@ final class Plugin
      */
     private function register_elementor_abilities(Registrar $registrar): void
     {
+        // Need the Elementor runtime: listed without it, refused as their
+        // handlers did (wordpress-mcp#1672).
+        $elementor_runtime = [ 'plugin' => [ 'elementor' => 'Elementor' ], 'class' => 'Elementor\\Plugin', 'refusal' => 'elementor_not_active' ]; // central-list-ok: Elementor check moved onto requires (wordpress-mcp#1672)
         $list_widgets      = new List_Widgets();
         $get_widget_schema = new Get_Widget_Schema();
 
@@ -5689,7 +5692,8 @@ final class Plugin
             [$list_widgets, 'handle'],
             'edit_posts',
             'elementor',
-            'read'
+            'read',
+            requires: $elementor_runtime // central-list-ok: Elementor check moved onto requires (wordpress-mcp#1672)
         ));
 
         $registrar->register(new Ability(
@@ -5710,7 +5714,8 @@ final class Plugin
             [$get_widget_schema, 'handle'],
             'edit_posts',
             'elementor',
-            'read'
+            'read',
+            requires: $elementor_runtime // central-list-ok: Elementor check moved onto requires (wordpress-mcp#1672)
         ));
 
         $get_global_settings = new Get_Global_Settings();
@@ -5747,7 +5752,8 @@ final class Plugin
             [$regenerate_elementor_css, 'handle'],
             'edit_posts',
             'elementor',
-            'update'
+            'update',
+            requires: $elementor_runtime // central-list-ok: Elementor check moved onto requires (wordpress-mcp#1672)
         ));
 
         $this->edition()->run('abilities.elementor_pro', $this->edition_context($registrar));
