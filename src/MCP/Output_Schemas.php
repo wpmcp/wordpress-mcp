@@ -303,6 +303,9 @@ final class Output_Schemas
 
         return [
             'wpmcp/list-posts'         => self::record([ 'posts' => $list($post), 'total' => $i, 'pages' => $i, 'page' => $i ], [ 'posts', 'total', 'pages', 'page' ]),
+            // ChatGPT's search and fetch (wpmcp-pro#240), as OpenAI's MCP docs give them.
+            'wpmcp/search'             => self::record([ 'results' => $list(self::record([ 'id' => $s, 'title' => $s, 'url' => $s ], [ 'id', 'title', 'url' ])) ], [ 'results' ]),
+            'wpmcp/fetch'              => self::record([ 'id' => $s, 'title' => $s, 'text' => $s, 'url' => $s, 'metadata' => $o ], [ 'id', 'title', 'text', 'url' ]),
             'wpmcp/search-content'     => self::record([ 'query' => $s, 'results' => $list($hit), 'count' => $i, 'total' => $i, 'truncated' => $b ], [ 'query', 'results', 'count', 'total' ]),
             'wpmcp/query'              => self::record([ 'rows' => $list($o), 'row_count' => $i, 'truncated' => $b ], [ 'rows', 'row_count', 'truncated' ]),
             'wpmcp/list-plugins'       => self::record([ 'plugins' => $list(self::record([ 'file' => $s, 'name' => $s, 'version' => $s, 'active' => $b, 'update_available' => $b ], [ 'file', 'name', 'active' ])) ], [ 'plugins' ]),

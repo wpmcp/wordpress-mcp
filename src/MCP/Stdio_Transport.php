@@ -947,6 +947,9 @@ final class Stdio_Transport implements Tool_Call_Handler
      */
     public static function tool_name(string $ability_name): string
     {
+        if (isset(Tool_Exposure::UNPREFIXED_TOOL_NAMES[ $ability_name ])) {
+            return Tool_Exposure::UNPREFIXED_TOOL_NAMES[ $ability_name ];
+        }
         $sanitizer = '\\WP\\MCP\\Domain\\Utils\\McpNameSanitizer';
         if (class_exists($sanitizer)) {
             $sanitized = $sanitizer::sanitize_name($ability_name);

@@ -34,6 +34,15 @@ You do not need to turn on Developer mode first ([OpenAI help](https://help.open
 
 Step 4, **Check connection**, then shows when ChatGPT registered, who approved it and when its token was issued. The `get-connection-info` tool returns the same steps under `clients.chatgpt`, with `oauth_enabled` showing the current state, so an agent can walk a user through it.
 
+## Search and fetch for read-only use and deep research
+
+ChatGPT's read and fetch access, and deep research, look for two tools named exactly `search` and `fetch` ([OpenAI MCP docs](https://developers.openai.com/api/docs/mcp)). WPMCP provides both. They are the only WPMCP tools without the `wpmcp-` prefix in their name.
+
+- `search` takes a `query` and returns `results`: up to 10 posts, pages and other public content types, each with an `id`, a `title` and a `url`. It uses WordPress's own search, so it works before the search-content index is built.
+- `fetch` takes an `id` from `search` and returns the `id`, `title`, plain `text`, `url` and `metadata` (post type, status, published and modified dates in UTC).
+
+Both are read-only and work on a read-only connection. They return only what the signed-in user can read: other users' private posts and plugin-internal content are left out of `search`, and `fetch` refuses those and password-protected posts the user cannot edit. When a site uses compact tool mode, add them to the advertised set with the `wpmcp_compact_exposed_abilities` filter (`wpmcp/search`, `wpmcp/fetch`).
+
 ## What ChatGPT does on the wire
 
 ChatGPT follows the MCP authorization flow: it reads the `WWW-Authenticate` header on the endpoint's 401, fetches the protected resource metadata and the authorization server metadata, registers itself, then runs the authorization code flow with PKCE and refreshes its token. Its redirect address, `https://chatgpt.com/connector_platform_oauth_redirect`, passes WPMCP's redirect URI check.

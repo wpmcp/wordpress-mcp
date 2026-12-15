@@ -982,6 +982,7 @@ final class Plugin
             // (which owns this filter) is installed, and while the mode
             // resolves to 'full' (the default).
             add_filter('mcp_adapter_tools_list', [new Tool_Exposure(), 'filter_tools_list'], 10, 2);
+            add_filter('mcp_adapter_tool_name', [Tool_Exposure::class, 'filter_tool_name'], 10, 2); // central-list-ok: wpmcp-pro#240, search and fetch keep their bare names on the HTTP route
             // Transport hardening (issue #133): no-store cache headers on
             // every MCP + OAuth response, display_errors forced off so a
             // stray notice cannot corrupt JSON-RPC framing, and a 421
@@ -3113,6 +3114,9 @@ final class Plugin
             'content',
             'update'
         ));
+
+        // ChatGPT's search and fetch (wpmcp-pro#240), advertised without the wpmcp- prefix.
+        \WPMCP\Tools\Search\Chatgpt_Abilities::register($registrar);
     }
 
     /**

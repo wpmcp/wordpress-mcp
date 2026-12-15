@@ -15,8 +15,8 @@
  */
 
 return [
-    'total'     => 411,
-    'free'      => 276,
+    'total'     => 413,
+    'free'      => 278,
     'pro'       => 135,
     'abilities' => [
         'wpmcp/acf-read' => 'free',
@@ -139,6 +139,7 @@ return [
         'wpmcp/export-page' => 'pro',
         'wpmcp/export-template' => 'pro',
         'wpmcp/extract-content' => 'pro',
+        'wpmcp/fetch' => 'free',
         'wpmcp/find-broken-links' => 'free',
         'wpmcp/find-element' => 'pro',
         'wpmcp/find-orphan-posts' => 'free',
@@ -346,6 +347,7 @@ return [
         'wpmcp/save-as-template' => 'pro',
         'wpmcp/scan-security' => 'free',
         'wpmcp/schedule-event' => 'free',
+        'wpmcp/search' => 'free',
         'wpmcp/search-content' => 'free',
         'wpmcp/search-files' => 'free',
         'wpmcp/search-plugins' => 'free',
