@@ -15,9 +15,9 @@
  */
 
 return [
-    'total'     => 410,
+    'total'     => 411,
     'free'      => 276,
-    'pro'       => 134,
+    'pro'       => 135,
     'abilities' => [
         'wpmcp/acf-read' => 'free',
         'wpmcp/acf-write' => 'free',
@@ -326,6 +326,7 @@ return [
         'wpmcp/render-shortcode' => 'free',
         'wpmcp/reorder-elements' => 'pro',
         'wpmcp/reorder-global-classes' => 'pro',
+        'wpmcp/replace-literal-with-variable' => 'pro',
         'wpmcp/replace-system-colors' => 'pro',
         'wpmcp/replace-system-typography' => 'pro',
         'wpmcp/reply-to-comment' => 'free',
