@@ -6,10 +6,12 @@ namespace WPMCP\Tools\Dispatch;
 
 use WPMCP\MCP\Ability;
 use WPMCP\MCP\Plan_Context;
+use WPMCP\MCP\Registrar;
 use WPMCP\MCP\Result_Limits;
 use WPMCP\MCP\Result_Path;
 use WPMCP\MCP\Tool_Exposure;
 use WPMCP\Plugin;
+use WPMCP\Safety\Person_Confirmation;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -34,10 +36,20 @@ if (! defined('ABSPATH')) {
  *    compact-mode meta-tools (the compact surface stays the same five
  *    tools); in compact mode it is reached through call-tool, and its
  *    steps still each run their own checks.
- *  - Only read tools run for now: a step whose tool changes the site is
- *    refused before ANY step runs, or with dry_run listed with its
- *    resolved args and never called (#1696). Write steps wait on whole-plan undo
- *    (#1134, #1700), so run-plan itself is a read tool.
+ *  - Write steps (#1700) run only where Pro tools run (Registrar's tier
+ *    rule); elsewhere a plan with one is refused before ANY step runs, or
+ *    with dry_run the write is listed with its resolved args and never
+ *    called (#1696). A write step goes through the same call-tool path as a
+ *    direct call: permission, approval, rate limit and the tool's own
+ *    snapshot. Every undo point the run creates records under the plan run's
+ *    own session (#1134), so rollback-session with the plan_run id undoes
+ *    the whole plan as one action. A write step may not name a session_id
+ *    (the plan owns it) and the undo tools cannot be steps.
+ *  - A person's confirmation is never inherited from the run-plan call:
+ *    every step runs outside the transport's confirmation and without
+ *    elicitation, so a step that needs a person is refused with the
+ *    wp-admin approval request a client that cannot ask gets, and the
+ *    plan's error is not one a transport answers by re-running the plan.
  *  - Every request log and audit row a step writes carries the plan run
  *    id (Plan_Context, #1698), which the result reports.
  *  - The first failing step stops the plan with that step's own error
@@ -59,20 +71,24 @@ final class Run_Plan
     public const NAME  = 'wpmcp/run-plan';
     public const ERROR = 'wpmcp_run_plan_failed';
 
+    /** The undo tools, which cannot be plan steps: a plan is undone as a whole. */
+    private const UNDO_PREFIX = 'wpmcp/rollback-';
+
     /** The most items one foreach step may loop over. */
     public const MAX_FOREACH = 50;
 
     /**
-     * The wpmcp/run-plan ability. A read tool while it refuses write steps.
-     * Not a compact-mode meta-tool: compact clients reach it through
-     * call-tool, and the compact surface stays the same.
+     * The wpmcp/run-plan ability. Annotated like call-tool (not read-only,
+     * may be destructive), since a plan can carry write steps. Not a
+     * compact-mode meta-tool: compact clients reach it through call-tool,
+     * and the compact surface stays the same.
      */
     public static function ability(): Ability
     {
         return new Ability(
             'wpmcp/run-plan',
             'free',
-            'Up to 20 read tool calls in one request, each under its own checks. steps: [{id,tool,args,when,foreach}]; an arg "${id.path}" is an earlier result (select paths). return: paths. dry_run: list writes',
+            'Up to 20 tool calls in one request, each under its own checks; rollback-session plan_run undoes its writes. steps: [{id,tool,args,when,foreach}]; an arg "${id.path}" is an earlier result (select paths). return: paths. dry_run: list writes',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -86,7 +102,10 @@ final class Run_Plan
             [new self(), 'handle'],
             'edit_posts',
             'dispatch',
-            'read'
+            'update',
+            false,
+            true,
+            false
         );
     }
 
@@ -141,7 +160,7 @@ final class Run_Plan
             'plan_run' => $run,
             'steps'    => $out['report'],
             'result'   => Result_Limits::apply($value, 0, $limits[1]),
-        ] + ([] === $operations ? [] : ['operations' => $operations])
+        ] + ([] === $operations ? [] : ['operations' => $operations, 'undo' => ['tool' => 'wpmcp/rollback-session', 'session_id' => $run]])
             + ($dry ? ['dry_run' => true, 'writes' => $out['writes']] : []);
     }
 
@@ -204,7 +223,10 @@ final class Run_Plan
                     $writes[] = ['id' => $id, 'tool' => $tool, 'args' => $arguments];
                     continue;
                 }
-                $result = $call->handle(['name' => $tool, 'arguments' => (array) $arguments]);
+                // A person's confirmation of the run-plan call is not one
+                // of its steps, and a transport must not ask and re-run
+                // the whole plan: every step runs without either.
+                $result = Person_Confirmation::within(false, false, static fn () => $call->handle(['name' => $tool, 'arguments' => (array) $arguments]));
                 if ($result instanceof \WP_Error) {
                     return self::fail($id, $tool, $result, $report);
                 }
@@ -246,10 +268,27 @@ final class Run_Plan
                 );
             }
             $ability = $registrar->get($tool);
-            if (! $dry && null !== $ability && ! self::is_read($ability)) {
+            if (null === $ability || self::is_read($ability)) {
+                continue;
+            }
+            if (str_starts_with($tool, self::UNDO_PREFIX)) {
+                return new \WP_Error(
+                    'wpmcp_run_plan_undo',
+                    sprintf('Step "%s": %s is an undo tool and cannot be a plan step; a plan is undone as a whole with rollback-session and its plan_run id. Nothing ran.', $step['id'], $tool),
+                    ['status' => 400, 'plan_step' => $step['id']]
+                );
+            }
+            if (isset($step['args']) && array_key_exists('session_id', $step['args'])) {
+                return new \WP_Error(
+                    'wpmcp_run_plan_session',
+                    sprintf('Step "%s": a write step cannot name a session_id: every write in a plan records under the plan run, so one undo reverts the plan. Drop session_id. Nothing ran.', $step['id']),
+                    ['status' => 400, 'plan_step' => $step['id']]
+                );
+            }
+            if (! $dry && ! Registrar::tier_permitted('pro')) {
                 return new \WP_Error(
                     'wpmcp_run_plan_write',
-                    sprintf('Step "%s": %s changes the site, and a plan runs read tools only for now. Call it directly or through call-tool, or list it with dry_run. Nothing ran.', $step['id'], $tool),
+                    sprintf('Step "%s": %s changes the site, and write steps in a plan are not part of the WPMCP edition on this site (the account owner can switch it to one that includes them). Call it directly or through call-tool, or list it with dry_run. Nothing ran.', $step['id'], $tool),
                     ['status' => 400, 'plan_step' => $step['id']]
                 );
             }
@@ -389,15 +428,18 @@ final class Run_Plan
         $data = $error->get_error_data($code);
         $data = is_array($data) ? $data : (null === $data ? [] : ['detail' => $data]);
 
+        $done = Plan_Context::operations();
+        $undo = [] === $done ? '' : sprintf(' The steps before it made %d change(s); rollback-session with session_id %s undoes them.', count($done), Plan_Context::run());
+
         return new \WP_Error(
             $code,
-            sprintf('Plan step "%s" (%s) failed, so the steps after it did not run: %s', $id, $tool, $error->get_error_message($code)),
+            sprintf('Plan step "%s" (%s) failed, so the steps after it did not run: %s', $id, $tool, $error->get_error_message($code)) . $undo,
             $data + [
                 'plan_step'  => $id,
                 'plan_tool'  => $tool,
                 'plan_steps' => $report,
                 'plan_run'   => Plan_Context::run(),
-            ] + ([] === Plan_Context::operations() ? [] : ['plan_operations' => Plan_Context::operations()])
+            ] + ([] === $done ? [] : ['plan_operations' => $done])
         );
     }
 

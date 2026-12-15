@@ -109,6 +109,13 @@ final class Elicitation
             return $outcome->elicitable();
         }
         if (is_wp_error($outcome)) {
+            // A run-plan step's refusal (wordpress-mcp#1700): asking and
+            // re-running would repeat the plan's earlier steps, and a
+            // person's yes to the plan is not one to its step.
+            $data = $outcome->get_error_data();
+            if (is_array($data) && isset($data['plan_step'])) {
+                return false;
+            }
             return in_array($outcome->get_error_code(), self::REFUSAL_CODES, true);
         }
         if (is_array($outcome) && isset($outcome['error']) && is_array($outcome['error'])) {
