@@ -15,9 +15,10 @@ if (! defined('ABSPATH')) {
  * widget needs ('elementor' for free core, 'elementor-pro' for the page
  * builder's own Pro tier), and a hand-distilled params map. A param spec is:
  *
- *  - type: string|html|number|integer|bool|choice|choices|url|link|media|
- *          icons|slider|gallery|repeater (choices: a list of enum values;
- *          url: an http(s) URL or a site path starting with one slash)
+ *  - type: string|html|number|integer|bool|choice|choices|url|ids|link|
+ *          media|icons|slider|gallery|repeater (choices: a list of enum
+ *          values; url: an http(s) URL or a site path starting with one
+ *          slash; ids: a non-empty list of ids of existing, untrashed posts)
  *  - control: the REAL Elementor control name (defaults to the param name)
  *  - required, default, description, enum (choice), fields (repeater),
  *    responsive (accepts {name}_tablet / {name}_mobile variants, and the
@@ -330,6 +331,21 @@ class Widget_Catalog
                 }
                 return null;
 
+            case 'ids':
+                if (! is_array($value) || [] === $value || ! array_is_list($value)) {
+                    return $fail('a non-empty list of post ids');
+                }
+                foreach ($value as $id) {
+                    if (! is_int($id) && ! (is_string($id) && ctype_digit($id))) {
+                        return $fail('a non-empty list of post ids');
+                    }
+                    $post = get_post((int) $id);
+                    if (! $post instanceof \WP_Post || in_array($post->post_status, ['trash', 'auto-draft'], true)) {
+                        return $fail('a list of existing post ids; there is no post ' . (int) $id);
+                    }
+                }
+                return null;
+
             case 'url':
                 return is_string($value) && self::is_url_or_path($value)
                     ? null : $fail('an http(s) URL or a site path starting with /');
@@ -557,6 +573,9 @@ class Widget_Catalog
 
             case 'choices':
                 return is_array($value) ? array_values($value) : [];
+
+            case 'ids':
+                return is_array($value) ? array_map(static fn (mixed $id): int => is_numeric($id) ? (int) $id : 0, array_values($value)) : [];
 
             default:
                 return $value;

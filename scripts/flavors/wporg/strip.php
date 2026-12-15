@@ -554,13 +554,15 @@ $edits['src/Tools/Compose/Page_Spec.php'] = [
     [
         " * Elementor dialect node types:\n"
             . " *   containers: container, section, column (settings passed through to the\n"
-            . " *               element verbatim - Elementor's settings vocabulary is its own)\n"
+            . " *               element verbatim - Elementor's settings vocabulary is its own);\n"
+            . " *               e-flexbox, e-div-block (Elementor 4 atomic containers, settings\n" // central-list-ok: Page_Spec's atomic container doc goes with the builder dialect (wpmcp-pro#819)
+            . " *               mapped to typed props by the composer, wpmcp-pro#819)\n" // central-list-ok: same doc block (wpmcp-pro#819)
             . " *   leaf:       widget{widget: string, widget_settings?: object}\n *\n",
         '',
         1,
     ],
     [
-        "    private const ELEMENTOR_CONTAINERS = ['container', 'section', 'column'];\n",
+        "    private const ELEMENTOR_CONTAINERS = ['container', 'section', 'column', 'e-flexbox', 'e-div-block'];\n",
         '',
         1,
     ],
@@ -583,7 +585,7 @@ SRC . "\n",
         $is_container = in_array($type, self::ELEMENTOR_CONTAINERS, true);
 
         if (! $is_container && 'widget' !== $type) {
-            $this->reject($path, sprintf('unknown builder node type "%s" (expected container, section, column, or widget)', esc_html($type)));
+            $this->reject($path, sprintf('unknown builder node type "%s" (expected container, section, column, e-flexbox, e-div-block, or widget)', esc_html($type)));
         }
 
         if ('widget' === $type) {
@@ -1113,7 +1115,7 @@ $plugin_edits[] = [
     1,
 ];
 $plugin_edits[] = [
-    ' Elementor dialect types: container, section, column (containers; settings passed to the element verbatim); widget{widget,widget_settings} (leaf).',
+    ' Elementor dialect types: container, section, column (settings verbatim), e-flexbox, e-div-block (atomic, typed props) as containers; widget{widget,widget_settings} (leaf).',
     '',
     1,
 ];
