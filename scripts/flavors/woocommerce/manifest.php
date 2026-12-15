@@ -90,6 +90,11 @@ return [
                 '',
                 1,
             ],
+            [
+                "            'wpmcp/list-tables'      => self::record([ 'tables' => \$list(self::record([ 'table' => \$s, 'rows' => \$i, 'size_bytes' => \$i ], [ 'table' ])) ], [ 'tables' ]),\n            'wpmcp/describe-table'   => self::record([ 'table' => \$s, 'columns' => \$list(\$o) ], [ 'table', 'columns' ]),\n            'wpmcp/get-option'       => self::record([ 'name' => \$s ], [ 'name', 'value' ]),\n            'wpmcp/get-debug-log'    => self::record([ 'path' => \$s, 'exists' => \$b, 'content' => \$s ], []),\n",
+                '',
+                1,
+            ],
         ],
         'src/MCP/Hidden_Tool_Refusal.php' => [
             [
