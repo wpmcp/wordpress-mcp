@@ -31,7 +31,7 @@ final class Elementor_Read_Abilities
         $registrar->register(new Ability(
             'wpmcp/detect-elementor-version',
             'free',
-            'Report the Elementor and Elementor Pro versions, supports_atomic (the atomic elements experiment is active) and atomic_tools_registered: the four atomic write tools register only then, so check first',
+            'Report Elementor and Elementor Pro versions, supports_atomic (atomic elements experiment active) and atomic_tools_registered: the four atomic write tools exist only then, so check first',
             [
                 'type'       => 'object',
                 'properties' => [],
@@ -47,7 +47,7 @@ final class Elementor_Read_Abilities
         $registrar->register(new Ability(
             'wpmcp/list-theme-templates',
             'free',
-            'List Elementor library templates with display conditions: theme types (header, footer, ...) by default, one template_type, or types (section, popup, ...); conditions=true lists valid conditions',
+            'List Elementor library templates with display conditions: theme types (header, footer, ...) by default, one template_type, or types (section, popup, ...); conditions=true lists the valid ones',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -86,13 +86,13 @@ final class Elementor_Read_Abilities
         $registrar->register(new Ability(
             'wpmcp/resolve-theme-template',
             'free',
-            'Which Elementor theme-builder template wins for a location (header, footer, single, archive, ...): each candidate with its conditions, specificity and matching excludes, plus the winner. post_type/post_id resolve a real target, else only specificity counts',
+            'Which Elementor theme-builder template wins for a location (header, footer, single, archive, ...): each candidate with conditions, specificity and matching excludes, plus the winner. post_type/post_id resolve a real target, else only specificity counts',
             [
                 'type'       => 'object',
                 'properties' => [
                     'location'  => [ 'type' => 'string' ],
-                    'post_type' => [ 'type' => 'string', 'description' => 'Optional target post type' ],
-                    'post_id'   => [ 'type' => 'integer', 'description' => 'Optional target post' ],
+                    'post_type' => [ 'type' => 'string', 'description' => 'Target post type' ],
+                    'post_id'   => [ 'type' => 'integer', 'description' => 'Target post' ],
                 ],
                 'required'   => [ 'location' ],
             ],
@@ -126,10 +126,12 @@ final class Elementor_Read_Abilities
         $registrar->register(new Ability(
             'wpmcp/list-global-classes',
             'free',
-            'List the Elementor v4 global CSS classes of the active kit in stored order (empty when the feature has not been used), with the state_hash the global class write tools require as expected_hash',
+            'List Elementor v4 global CSS classes of the active kit in stored order (empty if unused), with the state_hash class writes need as expected_hash. usage=true: posts using each',
             [
                 'type'       => 'object',
-                'properties' => [],
+                'properties' => [
+                    'usage' => [ 'type' => 'boolean' ],
+                ],
             ],
             [$list_global_classes, 'handle'],
             'edit_posts',
@@ -142,10 +144,12 @@ final class Elementor_Read_Abilities
         $registrar->register(new Ability(
             'wpmcp/list-global-variables',
             'free',
-            'List Elementor v4 global variables (color, font, size design tokens) with the state_hash the write tools need as expected_hash',
+            'List Elementor v4 global variables (color, font, size tokens) with the state_hash writes need as expected_hash. usage=true: posts using each',
             [
                 'type'       => 'object',
-                'properties' => [],
+                'properties' => [
+                    'usage' => [ 'type' => 'boolean' ],
+                ],
             ],
             [$list_global_variables, 'handle'],
             'edit_posts',

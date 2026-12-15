@@ -12,9 +12,14 @@ if (! defined('ABSPATH')) {
  * List the active kit's Elementor 4 global variables (design tokens) in
  * editor order, soft-deleted ones excluded. The state_hash is the optimistic
  * lock every variable write requires as expected_hash. Read-only.
+ * `usage: true` adds to each variable the posts and class definitions that
+ * reference it (Global_Variable_Usage: exact total, first USAGE_POSTS listed).
  */
 final class List_Global_Variables
 {
+    /** Posts listed per variable when usage is on; the total stays exact. */
+    public const USAGE_POSTS = 5;
+
     /**
      * @param array<string, mixed> $args
      * @return array<string, mixed>|\WP_Error
@@ -30,9 +35,14 @@ final class List_Global_Variables
             return $state;
         }
 
+        $usage     = true === ($args['usage'] ?? false);
         $variables = [];
         foreach ($state['variables'] as $variable) {
-            $variables[] = self::shape($variable);
+            $shaped = self::shape($variable);
+            if ($usage) {
+                $shaped['usage'] = Global_Variable_Usage::scan(\WPMCP\Integrations\Typed::str($shaped['id']), self::USAGE_POSTS);
+            }
+            $variables[] = $shaped;
         }
 
         return [
