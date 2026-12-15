@@ -67,6 +67,31 @@ final class Atomic_Support
         self::$active_for_tests = $active;
     }
 
+    /** Whether the atomic write tools survived registration; null before it ran. */
+    private static ?bool $tools_registered = null;
+
+    /**
+     * Record what the registration pass decided about the atomic write
+     * tools (wpmcp-pro#30): the edition that registers them reports it here,
+     * so detect-elementor-version, a free read, can say why they are absent.
+     * @api pro
+     */
+    public static function note_tools_registered(?bool $registered): void
+    {
+        self::$tools_registered = $registered;
+    }
+
+    /**
+     * Whether the atomic write tools are on the live tool list, as the
+     * registration pass recorded it; null when nothing recorded it (no pass
+     * yet, or an install without the edition that provides them).
+     * @api pro
+     */
+    public static function tools_registered(): ?bool
+    {
+        return self::$tools_registered;
+    }
+
     /**
      * Whether Elementor will render atomic elements on this site right now.
      *

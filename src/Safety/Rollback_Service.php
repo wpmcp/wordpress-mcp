@@ -2786,6 +2786,7 @@ class Rollback_Service
      *
      * @return array{plan_run: string, restored_count: int, operations: list<array{operation_id: string, tool_name: string, object_type: string, object_id: int, status: string}>}
      * @throws Mutation_Failed When $run is not a plan run id, or as restore_session().
+     * @api pro
      */
     public static function restore_plan_run(string $run, string $mode = Rollback_Conflicts::STRICT, string $approval_id = ''): array
     {

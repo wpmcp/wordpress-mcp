@@ -5775,6 +5775,10 @@ final class Plugin
             requires: $elementor_runtime // central-list-ok: Elementor check moved onto requires (wordpress-mcp#1672)
         ));
 
+        // Elementor reads are free (wpmcp-pro#30);
+        // every Elementor write stays in the edition slot below.
+        \WPMCP\Tools\Elementor\Elementor_Read_Abilities::register($registrar);
+
         $this->edition()->run('abilities.elementor_pro', $this->edition_context($registrar));
     }
 

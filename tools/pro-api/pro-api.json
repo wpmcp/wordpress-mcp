@@ -2588,6 +2588,28 @@
                     "required": 0,
                     "return": null
                 },
+                "ability_permitted": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "a",
+                            "type": "WPMCP\\MCP\\Ability"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "bool"
+                },
+                "ability_tier": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "a",
+                            "type": "WPMCP\\MCP\\Ability"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "string"
+                },
                 "all": {
                     "static": false,
                     "params": [],
@@ -2669,6 +2691,17 @@
                     ],
                     "required": 3,
                     "return": "mixed"
+                },
+                "find": {
+                    "static": false,
+                    "params": [
+                        {
+                            "name": "name",
+                            "type": "string"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "?WPMCP\\MCP\\Ability"
                 },
                 "get": {
                     "static": false,
@@ -2796,6 +2829,17 @@
                         {
                             "name": "domain",
                             "type": "string"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "?string"
+                },
+                "missing_plugin": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "a",
+                            "type": "WPMCP\\MCP\\Ability"
                         }
                     ],
                     "required": 1,
@@ -2935,6 +2979,21 @@
                     ],
                     "required": 1,
                     "return": "void"
+                },
+                "requirement_loaded": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "a",
+                            "type": "WPMCP\\MCP\\Ability"
+                        },
+                        {
+                            "name": "slug",
+                            "type": "string"
+                        }
+                    ],
+                    "required": 2,
+                    "return": "bool"
                 },
                 "set_plugin_loaded_for_tests": {
                     "static": true,
@@ -4993,6 +5052,27 @@
                     ],
                     "required": 1,
                     "return": "bool"
+                },
+                "restore_plan_run": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "run",
+                            "type": "string"
+                        },
+                        {
+                            "name": "mode",
+                            "type": "string",
+                            "default": "WPMCP\\Safety\\Rollback_Conflicts::STRICT"
+                        },
+                        {
+                            "name": "approval_id",
+                            "type": "string",
+                            "default": "''"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "array"
                 },
                 "restore_session": {
                     "static": true,
@@ -12171,6 +12251,55 @@
                 }
             }
         },
+        "WPMCP\\Tools\\Elementor\\Acf_Dynamic_Tag": {
+            "kind": "class",
+            "constants": [],
+            "methods": {
+                "fields": {
+                    "static": true,
+                    "params": [],
+                    "required": 0,
+                    "return": "array"
+                },
+                "resolve": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "selector",
+                            "type": "string"
+                        },
+                        {
+                            "name": "post_id",
+                            "type": "int"
+                        }
+                    ],
+                    "required": 2,
+                    "return": "WP_Error|array"
+                },
+                "tag_categories": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "tag",
+                            "type": "string"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "array"
+                },
+                "tag_for": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "type",
+                            "type": "string"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "string"
+                }
+            }
+        },
         "WPMCP\\Tools\\Elementor\\Atomic_Prop_Schema": {
             "kind": "class",
             "constants": [],
@@ -12549,6 +12678,17 @@
                     "required": 0,
                     "return": "bool"
                 },
+                "note_tools_registered": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "registered",
+                            "type": "?bool"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "void"
+                },
                 "set_active_for_tests": {
                     "static": true,
                     "params": [
@@ -12559,6 +12699,12 @@
                     ],
                     "required": 1,
                     "return": "void"
+                },
+                "tools_registered": {
+                    "static": true,
+                    "params": [],
+                    "required": 0,
+                    "return": "?bool"
                 },
                 "unavailable_reason": {
                     "static": true,
@@ -12587,6 +12733,35 @@
                     ],
                     "required": 1,
                     "return": "array"
+                }
+            }
+        },
+        "WPMCP\\Tools\\Elementor\\Dynamic_Tag_Fit": {
+            "kind": "class",
+            "constants": [],
+            "methods": {
+                "check": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "element",
+                            "type": "array"
+                        },
+                        {
+                            "name": "setting_key",
+                            "type": "string"
+                        },
+                        {
+                            "name": "tag_name",
+                            "type": "string"
+                        },
+                        {
+                            "name": "strict",
+                            "type": "bool"
+                        }
+                    ],
+                    "required": 4,
+                    "return": "WP_Error|array"
                 }
             }
         },
@@ -12649,6 +12824,17 @@
             "kind": "class",
             "constants": [],
             "methods": {
+                "active_breakpoints": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "kit_id",
+                            "type": "int"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "array"
+                },
                 "active_kit_id": {
                     "static": true,
                     "params": [],
@@ -12944,6 +13130,42 @@
                 }
             }
         },
+        "WPMCP\\Tools\\Elementor\\Elementor_Pro_Requirement": {
+            "kind": "class",
+            "constants": [
+                "ERROR_CODE"
+            ],
+            "methods": {
+                "is_active": {
+                    "static": true,
+                    "params": [],
+                    "required": 0,
+                    "return": "bool"
+                },
+                "refusal": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "what",
+                            "type": "string"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "?WP_Error"
+                },
+                "set_active_for_tests": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "active",
+                            "type": "?bool"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "void"
+                }
+            }
+        },
         "WPMCP\\Tools\\Elementor\\Elementor_Settings_Code_Fields": {
             "kind": "class",
             "constants": [],
@@ -12988,6 +13210,182 @@
                         {
                             "name": "value",
                             "type": "mixed"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "array"
+                }
+            }
+        },
+        "WPMCP\\Tools\\Elementor\\Elementor_Template_Data": {
+            "kind": "class",
+            "constants": [
+                "POST_TYPE",
+                "THEME_TYPES",
+                "VALID_TYPES"
+            ],
+            "methods": {
+                "collect_ids": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "elements",
+                            "type": "array"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "array"
+                },
+                "conditions": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "id",
+                            "type": "int"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "array"
+                },
+                "create": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "title",
+                            "type": "string"
+                        },
+                        {
+                            "name": "type",
+                            "type": "string"
+                        },
+                        {
+                            "name": "elements",
+                            "type": "array"
+                        },
+                        {
+                            "name": "visibility",
+                            "type": "array",
+                            "default": "array (\n)"
+                        },
+                        {
+                            "name": "meta",
+                            "type": "array",
+                            "default": "array (\n)"
+                        }
+                    ],
+                    "required": 3,
+                    "return": "WP_Error|int"
+                },
+                "data": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "id",
+                            "type": "int"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "array"
+                },
+                "is_element_list": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "elements",
+                            "type": null
+                        }
+                    ],
+                    "required": 1,
+                    "return": "bool"
+                },
+                "is_pro_type": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "type",
+                            "type": "string"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "bool"
+                },
+                "is_template": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "id",
+                            "type": "int"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "bool"
+                },
+                "is_theme_type": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "type",
+                            "type": "string"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "bool"
+                },
+                "normalize_conditions": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "conditions",
+                            "type": "array"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "array"
+                },
+                "normalize_type": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "type",
+                            "type": "string"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "string"
+                },
+                "regenerate_ids": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "elements",
+                            "type": "array"
+                        },
+                        {
+                            "name": "taken",
+                            "type": "array",
+                            "by_reference": true
+                        }
+                    ],
+                    "required": 2,
+                    "return": "array"
+                },
+                "resolve_type": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "type",
+                            "type": "string"
+                        }
+                    ],
+                    "required": 1,
+                    "return": null
+                },
+                "visibility_of": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "source",
+                            "type": "WP_Post"
                         }
                     ],
                     "required": 1,
@@ -13096,6 +13494,30 @@
                 }
             }
         },
+        "WPMCP\\Tools\\Elementor\\Global_Class_Usage": {
+            "kind": "class",
+            "constants": [
+                "LIMIT"
+            ],
+            "methods": {
+                "scan": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "class_id",
+                            "type": "string"
+                        },
+                        {
+                            "name": "limit",
+                            "type": "int",
+                            "default": "self::LIMIT"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "array"
+                }
+            }
+        },
         "WPMCP\\Tools\\Elementor\\Global_Classes_Store": {
             "kind": "class",
             "constants": [
@@ -13200,6 +13622,174 @@
                 }
             }
         },
+        "WPMCP\\Tools\\Elementor\\Global_Variable_Schema": {
+            "kind": "class",
+            "constants": [
+                "MAX_LABEL_LENGTH",
+                "MAX_VALUE_LENGTH",
+                "TYPES"
+            ],
+            "methods": {
+                "is_size": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "friendly",
+                            "type": "string"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "bool"
+                },
+                "label": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "label",
+                            "type": null
+                        }
+                    ],
+                    "required": 1,
+                    "return": null
+                },
+                "type": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "type",
+                            "type": null
+                        }
+                    ],
+                    "required": 1,
+                    "return": null
+                },
+                "value": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "friendly",
+                            "type": "string"
+                        },
+                        {
+                            "name": "value",
+                            "type": null
+                        }
+                    ],
+                    "required": 2,
+                    "return": null
+                }
+            }
+        },
+        "WPMCP\\Tools\\Elementor\\Global_Variable_Usage": {
+            "kind": "class",
+            "constants": [
+                "LIMIT",
+                "META_KEYS"
+            ],
+            "methods": {
+                "scan": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "variable_id",
+                            "type": "string"
+                        },
+                        {
+                            "name": "limit",
+                            "type": "int",
+                            "default": "self::LIMIT"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "array"
+                }
+            }
+        },
+        "WPMCP\\Tools\\Elementor\\Global_Variables_Store": {
+            "kind": "class",
+            "constants": [
+                "META_KEY",
+                "PROCESSOR",
+                "REPOSITORY",
+                "SERVICE",
+                "SNAPSHOT_TYPE"
+            ],
+            "methods": {
+                "can_edit": {
+                    "static": true,
+                    "params": [],
+                    "required": 0,
+                    "return": "bool"
+                },
+                "guard": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "args",
+                            "type": "array"
+                        }
+                    ],
+                    "required": 1,
+                    "return": null
+                },
+                "is_supported": {
+                    "static": true,
+                    "params": [],
+                    "required": 0,
+                    "return": "bool"
+                },
+                "read": {
+                    "static": true,
+                    "params": [],
+                    "required": 0,
+                    "return": null
+                },
+                "sizes_supported": {
+                    "static": true,
+                    "params": [],
+                    "required": 0,
+                    "return": "bool"
+                },
+                "state_hash": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "state",
+                            "type": "array"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "string"
+                },
+                "write": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "before",
+                            "type": "array"
+                        },
+                        {
+                            "name": "mutate",
+                            "type": "callable"
+                        },
+                        {
+                            "name": "verify",
+                            "type": "callable"
+                        },
+                        {
+                            "name": "tool_name",
+                            "type": "string"
+                        },
+                        {
+                            "name": "args",
+                            "type": "array"
+                        }
+                    ],
+                    "required": 5,
+                    "return": null
+                }
+            }
+        },
         "WPMCP\\Tools\\Elementor\\Settings_Merge": {
             "kind": "class",
             "constants": [
@@ -13251,6 +13841,94 @@
                 }
             }
         },
+        "WPMCP\\Tools\\Elementor\\Template_Conditions": {
+            "kind": "class",
+            "constants": [],
+            "methods": {
+                "config": {
+                    "static": true,
+                    "params": [],
+                    "required": 0,
+                    "return": "?array"
+                },
+                "id_target": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "sub_name",
+                            "type": "string"
+                        },
+                        {
+                            "name": "config",
+                            "type": "?array",
+                            "default": "NULL"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "?array"
+                },
+                "registered_names": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "config",
+                            "type": "?array",
+                            "default": "NULL"
+                        }
+                    ],
+                    "required": 0,
+                    "return": "?array"
+                },
+                "save": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "post_id",
+                            "type": "int"
+                        },
+                        {
+                            "name": "conditions",
+                            "type": "array"
+                        }
+                    ],
+                    "required": 2,
+                    "return": "void"
+                },
+                "set_config_for_tests": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "config",
+                            "type": "?array"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "void"
+                },
+                "set_names_for_tests": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "names",
+                            "type": "?array"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "void"
+                },
+                "validate": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "conditions",
+                            "type": "array"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "?WP_Error"
+                }
+            }
+        },
         "WPMCP\\Tools\\Elementor\\Widget_Catalog": {
             "kind": "class",
             "constants": [],
@@ -13291,6 +13969,21 @@
                     ],
                     "required": 1,
                     "return": "?array"
+                },
+                "element_keys": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "type",
+                            "type": "string"
+                        },
+                        {
+                            "name": "params",
+                            "type": "array"
+                        }
+                    ],
+                    "required": 2,
+                    "return": "array"
                 },
                 "get": {
                     "static": true,
