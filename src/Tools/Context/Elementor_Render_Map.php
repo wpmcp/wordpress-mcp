@@ -25,7 +25,7 @@ final class Elementor_Render_Map
     public const LIMIT = 300;
 
     /**
-     * @return array{elements:list<array{id:string, el_type:string, widget_type:string, present:bool}>, missing:list<string>, truncated:bool}|null
+     * @return array{elements:list<array{id:string, el_type:string, widget_type:string, hidden_on:list<string>, present:bool}>, missing:list<string>, truncated:bool}|null
      *         null when the post has no Elementor data.
      */
     public static function for_post(int $post_id, string $html): ?array
@@ -40,8 +40,8 @@ final class Elementor_Render_Map
     }
 
     /**
-     * @param list<array{id:string, el_type:string, widget_type:string}> $elements
-     * @return array{elements:list<array{id:string, el_type:string, widget_type:string, present:bool}>, missing:list<string>, truncated:bool}
+     * @param list<array{id:string, el_type:string, widget_type:string, hidden_on:list<string>}> $elements
+     * @return array{elements:list<array{id:string, el_type:string, widget_type:string, hidden_on:list<string>, present:bool}>, missing:list<string>, truncated:bool}
      */
     public static function build(array $elements, string $html): array
     {
@@ -75,7 +75,7 @@ final class Elementor_Render_Map
      * Depth-first list of the tree's elements.
      *
      * @param array<array-key, mixed> $tree
-     * @return list<array{id:string, el_type:string, widget_type:string}>
+     * @return list<array{id:string, el_type:string, widget_type:string, hidden_on:list<string>}>
      */
     private static function flatten(array $tree): array
     {
@@ -90,10 +90,32 @@ final class Elementor_Render_Map
                     'id'          => $id,
                     'el_type'     => is_scalar($node['elType'] ?? null) ? (string) $node['elType'] : '',
                     'widget_type' => is_scalar($node['widgetType'] ?? null) ? (string) $node['widgetType'] : '',
+                    'hidden_on'   => self::hidden_on(is_array($node['settings'] ?? null) ? $node['settings'] : []),
                 ];
             }
             if (is_array($node['elements'] ?? null)) {
                 $out = array_merge($out, self::flatten($node['elements']));
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * The devices an element is hidden on, from Elementor's hide_<device>
+     * settings ("hidden-mobile" when set, "" when not), custom breakpoints
+     * included, widest first (wpmcp-pro#793). Other hide_* keys, such as a
+     * widget's own hide_title, are not device visibility and are ignored.
+     *
+     * @param array<array-key, mixed> $settings
+     * @return list<string>
+     */
+    private static function hidden_on(array $settings): array
+    {
+        $out = [];
+        foreach (['desktop', 'widescreen', 'laptop', 'tablet_extra', 'tablet', 'mobile_extra', 'mobile'] as $device) {
+            $value = $settings[ 'hide_' . $device ] ?? '';
+            if (is_string($value) && str_starts_with($value, 'hidden-')) {
+                $out[] = $device;
             }
         }
         return $out;
