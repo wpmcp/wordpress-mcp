@@ -19,7 +19,8 @@ if (! defined('ABSPATH')) {
  *          gallery|repeater
  *  - control: the REAL Elementor control name (defaults to the param name)
  *  - required, default, description, enum (choice), fields (repeater),
- *    responsive (accepts {name}_tablet / {name}_mobile variants),
+ *    responsive (accepts {name}_tablet / {name}_mobile variants, and the
+ *    suffixes of other active breakpoints such as _laptop),
  *    unit (slider default unit), on/off (switcher stored values)
  *
  * Drift is tested, not impossible: tests/free/Elementor/
@@ -193,10 +194,11 @@ class Widget_Catalog
                 return new \WP_Error(
                     'unknown_param',
                     sprintf(
-                        "Unknown param '%s' for widget type '%s'. Curated params: %s.",
+                        "Unknown param '%s' for widget type '%s'. Curated params: %s.%s",
                         $name,
                         $type,
-                        implode(', ', array_keys($specs))
+                        implode(', ', array_keys(is_array($specs) ? $specs : [])),
+                        self::inactive_breakpoint_hint((string) $name)
                     )
                 );
             }
@@ -222,8 +224,43 @@ class Widget_Catalog
     }
 
     /**
+     * The device suffixes a responsive param accepts: _tablet and _mobile,
+     * plus every other active breakpoint (_laptop, _widescreen, _mobile_extra,
+     * _tablet_extra) from the kit (issue #851). Longest first, so
+     * _mobile_extra is tried before _mobile.
+     *
+     * @return list<string>
+     */
+    private static function responsive_suffixes(): array
+    {
+        $suffixes = ['_tablet', '_mobile'];
+        $kit_id   = Elementor_Kit_Data::active_kit_id();
+        if ($kit_id > 0) {
+            foreach (Elementor_Kit_Data::active_breakpoints($kit_id) as $breakpoint) {
+                $suffixes[] = '_' . $breakpoint['name'];
+            }
+        }
+        $suffixes = array_values(array_unique($suffixes));
+        usort($suffixes, static fn (string $a, string $b): int => strlen($b) <=> strlen($a));
+
+        return $suffixes;
+    }
+
+    /** A hint when $name ends in the suffix of a breakpoint the kit has not activated (issue #851). */
+    private static function inactive_breakpoint_hint(string $name): string
+    {
+        foreach (['mobile_extra', 'tablet_extra', 'laptop', 'widescreen'] as $breakpoint) {
+            if (str_ends_with($name, '_' . $breakpoint) && ! in_array('_' . $breakpoint, self::responsive_suffixes(), true)) {
+                return " The {$breakpoint} breakpoint is not active on this site (Site Settings, Layout, Breakpoints).";
+            }
+        }
+        return '';
+    }
+
+    /**
      * Resolve a caller-supplied param name to its spec, accepting
-     * {name}_tablet / {name}_mobile variants of responsive params.
+     * {name}_tablet / {name}_mobile variants of responsive params, and the
+     * suffixes of the kit's other active breakpoints (issue #851).
      */
     private static function resolve_param(array $specs, string $name): ?array
     {
@@ -231,7 +268,7 @@ class Widget_Catalog
             return $specs[ $name ];
         }
 
-        foreach (['_tablet', '_mobile'] as $suffix) {
+        foreach (self::responsive_suffixes() as $suffix) {
             if (str_ends_with($name, $suffix)) {
                 $base = substr($name, 0, -strlen($suffix));
                 if (isset($specs[ $base ]) && ! empty($specs[ $base ]['responsive'])) {
@@ -366,7 +403,7 @@ class Widget_Catalog
         foreach ($params as $name => $value) {
             $suffix = '';
             $base   = (string) $name;
-            foreach (['_tablet', '_mobile'] as $candidate) {
+            foreach (self::responsive_suffixes() as $candidate) {
                 if (str_ends_with($base, $candidate) && ! isset($entry['params'][ $base ])) {
                     $suffix = $candidate;
                     $base   = substr($base, 0, -strlen($candidate));
