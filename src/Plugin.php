@@ -3816,7 +3816,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-rendered-html',
             'free',
-            'Visitor-view HTML of a site page (post_id or url/path), chunked',
+            'Visitor-view HTML of a site page (post_id or url/path), chunked; render_map: Elementor elements missing',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -3827,6 +3827,7 @@ final class Plugin
                     'chunk_size'    => [ 'type' => 'integer' ],
                     'strip_scripts' => [ 'type' => 'boolean' ],
                     'text_only'     => [ 'type' => 'boolean' ],
+                    'render_map'    => [ 'type' => 'boolean' ],
                 ],
             ],
             [$get_rendered_html, 'handle'],
@@ -5717,7 +5718,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-global-settings',
             'free',
-            'Read the Elementor kit\'s global colors, typography, spacing, layout, buttons, form fields, images and lightbox. Returns the settings_hash the kit writes require',
+            'Read the Elementor kit\'s colors, typography, spacing, layout, buttons, form fields, images and lightbox, with the settings_hash kit writes require',
             [
                 'type'       => 'object',
                 'properties' => [],

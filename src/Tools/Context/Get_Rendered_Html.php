@@ -124,6 +124,15 @@ class Get_Rendered_Html
         }
         $fetched_bytes = strlen($body);
 
+        // wpmcp-pro#27: which Elementor elements the visitor view carries,
+        // read from the whole fetched document before any reduction.
+        $want_map   = true === ($args['render_map'] ?? false);
+        $render_map = null;
+        if ($want_map) {
+            $map_post   = is_numeric($args['post_id'] ?? null) ? (int) $args['post_id'] : url_to_postid($final_url);
+            $render_map = $map_post > 0 ? Elementor_Render_Map::for_post($map_post, $body) : null;
+        }
+
         $text_only = ! empty($args['text_only']);
         if ($text_only || ! empty($args['strip_scripts'])) {
             $body = self::strip_scripts($body);
@@ -170,7 +179,7 @@ class Get_Rendered_Html
             'next_offset'   => $end < $total ? $end : null,
             'content_hash'  => hash('sha256', $body),
             'content'       => (string) substr($body, $start, $end - $start),
-        ];
+        ] + ($want_map ? ['render_map' => $render_map] : []);
     }
 
     /**
