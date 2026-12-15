@@ -5717,7 +5717,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-global-settings',
             'free',
-            'Read the Elementor kit\'s global colors, typography, spacing and layout. Returns the settings_hash the global color and typography writes require',
+            'Read the Elementor kit\'s global colors, typography, spacing, layout, buttons, form fields, images and lightbox. Returns the settings_hash the kit writes require',
             [
                 'type'       => 'object',
                 'properties' => [],

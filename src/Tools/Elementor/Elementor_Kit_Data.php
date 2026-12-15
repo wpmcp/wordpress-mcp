@@ -42,7 +42,22 @@ class Elementor_Kit_Data
     private const SPACING_KEYS = ['space_between_widgets', 'container_padding'];
 
     /** Layout/breakpoint tokens: a content width and the responsive viewports. */
-    private const LAYOUT_KEYS = ['container_width', 'viewport_lg', 'viewport_md'];
+    private const LAYOUT_KEYS = [
+        'container_width', 'viewport_lg', 'viewport_md',
+        'page_title_selector', 'stretched_section_container', 'default_page_template',
+    ];
+
+    /**
+     * Kit style groups by setting-key prefix (issue #848): Site Settings
+     * buttons, form fields, images and lightbox, responsive and hover
+     * variants included. custom_css is never in a group.
+     */
+    private const PREFIX_GROUPS = [
+        'buttons'     => ['button_'],
+        'form_fields' => ['form_field_', 'form_label_'],
+        'images'      => ['image_'],
+        'lightbox'    => ['global_image_lightbox', 'lightbox_'],
+    ];
 
     /** Elementor's four system typography tokens (font fields left for editing). */
     private const DEFAULT_SYSTEM_TYPOGRAPHY = [
@@ -135,7 +150,51 @@ class Elementor_Kit_Data
             'custom_typography' => array_values(is_array($settings['custom_typography'] ?? null) ? $settings['custom_typography'] : []),
             'spacing'           => self::subset($settings, self::SPACING_KEYS),
             'layout'            => self::subset($settings, self::LAYOUT_KEYS),
+            'buttons'           => self::prefixed($settings, self::PREFIX_GROUPS['buttons']),
+            'form_fields'       => self::prefixed($settings, self::PREFIX_GROUPS['form_fields']),
+            'images'            => self::prefixed($settings, self::PREFIX_GROUPS['images']),
+            'lightbox'          => self::prefixed($settings, self::PREFIX_GROUPS['lightbox']),
         ];
+    }
+
+    /**
+     * The stored settings whose key starts with one of $prefixes, plus their
+     * global bindings under __globals__ when any (issue #848).
+     *
+     * @param array<array-key, mixed> $settings
+     * @param list<string>            $prefixes
+     * @return array<string, mixed>
+     */
+    private static function prefixed(array $settings, array $prefixes): array
+    {
+        $matches = static function (string $key) use ($prefixes): bool {
+            foreach ($prefixes as $prefix) {
+                if (str_starts_with($key, $prefix)) {
+                    return true;
+                }
+            }
+            return false;
+        };
+
+        $group = [];
+        foreach ($settings as $key => $value) {
+            if (is_string($key) && $matches($key)) {
+                $group[ $key ] = $value;
+            }
+        }
+
+        $globals = is_array($settings['__globals__'] ?? null) ? $settings['__globals__'] : [];
+        $bound   = [];
+        foreach ($globals as $key => $value) {
+            if (is_string($key) && $matches($key) && is_string($value) && '' !== $value) {
+                $bound[ $key ] = $value;
+            }
+        }
+        if ([] !== $bound) {
+            $group['__globals__'] = $bound;
+        }
+
+        return $group;
     }
 
     /**
