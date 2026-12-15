@@ -46,6 +46,26 @@ final class Tool_Search
     }
 
     /**
+     * How well a hit matches, for ranking (wordpress-mcp#1680): 4 the name
+     * is the term (with or without the wpmcp/ prefix), 3 the name contains
+     * it, 2 an operation does, 1 only the description does.
+     *
+     * @param string[] $matched_ops what match() returned for the hit
+     */
+    public static function score(Ability $ability, string $search, array $matched_ops): int
+    {
+        $needle = strtolower(trim($search));
+        $name   = strtolower($ability->name);
+        if ($name === $needle || $name === 'wpmcp/' . $needle) {
+            return 4;
+        }
+        if (str_contains($name, $needle)) {
+            return 3;
+        }
+        return [] !== $matched_ops ? 2 : 1;
+    }
+
+    /**
      * The operations a dispatcher half answers, read from the integration
      * that owns its handler; empty for any other tool.
      *

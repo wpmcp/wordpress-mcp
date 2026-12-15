@@ -44,6 +44,12 @@ if (! defined('ABSPATH')) {
  * schema stays behind get-tool-schema; a listing without search is
  * unchanged unless include_schema:true asks for signatures.
  *
+ * A search ranks its hits (Tool_Search::score: exact name, name, operation,
+ * description) and shows the first `limit` (default 10; total counts them
+ * all, truncated says some were left out). It also finds the tools the
+ * availability report names that this site cannot run, and every
+ * unavailable hit carries available:false and its reason (issue #1680).
+ *
  * Unavailable tools (issue #629): every reply ends with unavailable_summary,
  * one line naming what this site cannot run; include_unavailable:true adds
  * the full Tool_Availability report, grouped by reason (a tier this
@@ -58,6 +64,10 @@ class List_Tools
     /** Character clamp for the curated per-tool summary. */
     public const SUMMARY_LENGTH = 160;
 
+    /** Search hits shown by default, and at most (wordpress-mcp#1680). */
+    public const DEFAULT_LIMIT = 10;
+    public const MAX_LIMIT     = 500;
+
     /**
      * $registrar defaults to the shared one; a test may inject its own, as
      * List_Tool_Catalog allows.
@@ -68,13 +78,24 @@ class List_Tools
         $full   = ! empty($args['full']);
         $search = isset($args['search']) ? trim((string) $args['search']) : '';
         $sigs   = array_key_exists('include_schema', $args) ? true === $args['include_schema'] : '' !== $search;
+        $limit  = max(1, min(self::MAX_LIMIT, is_numeric($args['limit'] ?? null) ? (int) $args['limit'] : self::DEFAULT_LIMIT));
 
         $registrar = $registrar ?? Plugin::instance()->registrar();
         $abilities = $registrar->all();
         $exposure  = new Tool_Exposure();
+        // A search also finds the tools this site cannot run that the
+        // availability report names, each saying why (wordpress-mcp#1680).
+        $blocks = [];
+        if ('' !== $search) {
+            foreach (Tool_Availability::named_unregistered($registrar) as $name => [ $ability, $block ]) {
+                $abilities[]     = $ability;
+                $blocks[ $name ] = $block;
+            }
+        }
         usort($abilities, static fn(Ability $a, Ability $b) => strcmp($a->name, $b->name));
 
-        $tools = [];
+        $tools  = [];
+        $scores = [];
         foreach ($abilities as $ability) {
             if ('' !== $domain && $ability->domain !== $domain) {
                 continue;
@@ -98,6 +119,12 @@ class List_Tools
             if ([] !== $matched_ops) {
                 $entry['matched_operations'] = $matched_ops;
             }
+            if ('' !== $search) {
+                $block = $blocks[ $ability->name ] ?? Tool_Availability::for_registered($ability);
+                if (false === ($block['available'] ?? true)) {
+                    $entry += array_intersect_key($block, array_flip(['available', 'reason', 'plugin']));
+                }
+            }
             if (Tool_Availability::hidden_compact($ability->name, $exposure)) {
                 $entry['hidden_compact'] = true;
             }
@@ -111,14 +138,25 @@ class List_Tools
                 ];
             }
 
-            $tools[] = $entry;
+            $tools[]  = $entry;
+            $scores[] = '' === $search ? 0 : Tool_Search::score($ability, $search, $matched_ops);
+        }
+
+        // Ranked best first (stable, so ties stay in name order), then capped.
+        $total     = count($tools);
+        $truncated = false;
+        if ('' !== $search) {
+            $order = array_keys($tools);
+            usort($order, static fn (int $a, int $b): int => 0 !== ($scores[ $b ] <=> $scores[ $a ]) ? $scores[ $b ] <=> $scores[ $a ] : $a <=> $b);
+            $tools     = array_map(static fn (int $i): array => $tools[ $i ], array_slice($order, 0, $limit));
+            $truncated = $total > $limit;
         }
 
         $report = Tool_Availability::report($registrar);
         $out    = [
-            'total' => count($tools),
+            'total' => $total,
             'tools' => $tools,
-        ];
+        ] + ($truncated ? ['truncated' => true] : []);
         if (! empty($args['include_unavailable'])) {
             $out['unavailable'] = $report;
         }
