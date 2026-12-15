@@ -213,47 +213,12 @@ return [
         ],
         // The opt-in gates of abilities this build no longer registers.
         'src/Governance/Opt_In_Gates.php' => [
-            ["            'wpmcp/run-php-snippet' => ['filter' => 'wpmcp_allow_php_exec', 'is_open' => [Php_Snippet_Guard::class, 'is_enabled']],\n", '', 1],
+            ["            'wpmcp_allow_php_exec' => [Php_Snippet_Guard::class, 'is_enabled'],\n", '', 1],
+            ["            'wpmcp_enable_db_writes' => [Insert_Row::class, 'is_enabled'],\n", '', 1],
+            ["            'wpmcp_enable_fs_writes' => [Write_File::class, 'is_enabled'],\n", '', 1],
             [
-                "            // Activating a stored snippet (issue #85) clears the same gate\n"
-                    . "            // chain as running one, because an active snippet is one step\n"
-                    . "            // from execution: it belongs on this list for the same reason\n"
-                    . "            // dispatch-cli-job does. Its CRUD siblings and\n"
-                    . "            // deactivate-php-snippet are deliberately NOT listed: they only\n"
-                    . "            // read or reduce, they cannot put anything on the exec path,\n"
-                    . "            // and marking them dangerous would blunt the warning.\n"
-                    . "            'wpmcp/activate-php-snippet' => ['filter' => 'wpmcp_allow_php_exec', 'is_open' => [Php_Snippet_Guard::class, 'is_enabled']],\n",
-                '',
-                1,
-            ],
-            [
-                "            // An Elementor Custom Code snippet (issue #558) is raw markup\n"
-                    . "            // printed in wp_head, wp_body_open or wp_footer on every page:\n"
-                    . "            // the same surface, so the same gate. Its list and delete\n"
-                    . "            // siblings only read or reduce and are deliberately NOT listed.\n"
-                    . "            'wpmcp/create-code-snippet' => ['filter' => 'wpmcp_allow_js_injection', 'is_open' => [Custom_Js_Guard::class, 'is_enabled']],\n",
-                '',
-                1,
-            ],
-            [
-                "            'wpmcp/insert-row'      => ['filter' => 'wpmcp_enable_db_writes', 'is_open' => [Insert_Row::class, 'is_enabled']],\n"
-                    . "            'wpmcp/update-rows'     => ['filter' => 'wpmcp_enable_db_writes', 'is_open' => [Update_Rows::class, 'is_enabled']],\n"
-                    . "            'wpmcp/delete-rows'     => ['filter' => 'wpmcp_enable_db_writes', 'is_open' => [Delete_Rows::class, 'is_enabled']],\n",
-                '',
-                1,
-            ],
-            [
-                "            'wpmcp/write-file'      => ['filter' => 'wpmcp_enable_fs_writes', 'is_open' => [Write_File::class, 'is_enabled']],\n"
-                    . "            'wpmcp/edit-file'       => ['filter' => 'wpmcp_enable_fs_writes', 'is_open' => [Edit_File::class, 'is_enabled']],\n"
-                    . "            'wpmcp/delete-file'     => ['filter' => 'wpmcp_enable_fs_writes', 'is_open' => [Delete_File::class, 'is_enabled']],\n",
-                '',
-                1,
-            ],
-            [
-                "            // Site-to-site migration (issue #191): receiving replaces this\n"
-                    . "            // site's database, sending ships its secrets to another host.\n"
-                    . "            'wpmcp/receive-site-archive' => ['filter' => 'wpmcp_accept_incoming_migrations', 'is_open' => [Migration_Guard::class, 'accepts_incoming']],\n"
-                    . "            'wpmcp/push-site-archive'    => ['filter' => 'wpmcp_allow_outgoing_migrations', 'is_open' => [Migration_Guard::class, 'allows_outgoing']],\n",
+                "            'wpmcp_accept_incoming_migrations' => [Migration_Guard::class, 'accepts_incoming'],\n"
+                    . "            'wpmcp_allow_outgoing_migrations' => [Migration_Guard::class, 'allows_outgoing'],\n",
                 '',
                 1,
             ],

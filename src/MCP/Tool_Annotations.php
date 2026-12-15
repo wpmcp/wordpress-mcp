@@ -2,8 +2,6 @@
 
 namespace WPMCP\MCP;
 
-use WPMCP\Governance\Opt_In_Gates;
-
 if (! defined('ABSPATH')) {
     exit;
 }
@@ -31,9 +29,9 @@ if (! defined('ABSPATH')) {
  *    A required plugin is not stated: the tool is listed only while it is
  *    loaded (wordpress-mcp#1114).
  *
- * The requirements come from requires(): the default-off opt-in gate
- * (Opt_In_Gates) and, once abilities declare one (issue #627), an
- * Ability::$requires array with the same keys. Per-user requirements
+ * The requirements come from requires(): the ability's own
+ * Ability::$requires, where the default-off opt-in gates are declared too
+ * (requires['opt_in'], Opt_In_Gates, wordpress-mcp#1673). Per-user requirements
  * (capability, identity scope) are left out on purpose: tools/list must
  * not describe one user's grants to another.
  */
@@ -76,11 +74,6 @@ final class Tool_Annotations
             $requires = $ability->requires;
             unset($requires['tier'], $requires['class'], $requires['function'], $requires['refusal']);
         }
-        $filter = Opt_In_Gates::filter_for($ability->name);
-        if (null !== $filter && ! isset($requires['opt_in'])) {
-            $requires['opt_in'] = $filter;
-        }
-
         return $requires;
     }
 
