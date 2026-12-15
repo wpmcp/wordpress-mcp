@@ -7257,7 +7257,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/list-tools',
             'free',
-            'List tools: name, summary, domain, operation, tier. Filters: domain, search. full:true adds descriptions, annotations; include_unavailable:true, what cannot run and why. Schemas: get-tool-schema. Read-only',
+            'List tools: name, summary, domain, operation, tier. Filters: domain, search. full:true adds descriptions, annotations; include_unavailable:true, what cannot run and why. Read-only',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -7275,7 +7275,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-tool-schema',
             'free',
-            'One tool\'s contract by name: input schema, description, annotations, domain/operation/tier, availability. Read-only; list-tools finds names',
+            'One tool\'s input schema, description, annotations, tier and availability, by name. Read-only; list-tools finds names',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -7291,13 +7291,15 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/call-tool',
             'free',
-            'Run any wpmcp tool by name and arguments (reaches tools compact mode hides) under all of its own checks, never widening access. select: paths to keep, e.g. items[*].id, items[*]{id,title}. Refuses meta-tools',
+            'Run any wpmcp tool by name and arguments, hidden ones too, under all its own checks (never wider access). select: paths to keep, e.g. items[*].id, items[*]{id,title}. Not for meta-tools',
             [
                 'type'       => 'object',
                 'properties' => [
                     'name'      => [ 'type' => 'string' ],
                     'arguments' => [ 'type' => 'object' ],
                     'select'    => [ 'type' => 'array', 'items' => [ 'type' => 'string' ] ],
+                    'max_items' => [ 'type' => 'integer' ], // central-list-ok: call-tool result limits (#1711)
+                    'max_bytes' => [ 'type' => 'integer' ],
                 ],
                 'required'   => [ 'name' ],
             ],
