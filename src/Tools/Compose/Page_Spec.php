@@ -41,7 +41,9 @@ if (! defined('ABSPATH')) {
  *
  * Elementor dialect node types:
  *   containers: container, section, column (settings passed through to the
- *               element verbatim - Elementor's settings vocabulary is its own)
+ *               element verbatim - Elementor's settings vocabulary is its own);
+ *               e-flexbox, e-div-block (Elementor 4 atomic containers, settings
+ *               mapped to typed props by the composer, wpmcp-pro#819)
  *   leaf:       widget{widget: string, widget_settings?: object}
  *
  * Bounds (no unbounded payloads): MAX_BYTES on the JSON-encoded spec,
@@ -85,7 +87,7 @@ class Page_Spec
     ];
 
     private const GUTENBERG_CONTAINERS = ['group', 'columns', 'column', 'buttons'];
-    private const ELEMENTOR_CONTAINERS = ['container', 'section', 'column'];
+    private const ELEMENTOR_CONTAINERS = ['container', 'section', 'column', 'e-flexbox', 'e-div-block'];
     private const ELEMENTOR_WIDGET_SETTINGS = ['widget', 'widget_settings'];
 
     private int $nodes = 0;
@@ -330,7 +332,7 @@ class Page_Spec
         $is_container = in_array($type, self::ELEMENTOR_CONTAINERS, true);
 
         if (! $is_container && 'widget' !== $type) {
-            $this->reject($path, sprintf('unknown builder node type "%s" (expected container, section, column, or widget)', esc_html($type)));
+            $this->reject($path, sprintf('unknown builder node type "%s" (expected container, section, column, e-flexbox, e-div-block, or widget)', esc_html($type)));
         }
 
         if ('widget' === $type) {

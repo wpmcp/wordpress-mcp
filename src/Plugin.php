@@ -6459,7 +6459,7 @@ final class Plugin
 
         $node_schema = [
             'type'        => 'object',
-            'description' => 'One node of the recursive sections tree. Gutenberg dialect types: group, columns, column, buttons (containers, may have children); heading{text,level}, paragraph{text}, list{items,ordered}, quote{text,citation}, image{attachment_id|url,alt}, button{text,url}, separator, spacer{height}, code{text}, html{html}, pattern{slug, top-level only} (leaves). Elementor dialect types: container, section, column (containers; settings passed to the element verbatim); widget{widget,widget_settings} (leaf).',
+            'description' => 'One node of the sections tree. Gutenberg dialect types: group, columns, column, buttons (containers); heading{text,level}, paragraph{text}, list{items,ordered}, quote{text,citation}, image{attachment_id|url,alt}, button{text,url}, separator, spacer{height}, code{text}, html{html}, pattern{slug, top-level only} (leaves). Elementor dialect types: container, section, column (settings verbatim), e-flexbox, e-div-block (atomic, typed props) as containers; widget{widget,widget_settings} (leaf).',
             'properties'  => [
                 'type'     => [ 'type' => 'string' ],
                 'settings' => [ 'type' => 'object' ],
