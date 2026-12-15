@@ -6685,12 +6685,11 @@ final class Plugin
     /**
      * Register the ACF (Advanced Custom Fields) tools as free-tier abilities.
      *
-     * Registered conditionally, gated on function_exists('acf_get_field_groups'),
-     * unlike WooCommerce and Elementor's tool groups (which register
-     * unconditionally and degrade at call time): ACF has no free/pro split of
-     * its own to key off, so absence of the plugin is the only signal, and
-     * skipping registration entirely keeps these abilities out of the
-     * catalog on sites that don't run ACF at all.
+     * Each declares ACF in its requires (wordpress-mcp#1114), so the
+     * Registrar holds them while acf_get_field_groups() is missing (ACF Pro
+     * and forks that keep that API count): they stay out of tools/list and
+     * the ability grid on sites that don't run ACF, and a call names the
+     * plugin to activate instead of an unknown tool.
      *
      * update-fields is disabled by default via the wpmcp_enable_acf_write
      * filter (checked inside Update_Fields::handle()); the ability itself is
@@ -6698,9 +6697,7 @@ final class Plugin
      */
     private function register_acf_abilities(Registrar $registrar): void
     {
-        if (! function_exists('acf_get_field_groups')) {
-            return;
-        }
+        $requires = [ 'plugin' => [ 'advanced-custom-fields' => 'Advanced Custom Fields' ], 'function' => 'acf_get_field_groups' ]; // central-list-ok: replaces the early return (wordpress-mcp#1114)
 
         $list_field_groups = new List_Field_Groups();
         $get_fields        = new Get_Fields();
@@ -6717,7 +6714,8 @@ final class Plugin
             [$list_field_groups, 'handle'],
             'edit_posts',
             'acf',
-            'read'
+            'read',
+            requires: $requires
         ));
         $registrar->register(new Ability(
             'wpmcp/get-fields',
@@ -6733,7 +6731,8 @@ final class Plugin
             [$get_fields, 'handle'],
             'edit_posts',
             'acf',
-            'read'
+            'read',
+            requires: $requires
         ));
         $registrar->register(new Ability(
             'wpmcp/update-fields',
@@ -6751,7 +6750,8 @@ final class Plugin
             [$update_fields, 'handle'],
             'edit_posts',
             'acf',
-            'update'
+            'update',
+            requires: $requires
         ));
     }
 

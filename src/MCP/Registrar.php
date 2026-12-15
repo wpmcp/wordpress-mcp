@@ -140,6 +140,17 @@ class Registrar
         // itself (issue #161) rather than being handed a pre-narrowed one.
         // Only all()/get() feed the exposed MCP surface; declared() is a
         // display catalog and grants nothing.
+        // An ability whose requires names a plugin that is not loaded is
+        // held, not declared (wordpress-mcp#1114): it stays off tools/list
+        // and the ability grid, as a 2.0 module whose Requires is unmet does,
+        // and a call to it is told which plugin to activate (#790).
+        if (self::tier_permitted($a->tier)) {
+            $missing = self::unloaded_requirement($a);
+            if (null !== $missing) {
+                $this->hold_for_plugin($a, $missing['name']);
+                return;
+            }
+        }
         $this->declared[ $a->name ] = $a;
         if (! self::tier_permitted($a->tier)) {
             return;
@@ -594,7 +605,9 @@ class Registrar
      * data, and the class or function that is present only while the plugin
      * is active (issue #631). Named as strings: the directory build strips
      * some of these integrations, and this core class must not name a class
-     * a build lacks.
+     * a build lacks. Being retired (wordpress-mcp#1114): an integration
+     * moves its tools onto Ability::$requires (plugin, plus the class or
+     * function that proves it is loaded) and leaves this list.
      *
      * Integration dispatcher pairs are not listed: they answer
      * integration_unavailable themselves, and their list-operations op works
@@ -606,10 +619,14 @@ class Registrar
      */
     private const PLUGIN_DOMAINS = [
         'woocommerce' => [ 'name' => 'WooCommerce', 'slug' => 'woocommerce', 'class' => 'WooCommerce' ],
-        'acf'         => [ 'name' => 'Advanced Custom Fields', 'slug' => 'advanced-custom-fields', 'function' => 'acf_get_field_groups' ],
     ];
 
-    /** @var array<string, bool> Test seam: per domain, stands in for whether its plugin is loaded. */
+    /**
+     * Test seam: per domain (PLUGIN_DOMAINS) or per plugin slug an ability
+     * requires, stands in for whether that plugin is loaded.
+     *
+     * @var array<string, bool>
+     */
     private static array $plugin_loaded_for_tests = [];
 
     /** @api pro */
@@ -648,6 +665,48 @@ class Registrar
     }
 
     /**
+     * The first plugin $a->requires names that is not loaded, as its slug
+     * and name, or null (wordpress-mcp#1114). A requires['class'] or
+     * requires['function'] decides whether the plugin is loaded, so a Pro
+     * edition or fork that installs under another slug and defines the same
+     * API counts; without one, the slug must be active.
+     *
+     * @return array{slug: string, name: string}|null
+     */
+    private static function unloaded_requirement(Ability $a): ?array
+    {
+        $plugins = is_array($a->requires['plugin'] ?? null) ? $a->requires['plugin'] : [];
+        foreach ($plugins as $slug => $name) {
+            $slug = (string) $slug;
+            if (! self::requirement_loaded($a, $slug)) {
+                return [ 'slug' => $slug, 'name' => is_scalar($name) ? (string) $name : $slug ];
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Whether the plugin $slug, which $a requires, is loaded. Read by
+     * Availability::explain() too, so the explanation and the refusal agree.
+     * @api pro
+     */
+    public static function requirement_loaded(Ability $a, string $slug): bool
+    {
+        if (isset(self::$plugin_loaded_for_tests[ $slug ])) {
+            return self::$plugin_loaded_for_tests[ $slug ];
+        }
+        $class    = $a->requires['class'] ?? null;
+        $function = $a->requires['function'] ?? null;
+        if (is_string($class) && '' !== $class) {
+            return class_exists($class);
+        }
+        if (is_string($function) && '' !== $function) {
+            return function_exists($function);
+        }
+        return 'active' === Availability::plugin_state($slug);
+    }
+
+    /**
      * The plugin a domain's tools need, by name, when it is not loaded, or
      * null when it is loaded or the domain needs none (issue #629: the
      * availability report names it).
@@ -659,6 +718,17 @@ class Registrar
     }
 
     /**
+     * The plugin $a needs, by name, when it is not loaded: one its requires
+     * names, else the one its domain depends on. Null when nothing is
+     * missing (issue #629, wordpress-mcp#1114).
+     * @api pro
+     */
+    public static function missing_plugin(Ability $a): ?string
+    {
+        return self::unloaded_requirement($a)['name'] ?? self::missing_domain_plugin($a->domain);
+    }
+
+    /**
      * The refusal for a tool whose plugin is not active (issue #631), or
      * null when the plugin is loaded or the tool needs none. Asked twice:
      * after a permission denial, because a plugin never installed leaves no
@@ -666,24 +736,28 @@ class Registrar
      * every callback, because a deactivated plugin (WooCommerce) leaves its
      * capabilities on the administrator role, so the permission check passes
      * and the callback would call functions that are not there. It never
-     * allows anything.
+     * allows anything. The plugin comes from $a->requires, else from the
+     * domain (PLUGIN_DOMAINS).
      */
     private static function plugin_missing(Ability $a): ?\WP_Error
     {
-        if (self::plugin_loaded($a->domain)) {
+        $missing = self::unloaded_requirement($a);
+        if (null === $missing && ! self::plugin_loaded($a->domain)) {
+            $missing = [ 'slug' => self::PLUGIN_DOMAINS[ $a->domain ]['slug'], 'name' => self::PLUGIN_DOMAINS[ $a->domain ]['name'] ];
+        }
+        if (null === $missing) {
             return null;
         }
-        $dependency  = self::PLUGIN_DOMAINS[ $a->domain ];
         $unavailable = new Unavailable('plugin_missing', '', 'A site administrator installs and activates the plugin.', [ 'admin_url' => admin_url('plugins.php') ]);
 
         return $unavailable->attach(new \WP_Error(
             'plugin_missing',
             sprintf(
                 '%1$s is not active on this site, so %2$s cannot run. Install and activate %1$s, then try again.',
-                $dependency['name'],
+                $missing['name'],
                 $a->name
             ),
-            [ 'status' => 403, 'plugin' => $dependency['slug'] ]
+            [ 'status' => 403, 'plugin' => $missing['slug'] ]
         ));
     }
 
