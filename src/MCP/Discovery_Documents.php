@@ -325,7 +325,7 @@ class Discovery_Documents
         $ability = ($declared ?? self::declared())[ $name ] ?? null;
 
         return null !== $ability
-            && Registrar::tier_permitted($ability->tier)
+            && Registrar::ability_permitted($ability)
             && Governance::is_ability_enabled($ability);
     }
 

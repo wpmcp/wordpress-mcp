@@ -380,7 +380,7 @@ class Ability_Grid_Page
      */
     private function is_available(Ability $a): bool
     {
-        return Registrar::tier_permitted($a->tier);
+        return Registrar::ability_permitted($a);
     }
 
     /**

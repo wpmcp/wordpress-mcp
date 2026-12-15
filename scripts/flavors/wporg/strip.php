@@ -257,7 +257,7 @@ $edits['src/MCP/Registrar.php'] = [
     {
         $declared = $this->declared[ $name ] ?? $this->held_for_plugin[ $name ]['ability'] ?? null;
         $not_here = null === $declared && ! isset($this->abilities[ $name ]) && $this->pro_catalog()->has($name);
-        if (! $not_here && (null === $declared || isset($this->abilities[ $name ]) || self::tier_permitted($declared->tier))) {
+        if (! $not_here && (null === $declared || isset($this->abilities[ $name ]) || self::ability_permitted($declared))) {
             return null;
         }
 
@@ -2196,7 +2196,7 @@ $edits['src/Tools/Dispatch/Get_Tool_Schema.php'] = [
 // paid abilities are not in this build, so the bucket and its group go.
 $edits['src/MCP/Tool_Availability.php'] = [
     [
-        "            if (! Registrar::tier_permitted(\$ability->tier)) {\n"
+        "            if (! Registrar::ability_permitted(\$ability)) {\n"
             . "                \$pro[ \$ability->domain ] = ( \$pro[ \$ability->domain ] ?? 0 ) + 1;\n"
             . "                continue;\n"
             . "            }\n",
