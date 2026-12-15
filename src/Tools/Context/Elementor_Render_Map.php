@@ -52,7 +52,7 @@ final class Elementor_Render_Map
     }
 
     /**
-     * @param list<array{id:string, el_type:string, widget_type:string, hidden_on:list<string>, settings?:array<array-key, mixed>}> $elements
+     * @param list<array{id:string, el_type:string, widget_type:string, hidden_on:list<string>, settings?:array<array-key, mixed>, parent_type?:string}> $elements
      * @return array{elements:list<array{id:string, el_type:string, widget_type:string, hidden_on:list<string>, present:bool}>, missing:list<string>, empty:list<string>, broken_images:list<array{id:string, src:string}>, fixed_widths:list<array<string, int|string>>, truncated:bool}
      */
     public static function build(array $elements, string $html): array
@@ -67,7 +67,8 @@ final class Elementor_Render_Map
         $wide    = [];
         foreach (array_slice($elements, 0, self::LIMIT) as $element) {
             $settings = $element['settings'] ?? [];
-            unset($element['settings']);
+            $parent   = $element['parent_type'] ?? '';
+            unset($element['settings'], $element['parent_type']);
             $id      = $element['id'];
             $present = isset($rendered[ $id ]);
             $out[]   = $element + ['present' => $present];
@@ -87,7 +88,7 @@ final class Elementor_Render_Map
             if (null !== $bad) {
                 $broken[] = ['id' => $id, 'src' => $bad];
             }
-            $over = self::wider_than_viewport($element['el_type'], $settings);
+            $over = self::wider_than_viewport($element['el_type'], $parent, $settings);
             if ([] !== $over) {
                 $wide[] = ['id' => $id] + $over;
             }
@@ -102,13 +103,20 @@ final class Elementor_Render_Map
      * A widget's custom width (_element_width "initial") carries down from
      * desktop to tablet to mobile. A full-width container's width carries
      * down to tablet only: Elementor does not inherit it on mobile, and a
-     * boxed container ignores it.
+     * boxed container ignores it. Widths Elementor caps are skipped (found
+     * by the wpmcp-pro#797 browser run): a widget inside a container gets
+     * max-width 100%, and a nested container (min-width 0) shrinks as a flex
+     * item, so neither overflows; a widget in a legacy column and a top-level
+     * container do.
      *
      * @param array<array-key, mixed> $settings
      * @return array<string, int>
      */
-    private static function wider_than_viewport(string $el_type, array $settings): array
+    private static function wider_than_viewport(string $el_type, string $parent_type, array $settings): array
     {
+        if ('container' === $parent_type) {
+            return [];
+        }
         if ('container' === $el_type) {
             if ('full' !== ($settings['content_width'] ?? '')) {
                 return [];
@@ -270,28 +278,30 @@ final class Elementor_Render_Map
      * Depth-first list of the tree's elements.
      *
      * @param array<array-key, mixed> $tree
-     * @return list<array{id:string, el_type:string, widget_type:string, hidden_on:list<string>, settings:array<array-key, mixed>}>
+     * @return list<array{id:string, el_type:string, widget_type:string, hidden_on:list<string>, settings:array<array-key, mixed>, parent_type:string}>
      */
-    private static function flatten(array $tree): array
+    private static function flatten(array $tree, string $parent_type = ''): array
     {
         $out = [];
         foreach ($tree as $node) {
             if (! is_array($node)) {
                 continue;
             }
-            $id = is_scalar($node['id'] ?? null) ? (string) $node['id'] : '';
+            $id      = is_scalar($node['id'] ?? null) ? (string) $node['id'] : '';
+            $el_type = is_scalar($node['elType'] ?? null) ? (string) $node['elType'] : '';
             if ('' !== $id) {
                 $settings = is_array($node['settings'] ?? null) ? $node['settings'] : [];
                 $out[]    = [
                     'id'          => $id,
-                    'el_type'     => is_scalar($node['elType'] ?? null) ? (string) $node['elType'] : '',
+                    'el_type'     => $el_type,
                     'widget_type' => is_scalar($node['widgetType'] ?? null) ? (string) $node['widgetType'] : '',
                     'hidden_on'   => self::hidden_on($settings),
                     'settings'    => $settings,
+                    'parent_type' => $parent_type,
                 ];
             }
             if (is_array($node['elements'] ?? null)) {
-                $out = array_merge($out, self::flatten($node['elements']));
+                $out = array_merge($out, self::flatten($node['elements'], $el_type));
             }
         }
         return $out;
