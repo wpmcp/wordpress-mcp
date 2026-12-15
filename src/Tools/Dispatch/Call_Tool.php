@@ -3,6 +3,7 @@
 namespace WPMCP\Tools\Dispatch;
 
 use WPMCP\MCP\Registrar;
+use WPMCP\MCP\Result_Path;
 use WPMCP\MCP\Tool_Exposure;
 use WPMCP\Plugin;
 
@@ -40,6 +41,15 @@ if (! defined('ABSPATH')) {
  *    dispatched call passes the rate limiter twice (once for this shell,
  *    once for the target) - the shared per-client budget is spent, never
  *    stretched, by dispatching.
+ *
+ * select (issue #1135) is applied to the result AFTER the target ran,
+ * through Result_Path, so it needs no per-tool code and has no permission
+ * impact: it only removes data the caller was already given. A malformed
+ * path is refused before the target runs. A path that does not resolve on
+ * the result is an error for a read-only target (calling it again is
+ * safe); for any other target the unselected result is kept, under
+ * `result`, next to `select_error`, so the outcome of a write is never
+ * lost to a bad path.
  */
 class Call_Tool
 {
@@ -55,6 +65,11 @@ class Call_Tool
 
         $arguments = isset($args['arguments']) && is_array($args['arguments']) ? $args['arguments'] : [];
 
+        $select = self::select_paths($args);
+        if ($select instanceof \WP_Error) {
+            return $select;
+        }
+
         if (in_array($name, Tool_Exposure::META_ABILITIES, true)) {
             return new \WP_Error(
                 'wpmcp_call_tool_meta',
@@ -63,7 +78,8 @@ class Call_Tool
         }
 
         $registrar = Plugin::instance()->registrar();
-        if (null === $registrar->get($name)) {
+        $target    = $registrar->get($name);
+        if (null === $target) {
             // A tool this site cannot run as it stands (an Elementor 4
             // atomic tool on Elementor 3.x, wpmcp-pro#268) says why and
             // what would change that.
@@ -102,6 +118,64 @@ class Call_Tool
         // payload or WP_Error - is returned to the caller; a permission
         // denial carries the refusal naming what is missing (issue #875).
         // A missing expected_hash on an Elementor write is named as such.
-        return Registrar::explain_invalid_input($name, Registrar::explain_denial($name, $ability->execute($arguments)), $arguments);
+        $result = Registrar::explain_invalid_input($name, Registrar::explain_denial($name, $ability->execute($arguments)), $arguments);
+
+        return $this->apply_select($result, $select, $target->read_only_hint);
+    }
+
+    /**
+     * The select paths, each checked for syntax before the target runs.
+     *
+     * @param array<mixed> $args call-tool arguments.
+     * @return list<string>|\WP_Error
+     */
+    private static function select_paths(array $args): array|\WP_Error
+    {
+        if (! isset($args['select'])) {
+            return [];
+        }
+        if (! is_array($args['select']) || [] === $args['select']) {
+            return new \WP_Error('wpmcp_call_tool_invalid', 'select must be a non-empty list of paths, e.g. ["items[*].id","total"].');
+        }
+
+        $paths = [];
+        foreach ($args['select'] as $path) {
+            if (! is_string($path)) {
+                return new \WP_Error('wpmcp_call_tool_invalid', 'Each select path must be a string, e.g. "items[*].id".');
+            }
+            $steps = Result_Path::parse($path);
+            if ($steps instanceof \WP_Error) {
+                return $steps;
+            }
+            $paths[] = $path;
+        }
+
+        return $paths;
+    }
+
+    /**
+     * The result cut down to the select paths, keyed by path. Errors and
+     * calls without select pass through unchanged.
+     *
+     * @param list<string> $select
+     */
+    private function apply_select(mixed $result, array $select, bool $read_only): mixed
+    {
+        if ([] === $select || $result instanceof \WP_Error) {
+            return $result;
+        }
+
+        $selected = Result_Path::select($result, $select);
+        if (! $selected instanceof \WP_Error) {
+            return $selected;
+        }
+        if ($read_only) {
+            return $selected;
+        }
+
+        return [
+            'select_error' => $selected->get_error_message() . ' The tool ran; its full result is under result.',
+            'result'       => $result,
+        ];
     }
 }
