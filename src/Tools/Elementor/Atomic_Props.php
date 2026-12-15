@@ -28,6 +28,36 @@ if (! defined('ABSPATH')) {
  */
 class Atomic_Props
 {
+    /**
+     * A bare Elementor 4 atomic container node (e-flexbox, e-div-block) with
+     * the given typed settings, stored as the v4 editor stores it; classes
+     * and tag default as the editor sets them.
+     *
+     * @param array<mixed> $settings
+     * @return array<mixed>
+     * @api pro
+     */
+    public static function container(string $el_type, array $settings): array
+    {
+        if (! isset($settings['classes'])) {
+            $settings['classes'] = self::classes();
+        }
+        if (! isset($settings['tag'])) {
+            $settings['tag'] = self::string('div');
+        }
+
+        return [
+            'id'              => Element_Id::generate(),
+            'elType'          => $el_type,
+            'settings'        => $settings,
+            'elements'        => [],
+            'isInner'         => false,
+            'styles'          => [],
+            'editor_settings' => [],
+            'version'         => defined('ELEMENTOR_VERSION') ? ELEMENTOR_VERSION : '',
+        ];
+    }
+
     /** @api pro */
     public static function string(string $value): array
     {

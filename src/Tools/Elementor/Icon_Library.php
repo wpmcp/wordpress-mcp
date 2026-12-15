@@ -25,10 +25,13 @@ if (! defined('ABSPATH')) {
  * mapped to its file under the Elementor assets, uploads or wp-content
  * folder, never fetched over HTTP. A tab whose list cannot be read is
  * skipped. Small Elementor Pro custom sets carry their icons inline.
+ * @api pro
  */
 final class Icon_Library
 {
+    /** @api pro */
     public const DEFAULT_LIMIT = 20;
+    /** @api pro */
     public const MAX_LIMIT     = 100;
 
     /** Largest icon list file read, in bytes. */
@@ -42,6 +45,7 @@ final class Icon_Library
 
     /**
      * @param array<string, array<string, mixed>>|null $tabs Tabs keyed by library name; null reads Elementor's.
+     * @api pro
      */
     public function __construct(?array $tabs = null)
     {
@@ -50,6 +54,7 @@ final class Icon_Library
 
     /**
      * @return array<string, array<string, mixed>>
+     * @api pro
      */
     public function tabs(): array
     {
@@ -81,6 +86,7 @@ final class Icon_Library
 
     /**
      * @return list<string> Library names that have at least one readable icon.
+     * @api pro
      */
     public function libraries(): array
     {
@@ -96,6 +102,7 @@ final class Icon_Library
      * that contain it; ties keep library and file order.
      *
      * @return array{icons: list<array{value: string, library: string, label: string}>, total: int, libraries: list<string>}|\WP_Error
+     * @api pro
      */
     public function search(string $query, string $library = '', int $limit = self::DEFAULT_LIMIT): array|\WP_Error
     {
@@ -137,6 +144,7 @@ final class Icon_Library
      * The icon names of one library, in file order.
      *
      * @return list<string>
+     * @api pro
      */
     public function names(string $library): array
     {
@@ -152,6 +160,7 @@ final class Icon_Library
      * The class value Elementor's icon picker stores for an icon.
      *
      * @param array<string, mixed> $tab
+     * @api pro
      */
     public static function value(array $tab, string $icon): string
     {
