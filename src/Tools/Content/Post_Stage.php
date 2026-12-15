@@ -198,6 +198,9 @@ class Post_Stage
             $sanitized = (new Kses_Safety())->sanitization($original->ID, $stage->post_content);
         }
 
+        // What the original must read back as after the write (wpmcp-pro#842).
+        $expected = self::fingerprint($stage->ID);
+
         $out = Safe_Mutation::run(
             [
                 'object_type' => 'post',
@@ -223,7 +226,76 @@ class Post_Stage
         if ([] !== $changed) {
             $result['overwrote_changes'] = $changed;
         }
+        // Read the original back (wpmcp-pro#842). Content kses filtered is
+        // reported as sanitized above and not counted again here.
+        $actual   = $original instanceof \WP_Post ? self::fingerprint($original->ID) : [];
+        $mismatch = self::verify_mismatch($expected, $actual, $base, [] !== $sanitized);
+        $result['verified'] = [] === $mismatch;
+        if ([] !== $mismatch) {
+            $result['verify_mismatch'] = $mismatch;
+            $result['hint']            = 'The original does not read back as the stage: a filter or another plugin changed what was saved. Check the fields named, or undo with rollback-operation and this operation_id.';
+        }
         return $result + $sanitized;
+    }
+
+    /**
+     * The fields of the published original that differ from the stage it
+     * came from: a key the stage holds and the original reads back
+     * differently, or a key the stage removed that is still there. A key the
+     * original gained after staging (published with force) was never on the
+     * stage and is not counted.
+     *
+     * @param array<string, string> $expected the stage's fingerprint before the write
+     * @param array<string, string> $actual   the original's fingerprint after it
+     * @param array<mixed>          $base     the original's fingerprint at staging time
+     * @return list<string>
+     */
+    private static function verify_mismatch(array $expected, array $actual, array $base, bool $content_filtered): array
+    {
+        $out = [];
+        foreach ($expected as $key => $hash) {
+            if (($actual[ $key ] ?? null) !== $hash && ! ($content_filtered && 'content' === $key)) {
+                $out[] = $key;
+            }
+        }
+        foreach (array_keys(array_diff_key($actual, $expected)) as $key) {
+            if (isset($base[ $key ])) {
+                $out[] = $key;
+            }
+        }
+        sort($out);
+        return $out;
+    }
+
+    /**
+     * What publishing a stage would change on its original, writing nothing
+     * (wpmcp-pro#841): the fields that differ (title, content, excerpt,
+     * terms:<taxonomy>, meta:<key>) and, for Elementor data, the element
+     * ids added and removed and the settings keys changed per element.
+     *
+     * @return array<string, mixed>
+     */
+    public static function diff(int $stage_id): array
+    {
+        [$stage, $original] = self::pair($stage_id);
+        if (! $original instanceof \WP_Post || ! current_user_can('edit_post', $stage->ID) || ! current_user_can('read_post', $original->ID)) {
+            throw new \RuntimeException('You cannot read the original of this stage, or cannot edit the stage.');
+        }
+
+        return [
+            'stage_id' => $stage->ID,
+            'post_id'  => $original->ID,
+            'fields'   => self::changed(self::fingerprint($original->ID), self::fingerprint($stage->ID)),
+            'elements' => Stage_Diff::elements(self::elementor_tree($original->ID), self::elementor_tree($stage->ID)),
+        ];
+    }
+
+    /** @return array<mixed> a post's Elementor element tree, empty when it has none */
+    private static function elementor_tree(int $post_id): array
+    {
+        $raw  = get_post_meta($post_id, '_elementor_data', true);
+        $tree = is_string($raw) ? json_decode($raw, true) : $raw;
+        return is_array($tree) ? $tree : [];
     }
 
     /** @return array<string, mixed> */
