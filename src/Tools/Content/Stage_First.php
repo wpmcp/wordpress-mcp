@@ -21,7 +21,11 @@ final class Stage_First
     /** @api pro */
     public const FILTER = 'wpmcp_require_stage_first';
 
-    /** Whether the switch is on (the opt-in screen, or the filter in code). */
+    /**
+     * Whether the switch is on (the opt-in screen, or the filter in code).
+     *
+     * @api pro
+     */
     public static function is_on(): bool
     {
         return true === apply_filters('wpmcp_require_stage_first', false);

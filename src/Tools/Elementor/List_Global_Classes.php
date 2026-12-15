@@ -19,9 +19,15 @@ if (! defined('ABSPATH')) {
  * the optimistic lock every global class write requires as expected_hash.
  * Read-only. Refuses, as the write tools do, where Elementor cannot use
  * global classes (Elementor 3.x, or atomic elements off).
+ *
+ * `usage: true` adds to each class the posts that apply it
+ * (Global_Class_Usage: exact total, first USAGE_POSTS listed). Still read only.
  */
 final class List_Global_Classes
 {
+    /** Posts listed per class when usage is on; the total stays exact. */
+    public const USAGE_POSTS = 5;
+
     /**
      * @param array<string, mixed> $args
      * @return array<string, mixed>|\WP_Error
@@ -40,9 +46,14 @@ final class List_Global_Classes
             return $state;
         }
 
+        $usage   = true === ($args['usage'] ?? false);
         $classes = [];
         foreach ($state['order'] as $id) {
-            $classes[] = $state['items'][$id];
+            $class = $state['items'][$id];
+            if ($usage) {
+                $class['usage'] = Global_Class_Usage::scan($id, self::USAGE_POSTS);
+            }
+            $classes[] = $class;
         }
 
         return [

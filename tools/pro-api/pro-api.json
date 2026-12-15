@@ -11432,6 +11432,31 @@
                 }
             }
         },
+        "WPMCP\\Tools\\Content\\Stage_First": {
+            "kind": "class",
+            "constants": [
+                "FILTER"
+            ],
+            "methods": {
+                "is_on": {
+                    "static": true,
+                    "params": [],
+                    "required": 0,
+                    "return": "bool"
+                },
+                "refusal": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "post_id",
+                            "type": "int"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "?WP_Error"
+                }
+            }
+        },
         "WPMCP\\Tools\\Context\\Get_Rendered_Html": {
             "kind": "class",
             "constants": [
