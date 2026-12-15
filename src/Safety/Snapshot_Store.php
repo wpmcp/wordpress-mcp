@@ -257,6 +257,10 @@ class Snapshot_Store
     {
         global $wpdb;
 
+        // While a plan runs, every undo point goes under the plan's own
+        // session, so one undo reverts the whole plan (issue #1134).
+        $session_id = \WPMCP\MCP\Plan_Context::session($session_id);
+
         // Every undo point is written here, so this is where a write into a
         // session the caller may not add to is refused (issue #461). Safe_Mutation
         // saves before it writes, and the creation recorders undo their

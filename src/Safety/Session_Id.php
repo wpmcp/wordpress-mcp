@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace WPMCP\Safety;
 
 use WPMCP\Auth\Bearer_Auth;
+use WPMCP\MCP\Plan_Context;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -19,7 +20,13 @@ if (! defined('ABSPATH')) {
  * records under the connection's own session when it came over one
  * (connection(), wpmcp-pro#597), else under the shared 'default' session.
  *
- * given() and of() are pure: they read only the input they are given.
+ * While a plan runs (MCP\Plan_Context, issue #1134) the plan's own session
+ * stands in for every one of these, so the tools that read a session for
+ * their own bookkeeping agree with the ledger, where Snapshot_Store::save()
+ * records the run's undo points under the plan's session.
+ *
+ * Outside a plan, given() and of() are pure: they read only the input they
+ * are given.
  * @api pro
  */
 final class Session_Id
@@ -53,6 +60,9 @@ final class Session_Id
      */
     public static function given(array $args): ?string
     {
+        if ('' !== Plan_Context::run()) {
+            return Plan_Context::run();
+        }
         $session = $args['session_id'] ?? null;
         return is_string($session) && '' !== $session ? $session : null;
     }
@@ -99,6 +109,9 @@ final class Session_Id
      */
     public static function record_under(string $session): string
     {
+        if ('' !== Plan_Context::run()) {
+            return Plan_Context::run();
+        }
         return self::SHARED === $session ? (self::connection() ?? self::SHARED) : $session;
     }
 

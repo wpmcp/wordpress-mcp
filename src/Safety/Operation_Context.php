@@ -78,6 +78,17 @@ class Operation_Context
         return self::$operation_ids[ $mark ] ?? null;
     }
 
+    /**
+     * Every operation id noted after $mark, in creation order: what a run
+     * bracketed by mark() wrote, e.g. a plan run's steps (issue #1134).
+     *
+     * @return string[]
+     */
+    public static function between(int $mark): array
+    {
+        return array_slice(self::$operation_ids, max(0, $mark));
+    }
+
     /** @return string[] Every operation id noted so far this request. */
     public static function all(): array
     {
