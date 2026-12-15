@@ -59,6 +59,19 @@ class Elementor_Kit_Data
         'lightbox'    => ['global_image_lightbox', 'lightbox_'],
     ];
 
+    /**
+     * Elementor's breakpoints in its own order, with default value and
+     * direction (Elementor\Core\Breakpoints\Manager::get_default_config()).
+     */
+    private const BREAKPOINTS = [
+        'mobile'       => [767, 'max'],
+        'mobile_extra' => [880, 'max'],
+        'tablet'       => [1024, 'max'],
+        'tablet_extra' => [1200, 'max'],
+        'laptop'       => [1366, 'max'],
+        'widescreen'   => [2400, 'min'],
+    ];
+
     /** Elementor's four system typography tokens (font fields left for editing). */
     private const DEFAULT_SYSTEM_TYPOGRAPHY = [
         ['_id' => 'primary', 'title' => 'Primary'],
@@ -154,7 +167,49 @@ class Elementor_Kit_Data
             'form_fields'       => self::prefixed($settings, self::PREFIX_GROUPS['form_fields']),
             'images'            => self::prefixed($settings, self::PREFIX_GROUPS['images']),
             'lightbox'          => self::prefixed($settings, self::PREFIX_GROUPS['lightbox']),
+            'breakpoints'       => self::active_breakpoints($kit_id),
         ];
+    }
+
+    /**
+     * Every active breakpoint with its value and direction, custom ones
+     * included (issue #850), resolved the way Elementor's breakpoints manager
+     * does: the kit's active_breakpoints when additional custom breakpoints
+     * are on, else mobile and tablet; a value the kit does not store is
+     * Elementor's default.
+     *
+     * @return list<array{name:string, value:int, direction:string}>
+     * @api pro
+     */
+    public static function active_breakpoints(int $kit_id): array
+    {
+        $settings = self::settings($kit_id);
+        $active   = ['viewport_mobile', 'viewport_tablet'];
+
+        $custom_on   = true;
+        $plugin      = class_exists('\\Elementor\\Plugin') ? \Elementor\Plugin::instance() : null;
+        $experiments = is_object($plugin) && isset($plugin->experiments) ? $plugin->experiments : null;
+        if (is_object($experiments) && method_exists($experiments, 'is_feature_active')) {
+            $custom_on = (bool) $experiments->is_feature_active('additional_custom_breakpoints');
+        }
+        if ($custom_on && is_array($settings['active_breakpoints'] ?? null)) {
+            $active = array_values(array_filter($settings['active_breakpoints'], 'is_string'));
+        }
+
+        $out = [];
+        foreach (self::BREAKPOINTS as $name => $config) {
+            if (! in_array('viewport_' . $name, $active, true)) {
+                continue;
+            }
+            $stored = $settings[ 'viewport_' . $name ] ?? null;
+            $out[]  = [
+                'name'      => $name,
+                'value'     => is_numeric($stored) && (int) $stored > 0 ? (int) $stored : $config[0],
+                'direction' => $config[1],
+            ];
+        }
+
+        return $out;
     }
 
     /**
