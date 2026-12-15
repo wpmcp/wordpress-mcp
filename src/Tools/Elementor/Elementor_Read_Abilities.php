@@ -6,6 +6,7 @@ namespace WPMCP\Tools\Elementor;
 
 use WPMCP\MCP\Ability;
 use WPMCP\MCP\Registrar;
+use WPMCP\Tools\Compose\Page_Composers;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -16,12 +17,15 @@ if (! defined('ABSPATH')) {
  * builder version, theme-builder templates and which one wins, dynamic tags,
  * and the v4 global classes and variables. Every site can inspect its
  * Elementor setup; every Elementor write stays in the edition slot. Registered from Plugin::register_elementor_abilities(), so the group
- * switch still applies.
+ * switch still applies. It also adds the elementor dialect to build-page,
+ * whose dry run previews a builder page on every site.
  */
 final class Elementor_Read_Abilities
 {
     public static function register(Registrar $registrar): void
     {
+        add_filter(Page_Composers::FILTER, [ Elementor_Page_Composer::class, 'add' ]);
+
         $detect_elementor_version = new Detect_Elementor_Version();
 
         $registrar->register(new Ability(

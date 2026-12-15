@@ -3,6 +3,7 @@
 namespace WPMCP\Tools\Compose;
 
 use WPMCP\Governance\Governance;
+use WPMCP\MCP\Pro_Refusal;
 use WPMCP\Plugin;
 use WPMCP\Pro\Gate;
 use WPMCP\Safety\Kses_Safety;
@@ -12,6 +13,7 @@ use WPMCP\Safety\Snapshot_Store;
 use WPMCP\Tools\Content\Content_Guard;
 use WPMCP\Tools\Content\Post_Status_Guard;
 use WPMCP\Tools\Elementor\Atomic_Prop_Schema;
+use WPMCP\Tools\Elementor\Elementor_Host;
 use WPMCP\Tools\Elementor\Elementor_Page_Data;
 use WPMCP\Tools\Elementor\Widget_Catalog;
 
@@ -80,6 +82,10 @@ class Build_Page
     public function handle(array $args): array
     {
         $spec = Page_Spec::validate($args['spec'] ?? null);
+
+        if ('elementor' === $spec['dialect'] && (bool) ($args['dry_run'] ?? false) && ! Gate::can_use('build-page-builder')) {
+            return $this->builder_preview($spec);
+        }
 
         if ('elementor' === $spec['dialect']) {
             if (! Gate::can_use('build-page-builder')) {
@@ -557,6 +563,26 @@ class Build_Page
         $errors = $composed['errors'] ?? [];
 
         return is_array($errors) ? array_values(array_filter($errors, 'is_string')) : [];
+    }
+
+    /**
+     * The builder dialect's dry run on a site without the edition that
+     * writes it (wpmcp-pro#30): the same report as any dry run, plus the
+     * note that writing the page is part of WPMCP Pro. Nothing is written.
+     *
+     * @param array<mixed> $spec
+     * @return array<mixed>
+     */
+    private function builder_preview(array $spec): array
+    {
+        if (null === (new Elementor_Host())->plugin()) {
+            throw new \RuntimeException('The builder dialect requires Elementor to be active on this site.');
+        }
+
+        $report            = $this->dry_run($spec);
+        $report['upgrade'] = Pro_Refusal::message('Writing this Elementor page');
+
+        return $report;
     }
 
     /**
