@@ -16,14 +16,17 @@ if (! defined('ABSPATH')) {
  * ops on theme-read/-write, so "pods" finds the plugin-data pair through
  * pods-list-fields and friends. Only a dispatcher pair has operations; for
  * every other tool the operation list is empty. Intent words with no
- * literal match (refund, voucher, 301, serp) also try their SYNONYMS.
+ * literal match (refund, voucher, 301, serp), and bulk, also try their
+ * SYNONYMS.
  */
 final class Tool_Search
 {
     /**
-     * Intent words that appear in no tool's name or description, and the
-     * terms that find their tools (wordpress-mcp#1681). A search for a key
-     * also matches, and ranks on, each of its terms. Keys are lower case.
+     * Intent words that miss the tools they mean, and the terms that find
+     * those tools (wordpress-mcp#1681): most appear in no tool's name or
+     * description; "bulk" does, but not in the batch tools (#1801). A search
+     * for a key also matches, and ranks on, each of its terms. Keys are
+     * lower case.
      */
     public const SYNONYMS = [
         'refund'           => ['order-status'],
@@ -40,6 +43,7 @@ final class Tool_Search
         'serp'             => ['seo'],
         'title tag'        => ['seo'],
         'search engine'    => ['seo'],
+        'bulk'             => ['batch'],
     ];
 
     /**
