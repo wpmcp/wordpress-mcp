@@ -80,6 +80,20 @@ class Tool_Exposure
     ];
 
     /**
+     * The only tools advertised without the wpmcp- prefix (wpmcp-pro#240,
+     * owner decision 2026-12-16): ChatGPT's read-and-fetch connector mode
+     * and deep research look for tools named exactly `search` and `fetch`.
+     * The abilities keep their wpmcp/ names, so registration, governance,
+     * call-tool and the manifest are unchanged; only the MCP tool name
+     * differs. An explicit list: every other ability keeps the prefix.
+     * @api pro
+     */
+    public const UNPREFIXED_TOOL_NAMES = [
+        'wpmcp/search' => 'search',
+        'wpmcp/fetch'  => 'fetch',
+    ];
+
+    /**
      * Resolve the exposure mode for the current request.
      * @api pro
      */
@@ -175,7 +189,22 @@ class Tool_Exposure
      */
     public static function tool_name(string $ability_name): string
     {
-        return str_replace('/', '-', $ability_name);
+        return self::UNPREFIXED_TOOL_NAMES[ $ability_name ] ?? str_replace('/', '-', $ability_name);
+    }
+
+    /**
+     * Callback for the adapter's mcp_adapter_tool_name filter: the HTTP
+     * route advertises the two UNPREFIXED_TOOL_NAMES under their bare names,
+     * as tool_name() does for stdio. Every other name passes through.
+     *
+     * @param mixed $name    The sanitized tool name.
+     * @param mixed $ability The source ability.
+     * @api pro
+     */
+    public static function filter_tool_name(mixed $name, mixed $ability = null): mixed
+    {
+        $ability_name = is_object($ability) && method_exists($ability, 'get_name') ? $ability->get_name() : null;
+        return is_string($ability_name) && isset(self::UNPREFIXED_TOOL_NAMES[ $ability_name ]) ? self::UNPREFIXED_TOOL_NAMES[ $ability_name ] : $name;
     }
 
     /** @return array<string, true> sanitized tool names of every wpmcp-registered ability. */
