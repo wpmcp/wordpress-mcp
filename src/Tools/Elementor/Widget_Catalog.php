@@ -15,13 +15,15 @@ if (! defined('ABSPATH')) {
  * widget needs ('elementor' for free core, 'elementor-pro' for the page
  * builder's own Pro tier), and a hand-distilled params map. A param spec is:
  *
- *  - type: string|html|number|integer|bool|choice|link|media|icons|slider|
- *          gallery|repeater
+ *  - type: string|html|number|integer|bool|choice|choices|url|link|media|
+ *          icons|slider|gallery|repeater (choices: a list of enum values;
+ *          url: an http(s) URL or a site path starting with one slash)
  *  - control: the REAL Elementor control name (defaults to the param name)
  *  - required, default, description, enum (choice), fields (repeater),
  *    responsive (accepts {name}_tablet / {name}_mobile variants, and the
  *    suffixes of other active breakpoints such as _laptop),
- *    unit (slider default unit), on/off (switcher stored values)
+ *    unit (slider default unit), on/off (switcher stored values),
+ *    sets (other control values written with the param, e.g. a toggle it needs)
  *
  * Drift is tested, not impossible: tests/free/Elementor/
  * WidgetCatalogDriftTest.php validates every satisfiable entry against the
@@ -308,6 +310,23 @@ class Widget_Catalog
                 return in_array($value, $spec['enum'] ?? [], true)
                     ? null : $fail('one of: ' . implode(', ', $spec['enum'] ?? []));
 
+            case 'choices':
+                $enum    = array_map(static fn (mixed $v): string => is_scalar($v) ? (string) $v : '', is_array($spec['enum'] ?? null) ? $spec['enum'] : []);
+                $allowed = 'a list of: ' . implode(', ', $enum);
+                if (! is_array($value) || ! array_is_list($value)) {
+                    return $fail($allowed);
+                }
+                foreach ($value as $item) {
+                    if (! in_array($item, $enum, true)) {
+                        return $fail($allowed);
+                    }
+                }
+                return null;
+
+            case 'url':
+                return is_string($value) && self::is_url_or_path($value)
+                    ? null : $fail('an http(s) URL or a site path starting with /');
+
             case 'link':
                 return is_array($value) && is_string($value['url'] ?? null)
                     ? null : $fail('an object with a string url');
@@ -380,6 +399,18 @@ class Widget_Catalog
         return $fail('a supported value');
     }
 
+    /** An absolute http(s) URL, or a site path such as /thanks/ (never //host or a script scheme). */
+    private static function is_url_or_path(string $value): bool
+    {
+        if (1 === preg_match('#^/(?!/)\S*$#', $value)) {
+            return true;
+        }
+        $scheme = strtolower((string) wp_parse_url($value, PHP_URL_SCHEME));
+        return in_array($scheme, ['http', 'https'], true)
+            && false !== filter_var($value, FILTER_VALIDATE_URL)
+            && '' !== (string) wp_parse_url($value, PHP_URL_HOST);
+    }
+
     /**
      * Map validated curated params onto Elementor's real settings array.
      * Assumes validate() has already passed. $stored is the widget's current
@@ -419,6 +450,10 @@ class Widget_Catalog
             $control = (string) ($spec['control'] ?? $base) . $suffix;
 
             $settings[ $control ] = self::build_value($spec, $value, $stored[ $control ] ?? null);
+
+            foreach ((array) ($spec['sets'] ?? []) as $other => $other_value) {
+                $settings[ (string) $other ] ??= $other_value;
+            }
         }
 
         return $settings;
@@ -502,6 +537,9 @@ class Widget_Catalog
 
             case 'integer':
                 return (int) $value;
+
+            case 'choices':
+                return is_array($value) ? array_values($value) : [];
 
             default:
                 return $value;
