@@ -118,4 +118,6 @@ program returns -> { orders: [17, 16, 15, 14, 13], refunded: 17, refund_id: 23 }
 
 ## Without a client sandbox
 
-A client without code execution can still cut round trips: `wpmcp/run-plan` runs up to 20 read tool calls in one request, each later step reading values from earlier results (`${id.path}`), and returns only the paths asked for. Writes are not run by a plan (its `dry_run` lists them), so the refund above stays a separate `tools/call`.
+A client without code execution can still cut round trips: `wpmcp/run-plan` runs up to 20 tool calls in one request, each later step reading values from earlier results (`${id.path}`), and returns only the paths asked for. `dry_run: true` runs the read steps and lists the writes with their resolved arguments.
+
+Write steps run with WPMCP Pro. Each one goes through the same path as a direct call: its permission check, rate limit, approval and undo point. A step that needs a person's confirmation (a refund, an order moved to a paid status) is refused inside a plan, with the approval request a client that cannot ask gets, so make that call on its own. Every undo point of one run records under the run's `plan_run` id, so the run is one entry in Agent History and in the history limit, and `wpmcp/rollback-session` with `session_id` set to that id undoes the whole plan, newest first, reporting each operation. A plan that fails part way names the undo points of the steps that completed. A write step cannot name its own `session_id`, and the undo tools cannot be steps.
