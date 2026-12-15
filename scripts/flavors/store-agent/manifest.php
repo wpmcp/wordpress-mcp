@@ -346,6 +346,11 @@ $store_agent = [
                 '',
                 1,
             ],
+            [
+                "            'wpmcp/analyze-performance'   => self::record([ 'target' => \$o, 'summary' => self::record([ 'score' => \$i, 'grade' => \$s, 'counts' => \$o ], [ 'score', 'grade' ]), 'sections' => \$o ], [ 'target', 'summary', 'sections' ]),\n",
+                '',
+                1,
+            ],
         ],
         'src/MCP/Tasks.php' => [
             [
