@@ -15,8 +15,8 @@
  */
 
 return [
-    'total'     => 407,
-    'free'      => 274,
+    'total'     => 408,
+    'free'      => 275,
     'pro'       => 133,
     'abilities' => [
         'wpmcp/acf-read' => 'free',
@@ -339,6 +339,7 @@ return [
         'wpmcp/rollback-session' => 'free',
         'wpmcp/run-event' => 'free',
         'wpmcp/run-php-snippet' => 'pro',
+        'wpmcp/run-plan' => 'free',
         'wpmcp/run-wp-cli' => 'pro',
         'wpmcp/save-as-template' => 'pro',
         'wpmcp/scan-security' => 'free',
