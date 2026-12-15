@@ -34,7 +34,8 @@ if (! defined('ABSPATH')) {
  * widget_not_installed.
  *
  * Never mutates anything, so this is not routed through the safety core.
- * Degrades gracefully with a WP_Error when Elementor is not loaded.
+ * Needs the Elementor runtime: the ability declares it in requires, and
+ * the Registrar refuses with elementor_not_active when it is not loaded.
  */
 class Get_Widget_Schema
 {
@@ -42,10 +43,6 @@ class Get_Widget_Schema
 
     public function handle(array $args)
     {
-        if (! class_exists('\\Elementor\\Plugin')) {
-            return new \WP_Error('elementor_not_active', 'Elementor is not active on this site.');
-        }
-
         if (empty($args['widget_name'])) {
             return new \WP_Error('missing_widget_name', 'A widget_name is required.');
         }

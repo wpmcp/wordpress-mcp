@@ -16,6 +16,8 @@ if (! defined('ABSPATH')) {
  * NOT routed through Safe_Mutation, for the reason documented on clear-cache:
  * generated CSS and the render cache are derived from stored data and have
  * no meaningful before-image to restore. Content is never written here.
+ * Needs the Elementor runtime: the ability declares it in requires, and the
+ * Registrar refuses with elementor_not_active when it is not loaded.
  */
 class Regenerate_Elementor_Css
 {
@@ -24,10 +26,6 @@ class Regenerate_Elementor_Css
      */
     public function handle(array $args)
     {
-        if (! Elementor_Cache::available()) {
-            return new \WP_Error('elementor_not_active', 'Elementor is not active on this site.');
-        }
-
         $post_id = (int) ($args['post_id'] ?? 0);
         if ($post_id > 0) {
             return $this->single($post_id);
