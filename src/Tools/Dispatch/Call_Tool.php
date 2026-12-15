@@ -3,6 +3,7 @@
 namespace WPMCP\Tools\Dispatch;
 
 use WPMCP\MCP\Registrar;
+use WPMCP\MCP\Result_Limits;
 use WPMCP\MCP\Result_Path;
 use WPMCP\MCP\Tool_Exposure;
 use WPMCP\Plugin;
@@ -50,6 +51,9 @@ if (! defined('ABSPATH')) {
  * safe); for any other target the unselected result is kept, under
  * `result`, next to `select_error`, so the outcome of a write is never
  * lost to a bad path.
+ *
+ * max_items and max_bytes (issue #1135) then cap what is left through
+ * Result_Limits; a cut result says so and how to page for the rest.
  */
 class Call_Tool
 {
@@ -68,6 +72,10 @@ class Call_Tool
         $select = self::select_paths($args);
         if ($select instanceof \WP_Error) {
             return $select;
+        }
+        $limits = Result_Limits::parse($args);
+        if ($limits instanceof \WP_Error) {
+            return $limits;
         }
 
         if (in_array($name, Tool_Exposure::META_ABILITIES, true)) {
@@ -120,7 +128,7 @@ class Call_Tool
         // A missing expected_hash on an Elementor write is named as such.
         $result = Registrar::explain_invalid_input($name, Registrar::explain_denial($name, $ability->execute($arguments)), $arguments);
 
-        return $this->apply_select($result, $select, $target->read_only_hint);
+        return Result_Limits::apply($this->apply_select($result, $select, $target->read_only_hint), $limits[0], $limits[1]);
     }
 
     /**
