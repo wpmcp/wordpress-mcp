@@ -110,8 +110,9 @@ final class Availability
     }
 
     /**
-     * requires['plugin'] (slug => name, every one needed), then the plugin
-     * the ability's domain depends on (Registrar::PLUGIN_DOMAINS).
+     * requires['plugin'] (slug => name, every one needed; loaded as
+     * Registrar::requirement_loaded() decides), then the plugin the
+     * ability's domain depends on (Registrar::PLUGIN_DOMAINS).
      */
     private static function plugin(Ability $a): ?Unavailable
     {
@@ -119,10 +120,10 @@ final class Availability
         foreach ((array) ($a->requires['plugin'] ?? []) as $slug => $name) {
             $slug  = (string) $slug;
             $name  = (string) $name;
-            $state = self::plugin_state($slug);
-            if ('active' === $state) {
+            if (Registrar::requirement_loaded($a, $slug)) {
                 continue;
             }
+            $state  = self::plugin_state($slug);
             $reason = 'inactive' === $state ? 'plugin_inactive' : 'plugin_missing';
             return new Unavailable(
                 $reason,
