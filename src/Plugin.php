@@ -7291,12 +7291,13 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/call-tool',
             'free',
-            'Invoke any wpmcp tool by name with an arguments object (reaches tools compact mode hides). The target\'s own checks (capability, governance, identity scope, license, rate limit, input validation, snapshot/rollback) apply as if called directly, never widening access. Refuses non-wpmcp tools and the meta-tools',
+            'Run any wpmcp tool by name and arguments (reaches tools compact mode hides) under all of its own checks, never widening access. select: paths to keep, e.g. items[*].id, items[*]{id,title}. Refuses meta-tools',
             [
                 'type'       => 'object',
                 'properties' => [
                     'name'      => [ 'type' => 'string' ],
                     'arguments' => [ 'type' => 'object' ],
+                    'select'    => [ 'type' => 'array', 'items' => [ 'type' => 'string' ] ],
                 ],
                 'required'   => [ 'name' ],
             ],
