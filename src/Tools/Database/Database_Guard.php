@@ -1623,7 +1623,7 @@ class Database_Guard
                 $writes_key = in_array($key, $keys, true)
                     && (($post_id > 0 && get_post_type($post_id) === $type) || self::where_selects($table, $where, null, [], $type));
                 if ($writes_key || self::where_selects($table, $where, 'meta_key', $keys, $type)) {
-                    return self::php_gate_refusal('the code meta of a ' . $type . ' post');
+                    return self::php_gate_refusal('the code meta of a post of type "' . $type . '"');
                 }
             }
         }

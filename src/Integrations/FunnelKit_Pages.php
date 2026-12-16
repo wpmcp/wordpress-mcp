@@ -107,7 +107,7 @@ final class FunnelKit_Pages
 
         return [
             'code'    => 'wrong_step_type',
-            'message' => sprintf('Step %d is a %s step, not %s.%s', $step_id, $type, $wanted, $hint),
+            'message' => sprintf('Step %d has step type "%s", not %s.%s', $step_id, $type, $wanted, $hint),
             'data'    => [ 'step_id' => $step_id, 'step_type' => $type ],
         ];
     }
