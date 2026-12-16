@@ -31,6 +31,12 @@ class Opt_In_Settings_Page
     public const SLUG         = 'wpmcp-opt-in';
     public const NONCE_ACTION = 'wpmcp_opt_in_settings';
 
+    /** The HTML id of a group's row, so a link can jump to its switch (#1091). */
+    public static function row_id(string $filter): string
+    {
+        return 'wpmcp-opt-in-' . sanitize_html_class($filter);
+    }
+
     /** network_admin_menu: the network-wide screen under Network Settings. */
     public static function register_network_menu(): void
     {
@@ -186,7 +192,7 @@ class Opt_In_Settings_Page
                 </tr></thead>
                 <tbody>
                 <?php foreach ($this->rows($scope) as $row) : ?>
-                    <tr>
+                    <tr id="<?php echo esc_attr(self::row_id($row['filter'])); ?>">
                         <td>
                             <?php echo esc_html($row['label']); ?>
                             <?php if ('' !== $row['warning']) : ?>

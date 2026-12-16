@@ -305,6 +305,7 @@ final class Check_View
             </span></li>
         </ul>
         <?php
+        (new Stage_First_Step())->render();
     }
 
     /** Opens the result box with its title and first line; the caller closes it. */
