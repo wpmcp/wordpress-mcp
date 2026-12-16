@@ -63,7 +63,7 @@ final class Acf_Dynamic_Tag
 
         $tag = self::tag_for($type);
         if ('' === $tag) {
-            return new \WP_Error('unsupported_acf_field', "ACF field '{$name}' is a {$type} field, which no Elementor Pro ACF tag reads. Nothing was written.");
+            return new \WP_Error('unsupported_acf_field', "ACF field '{$name}' has type \"{$type}\", which no Elementor Pro ACF tag reads. Nothing was written.");
         }
 
         return ['tag_name' => $tag, 'key' => $key . ':' . $name];
