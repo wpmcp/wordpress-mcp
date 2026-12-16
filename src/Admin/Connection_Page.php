@@ -20,6 +20,7 @@ use WPMCP\Admin\Connection\Instructions_View;
 use WPMCP\Admin\Connection\Provisioned;
 use WPMCP\Admin\Connection\Sign_In;
 use WPMCP\Admin\Connection\Snippet_View;
+use WPMCP\Admin\Connection\Stage_First_Step;
 use WPMCP\Admin\Connection\Wp_Activity_Store;
 use WPMCP\Admin\Connection\Wp_Evidence_Source;
 use WPMCP\Auth\Client_Access;
@@ -414,6 +415,7 @@ class Connection_Page
         Management_Access::add_handler('admin_post_wpmcp_download_bundle', [$this, 'download_bundle']);
         Management_Access::add_handler('wp_ajax_' . self::AJAX_CREATE, [$this, 'ajax_create']);
         Management_Access::add_handler('wp_ajax_' . self::AJAX_CHECK, [$this, 'ajax_check']);
+        Management_Access::add_handler('admin_post_wpmcp_dismiss_stage_first_step', [$this, 'dismiss_stage_first_step']);
         add_action('admin_enqueue_scripts', [$this, 'enqueue_assets']);
         add_filter('rest_post_dispatch', [Activity_Hook::class, 'on_rest_post_dispatch'], 99, 3);
     }
@@ -422,6 +424,12 @@ class Connection_Page
     public function ajax_create(): void
     {
         $this->ajax()->create();
+    }
+
+    /** admin-post: hide the stage-first step for this user (Stage_First_Step::handle_dismiss()). */
+    public function dismiss_stage_first_step(): void
+    {
+        (new Stage_First_Step())->handle_dismiss();
     }
 
     /** admin-ajax: check a connection (Connection_Ajax::check()). */
