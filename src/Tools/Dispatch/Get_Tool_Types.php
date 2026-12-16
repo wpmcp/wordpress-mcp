@@ -25,8 +25,8 @@ if (! defined('ABSPATH')) {
  * back under unknown. A search ranks its hits like list-tools
  * (Tool_Search) and declares the first `limit`.
  *
- * Registered on the full surface only: the compact surface stays the five
- * core tools (Tool_Exposure::COMPACT_CORE), and compact clients reach this
+ * Registered on the full surface only: it is not one of the compact core
+ * tools (Tool_Exposure::COMPACT_CORE), and compact clients reach this
  * tool through call-tool.
  */
 final class Get_Tool_Types

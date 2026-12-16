@@ -33,8 +33,8 @@ if (! defined('ABSPATH')) {
  *  - Only wpmcp's own registered tools can be steps (Call_Tool's
  *    allowlist). The meta-tools and run-plan itself are refused, so a plan
  *    cannot nest or wrap the dispatcher. run-plan is not one of the
- *    compact-mode meta-tools (the compact surface stays the same five
- *    tools); in compact mode it is reached through call-tool, and its
+ *    compact-mode meta-tools (it is not in Tool_Exposure::COMPACT_CORE);
+ *    in compact mode it is reached through call-tool, and its
  *    steps still each run their own checks.
  *  - Write steps (#1700) run only where Pro tools run (Registrar's tier
  *    rule); elsewhere a plan with one is refused before ANY step runs, or

@@ -13,13 +13,13 @@ Before this split every default-off integration op and `woo-write` op answered `
 
 ## Compact tool surface
 
-wpmcp registers up to 407 tools, depending on licence and active plugins. Some MCP clients cap tool counts outright, and all of them pay token cost for every `tools/list`. **Compact mode** collapses the advertised surface to five tools: `list-tools`, `get-tool-schema`, `call-tool`, plus the connection basics `get-connection-info` and `get-site-context`, while every other tool stays reachable through `call-tool`.
+wpmcp registers up to 407 tools, depending on licence and active plugins. Some MCP clients cap tool counts outright, and all of them pay token cost for every `tools/list`. **Compact mode** collapses the advertised surface to seven tools: `list-tools`, `get-tool-schema`, `call-tool`, the connection basics `get-connection-info` and `get-site-context`, and the read-only `search` and `fetch` (see [Connect ChatGPT](../connect-chatgpt.md)), while every other tool stays reachable through `call-tool`.
 
 Compact mode is exposure-only and off by default. It never changes which abilities are registered and it is not a permission boundary: a dispatched call runs the target tool's own capability check, governance, identity scope, license check, rate limit, input validation, and snapshot/rollback behavior exactly as a direct call would (a conformance suite sweeps the entire surface in both modes to prove it). `call-tool` refuses abilities that were not registered by wpmcp.
 
-Choose the mode site-wide with the `wpmcp_tool_exposure_mode` option (`full` or `compact`), per scoped identity via the identity's `exposure` field (`create-identity` accepts it; it overrides the site setting for that agent), or in code via the `wpmcp_tool_exposure_mode` filter. The `wpmcp_compact_exposed_abilities` filter can add tools to the compact core (the three meta-tools are always included).
+Choose the mode site-wide with the `wpmcp_tool_exposure_mode` option (`full` or `compact`), per scoped identity via the identity's `exposure` field (`create-identity` accepts it; it overrides the site setting for that agent), or in code via the `wpmcp_tool_exposure_mode` filter. The `wpmcp_compact_exposed_abilities` filter can add tools to the compact core or remove the connection basics, `search` and `fetch` (the three meta-tools are always included).
 
-Measured `tools/list` payload in the test environment (unlicensed, optional test plugins active): **full** about 136,000 bytes across 270 tools; **compact** about 2,200 bytes across 5 tools, a **98% reduction**. A checked-in budget test (`tests/free/MCP/ToolsListBudgetTest.php`) caps the compact payload and prints these numbers on every test run.
+Measured `tools/list` payload in the test environment (unlicensed, optional test plugins active): **full** about 149,000 bytes across 281 tools; **compact** about 2,850 bytes across 7 tools, a **98% reduction** (measured 2026-12-16). A checked-in budget test (`tests/free/MCP/ToolsListBudgetTest.php`) caps the compact payload and prints these numbers on every test run.
 
 ## New tools after updates
 
