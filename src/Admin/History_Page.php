@@ -182,7 +182,7 @@ class History_Page
         $steps = $entry->steps;
         $first = $entry->newest();
         $group = $entry->is_group();
-        $plan  = $entry->is_plan();
+        $plan  = $entry->is_plan_run();
 
         printf(
             '<li class="wpmcp-history__entry%s" data-state="%s"%s>',
@@ -475,7 +475,7 @@ class History_Page
         foreach ($groups as $group) {
             $entry  = new Entry($group);
             $oldest = $entry->oldest();
-            $entries[] = $entry->is_group() && ! $entry->is_plan() && 'post_create' !== $oldest->op->object_type
+            $entries[] = $entry->is_group() && ! $entry->is_plan_run() && 'post_create' !== $oldest->op->object_type
                 ? new Entry($group, Change_Summary::details($oldest->before, $entry->newest()->after))
                 : $entry;
         }
