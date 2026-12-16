@@ -7,6 +7,7 @@ namespace WPMCP\Admin\Connection;
 use WPMCP\Admin\Connection_Page;
 use WPMCP\Admin\Opt_In_Settings_Page;
 use WPMCP\Governance\Opt_In_Settings;
+use WPMCP\MCP\Registrar;
 use WPMCP\Tools\Content\Stage_First;
 
 if (! defined('ABSPATH')) {
@@ -22,6 +23,9 @@ if (! defined('ABSPATH')) {
  *    takes, so it is shown only to users who can act on it;
  *  - only while the switch is off (the opt-in screen or the filter in code)
  *    and only when this build ships the switch;
+ *  - only where Elementor is active: only the Elementor write tools read the
+ *    switch, so elsewhere it does nothing (wpmcp-pro#1093). Asked the way
+ *    those tools are gated (Registrar::requires_loaded on their requires);
  *  - one dismissal hides it for good, per user (nonce and capability
  *    checked, as Star_Prompt does).
  */
@@ -34,6 +38,9 @@ final class Stage_First_Step
     public const DISMISS_ACTION = 'wpmcp_dismiss_stage_first_step';
     public const NONCE_ACTION   = 'wpmcp_dismiss_stage_first_step';
 
+    /** The Elementor runtime the guarded write tools require (Pro Plugin_Slots::ELEMENTOR_RUNTIME). */
+    private const ELEMENTOR_RUNTIME = [ 'plugin' => [ 'elementor' => 'Elementor' ], 'class' => 'Elementor\\Plugin' ];
+
     public function should_show(int $user_id): bool
     {
         if ($user_id <= 0 || ! user_can($user_id, 'manage_options')) {
@@ -43,7 +50,9 @@ final class Stage_First_Step
             return false;
         }
 
-        return isset(Opt_In_Settings::groups()[ Stage_First::FILTER ]) && ! Stage_First::is_on();
+        return isset(Opt_In_Settings::groups()[ Stage_First::FILTER ])
+            && ! Stage_First::is_on()
+            && Registrar::requires_loaded(self::ELEMENTOR_RUNTIME, 'elementor');
     }
 
     /** Draws the step for the current user, or nothing. */
