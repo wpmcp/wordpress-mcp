@@ -201,6 +201,7 @@ final class Design_System_Analyzer
             'offset'                 => $offset,
             'fields'                 => 'ids',
             'no_found_rows'          => true,
+            // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.SuppressFilters_suppress_filters -- site-wide design-system scan: a language filter (Polylang, WPML) or another plugin's posts_* filter must not hide Elementor pages from the report.
             'suppress_filters'       => true,
             'update_post_term_cache' => false,
         ]);
