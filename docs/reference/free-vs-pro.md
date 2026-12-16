@@ -4,7 +4,7 @@ Moved from the repository README; the short overview is in [README.md](../../REA
 
 ## Free vs Pro
 
-The free plugin (this repo) is fully functional: the safety engine, Gutenberg editing, one-click rollback, and snapshot history. Pro adds 133 tools, including Elementor deep editing, the other page builders in [Page builder support](page-builders.md#page-builder-support), and the agent memory tools. Plans and licences are at [wpmcp-pro.com](https://wpmcp-pro.com/pricing): Pro comes from the Freemius checkout there (the licence key and the Pro download, also kept in your Freemius account), not from GitHub releases, which carry the free plugin only. WPMCP Pro is a separate plugin that deactivates the free one when you activate it; [Installation](installation.md#wp-mcp-pro) has the steps.
+The free plugin (this repo) is fully functional: the safety engine, Gutenberg editing, one-click rollback, and snapshot history. Pro adds 128 tools, including Elementor deep editing, the other page builders in [Page builder support](page-builders.md#page-builder-support), and the agent memory tools. Plans and licences are at [wpmcp-pro.com](https://wpmcp-pro.com/pricing): Pro comes from the Freemius checkout there (the licence key and the Pro download, also kept in your Freemius account), not from GitHub releases, which carry the free plugin only. WPMCP Pro is a separate plugin that deactivates the free one when you activate it; [Installation](installation.md#wp-mcp-pro) has the steps.
 
 ### What else Pro adds
 
