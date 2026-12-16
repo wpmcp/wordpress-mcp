@@ -1473,7 +1473,7 @@ Admin and tooling:
 == Upgrade Notice ==
 
 = 2.3.0 =
-Changed defaults: you, not the AI, confirm order moves that can capture or void a payment; activating a plugin or theme the AI installed needs the install-activation opt-in; code in page builder data needs unfiltered_html; WPMCP Pro asks before Elementor changes that reach many pages. New: free Elementor reads, ChatGPT search and fetch, run-plan with one undo per plan, and Stage-first editing.
+Changed defaults: you confirm order moves that can capture or void a payment, not the AI; activating a plugin the AI installed needs the install-activation opt-in; page builder code needs unfiltered_html. New: free Elementor reads, ChatGPT search and fetch, run-plan with plan undo, Stage-first.
 
 = 2.2.2 =
 Fixes Claude Desktop connections: after updating, download the extension again from WPMCP > Connection. Also fixes connecting on plain permalinks, and redesigns the license activation, Agent History and Upgrade screens.

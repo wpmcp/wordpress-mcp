@@ -472,7 +472,7 @@ Admin:
 == Upgrade Notice ==
 
 = {{VERSION}} =
-Changed defaults: you, not the AI, confirm order moves that can capture or void a payment; activating a plugin or theme the AI installed needs the install-activation opt-in; code in page builder data needs unfiltered_html. New: ChatGPT search and fetch, read plans, Stage-first editing, Elementor Theme Builder and design system reads.
+Changed defaults: you confirm order moves that can capture or void a payment, not the AI; activating a plugin the AI installed needs the install-activation opt-in; page builder code needs unfiltered_html. New: ChatGPT search and fetch, read plans, Stage-first editing, Elementor reads.
 
 = 2.2.2 =
 Fixes Claude Desktop connections: after updating, download the extension again from WPMCP > Connection. Also fixes connecting on plain permalinks, and redesigns Agent History.
