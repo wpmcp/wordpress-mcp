@@ -674,7 +674,7 @@ class Analytics_Adapter
         $request = new \WP_REST_Request('GET', '/google-site-kit/v1/' . $route);
         $request->set_query_params($args);
         try {
-            $response = rest_do_request($request);
+            $response = \WPMCP\Governance\Call_Source::guard(static fn () => rest_do_request($request));
         } catch (\Throwable $e) {
             return new \WP_Error(
                 'wpmcp_sitekit_request_failed',

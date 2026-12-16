@@ -214,7 +214,7 @@ class Get_Site_Health
             return self::not_completed($id, 'async', $test, 'The test endpoint is not a REST route on this site.');
         }
 
-        $response = rest_do_request(new \WP_REST_Request('GET', $route));
+        $response = \WPMCP\Governance\Call_Source::guard(static fn () => rest_do_request(new \WP_REST_Request('GET', $route)));
         $data     = $response->get_data();
         if ($response->is_error() || ! is_array($data)) {
             return self::not_completed($id, 'async', $test, 'The test endpoint returned an error.');

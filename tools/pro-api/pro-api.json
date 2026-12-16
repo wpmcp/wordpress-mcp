@@ -978,6 +978,101 @@
                 }
             }
         },
+        "WPMCP\\Governance\\Call_Source": {
+            "kind": "class",
+            "constants": [
+                "CLI",
+                "MCP",
+                "PHP",
+                "REST",
+                "SERVER"
+            ],
+            "methods": {
+                "classify_route": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "route",
+                            "type": "string"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "string"
+                },
+                "current": {
+                    "static": true,
+                    "params": [],
+                    "required": 0,
+                    "return": "string"
+                },
+                "enter": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "source",
+                            "type": "string"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "void"
+                },
+                "enter_rest": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "response",
+                            "type": null
+                        },
+                        {
+                            "name": "handler",
+                            "type": null,
+                            "default": "NULL"
+                        },
+                        {
+                            "name": "request",
+                            "type": null,
+                            "default": "NULL"
+                        }
+                    ],
+                    "required": 1,
+                    "return": null
+                },
+                "guard": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "fn",
+                            "type": "callable"
+                        }
+                    ],
+                    "required": 1,
+                    "return": null
+                },
+                "leave": {
+                    "static": true,
+                    "params": [],
+                    "required": 0,
+                    "return": "void"
+                },
+                "leave_rest": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "response",
+                            "type": null
+                        }
+                    ],
+                    "required": 1,
+                    "return": null
+                },
+                "register": {
+                    "static": true,
+                    "params": [],
+                    "required": 0,
+                    "return": "void"
+                }
+            }
+        },
         "WPMCP\\Governance\\Code_Exec_Network_Gate": {
             "kind": "class",
             "constants": [
@@ -2986,6 +3081,21 @@
                         {
                             "name": "a",
                             "type": "WPMCP\\MCP\\Ability"
+                        },
+                        {
+                            "name": "slug",
+                            "type": "string"
+                        }
+                    ],
+                    "required": 2,
+                    "return": "bool"
+                },
+                "requires_loaded": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "requires",
+                            "type": "array"
                         },
                         {
                             "name": "slug",

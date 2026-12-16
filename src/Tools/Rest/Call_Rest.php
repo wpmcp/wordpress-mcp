@@ -102,7 +102,7 @@ class Call_Rest
             }
         }
 
-        $response = rest_do_request($request);
+        $response = \WPMCP\Governance\Call_Source::guard(static fn () => rest_do_request($request));
         $body     = $response->get_data();
 
         // WooCommerce's payment gateway routes return each gateway's
