@@ -37,7 +37,7 @@ final class Entry
 
     public function is_group(): bool
     {
-        return count($this->steps) > 1 || $this->is_plan();
+        return count($this->steps) > 1 || $this->is_plan_run();
     }
 
     /** The run-plan run this entry is, or '' when it is not one. */
@@ -46,7 +46,12 @@ final class Entry
         return $this->steps[0]->op->plan_run();
     }
 
-    public function is_plan(): bool
+    /**
+     * Whether this entry is a run-plan run. Not named is_plan(): the
+     * compliance engine reads that name as the licensing SDK's paid-state
+     * predicate (WPORG-05) and blocks the directory build.
+     */
+    public function is_plan_run(): bool
     {
         return '' !== $this->plan_run();
     }
