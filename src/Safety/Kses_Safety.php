@@ -181,10 +181,21 @@ final class Kses_Safety
         }
         $markup = null === $code ? [[], []] : [$code->markup($before), $code->markup($after)];
         $known  = array_fill_keys([...Decoded_Tree::strings($before), ...$markup[0]], true);
-        foreach ([...Decoded_Tree::strings($after), ...$markup[1]] as $value) {
-            if (! isset($known[ $value ]) && ! Markup_Equivalence::same($value, wp_kses_post($value))) {
-                return $this->refusal($subject);
+        // Post meta skips kses, so this is a judgement, not a prediction of what
+        // core stores: judge the CSS display property as WordPress 7.1 and
+        // later do. Before 7.1 safe_style_css left it out, so a builder's own
+        // hidden wrapper (Thrive's style="display: none !important" config
+        // element) read as markup kses changes and the write was refused.
+        $allow_display = static fn ($properties): array => in_array('display', (array) $properties, true) ? (array) $properties : [...(array) $properties, 'display'];
+        add_filter('safe_style_css', $allow_display, PHP_INT_MAX);
+        try {
+            foreach ([...Decoded_Tree::strings($after), ...$markup[1]] as $value) {
+                if (! isset($known[ $value ]) && ! Markup_Equivalence::same($value, wp_kses_post($value))) {
+                    return $this->refusal($subject);
+                }
             }
+        } finally {
+            remove_filter('safe_style_css', $allow_display, PHP_INT_MAX);
         }
 
         return null;
