@@ -708,7 +708,7 @@ final class FunnelKit_Writes
         }
 
         FunnelKit_Funnel_Snapshot::forget_cached_funnel();
-        $response = rest_do_request($request);
+        $response = \WPMCP\Governance\Call_Source::guard(static fn () => rest_do_request($request));
         FunnelKit_Funnel_Snapshot::forget_cached_funnel();
         $status   = $response->get_status();
         $data     = $response->get_data();

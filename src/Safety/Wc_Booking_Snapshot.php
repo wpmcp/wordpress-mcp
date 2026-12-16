@@ -339,7 +339,7 @@ final class Wc_Booking_Snapshot
         foreach ($query as $key => $value) {
             $request->set_param($key, $value);
         }
-        $response = rest_do_request($request);
+        $response = \WPMCP\Governance\Call_Source::guard(static fn () => rest_do_request($request));
         if ($response->is_error()) {
             return $response->as_error();
         }

@@ -688,6 +688,7 @@ class Registrar
      * (Stage_First_Step and the Elementor write tools, wpmcp-pro#1093).
      *
      * @param array<mixed> $requires
+     * @api pro
      */
     public static function requires_loaded(array $requires, string $slug): bool
     {
@@ -1255,7 +1256,11 @@ class Registrar
                 ++self::$call_id;
             }
             try {
-                $result = ($a->handler)(...$args);
+                // Guarded: a handler that throws inside an in-process REST
+                // request, or leaves a source pushed, cannot leave it on
+                // Call_Source's stack for the rest of the request (2.3.0).
+                $handler = $a->handler;
+                $result  = \WPMCP\Governance\Call_Source::guard(static fn () => is_callable($handler) ? $handler(...$args) : throw new \LogicException('The handler of ' . $a->name . ' is not callable.'));
                 if (1 === self::$depth && ! is_wp_error($result)) {
                     /**
                      * Filters an outermost tool call's successful result
