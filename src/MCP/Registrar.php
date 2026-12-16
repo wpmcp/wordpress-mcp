@@ -679,11 +679,23 @@ class Registrar
      */
     public static function requirement_loaded(Ability $a, string $slug): bool
     {
+        return self::requires_loaded($a->requires, $slug);
+    }
+
+    /**
+     * requirement_loaded() for a requires list with no Ability, so a screen
+     * that speaks for a group of tools asks the same question they do
+     * (Stage_First_Step and the Elementor write tools, wpmcp-pro#1093).
+     *
+     * @param array<mixed> $requires
+     */
+    public static function requires_loaded(array $requires, string $slug): bool
+    {
         if (isset(self::$plugin_loaded_for_tests[ $slug ])) {
             return self::$plugin_loaded_for_tests[ $slug ];
         }
-        $class    = $a->requires['class'] ?? null;
-        $function = $a->requires['function'] ?? null;
+        $class    = $requires['class'] ?? null;
+        $function = $requires['function'] ?? null;
         if (is_string($class) && '' !== $class) {
             return class_exists($class);
         }
