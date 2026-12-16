@@ -308,6 +308,36 @@ No. Nothing here requires registration. Stock image search with Pexels or Unspla
 == Changelog ==
 
 = {{VERSION}} =
+A feature release. ChatGPT can search and fetch your content, an AI app can send several read calls as one plan, Elementor reads cover Theme Builder templates, global classes and variables, and a new Stage-first switch has the AI edit a copy of a published page and show you the difference before it goes live. Read "Changed defaults" before upgrading a store or a site that installs plugins through an AI app.
+
+New:
+
+* ChatGPT search and fetch: two read-only tools named search and fetch, the names ChatGPT's connectors and deep research look for. search finds posts and pages the signed-in user may read; fetch returns one of them as plain text with its link. Compact tool mode advertises seven tools: search and fetch join list-tools, get-tool-schema, call-tool, get-connection-info and get-site-context. The wpmcp_compact_exposed_abilities filter removes them.
+* run-plan: an AI app can send several read calls as one plan (up to 20 steps; a step can use an earlier step's result, repeat over a list of up to 50 items, or run only when a condition holds) and get one answer back. Every step goes through the same permission checks as a direct call. A plan with a write step is refused before anything runs.
+* Stage-first editing (WPMCP > Opt-in operations, off by default). With it on, the AI cannot change a published page directly: it makes a staged copy (duplicate-post with stage:true), shows what publishing would change (diff_stage, down to the Elementor elements added, removed and changed), then publishes the copy (publish_stage), which reads the page back and reports any field another plugin changed on the way.
+* Code mode, for AI apps that write code to call tools: get-tool-types returns TypeScript declarations for tools by name or by search, call-tool takes select, max_items and max_bytes, and list-tools search ranks its hits, shows each hit's call signature and says why a hit is unavailable.
+* Output schemas: the most used read tools now describe the fields of their answer.
+* Elementor: list-theme-templates, get-theme-template and resolve-theme-template read Theme Builder templates and their display conditions; list-global-classes and list-global-variables read Elementor 4's classes and variables and say which are in use; list-dynamic-tags and detect-elementor-version read the site's setup. get-global-settings with analyze:true reviews the site's design system across its Elementor pages, get-page-snapshot adds a compact element tree and reports hard-coded colours and fonts, get-rendered-html with render_map lists elements missing from the page visitors see, and list-widgets searches Elementor's icons.
+* A write that names no session is recorded under the connection's own session, so one chat's changes are undone together; rollback-session accepts session_id "current".
+* Audit rows name the WordPress user and how the app signed in, and the request log names the AI app and the user separately.
+
+Changed defaults:
+
+* Completing, processing, cancelling or refunding an order with update-order-status is now confirmed by you, not by the AI: your AI app asks you to Confirm or Decline when it can, otherwise a notice in wp-admin lists the request with Approve and Deny. confirm:true in the AI's call no longer counts.
+* While the install-activation opt-in is off, activate-plugin and switch-theme refuse a plugin or theme that WPMCP itself installed, so installing and then activating in a second call no longer gets around the opt-in. A plugin or theme a person installed activates as before.
+* Code in page builder data needs the unfiltered_html capability, the rule WordPress already applies to scripts in content: custom CSS, raw attributes, dynamic content that outputs HTML, and style values that would break out of their CSS rule. Administrators of a single site have it.
+* The database row tools, restoring a backup, rewriting site URLs and update-option on page builder options need unfiltered_html too, and the row tools refuse WP MCP's own option rows.
+* apply-change-set and import-content write post meta only through the same checks as set-post-meta, and apply-change-set asks, for each entry, the tool that would make that write alone.
+* Reads follow each post's permissions more closely: a caller who cannot edit a post sees only its public custom fields, media listings follow the parent post, and unregistered post types return nothing below manage_options.
+* Undoing a profile edit no longer brings back a role changed since, and removes only the keys the edit itself wrote.
+* Google Site Kit reports are read as the signed-in user, so Site Kit's own access rules apply; reads through Site Kit's dashboard sharing need the site's opt-in.
+
+Security:
+
+* App registration (OAuth) has a site-wide hourly limit, size limits on the request, the app name and its redirect addresses, and the consent screen labels a name the app chose itself as not verified and warns about an app registered in the last 15 minutes.
+* sideload-image fetches through the same guard as other remote images, and CSS url() targets are read as a browser reads them before the same-host check.
+
+= 2.2.2 =
 A fix release: Claude Desktop connects again with the downloaded extension, and Agent History is redesigned.
 
 Fixes:
@@ -442,6 +472,9 @@ Admin:
 == Upgrade Notice ==
 
 = {{VERSION}} =
+Changed defaults: you, not the AI, confirm order moves that can capture or void a payment; activating a plugin or theme the AI installed needs the install-activation opt-in; code in page builder data needs unfiltered_html. New: ChatGPT search and fetch, read plans, Stage-first editing, Elementor Theme Builder and design system reads.
+
+= 2.2.2 =
 Fixes Claude Desktop connections: after updating, download the extension again from WPMCP > Connection. Also fixes connecting on plain permalinks, and redesigns Agent History.
 
 = 2.2.1 =

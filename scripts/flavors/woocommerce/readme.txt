@@ -145,6 +145,29 @@ Same safety core, same snapshot engine, scoped to what a WooCommerce store needs
 == Changelog ==
 
 = {{VERSION}} =
+A safety release for stores. Order moves that can capture or void a payment are now confirmed by you, not by the AI, read tools describe the fields of their answers, and one chat's changes are undone together. Read "Changed defaults" before upgrading.
+
+New:
+
+* Output schemas: the most used read tools, list-products and list-orders among them, now describe the fields of their answer, so AI apps know what to expect.
+* duplicate-post with diff_stage shows what publishing a staged copy would change, and publish_stage reads the page back after publishing and reports any field another plugin changed on the way.
+* A write that names no session is recorded under the connection's own session, so one chat's changes are undone together; rollback-session accepts session_id "current".
+* Audit rows name the WordPress user and how the app signed in, and the request log names the AI app and the user separately.
+
+Changed defaults:
+
+* Completing, processing, cancelling or refunding an order with update-order-status is now confirmed by you, not by the AI. confirm:true in the AI's call no longer counts. If your AI app can ask you, it shows a Confirm or Decline prompt every time, and the order changes only after you confirm. If it cannot ask, nothing changes: the reply is approval_required with an approval_id, a notice in wp-admin lists the request with Approve and Deny, and the AI repeats the same call with that approval_id within 10 minutes of your approval. An approval is used once and only for that exact call.
+* While the install-activation opt-in is off, activate-plugin refuses a plugin that WPMCP itself installed, so installing and then activating in a second call no longer gets around the opt-in. A plugin a person installed activates as before.
+* import-content writes post meta only through the same checks as set-post-meta: protected keys are never imported, and for a user without unfiltered_html neither are values WordPress would strip or serialized data.
+* Reads follow each post's permissions more closely: a caller who cannot edit a post sees only its public custom fields, and media listings follow the parent post.
+* Undoing a profile edit no longer brings back a role changed since, and removes only the keys the edit itself wrote.
+
+Security:
+
+* App registration (OAuth) has a site-wide hourly limit, size limits on the request, the app name and its redirect addresses, and the consent screen labels a name the app chose itself as not verified and warns about an app registered in the last 15 minutes.
+* sideload-image fetches through the same guard as other remote images.
+
+= 2.2.2 =
 A fix release: Claude Desktop connects again with the downloaded extension, and Agent History is redesigned.
 
 Fixes:
@@ -260,6 +283,9 @@ Admin:
 == Upgrade Notice ==
 
 = {{VERSION}} =
+Changed defaults: you, not the AI, confirm order moves that can capture or void a payment, and activating a plugin the AI installed needs the install-activation opt-in. Read the changelog before upgrading a store.
+
+= 2.2.2 =
 Fixes Claude Desktop connections: after updating, download the extension again from WPMCP > Connection. Also fixes connecting on plain permalinks, and redesigns Agent History.
 
 = 2.2.1 =
