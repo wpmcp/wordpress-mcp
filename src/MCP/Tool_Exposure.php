@@ -67,8 +67,12 @@ class Tool_Exposure
     ];
 
     /**
-     * The full compact-mode surface: the meta-tools plus the connection
-     * basics an agent needs to orient itself before discovering the rest.
+     * The full compact-mode surface: the meta-tools, the connection basics
+     * an agent needs to orient itself before discovering the rest, and the
+     * read-only search and fetch pair that ChatGPT's connector mode and deep
+     * research look for by name (wpmcp-pro#240, owner decision 2026-12-16,
+     * #1094). The wpmcp_compact_exposed_abilities filter can drop any of the
+     * last four.
      * @api pro
      */
     public const COMPACT_CORE = [
@@ -77,6 +81,8 @@ class Tool_Exposure
         'wpmcp/call-tool',
         'wpmcp/get-connection-info',
         'wpmcp/get-site-context',
+        'wpmcp/search',
+        'wpmcp/fetch',
     ];
 
     /**
@@ -127,7 +133,7 @@ class Tool_Exposure
     /**
      * The curated set of ability names advertised in compact mode. The
      * wpmcp_compact_exposed_abilities filter can widen (or trim the
-     * connection basics from) this set, but the meta-tools are always
+     * connection basics, search and fetch from) this set, but the meta-tools are always
      * force-included: exposure without a dispatcher is a dead surface.
      *
      * This is an exposure list, not a permission decision - see the class

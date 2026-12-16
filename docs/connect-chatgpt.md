@@ -41,7 +41,7 @@ ChatGPT's read and fetch access, and deep research, look for two tools named exa
 - `search` takes a `query` and returns `results`: up to 10 posts, pages and other public content types, each with an `id`, a `title` and a `url`. It uses WordPress's own search, so it works before the search-content index is built.
 - `fetch` takes an `id` from `search` and returns the `id`, `title`, plain `text`, `url` and `metadata` (post type, status, published and modified dates in UTC).
 
-Both are read-only and work on a read-only connection. They return only what the signed-in user can read: other users' private posts and plugin-internal content are left out of `search`, and `fetch` refuses those and password-protected posts the user cannot edit. When a site uses compact tool mode, add them to the advertised set with the `wpmcp_compact_exposed_abilities` filter (`wpmcp/search`, `wpmcp/fetch`).
+Both are read-only and work on a read-only connection. They return only what the signed-in user can read: other users' private posts and plugin-internal content are left out of `search`, and `fetch` refuses those and password-protected posts the user cannot edit. Compact tool mode advertises them too, as two of its seven tools; a site that does not want them there removes `wpmcp/search` and `wpmcp/fetch` with the `wpmcp_compact_exposed_abilities` filter.
 
 ## What ChatGPT does on the wire
 

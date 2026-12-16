@@ -20,7 +20,7 @@ Arguments: `names` (a list of tool names), or `search` (a term, ranked like `wpm
 - `tools`: the tool names declared, in order; `total`: how many matched; `truncated: true` when a search had more hits than `limit`.
 - `unknown`: names in `names` that are not registered on this site (a Pro tool without a license, a tool whose plugin is not active, a typo).
 
-The tool is read-only and on the full tool surface. On the compact surface, call it through `wpmcp/call-tool`. The declarations are checked with `tsc --noEmit` in strict mode in the test suite, for every tool.
+The tool is read-only and on the full tool surface. The compact surface advertises seven tools (`list-tools`, `get-tool-schema`, `call-tool`, `get-connection-info`, `get-site-context`, `search` and `fetch`), so there, call it through `wpmcp/call-tool`. The declarations are checked with `tsc --noEmit` in strict mode in the test suite, for every tool.
 
 ## Worked example: refund a customer's newest order (WooCommerce)
 
