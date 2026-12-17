@@ -6,7 +6,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-09T04:58:38+00:00\n"
+"POT-Creation-Date: 2026-12-17T10:20:16+00:00\n"
 "Project-Id-Version: WPMCP\n"
 "Report-Msgid-Bugs-To: \n"
 "X-Domain: wpmcp\n"
@@ -18,13 +18,13 @@ msgstr ""
 
 #: Admin/Ability_Grid_Page.php:107
 #: Admin/Connection/Connection_Ajax.php:57
-#: Admin/Connection_Page.php:107
-#: Admin/Opt_In_Settings_Page.php:75
+#: Admin/Connection_Page.php:108
+#: Admin/Opt_In_Settings_Page.php:81
 msgid "Security check failed. Reload the page and try again."
 msgstr ""
 
 #: Admin/Ability_Grid_Page.php:119
-#: Admin/Connection_Page.php:147
+#: Admin/Connection_Page.php:148
 msgid "Unknown action."
 msgstr ""
 
@@ -87,8 +87,8 @@ msgid "disabled"
 msgstr ""
 
 #: Admin/Ability_Grid_Page.php:445
-#: Plugin.php:1136
-#: Plugin.php:1137
+#: Plugin.php:1171
+#: Plugin.php:1172
 msgctxt "admin menu"
 msgid "Abilities"
 msgstr ""
@@ -100,7 +100,7 @@ msgstr ""
 #. translators: 1: ability name, 2: enabled/disabled.
 #. translators: 1: filter name, 2: on/off.
 #: Admin/Ability_Grid_Page.php:457
-#: Admin/Opt_In_Settings_Page.php:172
+#: Admin/Opt_In_Settings_Page.php:178
 #, php-format
 msgid "%1$s is now %2$s."
 msgstr ""
@@ -128,7 +128,7 @@ msgid "Switch on new tools after updates"
 msgstr ""
 
 #: Admin/Ability_Grid_Page.php:496
-#: Admin/Connection_Page.php:1576
+#: Admin/Connection_Page.php:1600
 msgid "Save"
 msgstr ""
 
@@ -165,12 +165,12 @@ msgid "Disable all"
 msgstr ""
 
 #: Admin/Ability_Grid_Page.php:560
-#: Privacy/Personal_Data.php:379
+#: Privacy/Personal_Data.php:393
 msgid "Ability"
 msgstr ""
 
 #: Admin/Ability_Grid_Page.php:561
-#: Admin/Skills_Settings_Page.php:84
+#: Admin/Skills_Settings_Page.php:95
 msgid "Tier"
 msgstr ""
 
@@ -186,7 +186,7 @@ msgstr ""
 
 #: Admin/Ability_Grid_Page.php:564
 #: Admin/Ability_Grid_Page.php:728
-#: Admin/Opt_In_Settings_Page.php:184
+#: Admin/Opt_In_Settings_Page.php:190
 msgid "State"
 msgstr ""
 
@@ -297,6 +297,7 @@ msgid "Read more"
 msgstr ""
 
 #: Admin/Announcements.php:260
+#: Admin/Connection/Stage_First_Step.php:78
 #: Admin/New_Tools_Notice.php:73
 #: Admin/Redirects_Page.php:128
 msgid "Dismiss"
@@ -313,8 +314,8 @@ msgid "You are not allowed to export the request log."
 msgstr ""
 
 #: Admin/Audit_Log_Page.php:136
-#: Plugin.php:1099
-#: Plugin.php:1100
+#: Plugin.php:1134
+#: Plugin.php:1135
 msgctxt "admin menu"
 msgid "Audit Log"
 msgstr ""
@@ -346,7 +347,7 @@ msgid "Domain"
 msgstr ""
 
 #: Admin/Audit_Log_Page.php:207
-#: Admin/Audit_Log_Page.php:661
+#: Admin/Audit_Log_Page.php:663
 msgid "Session"
 msgstr ""
 
@@ -356,7 +357,7 @@ msgstr ""
 
 #. translators: %d: numeric user ID.
 #: Admin/Audit_Log_Page.php:215
-#: Admin/Audit_Log_Page.php:697
+#: Admin/Audit_Log_Page.php:699
 #, php-format
 msgid "User #%d"
 msgstr ""
@@ -371,14 +372,17 @@ msgstr[1] ""
 
 #: Admin/Audit_Log_Page.php:242
 #: Admin/Audit_Log_Page.php:373
-#: Admin/History_Page.php:55
+#: Admin/History_Page.php:359
+#: Admin/History_Page.php:394
 msgid "Restore"
 msgstr ""
 
 #. translators: %s: date and time the change was undone, in the site timezone.
 #. translators: %s: date, time and time zone the change was undone.
+#. translators: %s: date and time the change was undone.
 #: Admin/Audit_Log_Page.php:247
-#: Admin/History_Page.php:33
+#: Admin/History_Page.php:60
+#: Admin/History_Page.php:371
 #, php-format
 msgid "Undone %s"
 msgstr ""
@@ -412,16 +416,16 @@ msgstr ""
 
 #: Admin/Audit_Log_Page.php:362
 #: Admin/Memory_Page.php:172
-#: Privacy/Personal_Data.php:510
+#: Privacy/Personal_Data.php:533
 msgid "Kind"
 msgstr ""
 
 #: Admin/Audit_Log_Page.php:363
-#: Admin/Connection_Page.php:1440
+#: Admin/Connection_Page.php:1464
 #: Admin/Redirects_Page.php:57
-#: Admin/Skills_Settings_Page.php:86
+#: Admin/Skills_Settings_Page.php:97
 #: Privacy/Amelia_Customers.php:151
-#: Privacy/Personal_Data.php:512
+#: Privacy/Personal_Data.php:535
 msgid "Status"
 msgstr ""
 
@@ -494,115 +498,120 @@ msgstr ""
 
 #: Admin/Audit_Log_Page.php:523
 #: Privacy/Personal_Data.php:222
-#: Privacy/Personal_Data.php:360
+#: Privacy/Personal_Data.php:369
 msgid "Tool"
 msgstr ""
 
 #: Admin/Audit_Log_Page.php:524
-#: Admin/Connection_Page.php:1439
-#: Privacy/Personal_Data.php:361
-msgid "Client"
+#: Privacy/Personal_Data.php:395
+msgid "User ID"
 msgstr ""
 
 #: Admin/Audit_Log_Page.php:525
-#: Privacy/Personal_Data.php:362
-msgid "Outcome"
+#: Admin/Connection_Page.php:1463
+#: Privacy/Personal_Data.php:370
+msgid "Client"
 msgstr ""
 
 #: Admin/Audit_Log_Page.php:526
-msgid "Duration"
+#: Privacy/Personal_Data.php:371
+msgid "Outcome"
 msgstr ""
 
 #: Admin/Audit_Log_Page.php:527
+msgid "Duration"
+msgstr ""
+
+#: Admin/Audit_Log_Page.php:528
 msgid "Undo point"
 msgstr ""
 
 #. translators: %s: machine-readable error code.
-#: Admin/Audit_Log_Page.php:539
+#: Admin/Audit_Log_Page.php:541
 #, php-format
 msgid "Error: %s"
 msgstr ""
 
-#: Admin/Audit_Log_Page.php:544
-#: Admin/Audit_Log_Page.php:620
+#: Admin/Audit_Log_Page.php:546
+#: Admin/Audit_Log_Page.php:622
 msgid "OK"
 msgstr ""
 
 #. translators: %d: duration in milliseconds.
-#: Admin/Audit_Log_Page.php:547
+#: Admin/Audit_Log_Page.php:549
 #, php-format
 msgid "%d ms"
 msgstr ""
 
-#: Admin/Audit_Log_Page.php:576
+#: Admin/Audit_Log_Page.php:578
 msgid "View in History"
 msgstr ""
 
-#: Admin/Audit_Log_Page.php:603
+#: Admin/Audit_Log_Page.php:605
 msgid "From date (UTC)"
 msgstr ""
 
-#: Admin/Audit_Log_Page.php:608
+#: Admin/Audit_Log_Page.php:610
 msgid "To date (UTC)"
 msgstr ""
 
-#: Admin/Audit_Log_Page.php:616
-#: Admin/Audit_Log_Page.php:658
+#: Admin/Audit_Log_Page.php:618
+#: Admin/Audit_Log_Page.php:660
 msgid "All users"
 msgstr ""
 
-#: Admin/Audit_Log_Page.php:617
-#: Admin/Audit_Log_Page.php:657
+#: Admin/Audit_Log_Page.php:619
+#: Admin/Audit_Log_Page.php:659
 msgid "All tools"
 msgstr ""
 
-#: Admin/Audit_Log_Page.php:620
+#: Admin/Audit_Log_Page.php:622
 msgid "Any outcome"
 msgstr ""
 
-#: Admin/Audit_Log_Page.php:620
-#: Privacy/Personal_Data.php:363
+#: Admin/Audit_Log_Page.php:622
+#: Privacy/Personal_Data.php:372
 msgid "Error"
 msgstr ""
 
-#: Admin/Audit_Log_Page.php:624
-#: Admin/Audit_Log_Page.php:672
-#: Admin/Opt_In_Settings_Page.php:183
+#: Admin/Audit_Log_Page.php:626
+#: Admin/Audit_Log_Page.php:674
+#: Admin/Opt_In_Settings_Page.php:189
 msgid "Filter"
 msgstr ""
 
-#: Admin/Audit_Log_Page.php:628
+#: Admin/Audit_Log_Page.php:630
 msgid "Export CSV"
 msgstr ""
 
 #. translators: %d: numeric user ID.
-#: Admin/Audit_Log_Page.php:697
+#: Admin/Audit_Log_Page.php:699
 msgid "No user"
 msgstr ""
 
 #. translators: 1: number of writes, 2: session id.
-#: Admin/Audit_Log_Page.php:713
+#: Admin/Audit_Log_Page.php:715
 #, php-format
 msgid "Undo %1$s writes from session %2$s, newest first? Each object goes back to how it was before the session. If any write cannot be undone, nothing is changed."
 msgstr ""
 
 #. translators: %s: number of writes undone.
-#: Admin/Audit_Log_Page.php:715
+#: Admin/Audit_Log_Page.php:717
 #, php-format
 msgid "Undid %s writes from the session."
 msgstr ""
 
-#: Admin/Audit_Log_Page.php:716
+#: Admin/Audit_Log_Page.php:718
 msgid "The session could not be undone."
 msgstr ""
 
 #. translators: %s: what the change was, e.g. "update-post: About (#12)".
-#: Admin/Audit_Log_Page.php:718
+#: Admin/Audit_Log_Page.php:720
 #, php-format
 msgid "Restore %s to how it was before this change? Anything changed on it since is overwritten."
 msgstr ""
 
-#: Admin/Audit_Log_Page.php:719
+#: Admin/Audit_Log_Page.php:721
 msgid "The change could not be restored."
 msgstr ""
 
@@ -643,7 +652,7 @@ msgid "MCP is off on this site, so all WPMCP tools refuse until you turn it back
 msgstr ""
 
 #: Admin/Connection/Check_View.php:51
-#: Admin/Connection_Page.php:1410
+#: Admin/Connection_Page.php:1434
 msgid "Waiting for approval"
 msgstr ""
 
@@ -688,7 +697,7 @@ msgid "This check reads what WordPress recorded: the password's first use, the M
 msgstr ""
 
 #: Admin/Connection/Check_View.php:102
-#: Admin/Connection_Page.php:998
+#: Admin/Connection_Page.php:1022
 msgid "Password accepted, no MCP request yet"
 msgstr ""
 
@@ -902,34 +911,34 @@ msgstr ""
 msgid "Choose what agents may do on the %s screen."
 msgstr ""
 
-#: Admin/Connection/Check_View.php:328
+#: Admin/Connection/Check_View.php:329
 msgid "Problem:"
 msgstr ""
 
-#: Admin/Connection/Check_View.php:337
-#: Admin/Connection_Page.php:1553
-#: Admin/OAuth_Consent_Page.php:220
+#: Admin/Connection/Check_View.php:338
+#: Admin/Connection_Page.php:1577
+#: Admin/OAuth_Consent_Page.php:232
 msgid "Read only"
 msgstr ""
 
-#: Admin/Connection/Check_View.php:338
+#: Admin/Connection/Check_View.php:339
 msgid "As a scoped identity"
 msgstr ""
 
-#: Admin/Connection/Check_View.php:339
-#: Admin/Connection_Page.php:1552
-#: Admin/OAuth_Consent_Page.php:218
+#: Admin/Connection/Check_View.php:340
+#: Admin/Connection_Page.php:1576
+#: Admin/OAuth_Consent_Page.php:230
 msgid "Full access"
 msgstr ""
 
 #. translators: %s: a time of day
-#: Admin/Connection/Check_View.php:352
+#: Admin/Connection/Check_View.php:353
 #, php-format
 msgid "today at %s"
 msgstr ""
 
 #. translators: 1: a date, 2: a time of day
-#: Admin/Connection/Check_View.php:359
+#: Admin/Connection/Check_View.php:360
 #, php-format
 msgid "on %1$s at %2$s"
 msgstr ""
@@ -939,12 +948,12 @@ msgid "The connection could not be created."
 msgstr ""
 
 #: Admin/Connection/Connection_Ajax.php:62
-#: Admin/Connection_Page.php:552
+#: Admin/Connection_Page.php:560
 msgid "Unknown app."
 msgstr ""
 
 #: Admin/Connection/Connection_Ajax.php:68
-#: Admin/Connection_Page.php:559
+#: Admin/Connection_Page.php:567
 msgid "That connection was not made on this screen."
 msgstr ""
 
@@ -1077,7 +1086,7 @@ msgid "Least privilege: pick a user with only the role this app needs. The app c
 msgstr ""
 
 #: Admin/Connection/Connect_View.php:166
-#: Admin/Skills_Settings_Page.php:82
+#: Admin/Skills_Settings_Page.php:93
 msgid "Name"
 msgstr ""
 
@@ -1559,603 +1568,629 @@ msgstr ""
 msgid "Copy"
 msgstr ""
 
-#: Admin/Connection_Page.php:103
+#: Admin/Connection/Stage_First_Step.php:68
+msgid "Recommended next step"
+msgstr ""
+
+#. translators: %s: link to the Stage-first editing switch
+#: Admin/Connection/Stage_First_Step.php:74
+#, php-format
+msgid "Turn on %s so AI changes to a live Elementor page go to a copy you review before it is published."
+msgstr ""
+
+#: Admin/Connection/Stage_First_Step.php:75
+msgid "Stage-first editing"
+msgstr ""
+
+#: Admin/Connection/Stage_First_Step.php:102
+#: Admin/Connection/Stage_First_Step.php:104
+msgid "You are not allowed to dismiss this step."
+msgstr ""
+
+#: Admin/Connection_Page.php:104
 msgid "You are not allowed to manage MCP connections on this site."
 msgstr ""
 
-#: Admin/Connection_Page.php:155
+#: Admin/Connection_Page.php:156
 msgid "That user does not exist."
 msgstr ""
 
-#: Admin/Connection_Page.php:159
+#: Admin/Connection_Page.php:160
 msgid "You are not allowed to create credentials for that user."
 msgstr ""
 
-#: Admin/Connection_Page.php:164
+#: Admin/Connection_Page.php:165
 msgid "Application Passwords are not available for that user on this site. They require HTTPS (or a local environment) and must not be disabled by another plugin."
 msgstr ""
 
-#: Admin/Connection_Page.php:170
+#: Admin/Connection_Page.php:171
 msgid "Already created. Lost the password? Revoke that connection on the Connections tab and create a new one."
 msgstr ""
 
-#: Admin/Connection_Page.php:228
-#: Admin/Connection_Page.php:248
-#: Admin/Connection_Page.php:255
+#: Admin/Connection_Page.php:229
+#: Admin/Connection_Page.php:249
+#: Admin/Connection_Page.php:256
 msgid "That OAuth client is not known to this site."
 msgstr ""
 
-#: Admin/Connection_Page.php:276
+#: Admin/Connection_Page.php:277
 msgid "That access level could not be applied."
 msgstr ""
 
-#: Admin/Connection_Page.php:291
+#: Admin/Connection_Page.php:292
 msgid "OAuth sign-in is fixed by WPMCP_OAUTH_ENABLED in wp-config.php, so this switch cannot change it."
 msgstr ""
 
-#: Admin/Connection_Page.php:292
+#: Admin/Connection_Page.php:293
 msgid "OAuth sign-in is fixed by the wpmcp_oauth_enabled filter in a plugin or mu-plugin, so this switch cannot change it."
 msgstr ""
 
-#: Admin/Connection_Page.php:306
+#: Admin/Connection_Page.php:307
 msgid "This setting is fixed by WPMCP_UNINSTALL_DELETE_DATA in wp-config.php."
 msgstr ""
 
-#: Admin/Connection_Page.php:309
-#: Admin/Connection_Page.php:1206
+#: Admin/Connection_Page.php:310
+#: Admin/Connection_Page.php:1230
 msgid "Only a network administrator can change this setting."
 msgstr ""
 
-#: Admin/Connection_Page.php:580
+#: Admin/Connection_Page.php:588
 msgid "The endpoint answers"
 msgstr ""
 
-#: Admin/Connection_Page.php:675
-#: Admin/Connection_Page.php:677
+#: Admin/Connection_Page.php:683
+#: Admin/Connection_Page.php:685
 msgid "You are not allowed to download the connection bundle."
 msgstr ""
 
-#: Admin/Connection_Page.php:719
-#: Plugin.php:1124
-#: Plugin.php:1125
+#: Admin/Connection_Page.php:727
+#: Plugin.php:1159
+#: Plugin.php:1160
 msgctxt "admin menu"
 msgid "Connection"
 msgstr ""
 
-#: Admin/Connection_Page.php:721
+#: Admin/Connection_Page.php:729
 msgid "MCP is on"
 msgstr ""
 
-#: Admin/Connection_Page.php:721
+#: Admin/Connection_Page.php:729
 msgid "MCP is off"
 msgstr ""
 
-#: Admin/Connection_Page.php:721
+#: Admin/Connection_Page.php:729
 msgid ". Change it on the Settings tab."
 msgstr ""
 
 #. translators: %s: site name
-#: Admin/Connection_Page.php:727
+#: Admin/Connection_Page.php:735
 #, php-format
 msgid "Connect an AI app to %s in four short steps."
 msgstr ""
 
-#: Admin/Connection_Page.php:734
+#: Admin/Connection_Page.php:742
 msgid "Connection screen sections"
 msgstr ""
 
-#: Admin/Connection_Page.php:735
-#: Admin/Connection_Page.php:924
+#: Admin/Connection_Page.php:743
+#: Admin/Connection_Page.php:948
 msgid "Connect an app"
 msgstr ""
 
-#: Admin/Connection_Page.php:736
+#: Admin/Connection_Page.php:744
 msgid "Connections"
 msgstr ""
 
-#: Admin/Connection_Page.php:737
+#: Admin/Connection_Page.php:745
 msgid "Settings"
 msgstr ""
 
-#: Admin/Connection_Page.php:742
+#: Admin/Connection_Page.php:750
 msgid "The endpoint address, OAuth discovery and the full server self-test are on the Settings tab, under Advanced."
 msgstr ""
 
-#: Admin/Connection_Page.php:860
+#: Admin/Connection_Page.php:868
 msgid "Removed from the list. Its application password had already been deleted in WordPress, so nothing could sign in with it."
 msgstr ""
 
-#: Admin/Connection_Page.php:861
+#: Admin/Connection_Page.php:869
 msgid "Application password revoked. The client it was issued to is disconnected."
 msgstr ""
 
-#: Admin/Connection_Page.php:864
+#: Admin/Connection_Page.php:872
 msgid "OAuth sign-in is on. ChatGPT and the Claude custom connector can now sign in."
 msgstr ""
 
-#: Admin/Connection_Page.php:865
+#: Admin/Connection_Page.php:873
 msgid "OAuth sign-in is off. New sign-ins are refused, and so are OAuth connections made earlier."
 msgstr ""
 
-#: Admin/Connection_Page.php:867
+#: Admin/Connection_Page.php:875
 msgid "OAuth client revoked. Its tokens no longer work."
 msgstr ""
 
-#: Admin/Connection_Page.php:869
+#: Admin/Connection_Page.php:877
 msgid "Management access saved."
 msgstr ""
 
-#: Admin/Connection_Page.php:875
+#: Admin/Connection_Page.php:883
 msgid "MCP is off on this site."
 msgstr ""
 
-#: Admin/Connection_Page.php:875
+#: Admin/Connection_Page.php:883
 msgid "All WPMCP tools refuse, for all apps and passwords, until you turn it back on."
 msgstr ""
 
-#: Admin/Connection_Page.php:880
-#: Admin/Connection_Page.php:1048
+#: Admin/Connection_Page.php:888
+#: Admin/Connection_Page.php:1072
 msgid "Turn MCP on"
 msgstr ""
 
-#: Admin/Connection_Page.php:890
+#: Admin/Connection_Page.php:898
 msgid "This site doesn't use HTTPS, so AI apps can't connect yet."
 msgstr ""
 
-#: Admin/Connection_Page.php:891
+#: Admin/Connection_Page.php:899
 msgid "WordPress keeps application passwords off on sites without HTTPS. Serve the site over HTTPS, then reload this page."
 msgstr ""
 
 #. translators: %s: site name
-#: Admin/Connection_Page.php:900
+#: Admin/Connection_Page.php:908
 #, php-format
 msgid "Network site: %s."
 msgstr ""
 
 #. translators: %s: site address
-#: Admin/Connection_Page.php:905
+#: Admin/Connection_Page.php:913
 #, php-format
 msgid "This screen connects apps to this site (%s). Each site in the network has its own address and its own connections. An application password belongs to the user, not the site, so it also signs in to other network sites where that user has a role."
 msgstr ""
 
-#: Admin/Connection_Page.php:922
+#. translators: 1: registered OAuth clients, 2: the most this site allows
+#: Admin/Connection_Page.php:928
+#, php-format
+msgid "%1$d of %2$d OAuth clients are registered. Unused clients are removed after a day."
+msgstr ""
+
+#: Admin/Connection_Page.php:946
 msgid "No apps connected yet"
 msgstr ""
 
-#: Admin/Connection_Page.php:923
+#: Admin/Connection_Page.php:947
 msgid "Connect your first AI app in four short steps."
 msgstr ""
 
-#: Admin/Connection_Page.php:932
+#: Admin/Connection_Page.php:956
 msgid "Apps with an application password"
 msgstr ""
 
-#: Admin/Connection_Page.php:933
+#: Admin/Connection_Page.php:957
 msgid "Revoke one and that app is disconnected at once. Last used is the newest MCP request the app made with its password, with the name the app reports."
 msgstr ""
 
-#: Admin/Connection_Page.php:936
+#: Admin/Connection_Page.php:960
 msgid "App"
 msgstr ""
 
-#: Admin/Connection_Page.php:937
+#: Admin/Connection_Page.php:961
 msgid "Signs in as"
 msgstr ""
 
-#: Admin/Connection_Page.php:938
+#: Admin/Connection_Page.php:962
 msgid "Created"
 msgstr ""
 
-#: Admin/Connection_Page.php:939
+#: Admin/Connection_Page.php:963
 msgid "Last used"
 msgstr ""
 
-#: Admin/Connection_Page.php:940
-#: Admin/Connection_Page.php:1442
+#: Admin/Connection_Page.php:964
+#: Admin/Connection_Page.php:1466
 msgid "Actions"
 msgstr ""
 
-#: Admin/Connection_Page.php:991
+#: Admin/Connection_Page.php:1015
 msgid "Removed outside WPMCP"
 msgstr ""
 
-#: Admin/Connection_Page.php:992
+#: Admin/Connection_Page.php:1016
 msgid "Its application password was deleted in WordPress, so nothing can sign in with it."
 msgstr ""
 
-#: Admin/Connection_Page.php:995
+#: Admin/Connection_Page.php:1019
 msgid "Unnamed MCP client"
 msgstr ""
 
-#: Admin/Connection_Page.php:1000
+#: Admin/Connection_Page.php:1024
 msgid "Not used yet"
 msgstr ""
 
-#: Admin/Connection_Page.php:1011
+#: Admin/Connection_Page.php:1035
 msgid "Remove from list"
 msgstr ""
 
 #. translators: %s: connection name
-#: Admin/Connection_Page.php:1013
+#: Admin/Connection_Page.php:1037
 #, php-format
 msgid "Remove %s from the list"
 msgstr ""
 
-#: Admin/Connection_Page.php:1017
-#: Admin/Connection_Page.php:1494
+#: Admin/Connection_Page.php:1041
+#: Admin/Connection_Page.php:1518
 msgid "Revoke"
 msgstr ""
 
 #. translators: %s: connection name
-#: Admin/Connection_Page.php:1019
+#: Admin/Connection_Page.php:1043
 #, php-format
 msgid "Revoke %s"
 msgstr ""
 
-#: Admin/Connection_Page.php:1040
+#: Admin/Connection_Page.php:1064
 msgid "MCP access"
 msgstr ""
 
-#: Admin/Connection_Page.php:1042
+#: Admin/Connection_Page.php:1066
 msgid "On: apps you connect can use WPMCP tools on this site. Turning it off is the quickest way to stop all agents at once."
 msgstr ""
 
-#: Admin/Connection_Page.php:1043
+#: Admin/Connection_Page.php:1067
 msgid "Off: all WPMCP tools refuse, for all apps and passwords."
 msgstr ""
 
-#: Admin/Connection_Page.php:1048
+#: Admin/Connection_Page.php:1072
 msgid "Turn MCP off"
 msgstr ""
 
-#: Admin/Connection_Page.php:1049
+#: Admin/Connection_Page.php:1073
 msgid "Off means every tool refuses at once, for every client and credential. Its state is shown in the admin bar."
 msgstr ""
 
-#: Admin/Connection_Page.php:1070
+#: Admin/Connection_Page.php:1094
 msgid "OAuth sign-in"
 msgstr ""
 
-#: Admin/Connection_Page.php:1072
+#: Admin/Connection_Page.php:1096
 msgid "OAuth is on."
 msgstr ""
 
-#: Admin/Connection_Page.php:1072
+#: Admin/Connection_Page.php:1096
 msgid "ChatGPT and the Claude custom connector can sign in, after a user approves them in the browser."
 msgstr ""
 
-#: Admin/Connection_Page.php:1074
+#: Admin/Connection_Page.php:1098
 msgid "OAuth is off."
 msgstr ""
 
-#: Admin/Connection_Page.php:1074
+#: Admin/Connection_Page.php:1098
 msgid "ChatGPT and the Claude custom connector sign in only with OAuth, so they can't connect until it is on."
 msgstr ""
 
 #. translators: %s: the switch label, Allow OAuth sign-in
-#: Admin/Connection_Page.php:1085
+#: Admin/Connection_Page.php:1109
 msgid "Turn OAuth sign-in off"
 msgstr ""
 
-#: Admin/Connection_Page.php:1085
+#: Admin/Connection_Page.php:1109
 #, php-format
 msgid "%s: turn on"
 msgstr ""
 
 #. translators: %s: the switch label, Allow OAuth sign-in
-#: Admin/Connection_Page.php:1096
+#: Admin/Connection_Page.php:1120
 #, php-format
 msgid "%s lets clients that sign in with OAuth connect, after a user approves them in the browser. Turning it off stops new sign-ins and refuses OAuth connections made earlier on their next request."
 msgstr ""
 
 #. translators: 1: the PHP line define('WPMCP_OAUTH_ENABLED', true);, 2: the filter name
-#: Admin/Connection_Page.php:1106
+#: Admin/Connection_Page.php:1130
 #, php-format
 msgid "For developers: %1$s in wp-config.php, or the %2$s filter in a plugin or mu-plugin, decides instead of this switch."
 msgstr ""
 
-#: Admin/Connection_Page.php:1115
+#: Admin/Connection_Page.php:1139
 msgid "This setting is fixed by WPMCP_OAUTH_ENABLED in wp-config.php; the switch is hidden while that line is there."
 msgstr ""
 
-#: Admin/Connection_Page.php:1116
+#: Admin/Connection_Page.php:1140
 msgid "This setting is fixed by the wpmcp_oauth_enabled filter in a plugin or mu-plugin; the switch is hidden while that filter is there."
 msgstr ""
 
-#: Admin/Connection_Page.php:1138
+#: Admin/Connection_Page.php:1162
 msgid "Advanced: endpoint, server self-test, OAuth discovery and proxies"
 msgstr ""
 
-#: Admin/Connection_Page.php:1139
+#: Admin/Connection_Page.php:1163
 msgid "MCP endpoint"
 msgstr ""
 
-#: Admin/Connection_Page.php:1140
+#: Admin/Connection_Page.php:1164
 msgid "Copy the endpoint address"
 msgstr ""
 
-#: Admin/Connection_Page.php:1140
+#: Admin/Connection_Page.php:1164
 msgid "Copied the endpoint address."
 msgstr ""
 
-#: Admin/Connection_Page.php:1142
+#: Admin/Connection_Page.php:1166
 msgid "Server self-test"
 msgstr ""
 
-#: Admin/Connection_Page.php:1143
+#: Admin/Connection_Page.php:1167
 msgid "Posts an MCP initialize request from this site to its own endpoint, without a password, and checks the answer."
 msgstr ""
 
-#: Admin/Connection_Page.php:1145
+#: Admin/Connection_Page.php:1169
 msgid "Last self-test:"
 msgstr ""
 
 #. translators: %s: date and time in the site timezone.
-#: Admin/Connection_Page.php:1150
+#: Admin/Connection_Page.php:1174
 #, php-format
 msgid "(%s)"
 msgstr ""
 
-#: Admin/Connection_Page.php:1153
+#: Admin/Connection_Page.php:1177
 msgid "Not run yet."
 msgstr ""
 
-#: Admin/Connection_Page.php:1171
+#: Admin/Connection_Page.php:1195
 msgid "Run self-test"
 msgstr ""
 
-#: Admin/Connection_Page.php:1177
-#: Admin/Connection_Page.php:1358
+#: Admin/Connection_Page.php:1201
+#: Admin/Connection_Page.php:1382
 msgid "OAuth discovery"
 msgstr ""
 
-#: Admin/Connection_Page.php:1178
+#: Admin/Connection_Page.php:1202
 msgid "OAuth is off, so this site publishes no OAuth discovery documents."
 msgstr ""
 
-#: Admin/Connection_Page.php:1180
+#: Admin/Connection_Page.php:1204
 msgid "Behind a proxy or CDN"
 msgstr ""
 
-#: Admin/Connection_Page.php:1181
+#: Admin/Connection_Page.php:1205
 msgid "Allowed addresses on scoped identities are checked against REMOTE_ADDR. Behind a reverse proxy, list the proxy with the wpmcp_trusted_proxies filter so the X-Forwarded-For address is used instead."
 msgstr ""
 
-#: Admin/Connection_Page.php:1193
+#: Admin/Connection_Page.php:1217
 msgid "Delete all WPMCP data when the plugin is deleted"
 msgstr ""
 
-#: Admin/Connection_Page.php:1196
+#: Admin/Connection_Page.php:1220
 msgid "On."
 msgstr ""
 
-#: Admin/Connection_Page.php:1197
+#: Admin/Connection_Page.php:1221
 msgid "Deleting WPMCP from the Plugins screen will also delete its tables (snapshots, redirects, search index), settings, OAuth clients and tokens, scoped identities, the application passwords issued here, and its directories, including site backup archives and file backups, on every site of the network. This cannot be undone."
 msgstr ""
 
-#: Admin/Connection_Page.php:1199
+#: Admin/Connection_Page.php:1223
 msgid "Off."
 msgstr ""
 
-#: Admin/Connection_Page.php:1200
+#: Admin/Connection_Page.php:1224
 msgid "WPMCP's data (snapshots, settings, credentials and backup archives) is kept when the plugin is deleted, so reinstalling picks up where you left off."
 msgstr ""
 
-#: Admin/Connection_Page.php:1204
+#: Admin/Connection_Page.php:1228
 msgid "Set by WPMCP_UNINSTALL_DELETE_DATA in wp-config.php; remove the constant to change it here."
 msgstr ""
 
-#: Admin/Connection_Page.php:1213
+#: Admin/Connection_Page.php:1237
 msgid "Keep data when the plugin is deleted"
 msgstr ""
 
-#: Admin/Connection_Page.php:1213
+#: Admin/Connection_Page.php:1237
 msgid "Delete all data when the plugin is deleted"
 msgstr ""
 
-#: Admin/Connection_Page.php:1233
+#: Admin/Connection_Page.php:1257
 msgid "Management access"
 msgstr ""
 
-#: Admin/Connection_Page.php:1235
+#: Admin/Connection_Page.php:1259
 msgid "Who can open these screens and change WPMCP settings. Administrators left out keep the rest of wp-admin, and what agents may do is still decided by identities and governance."
 msgstr ""
 
 #. translators: %s: constant name.
-#: Admin/Connection_Page.php:1242
+#: Admin/Connection_Page.php:1266
 #, php-format
 msgid "Set in wp-config.php by %s, so it is read-only here."
 msgstr ""
 
-#: Admin/Connection_Page.php:1248
+#: Admin/Connection_Page.php:1272
 msgid "The constant is not valid, so nobody can manage WPMCP until it is fixed. Use 'all', a comma-separated list of user ids, or an array of user ids."
 msgstr ""
 
-#: Admin/Connection_Page.php:1250
+#: Admin/Connection_Page.php:1274
 msgid "Every administrator can manage WPMCP."
 msgstr ""
 
-#: Admin/Connection_Page.php:1259
+#: Admin/Connection_Page.php:1283
 msgid "not an administrator of this site, so this entry grants nothing"
 msgstr ""
 
-#: Admin/Connection_Page.php:1276
+#: Admin/Connection_Page.php:1300
 msgid "Every administrator"
 msgstr ""
 
-#: Admin/Connection_Page.php:1281
+#: Admin/Connection_Page.php:1305
 msgid "Only these administrators"
 msgstr ""
 
 #. translators: 1: constant name, 2: WP-CLI command.
-#: Admin/Connection_Page.php:1296
+#: Admin/Connection_Page.php:1320
 #, php-format
 msgid "You cannot remove yourself. To pin this in wp-config.php, define %1$s. If nobody on the list can log in, run %2$s."
 msgstr ""
 
-#: Admin/Connection_Page.php:1302
+#: Admin/Connection_Page.php:1326
 msgid "Save management access"
 msgstr ""
 
-#: Admin/Connection_Page.php:1319
+#: Admin/Connection_Page.php:1343
 msgid "Scoped identities"
 msgstr ""
 
-#: Admin/Connection_Page.php:1320
+#: Admin/Connection_Page.php:1344
 msgid "An identity with allowed addresses refuses MCP requests from anywhere else. The admin screens are never restricted. Sites behind a proxy or CDN: see Advanced."
 msgstr ""
 
-#: Admin/Connection_Page.php:1323
-#: Privacy/Personal_Data.php:380
+#: Admin/Connection_Page.php:1347
+#: Privacy/Personal_Data.php:394
 msgid "Identity"
 msgstr ""
 
-#: Admin/Connection_Page.php:1324
+#: Admin/Connection_Page.php:1348
 msgid "Allowed addresses"
 msgstr ""
 
-#: Admin/Connection_Page.php:1331
+#: Admin/Connection_Page.php:1355
 msgid "Any address"
 msgstr ""
 
-#: Admin/Connection_Page.php:1361
+#: Admin/Connection_Page.php:1385
 msgid "Issuer"
 msgstr ""
 
-#: Admin/Connection_Page.php:1365
+#: Admin/Connection_Page.php:1389
 msgid "Protected resource metadata"
 msgstr ""
 
-#: Admin/Connection_Page.php:1369
+#: Admin/Connection_Page.php:1393
 msgid "Authorization server metadata"
 msgstr ""
 
 #. translators: %s: the authorization server metadata URL at the domain root.
-#: Admin/Connection_Page.php:1375
+#: Admin/Connection_Page.php:1399
 #, php-format
 msgid "The main site of this network also answers %s for this site."
 msgstr ""
 
 #. translators: 1: the authorization server metadata URL at the domain root, 2: the same document at this site's own address.
-#: Admin/Connection_Page.php:1380
+#: Admin/Connection_Page.php:1404
 #, php-format
 msgid "WordPress is installed in a subdirectory, so the standard address at the domain root (%1$s) is outside WordPress. MCP clients that follow the MCP authorization spec fall back to the address above, so no server setup is needed. For a client that only checks the domain root, rewrite that address to %2$s on your web server."
 msgstr ""
 
-#: Admin/Connection_Page.php:1400
-#: Admin/Connection_Page.php:1415
+#: Admin/Connection_Page.php:1424
+#: Admin/Connection_Page.php:1439
 msgid "OAuth clients"
 msgstr ""
 
-#: Admin/Connection_Page.php:1401
+#: Admin/Connection_Page.php:1425
 msgid "OAuth is off, so no client signs in with OAuth. The switch is on the Settings tab."
 msgstr ""
 
-#: Admin/Connection_Page.php:1408
+#: Admin/Connection_Page.php:1432
 msgid "Approved"
 msgstr ""
 
-#: Admin/Connection_Page.php:1409
+#: Admin/Connection_Page.php:1433
 msgid "Blocked"
 msgstr ""
 
-#: Admin/Connection_Page.php:1411
+#: Admin/Connection_Page.php:1435
 msgid "Allowed (approval off)"
 msgstr ""
 
-#: Admin/Connection_Page.php:1416
+#: Admin/Connection_Page.php:1440
 msgid "Each application that signs in through OAuth, once: who approved it, what it may do and its status. Read only refuses anything that would change the site; a scoped identity limits it exactly as that identity is limited. Access changes apply on its next request."
 msgstr ""
 
-#: Admin/Connection_Page.php:1422
+#: Admin/Connection_Page.php:1446
 msgid "Stop requiring approval"
 msgstr ""
 
-#: Admin/Connection_Page.php:1422
+#: Admin/Connection_Page.php:1446
 msgid "Require approval for new clients"
 msgstr ""
 
-#: Admin/Connection_Page.php:1429
+#: Admin/Connection_Page.php:1453
 msgid "New clients wait here until you approve them."
 msgstr ""
 
-#: Admin/Connection_Page.php:1430
+#: Admin/Connection_Page.php:1454
 msgid "New clients can connect as soon as a signed-in user authorizes them. Turning approval on keeps the clients already listed."
 msgstr ""
 
-#: Admin/Connection_Page.php:1434
+#: Admin/Connection_Page.php:1458
 msgid "No application has signed in through OAuth yet."
 msgstr ""
 
-#: Admin/Connection_Page.php:1441
+#: Admin/Connection_Page.php:1465
 msgid "Access"
 msgstr ""
 
-#: Admin/Connection_Page.php:1453
+#: Admin/Connection_Page.php:1477
 msgid "Unnamed application"
 msgstr ""
 
 #. translators: %s: comma-separated host names.
-#: Admin/Connection_Page.php:1459
+#: Admin/Connection_Page.php:1483
 #, php-format
 msgid "Redirects to %s"
 msgstr ""
 
-#: Admin/Connection_Page.php:1464
+#: Admin/Connection_Page.php:1488
 msgid "Loopback only: any program on the user's computer could present this client ID. Approve it only if you expect this client."
 msgstr ""
 
-#: Admin/Connection_Page.php:1467
+#: Admin/Connection_Page.php:1491
 msgid "Registered"
 msgstr ""
 
-#: Admin/Connection_Page.php:1470
+#: Admin/Connection_Page.php:1494
 msgid "Not connected"
 msgstr ""
 
-#: Admin/Connection_Page.php:1478
+#: Admin/Connection_Page.php:1502
+#: Admin/Person_Approval_Notice.php:56
 msgid "Approve"
 msgstr ""
 
-#: Admin/Connection_Page.php:1478
+#: Admin/Connection_Page.php:1502
 msgid "Block"
 msgstr ""
 
-#: Admin/Connection_Page.php:1478
+#: Admin/Connection_Page.php:1502
 msgid "Forget"
 msgstr ""
 
-#: Admin/Connection_Page.php:1496
+#: Admin/Connection_Page.php:1520
 msgid "Ends its connection now. To connect again it must sign in and be approved again."
 msgstr ""
 
-#: Admin/Connection_Page.php:1552
+#: Admin/Connection_Page.php:1576
 msgid "Full access (granted read only)"
 msgstr ""
 
 #. translators: %s: scoped identity name.
-#: Admin/Connection_Page.php:1557
-#: Admin/OAuth_Consent_Page.php:229
+#: Admin/Connection_Page.php:1581
+#: Admin/OAuth_Consent_Page.php:241
 #, php-format
 msgid "As the \"%s\" identity"
 msgstr ""
 
 #. translators: %s: login of the user who approved the client.
-#: Admin/Connection_Page.php:1568
+#: Admin/Connection_Page.php:1592
 #, php-format
 msgid "Approved by %s:"
 msgstr ""
 
-#: Admin/Connection_Page.php:1568
+#: Admin/Connection_Page.php:1592
 msgid "Deleted user"
 msgstr ""
 
-#: Admin/Connection_Page.php:1578
+#: Admin/Connection_Page.php:1602
 msgid "Connected before access levels existed, so it has full access."
 msgstr ""
 
 #: Admin/Handshake_Settings_Page.php:62
-#: Plugin.php:1111
+#: Plugin.php:1146
 msgid "Handshake Instructions"
 msgstr ""
 
@@ -2167,38 +2202,196 @@ msgstr ""
 msgid "Auto-generated summary (appended for authorized connections)"
 msgstr ""
 
-#: Admin/History_Page.php:39
-msgid "Agent History"
+#. translators: %s: custom field names.
+#: Admin/History/Change_Summary.php:237
+#, php-format
+msgid "Custom field changed: %s"
+msgid_plural "Custom fields changed: %s"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Admin/History_Page.php:94
+msgid "No changes match this filter."
 msgstr ""
 
-#: Admin/Management_Access.php:84
+#. translators: %d: number of changes shown.
+#: Admin/History_Page.php:100
+#, php-format
+msgid "This screen shows the latest %d changes."
+msgstr ""
+
+#: Admin/History_Page.php:102
+msgid "See the full record in the Audit Log"
+msgstr ""
+
+#: Admin/History_Page.php:117
+msgid "Agent history"
+msgstr ""
+
+#: Admin/History_Page.php:118
+msgid "Related screens"
+msgstr ""
+
+#: Admin/History_Page.php:119
+msgid "Audit Log"
+msgstr ""
+
+#: Admin/History_Page.php:120
+msgid "Connection"
+msgstr ""
+
+#: Admin/History_Page.php:123
+msgid "Every change an AI app makes to this site through WPMCP is listed here, newest first: what it changed, where, and who it acted for. WPMCP keeps a copy of each item before changing it, so Restore puts that item back the way it was before the change."
+msgstr ""
+
+#: Admin/History_Page.php:131
+msgid "No changes yet"
+msgstr ""
+
+#: Admin/History_Page.php:132
+msgid "When an AI app connected to this site edits a page, a setting or a menu, the change appears here with a way to undo it."
+msgstr ""
+
+#: Admin/History_Page.php:133
+msgid "Connect an AI app"
+msgstr ""
+
+#: Admin/History_Page.php:157
+#, php-format
+msgid "%1$d changes in total. The latest %2$d are below; %3$d of them can be restored."
+msgstr ""
+
+#: Admin/History_Page.php:159
+#, php-format
+msgid "%1$d change; %2$d can be restored."
+msgid_plural "%1$d changes; %2$d can be restored."
+msgstr[0] ""
+msgstr[1] ""
+
+#: Admin/History_Page.php:162
+msgid "Show"
+msgstr ""
+
+#: Admin/History_Page.php:164
+msgid "All"
+msgstr ""
+
+#: Admin/History_Page.php:165
+msgid "Can be restored"
+msgstr ""
+
+#: Admin/History_Page.php:166
+#: Admin/History_Page.php:369
+#: Admin/History_Page.php:397
+msgid "Undone"
+msgstr ""
+
+#: Admin/History_Page.php:202
+msgid "Ran a plan"
+msgstr ""
+
+#. translators: %d: number of changes the plan run made.
+#: Admin/History_Page.php:204
+#, php-format
+msgid "%d step"
+msgid_plural "%d steps"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of edits folded into this entry.
+#: Admin/History_Page.php:211
+#, php-format
+msgid "%d edit"
+msgid_plural "%d edits"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Admin/History_Page.php:234
+msgid "No visible difference recorded"
+msgstr ""
+
+#: Admin/History_Page.php:285
+msgid "(no title)"
+msgstr ""
+
+#: Admin/History_Page.php:295
+msgid "View"
+msgstr ""
+
+#. translators: %d: post id.
+#: Admin/History_Page.php:301
+msgid "Post"
+msgstr ""
+
+#: Admin/History_Page.php:301
+#, php-format
+msgid "#%d (no longer exists)"
+msgstr ""
+
+#: Admin/History_Page.php:306
+msgid "Setting"
+msgstr ""
+
+#. translators: %s: the WordPress user the AI app acted as.
+#: Admin/History_Page.php:340
+#, php-format
+msgid "As %s"
+msgstr ""
+
+#. translators: %s: the AI app's name.
+#: Admin/History_Page.php:344
+#, php-format
+msgid "Through %s"
+msgstr ""
+
+#: Admin/History_Page.php:346
+msgid "The WPMCP tool the app called"
+msgstr ""
+
+#: Admin/History_Page.php:358
+msgid "Put this item back the way it was before this change"
+msgstr ""
+
+#: Admin/History_Page.php:393
+msgid "Undo every change this plan made, newest first"
+msgstr ""
+
+#: Admin/History_Page.php:559
+msgid "Today"
+msgstr ""
+
+#: Admin/History_Page.php:559
+msgid "Yesterday"
+msgstr ""
+
+#: Admin/Management_Access.php:102
 msgid "Sorry, you are not allowed to manage WPMCP on this site."
 msgstr ""
 
-#: Admin/Management_Access.php:249
+#: Admin/Management_Access.php:284
 msgid "The management access policy changed since this page was loaded. Reload the page and try again."
 msgstr ""
 
-#: Admin/Management_Access.php:258
+#: Admin/Management_Access.php:293
 msgid "Unknown management access mode."
 msgstr ""
 
-#: Admin/Management_Access.php:263
+#: Admin/Management_Access.php:298
 msgid "Choose at least one administrator who can manage WPMCP."
 msgstr ""
 
 #. translators: %d: user id.
-#: Admin/Management_Access.php:270
+#: Admin/Management_Access.php:305
 #, php-format
 msgid "User %d is not an administrator of this site."
 msgstr ""
 
-#: Admin/Management_Access.php:277
+#: Admin/Management_Access.php:312
 msgid "You cannot remove yourself from the administrators who manage WPMCP. Ask another listed administrator to do it."
 msgstr ""
 
 #. translators: %s: constant name.
-#: Admin/Management_Access.php:345
+#: Admin/Management_Access.php:390
 #, php-format
 msgid "Management access is set by %s in wp-config.php. Change or remove it there."
 msgstr ""
@@ -2257,179 +2450,218 @@ msgstr ""
 msgid "You are not allowed to change WPMCP settings."
 msgstr ""
 
-#: Admin/OAuth_Consent_Page.php:88
+#: Admin/OAuth_Consent_Page.php:93
 msgid "OAuth is not enabled on this site."
 msgstr ""
 
-#: Admin/OAuth_Consent_Page.php:94
+#: Admin/OAuth_Consent_Page.php:99
 msgid "Your account cannot approve connections on this site."
 msgstr ""
 
-#: Admin/OAuth_Consent_Page.php:101
-#: Admin/OAuth_Consent_Page.php:158
+#: Admin/OAuth_Consent_Page.php:106
+#: Admin/OAuth_Consent_Page.php:163
 msgid "Security check failed. Go back to the application and connect again."
 msgstr ""
 
-#: Admin/OAuth_Consent_Page.php:101
-#: Admin/OAuth_Consent_Page.php:119
+#: Admin/OAuth_Consent_Page.php:106
+#: Admin/OAuth_Consent_Page.php:124
 msgid "Authorization failed"
 msgstr ""
 
-#: Admin/OAuth_Consent_Page.php:185
+#: Admin/OAuth_Consent_Page.php:190
 msgid "Connect an application"
 msgstr ""
 
-#: Admin/OAuth_Consent_Page.php:188
+#: Admin/OAuth_Consent_Page.php:193
 msgid "This connection request cannot be accepted"
 msgstr ""
 
-#: Admin/OAuth_Consent_Page.php:190
+#: Admin/OAuth_Consent_Page.php:195
 msgid "Go back to the application and try connecting again."
 msgstr ""
 
-#: Admin/OAuth_Consent_Page.php:196
+#: Admin/OAuth_Consent_Page.php:201
 msgid "An application"
 msgstr ""
 
 #. translators: %s: scoped identity name.
-#: Admin/OAuth_Consent_Page.php:208
+#: Admin/OAuth_Consent_Page.php:220
 #, php-format
 msgid "A site owner has limited this application to the \"%s\" identity for your account. It stays limited that way whatever you choose here; choosing read only narrows it further."
 msgstr ""
 
-#: Admin/OAuth_Consent_Page.php:213
+#: Admin/OAuth_Consent_Page.php:225
 msgid "A site owner has limited this application to read-only access for your account, so full access cannot be chosen here. Ask a site owner if it needs more."
 msgstr ""
 
-#: Admin/OAuth_Consent_Page.php:218
+#: Admin/OAuth_Consent_Page.php:230
 msgid "It can do anything your account can do on this site, including changing content and settings."
 msgstr ""
 
-#: Admin/OAuth_Consent_Page.php:220
+#: Admin/OAuth_Consent_Page.php:232
 msgid "It can look things up and read content. Anything that would change the site is refused."
 msgstr ""
 
-#: Admin/OAuth_Consent_Page.php:230
+#: Admin/OAuth_Consent_Page.php:242
 msgid "Limited to what this scoped identity allows, including its allowed IP addresses."
 msgstr ""
 
 #. translators: %s: application name.
-#: Admin/OAuth_Consent_Page.php:235
+#: Admin/OAuth_Consent_Page.php:247
 #, php-format
 msgid "%s wants to connect to this site"
 msgstr ""
 
+#: Admin/OAuth_Consent_Page.php:249
+msgid "(name chosen by the app, not verified)"
+msgstr ""
+
+#. translators: %s: host the client metadata document is published at.
+#: Admin/OAuth_Consent_Page.php:253
+#, php-format
+msgid "published at %s"
+msgstr ""
+
+#. translators: %s: redirect URI scheme, such as com.example.app:
+#: Admin/OAuth_Consent_Page.php:263
+#, php-format
+msgid "%s, an app on this device"
+msgstr ""
+
 #. translators: 1: user display name, 2: site name, 3: redirect host.
-#: Admin/OAuth_Consent_Page.php:238
+#: Admin/OAuth_Consent_Page.php:268
 #, php-format
 msgid "Signed in as %1$s on %2$s. After you decide, you will be sent back to %3$s."
 msgstr ""
 
-#: Admin/OAuth_Consent_Page.php:252
+#: Admin/OAuth_Consent_Page.php:285
+msgid "This app was registered a few minutes ago. Connect only if you just started this connection yourself."
+msgstr ""
+
+#: Admin/OAuth_Consent_Page.php:287
 msgid "What may it do?"
 msgstr ""
 
-#: Admin/OAuth_Consent_Page.php:260
+#: Admin/OAuth_Consent_Page.php:295
 msgid "Whatever you choose, it can never do more than your own account can. A site owner can change this later on the WPMCP Connection screen."
 msgstr ""
 
-#: Admin/OAuth_Consent_Page.php:261
+#: Admin/OAuth_Consent_Page.php:296
 msgid "Allow"
 msgstr ""
 
-#: Admin/OAuth_Consent_Page.php:262
+#: Admin/OAuth_Consent_Page.php:297
+#: Admin/Person_Approval_Notice.php:57
 #: Admin/Rollback_Approval_Notice.php:129
 msgid "Deny"
 msgstr ""
 
-#: Admin/Opt_In_Settings_Page.php:42
-#: Admin/Opt_In_Settings_Page.php:154
-#: Plugin.php:1175
+#: Admin/Opt_In_Settings_Page.php:48
+#: Admin/Opt_In_Settings_Page.php:160
+#: Plugin.php:1210
 msgid "Opt-in operations"
 msgstr ""
 
-#: Admin/Opt_In_Settings_Page.php:43
+#: Admin/Opt_In_Settings_Page.php:49
 msgid "WPMCP opt-in operations"
 msgstr ""
 
-#: Admin/Opt_In_Settings_Page.php:65
+#: Admin/Opt_In_Settings_Page.php:71
 msgid "Network-wide toggles exist only on a multisite network."
 msgstr ""
 
-#: Admin/Opt_In_Settings_Page.php:71
+#: Admin/Opt_In_Settings_Page.php:77
 msgid "You are not allowed to change opt-in operations here."
 msgstr ""
 
-#: Admin/Opt_In_Settings_Page.php:81
+#: Admin/Opt_In_Settings_Page.php:87
 msgid "Unknown opt-in group."
 msgstr ""
 
-#: Admin/Opt_In_Settings_Page.php:84
+#: Admin/Opt_In_Settings_Page.php:90
 msgid "On a network this is decided for every site at once: a network administrator switches it on the network screen (Network Settings, WPMCP opt-in operations)."
 msgstr ""
 
 #. translators: %s: filter name.
-#: Admin/Opt_In_Settings_Page.php:90
+#: Admin/Opt_In_Settings_Page.php:96
 #, php-format
 msgid "%s is set in code on this site, so the code decides and this toggle cannot change it."
 msgstr ""
 
-#: Admin/Opt_In_Settings_Page.php:125
+#: Admin/Opt_In_Settings_Page.php:131
 msgid "Includes operations that delete data or that undo cannot fully reverse (mail sent, external calls)."
 msgstr ""
 
-#: Admin/Opt_In_Settings_Page.php:159
+#: Admin/Opt_In_Settings_Page.php:165
 msgid "These operations are off by default. Switching a group on here enables it on every site of the network. A filter set in code always wins. Every change is recorded in the governance audit log."
 msgstr ""
 
-#: Admin/Opt_In_Settings_Page.php:160
+#: Admin/Opt_In_Settings_Page.php:166
 msgid "These operations are off by default. Switching a group on lets connected agents run it on this site, subject to their usual permissions. A filter set in code always wins. Every change is recorded in the governance audit log."
 msgstr ""
 
-#: Admin/Opt_In_Settings_Page.php:174
-#: Admin/Opt_In_Settings_Page.php:204
+#: Admin/Opt_In_Settings_Page.php:180
+#: Admin/Opt_In_Settings_Page.php:210
 msgid "on"
 msgstr ""
 
-#: Admin/Opt_In_Settings_Page.php:174
-#: Admin/Opt_In_Settings_Page.php:208
+#: Admin/Opt_In_Settings_Page.php:180
+#: Admin/Opt_In_Settings_Page.php:214
 msgid "off"
 msgstr ""
 
-#: Admin/Opt_In_Settings_Page.php:182
+#: Admin/Opt_In_Settings_Page.php:188
 msgid "Group"
 msgstr ""
 
-#: Admin/Opt_In_Settings_Page.php:202
+#: Admin/Opt_In_Settings_Page.php:208
 msgid "set in code"
 msgstr ""
 
-#: Admin/Opt_In_Settings_Page.php:206
+#: Admin/Opt_In_Settings_Page.php:212
 msgid "on for the network"
 msgstr ""
 
-#: Admin/Opt_In_Settings_Page.php:218
+#: Admin/Opt_In_Settings_Page.php:224
 msgid "Set in code: remove the filter to manage it here."
 msgstr ""
 
-#: Admin/Opt_In_Settings_Page.php:219
+#: Admin/Opt_In_Settings_Page.php:225
 msgid "Set in code"
 msgstr ""
 
-#: Admin/Opt_In_Settings_Page.php:223
+#: Admin/Opt_In_Settings_Page.php:229
 msgid "Decided for the whole network on the network screen."
 msgstr ""
 
-#: Admin/Opt_In_Settings_Page.php:224
+#: Admin/Opt_In_Settings_Page.php:230
 msgid "Network setting"
 msgstr ""
 
-#: Admin/Opt_In_Settings_Page.php:228
+#: Admin/Opt_In_Settings_Page.php:234
 msgid "Switch off"
 msgstr ""
 
-#: Admin/Opt_In_Settings_Page.php:232
+#: Admin/Opt_In_Settings_Page.php:238
 msgid "Switch on"
+msgstr ""
+
+#: Admin/Person_Approval_Notice.php:36
+msgid "WPMCP: an AI action is waiting for your approval"
+msgstr ""
+
+#: Admin/Person_Approval_Notice.php:37
+msgid "The AI asked to run the action below through a client that cannot ask you directly. Nothing has run yet. Approve only if you asked for it."
+msgstr ""
+
+#. translators: 1: user login, 2: MCP client id, 3: tool, 4: what the action does.
+#: Admin/Person_Approval_Notice.php:44
+#, php-format
+msgid "%1$s (client %2$s), %3$s: %4$s"
+msgstr ""
+
+#: Admin/Person_Approval_Notice.php:71
+msgid "You must be logged in to approve AI actions."
 msgstr ""
 
 #: Admin/Pro_Banner.php:303
@@ -2481,8 +2713,10 @@ msgid "Flatsome detected: WPMCP Pro edits UX Builder pages, UX Blocks and theme 
 msgstr ""
 
 #: Admin/Pro_Banner.php:461
-#: Admin/Upgrade_Page.php:108
-#: Admin/Upgrade_Page.php:437
+#: Admin/Upgrade_Page.php:112
+#: Admin/Upgrade_Page.php:485
+#: Admin/Upgrade_Page.php:529
+#: Freemius/Connect_Screen.php:110
 msgid "WPMCP Pro"
 msgstr ""
 
@@ -2586,8 +2820,8 @@ msgid "You are not allowed to dismiss this notice."
 msgstr ""
 
 #: Admin/Redirects_Page.php:32
-#: Plugin.php:1149
-#: Plugin.php:1150
+#: Plugin.php:1184
+#: Plugin.php:1185
 msgctxt "admin menu"
 msgid "Redirects"
 msgstr ""
@@ -2602,9 +2836,9 @@ msgstr ""
 
 #: Admin/Redirects_Page.php:54
 #: Admin/Redirects_Page.php:100
-#: Admin/Skills_Settings_Page.php:85
-#: Privacy/Personal_Data.php:383
-#: Privacy/Personal_Data.php:601
+#: Admin/Skills_Settings_Page.php:96
+#: Privacy/Personal_Data.php:399
+#: Privacy/Personal_Data.php:624
 msgid "Source"
 msgstr ""
 
@@ -2645,7 +2879,7 @@ msgid "No pending suggestions."
 msgstr ""
 
 #: Admin/Redirects_Page.php:101
-#: Privacy/Personal_Data.php:382
+#: Privacy/Personal_Data.php:398
 msgid "Reason"
 msgstr ""
 
@@ -2725,8 +2959,16 @@ msgstr ""
 msgid "You are not allowed to approve forced rollbacks."
 msgstr ""
 
+#: Admin/Screen_Assets.php:52
+msgid "Restoring…"
+msgstr ""
+
+#: Admin/Screen_Assets.php:53
+msgid "The change could not be restored. Reload the page and try again."
+msgstr ""
+
 #: Admin/Skills_Settings_Page.php:52
-#: Plugin.php:1161
+#: Plugin.php:1196
 msgid "Agent Skills"
 msgstr ""
 
@@ -2734,59 +2976,69 @@ msgstr ""
 msgid "Skills are versioned markdown playbooks served to connected agents through the list-skills and get-skill tools. Turning the surface off unregisters both tools entirely, so they cost a connecting client nothing."
 msgstr ""
 
-#: Admin/Skills_Settings_Page.php:71
+#. translators: %s: link to the public wordpress-safety-skills repository.
+#: Admin/Skills_Settings_Page.php:65
+#, php-format
+msgid "Safety playbooks for any AI agent on any WordPress site are public in %s."
+msgstr ""
+
+#: Admin/Skills_Settings_Page.php:67
+msgid "the wordpress-safety-skills repository"
+msgstr ""
+
+#: Admin/Skills_Settings_Page.php:82
 msgid "Serve agent skills over MCP"
 msgstr ""
 
-#: Admin/Skills_Settings_Page.php:77
+#: Admin/Skills_Settings_Page.php:88
 msgid "Installed skills"
 msgstr ""
 
-#: Admin/Skills_Settings_Page.php:81
+#: Admin/Skills_Settings_Page.php:92
 msgid "Slug"
 msgstr ""
 
-#: Admin/Skills_Settings_Page.php:83
+#: Admin/Skills_Settings_Page.php:94
 msgid "Version"
 msgstr ""
 
-#: Admin/Skills_Settings_Page.php:91
+#: Admin/Skills_Settings_Page.php:102
 msgid "No skills found."
 msgstr ""
 
 #. translators: %s: comma-separated ability names.
-#: Admin/Skills_Settings_Page.php:105
+#: Admin/Skills_Settings_Page.php:116
 #, php-format
 msgid "Hidden, requires: %s"
 msgstr ""
 
 #. translators: %s: comma-separated ability or operation names.
-#: Admin/Skills_Settings_Page.php:109
+#: Admin/Skills_Settings_Page.php:120
 #, php-format
 msgid "(one of: %s)"
 msgstr ""
 
-#: Admin/Skills_Settings_Page.php:114
+#: Admin/Skills_Settings_Page.php:125
 msgid "Listed, body needs a Pro licence"
 msgstr ""
 
-#: Admin/Skills_Settings_Page.php:116
+#: Admin/Skills_Settings_Page.php:127
 msgid "Served"
 msgstr ""
 
-#: Admin/Skills_Settings_Page.php:126
+#: Admin/Skills_Settings_Page.php:137
 msgid "Rejected documents"
 msgstr ""
 
-#: Admin/Skills_Settings_Page.php:129
+#: Admin/Skills_Settings_Page.php:140
 msgid "These SKILL.md files were found but failed validation, so they are not served to any agent."
 msgstr ""
 
-#: Admin/Skills_Settings_Page.php:138
+#: Admin/Skills_Settings_Page.php:149
 msgid "File"
 msgstr ""
 
-#: Admin/Skills_Settings_Page.php:139
+#: Admin/Skills_Settings_Page.php:150
 msgid "Errors"
 msgstr ""
 
@@ -2818,22 +3070,22 @@ msgstr ""
 msgid "Star WPMCP on GitHub"
 msgstr ""
 
-#: Admin/Upgrade_Page.php:109
+#: Admin/Upgrade_Page.php:113
 msgctxt "admin menu"
 msgid "Upgrade"
 msgstr ""
 
-#: Admin/Upgrade_Page.php:178
+#: Admin/Upgrade_Page.php:182
 msgctxt "plugins list action"
 msgid "Upgrade"
 msgstr ""
 
-#: Admin/Upgrade_Page.php:396
+#: Admin/Upgrade_Page.php:443
 msgid "Unlimited sites"
 msgstr ""
 
 #. translators: %s: number of sites a licence covers.
-#: Admin/Upgrade_Page.php:400
+#: Admin/Upgrade_Page.php:447
 #, php-format
 msgid "%s site"
 msgid_plural "%s sites"
@@ -2841,198 +3093,223 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: 1: date, 2: time of day, both in UTC.
-#: Admin/Upgrade_Page.php:409
+#: Admin/Upgrade_Page.php:456
 #, php-format
 msgid "%1$s at %2$s UTC"
 msgstr ""
 
-#: Admin/Upgrade_Page.php:421
+#: Admin/Upgrade_Page.php:468
 msgid "Unlimited snapshot history while your licence is active, so every change your assistant makes can be rolled back"
 msgstr ""
 
-#: Admin/Upgrade_Page.php:422
+#: Admin/Upgrade_Page.php:469
 msgid "Deep Elementor editing and page building, plus editing for Bricks, Divi and other page builders"
 msgstr ""
 
-#: Admin/Upgrade_Page.php:423
+#: Admin/Upgrade_Page.php:470
 msgid "Custom widget and block builders, with WPMCP Cloud sync for their specs"
 msgstr ""
 
-#: Admin/Upgrade_Page.php:424
+#: Admin/Upgrade_Page.php:471
 msgid "The forms adapter pack: Gravity Forms, WPForms, Formidable, Ninja Forms and Fluent Forms"
 msgstr ""
 
-#: Admin/Upgrade_Page.php:425
+#: Admin/Upgrade_Page.php:472
 msgid "The Pro integrations for courses, memberships, funnels and the other plugins marked Pro in the readme"
 msgstr ""
 
-#: Admin/Upgrade_Page.php:426
+#: Admin/Upgrade_Page.php:473
 msgid "Priority support"
 msgstr ""
 
-#: Admin/Upgrade_Page.php:439
+#: Admin/Upgrade_Page.php:486
 msgid "Your Pro licence is active on this site."
 msgstr ""
 
 #. translators: %d: default number of actions a minute the safety speed limit allows.
-#: Admin/Upgrade_Page.php:470
+#: Admin/Upgrade_Page.php:518
 #, php-format
 msgid "No usage caps or credits: use your own Claude, ChatGPT, Cursor or any MCP client as much as your AI plan allows. A built-in safety speed limit (%d actions a minute, adjustable) stops a runaway agent from flooding your site."
 msgstr ""
 
-#: Admin/Upgrade_Page.php:474
+#: Admin/Upgrade_Page.php:530
 msgid "Let your AI assistant do the site work for you, and undo any of it."
 msgstr ""
 
-#: Admin/Upgrade_Page.php:475
+#: Admin/Upgrade_Page.php:531
 msgid "Pro takes the assistant you already use past posts and blocks: it builds and edits in your page builder, works with your forms, courses, memberships and funnels, and keeps every snapshot, so nothing it changes is permanent."
 msgstr ""
 
-#: Admin/Upgrade_Page.php:492
-#: Admin/Upgrade_Page.php:574
+#: Admin/Upgrade_Page.php:550
+#: Admin/Upgrade_Page.php:633
 msgid "December offer"
 msgstr ""
 
 #. translators: 1: offer price, 2: list price (struck through).
-#: Admin/Upgrade_Page.php:498
+#: Admin/Upgrade_Page.php:556
 #, php-format
 msgid "Unlimited sites, lifetime licence: %1$s once instead of %2$s."
 msgstr ""
 
 #. translators: %s: amount off in US dollars.
-#: Admin/Upgrade_Page.php:505
+#: Admin/Upgrade_Page.php:563
 #, php-format
 msgid "Unlimited sites, lifetime licence: %s off."
 msgstr ""
 
 #. translators: 1: coupon code, 2: end date and time in UTC.
-#: Admin/Upgrade_Page.php:515
+#: Admin/Upgrade_Page.php:573
 #, php-format
 msgid "Code %1$s is applied at checkout. Ends %2$s."
 msgstr ""
 
-#: Admin/Upgrade_Page.php:522
+#: Admin/Upgrade_Page.php:580
 msgid "Get the lifetime offer"
 msgstr ""
 
-#: Admin/Upgrade_Page.php:522
+#: Admin/Upgrade_Page.php:580
 msgid "Get the December offer: unlimited sites, lifetime licence"
 msgstr ""
 
-#: Admin/Upgrade_Page.php:531
+#: Admin/Upgrade_Page.php:589
 #, php-format
 msgid "Year-end sale: code %1$s takes %2$d%% off the first payment of every other plan. Ends %3$s."
 msgstr ""
 
-#: Admin/Upgrade_Page.php:533
+#: Admin/Upgrade_Page.php:591
 #, php-format
 msgid "Year-end sale: code %1$s takes %2$d%% off the first payment of every plan. Ends %3$s."
 msgstr ""
 
-#: Admin/Upgrade_Page.php:539
+#: Admin/Upgrade_Page.php:597
 msgid "The plan links below apply it for you."
 msgstr ""
 
-#: Admin/Upgrade_Page.php:555
+#: Admin/Upgrade_Page.php:613
 msgid "Choose your plan"
 msgstr ""
 
-#: Admin/Upgrade_Page.php:558
+#: Admin/Upgrade_Page.php:617
 msgid "Billing"
 msgstr ""
 
-#: Admin/Upgrade_Page.php:559
+#: Admin/Upgrade_Page.php:618
 msgid "Yearly"
 msgstr ""
 
-#: Admin/Upgrade_Page.php:560
+#: Admin/Upgrade_Page.php:619
 msgid "Lifetime"
 msgstr ""
 
-#: Admin/Upgrade_Page.php:580
+#: Admin/Upgrade_Page.php:639
 msgid "Choose"
 msgstr ""
 
 #. translators: 1: site count ("10 sites"), 2: billing ("yearly" or "lifetime").
-#: Admin/Upgrade_Page.php:583
+#: Admin/Upgrade_Page.php:642
 #, php-format
 msgid "Choose Pro for %1$s, %2$s"
 msgstr ""
 
-#: Admin/Upgrade_Page.php:585
+#: Admin/Upgrade_Page.php:644
 msgid "lifetime licence"
 msgstr ""
 
-#: Admin/Upgrade_Page.php:585
+#: Admin/Upgrade_Page.php:644
 msgid "billed yearly"
 msgstr ""
 
-#: Admin/Upgrade_Page.php:603
+#. translators: %d: number of days the free trial lasts.
+#: Admin/Upgrade_Page.php:669
+#, php-format
+msgid "Start your free %d-day trial"
+msgstr ""
+
+#. translators: %d: number of days the free trial lasts.
+#: Admin/Upgrade_Page.php:676
+#, php-format
+msgid "Try Pro free for %d days on this site"
+msgstr ""
+
+#: Admin/Upgrade_Page.php:682
+msgid "Starting the trial asks for a payment method. Cancel before it ends and nothing is charged."
+msgstr ""
+
+#: Admin/Upgrade_Page.php:684
+msgid "No card needed. When the trial ends nothing is charged: the Pro tools stop and everything free keeps working."
+msgstr ""
+
+#: Admin/Upgrade_Page.php:695
+#: Admin/Upgrade_Page.php:765
+msgid "opens Freemius Checkout in a new tab"
+msgstr ""
+
+#: Admin/Upgrade_Page.php:695
+msgid "opens Freemius Checkout"
+msgstr ""
+
+#: Admin/Upgrade_Page.php:705
 msgid "once"
 msgstr ""
 
-#: Admin/Upgrade_Page.php:603
+#: Admin/Upgrade_Page.php:705
 msgid "per year"
 msgstr ""
 
 #. translators: 1: list price (struck through), 2: coupon code.
-#: Admin/Upgrade_Page.php:614
+#: Admin/Upgrade_Page.php:716
 #, php-format
 msgid "Instead of %1$s, with %2$s"
 msgstr ""
 
-#: Admin/Upgrade_Page.php:634
+#: Admin/Upgrade_Page.php:736
 #, php-format
 msgid "%1$s with %2$s"
 msgstr ""
 
-#: Admin/Upgrade_Page.php:636
+#: Admin/Upgrade_Page.php:738
 #, php-format
 msgid "%1$s the first year with %2$s"
 msgstr ""
 
 #. translators: %s: coupon code.
-#: Admin/Upgrade_Page.php:643
+#: Admin/Upgrade_Page.php:745
 #, php-format
 msgid "Code %s is applied at checkout"
 msgstr ""
 
-#: Admin/Upgrade_Page.php:663
-msgid "opens Freemius Checkout in a new tab"
-msgstr ""
-
-#: Admin/Upgrade_Page.php:672
+#: Admin/Upgrade_Page.php:774
 msgid "Current plans and prices could not be loaded from Freemius, the licensing service, just now."
 msgstr ""
 
-#: Admin/Upgrade_Page.php:675
+#: Admin/Upgrade_Page.php:777
 msgid "See plans and prices on wpmcp-pro.com"
 msgstr ""
 
-#: Admin/Upgrade_Page.php:675
-#: Admin/Upgrade_Page.php:722
+#: Admin/Upgrade_Page.php:777
+#: Admin/Upgrade_Page.php:824
 msgid "(opens in a new tab)"
 msgstr ""
 
-#: Admin/Upgrade_Page.php:686
+#: Admin/Upgrade_Page.php:788
 msgid "What you get with Pro"
 msgstr ""
 
 #. translators: %d: number of days.
-#: Admin/Upgrade_Page.php:709
+#: Admin/Upgrade_Page.php:811
 #, php-format
 msgid "%d-day money-back guarantee."
 msgstr ""
 
-#: Admin/Upgrade_Page.php:716
+#: Admin/Upgrade_Page.php:818
 msgid "Local development sites (localhost) do not use up a licence."
 msgstr ""
 
-#: Admin/Upgrade_Page.php:719
+#: Admin/Upgrade_Page.php:821
 msgid "Checkout is handled by Freemius, the licensing service WPMCP uses."
 msgstr ""
 
-#: Admin/Upgrade_Page.php:722
+#: Admin/Upgrade_Page.php:824
 msgid "Compare plans on wpmcp-pro.com"
 msgstr ""
 
@@ -3042,165 +3319,165 @@ msgstr ""
 msgid "This connection is read-only: \"%1$s\" changes the site (its operation is \"%2$s\"), so it needs the \"%3$s\" scope."
 msgstr ""
 
-#: Auth/Endpoints.php:363
+#: Auth/Endpoints.php:406
 msgid "OAuth is off for this site (the default), so WPMCP has no sign-in service here and a custom connector cannot connect."
 msgstr ""
 
-#: Auth/Endpoints.php:370
+#: Auth/Endpoints.php:413
 msgid "OAuth is off"
 msgstr ""
 
-#: Connect/Client_Config_Generator.php:80
+#: Connect/Client_Config_Generator.php:90
 msgid "it does not use HTTPS"
 msgstr ""
 
-#: Connect/Client_Config_Generator.php:82
+#: Connect/Client_Config_Generator.php:92
 msgid "its host is localhost"
 msgstr ""
 
-#: Connect/Client_Config_Generator.php:85
+#: Connect/Client_Config_Generator.php:95
 msgid "its host is a private or loopback IP address"
 msgstr ""
 
-#: Connect/Client_Config_Generator.php:88
+#: Connect/Client_Config_Generator.php:98
 msgid "its host is a local name with no domain"
 msgstr ""
 
 #. translators: %s: a domain suffix such as .test
-#: Connect/Client_Config_Generator.php:93
+#: Connect/Client_Config_Generator.php:103
 #, php-format
 msgid "its host ends in %s, which only resolves locally"
 msgstr ""
 
 #. translators: 1: the MCP endpoint URL, 2: why it is not public
-#: Connect/Client_Config_Generator.php:104
+#: Connect/Client_Config_Generator.php:114
 #, php-format
 msgid "This client connects from the internet and needs a public HTTPS address for this site, and %1$s is not one (%2$s). It will fail to connect until the site is reachable at a public HTTPS address, for example through a tunnel or the live domain."
 msgstr ""
 
-#: Connect/Client_Config_Generator.php:134
+#: Connect/Client_Config_Generator.php:144
 msgid "Run the one-line command in your project, or paste the JSON block into .mcp.json."
 msgstr ""
 
-#: Connect/Client_Config_Generator.php:140
+#: Connect/Client_Config_Generator.php:150
 msgid "Easiest: download the wpmcp.mcpb bundle from the Connection screen and double-click it. Alternatively, merge this block into claude_desktop_config.json under \"mcpServers\", then fully quit and reopen Claude Desktop. Claude Desktop's config file only runs local servers, so this block starts the mcp-remote bridge to the endpoint, which needs Node.js installed."
 msgstr ""
 
-#: Connect/Client_Config_Generator.php:146
+#: Connect/Client_Config_Generator.php:156
 msgid "Paste into .cursor/mcp.json (project) or ~/.cursor/mcp.json (global), then turn wpmcp on under Customize in Cursor's sidebar."
 msgstr ""
 
-#: Connect/Client_Config_Generator.php:169
+#: Connect/Client_Config_Generator.php:179
 msgid "VS Code reads a top-level \"servers\" key from .vscode/mcp.json."
 msgstr ""
 
-#: Connect/Client_Config_Generator.php:172
+#: Connect/Client_Config_Generator.php:182
 msgid "Any MCP client (generic JSON)"
 msgstr ""
 
-#: Connect/Client_Config_Generator.php:175
+#: Connect/Client_Config_Generator.php:185
 msgid "The common \"mcpServers\" shape: a streamable-HTTP server with an Authorization header."
 msgstr ""
 
 #. translators: %s: the PHP line, define('WPMCP_OAUTH_ENABLED', true);
-#: Connect/Client_Config_Generator.php:204
+#: Connect/Client_Config_Generator.php:214
 #, php-format
 msgid "OAuth is fixed by WPMCP_OAUTH_ENABLED in wp-config.php, so the switch on the Connection screen cannot change it: a site administrator changes that line to %s. Or use the desktop bundle or config file instead, which use an application password."
 msgstr ""
 
-#: Connect/Client_Config_Generator.php:209
+#: Connect/Client_Config_Generator.php:219
 msgid "OAuth is fixed by the wpmcp_oauth_enabled filter in a plugin or mu-plugin, so the switch on the Connection screen cannot change it: whoever added that filter changes it. Or use the desktop bundle or config file instead, which use an application password."
 msgstr ""
 
 #. translators: 1: the switch label, Allow OAuth sign-in; 2: the PHP line, define('WPMCP_OAUTH_ENABLED', true);
-#: Connect/Client_Config_Generator.php:215
+#: Connect/Client_Config_Generator.php:225
 #, php-format
 msgid "An administrator who manages WPMCP switches it on with \"%1$s\" below. Or add %2$s to wp-config.php, above the line \"That's all, stop editing!\". Or use an app that signs in with an application password instead, such as Claude Desktop with the bundle."
 msgstr ""
 
 #. translators: 1: the switch label, Allow OAuth sign-in; 2: the PHP line, define('WPMCP_OAUTH_ENABLED', true);
-#: Connect/Client_Config_Generator.php:223
+#: Connect/Client_Config_Generator.php:233
 #, php-format
 msgid "An administrator who manages WPMCP switches it on in wp-admin under WPMCP, Connection, on the Settings tab, with \"%1$s\". Or add %2$s to wp-config.php, above the line \"That's all, stop editing!\". Or connect an app that signs in with an application password instead, such as Claude Desktop with the bundle from that screen."
 msgstr ""
 
 #. translators: %s: the switch label, Allow OAuth sign-in
-#: Connect/Client_Config_Generator.php:238
+#: Connect/Client_Config_Generator.php:248
 #, php-format
 msgid "In wp-admin, open WPMCP, Connection, the Settings tab, and turn on \"%s\" (administrators who can manage WPMCP)."
 msgstr ""
 
 #. translators: %s: the PHP line to add, define('WPMCP_OAUTH_ENABLED', true);
-#: Connect/Client_Config_Generator.php:240
+#: Connect/Client_Config_Generator.php:250
 #, php-format
 msgid "Or add %s to wp-config.php, above the line \"That's all, stop editing!\". The constant decides instead of the switch."
 msgstr ""
 
-#: Connect/Client_Config_Generator.php:241
+#: Connect/Client_Config_Generator.php:251
 msgid "Or, from a plugin or mu-plugin: add_filter('wpmcp_oauth_enabled', '__return_true');"
 msgstr ""
 
-#: Connect/Client_Config_Generator.php:242
+#: Connect/Client_Config_Generator.php:252
 msgid "Then reload the Connection screen: its Settings tab shows \"OAuth is on\", and Advanced lists the OAuth discovery addresses clients use."
 msgstr ""
 
-#: Connect/Client_Config_Generator.php:265
+#: Connect/Client_Config_Generator.php:275
 msgid "Claude Desktop and claude.ai: custom connector"
 msgstr ""
 
-#: Connect/Client_Config_Generator.php:271
+#: Connect/Client_Config_Generator.php:281
 msgid "OAuth is on for this site, so the custom connector can sign in: add it with the steps below and approve the sign-in when your browser opens."
 msgstr ""
 
-#: Connect/Client_Config_Generator.php:272
+#: Connect/Client_Config_Generator.php:282
 msgid "OAuth is off for this site (the default). The custom connector requires OAuth: it cannot send an application password, so on this site it fails with \"Couldn't register with WPMCP's sign-in service\"."
 msgstr ""
 
-#: Connect/Client_Config_Generator.php:275
+#: Connect/Client_Config_Generator.php:285
 msgid "In Claude Desktop or on claude.ai, open Settings, then Connectors (under Customize in current versions), and choose \"Add custom connector\"."
 msgstr ""
 
 #. translators: %s: the MCP endpoint URL
-#: Connect/Client_Config_Generator.php:277
+#: Connect/Client_Config_Generator.php:287
 #, php-format
 msgid "Enter %s as the URL. Leave the OAuth Client ID and secret empty."
 msgstr ""
 
-#: Connect/Client_Config_Generator.php:278
+#: Connect/Client_Config_Generator.php:288
 msgid "Click Connect, sign in to WordPress in the browser window that opens, and approve the access."
 msgstr ""
 
-#: Connect/Client_Config_Generator.php:304
+#: Connect/Client_Config_Generator.php:314
 msgid "ChatGPT (on chatgpt.com): custom MCP server"
 msgstr ""
 
-#: Connect/Client_Config_Generator.php:310
+#: Connect/Client_Config_Generator.php:320
 msgid "OAuth is on for this site, so ChatGPT can sign in: add it with the steps below and approve the sign-in when the WordPress window opens."
 msgstr ""
 
-#: Connect/Client_Config_Generator.php:311
+#: Connect/Client_Config_Generator.php:321
 msgid "OAuth is off for this site (the default). ChatGPT signs in only with OAuth, so it cannot connect until OAuth is on."
 msgstr ""
 
-#: Connect/Client_Config_Generator.php:315
+#: Connect/Client_Config_Generator.php:325
 msgid "On chatgpt.com, open Plugins, click the + button and choose \"Add custom MCP server\"."
 msgstr ""
 
 #. translators: %s: the MCP endpoint URL
-#: Connect/Client_Config_Generator.php:317
+#: Connect/Client_Config_Generator.php:327
 #, php-format
 msgid "Name it, for example \"WPMCP\", and enter %s as the server URL. Choose OAuth as the authentication and leave any client ID and secret empty: ChatGPT registers itself."
 msgstr ""
 
-#: Connect/Client_Config_Generator.php:318
+#: Connect/Client_Config_Generator.php:328
 msgid "Tick \"I understand and want to continue\" and click \"Create as a plugin\", then sign in to WordPress in the window that opens and approve the access. You manage it later under Settings, then Plugins."
 msgstr ""
 
-#: Connect/Client_Config_Generator.php:331
+#: Connect/Client_Config_Generator.php:341
 msgid "Custom MCP servers work on ChatGPT on the web. Write actions, such as editing a page, need a Business, Enterprise or Edu plan; on Pro, OpenAI documents read and fetch access only. In a workspace, an admin may have to allow custom MCP servers. ChatGPT renames its menus from time to time: if a step does not match, look under Plugins."
 msgstr ""
 
-#: Connect/Client_Config_Generator.php:341
+#: Connect/Client_Config_Generator.php:351
 msgid "In Antigravity, open Customizations, then Installed, scroll to MCP Servers and click Copy Config File Path. Paste this block into that file (mcp_config.json) and save, then quit and reopen Antigravity and start a new conversation so the WPMCP tools load."
 msgstr ""
 
@@ -3280,23 +3557,43 @@ msgid "The response body is not valid JSON. Something on this site is printing t
 msgstr ""
 
 #. translators: %s: product name (not translated)
-#: Connect/Exposure.php:77
+#: Connect/Exposure.php:87
 #, php-format
 msgid "%s: the MCP surface is exposed. Click to manage connections."
 msgstr ""
 
 #. translators: %s: product name (not translated)
-#: Connect/Exposure.php:80
+#: Connect/Exposure.php:90
 #, php-format
 msgid "%s: the MCP surface is disabled. Click to manage connections."
 msgstr ""
 
-#: Connect/Exposure.php:85
+#: Connect/Exposure.php:95
 msgid "MCP: On"
 msgstr ""
 
-#: Connect/Exposure.php:86
+#: Connect/Exposure.php:96
 msgid "MCP: Off"
+msgstr ""
+
+#: Freemius/Connect_Screen.php:110
+msgid "WPMCP"
+msgstr ""
+
+#: Freemius/Connect_Screen.php:111
+msgid "Your AI agents edit the site. Every change keeps a way back."
+msgstr ""
+
+#: Freemius/Connect_Screen.php:114
+msgid "Your license key is in the purchase confirmation email."
+msgstr ""
+
+#: Freemius/Connect_Screen.php:143
+msgid "Activate your license"
+msgstr ""
+
+#: Freemius/Connect_Screen.php:144
+msgid "Paste your license key below. Pro turns on as soon as the key is accepted."
 msgstr ""
 
 #: Freemius/Staging_Copy.php:205
@@ -3307,351 +3604,371 @@ msgstr ""
 msgid "This looks like a staging site. Copy it from your licensed live site instead of activating a license here, so it does not use one of your sites."
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:227
+#: Governance/Opt_In_Settings.php:232
 msgid "WooCommerce: destructive operations (delete, cancel, refund)"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:228
+#: Governance/Opt_In_Settings.php:233
 msgid "MemberPress: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:229
+#: Governance/Opt_In_Settings.php:234
 msgid "GamiPress: points, achievement and rank writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:230
+#: Governance/Opt_In_Settings.php:235
 msgid "Thrive Optimize: traffic splits, stopping tests and picking winners"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:231
+#: Governance/Opt_In_Settings.php:236
 msgid "Form plugins: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:232
+#: Governance/Opt_In_Settings.php:237
 msgid "WS Form: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:233
+#: Governance/Opt_In_Settings.php:238
 msgid "Everest Forms: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:234
+#: Governance/Opt_In_Settings.php:239
 msgid "Elementor Pro forms: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:235
+#: Governance/Opt_In_Settings.php:240
 msgid "Themes: settings, layouts and child themes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:236
+#: Governance/Opt_In_Settings.php:241
 msgid "Rank Math: redirect writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:237
+#: Governance/Opt_In_Settings.php:242
 msgid "ACF: field and field group writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:238
+#: Governance/Opt_In_Settings.php:243
 msgid "Meta Box: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:239
+#: Governance/Opt_In_Settings.php:244
 msgid "JetEngine: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:240
+#: Governance/Opt_In_Settings.php:245
 msgid "JetElements: switch widget modules on or off site-wide"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:241
+#: Governance/Opt_In_Settings.php:246
 msgid "Pods: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:242
+#: Governance/Opt_In_Settings.php:247
 msgid "Core site settings: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:243
+#: Governance/Opt_In_Settings.php:248
 msgid "Block patterns: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:244
+#: Governance/Opt_In_Settings.php:249
 msgid "Font Library: install and delete fonts"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:245
+#: Governance/Opt_In_Settings.php:250
 msgid "Cache plugin settings: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:246
+#: Governance/Opt_In_Settings.php:251
 msgid "Maintenance and coming soon mode"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:247
+#: Governance/Opt_In_Settings.php:252
 msgid "Redux Framework: options panel writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:248
+#: Governance/Opt_In_Settings.php:253
 msgid "WPS Hide Login: change the login URL"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:249
+#: Governance/Opt_In_Settings.php:254
 msgid "Cookie consent banners: banner text writes and a Complianz scan restart"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:250
+#: Governance/Opt_In_Settings.php:255
 msgid "Action Scheduler: run and cancel actions"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:251
+#: Governance/Opt_In_Settings.php:256
 msgid "CRM: send email"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:252
-msgid "FunnelKit Automations: contact tags and lists, automation status"
-msgstr ""
-
-#: Governance/Opt_In_Settings.php:253
-msgid "Helpdesk: ticket writes"
-msgstr ""
-
-#: Governance/Opt_In_Settings.php:254
-msgid "Bookly, Simply Schedule Appointments, BookingPress and LatePoint: cancel bookings"
-msgstr ""
-
-#: Governance/Opt_In_Settings.php:255
-msgid "LearnDash: learner enrolment and progress"
-msgstr ""
-
-#: Governance/Opt_In_Settings.php:256
-msgid "Thrive Apprentice: course and lesson writes"
-msgstr ""
-
 #: Governance/Opt_In_Settings.php:257
-msgid "SMTP plugins: send a test email"
+msgid "CRM: contact, list, tag and campaign draft writes, test sends, automations"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:258
-msgid "Backup plugins (UpdraftPlus, BackWPup): start a backup"
+msgid "Amelia: bookings, customers, services and settings"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:259
-msgid "Pretty Links: writes"
+msgid "FunnelKit Automations: contact tags and lists, automation status"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:260
-msgid "Instagram Feed: feed settings and cache clears"
+msgid "Helpdesk: ticket writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:261
-msgid "ThirstyAffiliates: writes"
+msgid "Bookly, Simply Schedule Appointments, BookingPress and LatePoint: cancel bookings"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:262
-msgid "Site Reviews: writes"
+msgid "LearnDash: learner enrolment and progress"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:263
-msgid "Thrive Ovation: testimonial writes"
+msgid "Thrive Apprentice: course and lesson writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:264
-msgid "PublishPress Planner and Future: status changes and scheduled changes"
+msgid "SMTP plugins: send a test email"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:265
-msgid "wpForo: close, open and move topics"
+msgid "Backup plugins (UpdraftPlus, BackWPup): start a backup"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:266
-msgid "Asgaros Forum: post, moderate, move and delete"
+msgid "Pretty Links: writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:267
-msgid "Privacy requests: export and erase personal data"
+msgid "Instagram Feed: feed settings and cache clears"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:268
-msgid "Kadence Blocks and Spectra: plugin settings writes"
+msgid "ThirstyAffiliates: writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:269
-msgid "Otter Blocks: settings writes"
+msgid "Site Reviews: writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:270
-msgid "Restrict Content: membership level changes"
+msgid "Thrive Ovation: testimonial writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:271
-msgid "Ultimate Member: member role changes"
+msgid "PublishPress Planner and Future: status changes and scheduled changes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:272
-msgid "Easy Digital Downloads: download and discount writes"
+msgid "wpForo: close, open and move topics"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:273
-msgid "GTranslate: language settings writes"
+msgid "Asgaros Forum: post, moderate, move and delete"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:274
-msgid "Easy Table of Contents: settings and per-post flags"
+msgid "Privacy requests: export and erase personal data"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:275
-msgid "SureCart: product edits and coupon creates"
+msgid "Kadence Blocks and Spectra: plugin settings writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:276
-msgid "Polylang: theme and plugin string translations"
+msgid "Otter Blocks: settings writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:277
-msgid "CartFlows: flow, step and checkout product writes"
+msgid "Restrict Content: membership level changes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:278
-msgid "Advanced Ads: writes"
+msgid "Ultimate Member: member role changes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:279
-msgid "WP Go Maps and WP Store Locator: marker and store writes"
+msgid "Easy Digital Downloads: download and discount writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:280
-msgid "Max Mega Menu: writes"
+msgid "GTranslate: language settings writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:281
-msgid "Discount Rules for WooCommerce: pricing rule writes"
+msgid "Easy Table of Contents: settings and per-post flags"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:282
-msgid "Popup Builder: writes"
+msgid "SureCart: product edits and coupon creates"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:283
-msgid "WPFunnels: funnel and checkout product writes"
+msgid "Polylang: theme and plugin string translations"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:284
-msgid "Thrive Automator: turn automations on and off"
+msgid "CartFlows: flow, step and checkout product writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:285
-msgid "Thrive Leads: form and display rule writes"
+msgid "Advanced Ads: writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:286
-msgid "WP Job Manager, GeoDirectory and Directorist: listing writes"
+msgid "WP Go Maps and WP Store Locator: marker and store writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:287
-msgid "Jetpack CRM: contact writes"
+msgid "Max Mega Menu: writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:288
-msgid "Popup Maker: writes"
+msgid "Discount Rules for WooCommerce: pricing rule writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:289
-msgid "OptinMonster: switch campaigns on or off"
+msgid "Popup Builder: writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:290
-msgid "Events Manager: event writes"
+msgid "WPFunnels: funnel and checkout product writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:291
-msgid "The Events Calendar: event, venue and organizer writes"
+msgid "Thrive Automator: turn automations on and off"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:292
-msgid "Modern Events Calendar: event, location and organizer writes"
+msgid "Thrive Leads: form and display rule writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:293
-msgid "Image optimization plugins: optimize an image"
+msgid "WP Job Manager, GeoDirectory and Directorist: listing writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:294
-msgid "wpDataTables and Ninja Tables: cell and row writes"
+msgid "Jetpack CRM: contact writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:295
-msgid "FooGallery: writes"
+msgid "Popup Maker: writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:296
-msgid "FileBird: folder writes"
+msgid "OptinMonster: switch campaigns on or off"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:297
-msgid "JetFormBuilder: entry read state and delete"
+msgid "Events Manager: event writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:298
-msgid "Kadence Blocks forms: email notification changes"
+msgid "The Events Calendar: event, venue and organizer writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:299
-msgid "Jetpack Forms: response status, read state and delete"
+msgid "Modern Events Calendar: event, location and organizer writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:300
-msgid "Newsletter: contact writes"
+msgid "Image optimization plugins: optimize an image"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:301
-msgid "WPCode: snippet and global script writes"
+msgid "wpDataTables and Ninja Tables: cell and row writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:302
-msgid "Loco Translate: .po string edits and .mo compiles"
+msgid "FooGallery: writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:303
-msgid "GiveWP: donation form and donation status writes"
+msgid "FileBird: folder writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:304
-msgid "Search plugins (Relevanssi, FiboSearch): settings writes"
+msgid "JetFormBuilder: entry read state and delete"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:305
-msgid "Klaviyo and Kit: signup and form settings writes"
+msgid "Kadence Blocks forms: email notification changes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:306
-msgid "Tracking plugins (GTM4WP, Microsoft Clarity): ID and event settings writes"
+msgid "Jetpack Forms: response status, read state and delete"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:307
-msgid "Search and replace (Better Search Replace, Search Regex): run a database search and replace"
+msgid "Newsletter: contact writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:308
-msgid "Thrive Ultimatum: campaign writes"
+msgid "WPCode: snippet and global script writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:309
-msgid "Custom Post Type UI and MB Custom Post Types: post type and taxonomy writes"
+msgid "Loco Translate: .po string edits and .mo compiles"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:310
-msgid "Security hardening settings: writes"
+msgid "GiveWP: donation form and donation status writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:311
-msgid "Checkout Field Editor: checkout field writes"
+msgid "Search plugins (Relevanssi, FiboSearch): settings writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:312
-msgid "Paid Memberships Pro: level, member and discount code writes"
+msgid "Klaviyo and Kit: signup and form settings writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:313
+msgid "Tracking plugins (GTM4WP, Microsoft Clarity): ID and event settings writes"
+msgstr ""
+
+#: Governance/Opt_In_Settings.php:314
+msgid "Search and replace (Better Search Replace, Search Regex): run a database search and replace"
+msgstr ""
+
+#: Governance/Opt_In_Settings.php:315
+msgid "Thrive Ultimatum: campaign writes"
+msgstr ""
+
+#: Governance/Opt_In_Settings.php:316
+msgid "Custom Post Type UI and MB Custom Post Types: post type and taxonomy writes"
+msgstr ""
+
+#: Governance/Opt_In_Settings.php:317
+msgid "Security hardening settings: writes"
+msgstr ""
+
+#: Governance/Opt_In_Settings.php:318
+msgid "Checkout Field Editor: checkout field writes"
+msgstr ""
+
+#: Governance/Opt_In_Settings.php:319
+msgid "Paid Memberships Pro: level, member and discount code writes"
+msgstr ""
+
+#: Governance/Opt_In_Settings.php:320
+msgid "Plugins and themes: activate on install, and activate ones the AI installed (runs their code at once; undo cannot take back what it did)"
+msgstr ""
+
+#: Governance/Opt_In_Settings.php:321
+msgid "Cron: run any scheduled hook now, and schedule hooks the site does not already have (a hook that ran cannot be undone)"
+msgstr ""
+
+#: Governance/Opt_In_Settings.php:322
+msgid "Google Site Kit: reports through dashboard sharing, for users who have not connected Site Kit to Google themselves"
+msgstr ""
+
+#: Governance/Opt_In_Settings.php:323
 msgid "Undo of a user change: also restore their login sessions and application passwords, bringing back ones revoked after the change"
 msgstr ""
 
@@ -3665,13 +3982,13 @@ msgid "AI builds and edits your WordPress site, with a snapshot before each supp
 msgstr ""
 
 #. translators: 1: tool name, 2: the read tool, 3: the field of its answer.
-#: MCP/Registrar.php:453
+#: MCP/Registrar.php:505
 #, php-format
 msgid "\"expected_hash\" is required by %1$s: call %2$s first and pass back its %3$s. Nothing was changed."
 msgstr ""
 
 #. translators: 1: Ability name, 2: Exception message.
-#: MCP/Registrar.php:1265
+#: MCP/Registrar.php:1413
 #, php-format
 msgid "Ability \"%1$s\" callback threw an exception: %2$s"
 msgstr ""
@@ -3686,24 +4003,24 @@ msgstr ""
 msgid "This MCP endpoint does not accept requests from that web page's origin. Desktop and command-line clients send no Origin and are not affected; a site owner can allow a browser-based client with the wpmcp_allowed_origins filter."
 msgstr ""
 
-#: Memory/Memory_Store.php:77
-#: Plugin.php:1194
+#: Memory/Memory_Store.php:91
+#: Plugin.php:1229
 msgid "Agent Memory"
 msgstr ""
 
-#: Memory/Memory_Store.php:78
+#: Memory/Memory_Store.php:92
 msgid "Memory Entry"
 msgstr ""
 
-#: Memory/Memory_Store.php:79
+#: Memory/Memory_Store.php:93
 msgid "Add Memory Entry"
 msgstr ""
 
-#: Memory/Memory_Store.php:80
+#: Memory/Memory_Store.php:94
 msgid "Edit Memory Entry"
 msgstr ""
 
-#: Memory/Memory_Store.php:81
+#: Memory/Memory_Store.php:95
 msgid "Search Memory Entries"
 msgstr ""
 
@@ -3713,6 +4030,14 @@ msgstr ""
 
 #: Modules/Cmb2/Ops/Cmb2_Ops.php:110
 msgid "CMB2: field value writes"
+msgstr ""
+
+#: Modules/Crocoblock/Ops/JetEngine_Ops.php:162
+msgid "JetEngine: create, change and delete post types, taxonomies and meta boxes"
+msgstr ""
+
+#: Modules/Crocoblock/Ops/JetSmartFilters_Ops.php:137
+msgid "JetSmartFilters: change and trash filters"
 msgstr ""
 
 #: Modules/Depicter/Opt_In.php:24
@@ -3747,38 +4072,42 @@ msgstr ""
 msgid "Smart Slider 3: slide order and slide writes"
 msgstr ""
 
+#: Modules/Stage_First/Opt_In.php:27
+msgid "Stage-first editing: Elementor edits to a published page need a stage copy first (duplicate-post stage:true), published with publish_stage"
+msgstr ""
+
 #: Modules/Variation_Swatches/Opt_In.php:24
 msgid "Variation Swatches for WooCommerce: attribute swatch type"
 msgstr ""
 
 #. translators: 1: product name (not translated), 2: admin screen name
-#: Plugin.php:339
+#: Plugin.php:343
 #, php-format
 msgid "%1$s: %2$s"
 msgstr ""
 
 #. translators: %s: product name (not translated)
-#: Plugin.php:1020
+#: Plugin.php:1053
 #, php-format
 msgid "Abilities provided by the %s plugin."
 msgstr ""
 
-#: Plugin.php:1112
+#: Plugin.php:1147
 msgctxt "admin menu"
 msgid "Handshake"
 msgstr ""
 
-#: Plugin.php:1162
+#: Plugin.php:1197
 msgctxt "admin menu"
 msgid "Skills"
 msgstr ""
 
-#: Plugin.php:1176
+#: Plugin.php:1211
 msgctxt "admin menu"
 msgid "Opt-in operations"
 msgstr ""
 
-#: Plugin.php:1195
+#: Plugin.php:1230
 msgctxt "admin menu"
 msgid "Memory"
 msgstr ""
@@ -3857,17 +4186,17 @@ msgid "WPMCP undo snapshots"
 msgstr ""
 
 #: Privacy/Personal_Data.php:61
-#: Privacy/Personal_Data.php:350
+#: Privacy/Personal_Data.php:359
 msgid "WPMCP activity logs"
 msgstr ""
 
 #: Privacy/Personal_Data.php:62
-#: Privacy/Personal_Data.php:504
+#: Privacy/Personal_Data.php:527
 msgid "WPMCP agent memory"
 msgstr ""
 
 #: Privacy/Personal_Data.php:63
-#: Privacy/Personal_Data.php:596
+#: Privacy/Personal_Data.php:619
 msgid "WPMCP search index"
 msgstr ""
 
@@ -3884,8 +4213,8 @@ msgid "Made by this account"
 msgstr ""
 
 #: Privacy/Personal_Data.php:225
-#: Privacy/Personal_Data.php:514
-#: Pro/Chat/Conversation_Store.php:268
+#: Privacy/Personal_Data.php:537
+#: Pro/Chat/Conversation_Store.php:302
 msgid "yes"
 msgstr ""
 
@@ -3903,100 +4232,104 @@ msgstr ""
 msgid "WPMCP site backup archives are full copies of the database and were not changed. Delete any archive made before this request to remove the person from it."
 msgstr ""
 
-#: Privacy/Personal_Data.php:351
+#: Privacy/Personal_Data.php:360
 msgid "Records of AI agent requests and of the permission decisions WPMCP made about them."
 msgstr ""
 
-#: Privacy/Personal_Data.php:358
-#: Privacy/Personal_Data.php:377
+#: Privacy/Personal_Data.php:367
+#: Privacy/Personal_Data.php:391
 msgid "Log"
 msgstr ""
 
-#: Privacy/Personal_Data.php:358
+#: Privacy/Personal_Data.php:367
 msgid "MCP request log"
 msgstr ""
 
-#: Privacy/Personal_Data.php:359
-#: Privacy/Personal_Data.php:378
+#: Privacy/Personal_Data.php:368
+#: Privacy/Personal_Data.php:392
 msgid "Time (UTC)"
 msgstr ""
 
-#: Privacy/Personal_Data.php:364
+#: Privacy/Personal_Data.php:373
 msgid "Arguments"
 msgstr ""
 
-#: Privacy/Personal_Data.php:377
+#: Privacy/Personal_Data.php:391
 msgid "Governance audit log"
 msgstr ""
 
-#: Privacy/Personal_Data.php:381
+#: Privacy/Personal_Data.php:396
+msgid "Authentication"
+msgstr ""
+
+#: Privacy/Personal_Data.php:397
 msgid "Allowed"
 msgstr ""
 
-#: Privacy/Personal_Data.php:505
+#: Privacy/Personal_Data.php:528
 msgid "Notes and rules AI agents keep about this site."
 msgstr ""
 
-#: Privacy/Personal_Data.php:508
+#: Privacy/Personal_Data.php:531
 msgid "Title"
 msgstr ""
 
-#: Privacy/Personal_Data.php:509
-#: Privacy/Personal_Data.php:603
+#: Privacy/Personal_Data.php:532
+#: Privacy/Personal_Data.php:626
 msgid "Text"
 msgstr ""
 
-#: Privacy/Personal_Data.php:511
+#: Privacy/Personal_Data.php:534
 msgid "Targets"
 msgstr ""
 
-#: Privacy/Personal_Data.php:513
+#: Privacy/Personal_Data.php:536
 msgid "Created (UTC)"
 msgstr ""
 
-#: Privacy/Personal_Data.php:514
+#: Privacy/Personal_Data.php:537
 msgid "Written by this account"
 msgstr ""
 
-#: Privacy/Personal_Data.php:597
+#: Privacy/Personal_Data.php:620
 msgid "Text WPMCP copied from site content so AI agents can search it."
 msgstr ""
 
-#: Privacy/Personal_Data.php:600
+#: Privacy/Personal_Data.php:623
 msgid "Indexed object"
 msgstr ""
 
-#: Privacy/Personal_Data.php:602
+#: Privacy/Personal_Data.php:625
 msgid "Field"
 msgstr ""
 
-#: Privacy/Personal_Data.php:627
+#: Privacy/Personal_Data.php:650
 msgid "WPMCP removed search index rows that held the person's email; rebuilding the index copies the content again only if the site content still holds it."
 msgstr ""
 
-#: Pro/Chat/Conversation_Store.php:212
-#: Pro/Chat/Conversation_Store.php:219
-#: Pro/Chat/Conversation_Store.php:279
+#: Pro/Chat/Conversation_Store.php:241
+#: Pro/Chat/Conversation_Store.php:249
+#: Pro/Chat/Conversation_Store.php:313
 msgid "WPMCP chat"
 msgstr ""
 
-#: Pro/Chat/Conversation_Store.php:266
+#: Pro/Chat/Conversation_Store.php:300
 msgid "Conversation"
 msgstr ""
 
-#: Pro/Chat/Conversation_Store.php:267
+#: Pro/Chat/Conversation_Store.php:301
 msgid "Started (UTC)"
 msgstr ""
 
-#: Pro/Chat/Conversation_Store.php:268
+#: Pro/Chat/Conversation_Store.php:302
 msgid "Owned by this account"
 msgstr ""
 
-#: Pro/Chat/Conversation_Store.php:274
+#: Pro/Chat/Conversation_Store.php:308
 msgid "Message"
 msgstr ""
 
-#: Pro/Chat/Conversation_Store.php:280
+#: Pro/Chat/Conversation_Store.php:314
 msgid "Conversations with the AI chat in wp-admin."
 msgstr ""
 
@@ -4023,9 +4356,13 @@ msgid "Posts of this type are code the site runs, so the generic tools do not wr
 msgstr ""
 
 #. translators: %s: the title of the post being duplicated.
-#: Tools/Content/Duplicate_Post.php:101
+#: Tools/Content/Duplicate_Post.php:105
 #, php-format
 msgid "%s (copy)"
+msgstr ""
+
+#: Tools/Elementor/Elementor_Template_Data.php:231
+msgid "Untitled template"
 msgstr ""
 
 #: Tools/Security/Hardening_Settings.php:199
