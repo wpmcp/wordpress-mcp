@@ -79,16 +79,36 @@ final class Kses_Safety
      */
     public function sanitization(int $post_id, string $planned, string $field = 'post_content', ?string $written = null): array
     {
-        $stored = $written ?? $planned;
-        if (! current_user_can('unfiltered_html')) {
-            $stored = sanitize_post_field($field, wp_slash($stored), $post_id, 'db');
-            $stored = is_string($stored) ? wp_unslash($stored) : '';
-        }
+        $stored = $this->stored($post_id, $written ?? $planned, $field);
         if (Markup_Equivalence::same($planned, $stored)) {
             return [];
         }
 
         return ['sanitized' => true, 'removed' => Markup_Equivalence::removed($planned, $stored)];
+    }
+
+    /**
+     * What the save of the post column $field stores for $planned when the
+     * current user writes it: $planned itself for a user with
+     * unfiltered_html, otherwise what the column's save filters (kses) make
+     * of it, byte for byte. A writer that verifies its write by re-reading
+     * the column compares with this, not with $planned: kses re-encodes
+     * markup without changing what it means ("<hr/>" on every WordPress, and
+     * from WordPress 7.2 every tag it re-serializes, attributes in a new
+     * order), which content_refusal() lets through, and the hash a writer
+     * hands back for the next edit must be the stored content's
+     * (wordpress-mcp#1875).
+     *
+     * @api pro
+     */
+    public function stored(int $post_id, string $planned, string $field = 'post_content'): string
+    {
+        if (current_user_can('unfiltered_html')) {
+            return $planned;
+        }
+        $stored = sanitize_post_field($field, wp_slash($planned), $post_id, 'db');
+
+        return is_string($stored) ? wp_unslash($stored) : '';
     }
 
     /**

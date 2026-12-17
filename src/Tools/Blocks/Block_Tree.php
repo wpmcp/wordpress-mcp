@@ -81,8 +81,12 @@ class Block_Tree
     /**
      * Serialize the modified tree and write it back snapshot-first. The
      * verify step re-reads the STORED content and requires it to be exactly
-     * the markup we serialized; anything else (a filter mangling the save,
-     * a failed write) rolls back automatically.
+     * what the save stores for that markup (the markup itself, or for a
+     * user without unfiltered_html its kses form, which parses the same or
+     * the write was refused first); anything else (a filter mangling the
+     * save, a failed write) rolls back automatically. The returned
+     * content_hash is the stored content's, so it is the next edit's
+     * expected_hash.
      * @api pro
      */
     public static function write(int $id, array $blocks, string $tool_name, array $args): array
@@ -91,6 +95,7 @@ class Block_Tree
         $kses = new Kses_Safety();
         // Refused before the snapshot when kses would rewrite the page (#1243).
         $kses->assert_content($id, $new, $kses->subject((string) get_post_type($id)));
+        $expected = $kses->stored($id, $new);
         $out = Safe_Mutation::run(
             [
                 'object_type' => 'post',
@@ -103,15 +108,16 @@ class Block_Tree
                 Save_Filters::update_post(['ID' => $id, 'post_content' => wp_slash($new)]);
                 return true;
             },
-            function () use ($id, $new) {
+            function () use ($id, $expected) {
                 clean_post_cache($id);
-                return (string) get_post($id)->post_content === $new;
+                $post = get_post($id);
+                return $post instanceof \WP_Post && $post->post_content === $expected;
             }
         );
         return [
             'operation_id' => $out['operation_id'],
             'id'           => $id,
-            'content_hash' => hash('sha256', $new),
+            'content_hash' => hash('sha256', $expected),
         ];
     }
 

@@ -107,6 +107,9 @@ class Site_Templates_Write
         $wp_id = $stored ? (int) $template->wp_id : 0;
         // Refused before the snapshot when kses would rewrite it (#1243).
         $this->kses->assert_content($wp_id, $new, 'template');
+        // What the save stores: $new, or its kses form for a user without
+        // unfiltered_html (the same page, or the line above refused it).
+        $expected = $this->kses->stored($wp_id, $new);
         $post  = $this->insert_fields($resolved, $template, $args);
         $area  = $post['area'] ?? null;
         unset($post['area']);
@@ -126,10 +129,10 @@ class Site_Templates_Write
                 wp_set_post_terms($wp_id, [$area], 'wp_template_part_area');
             }
             return true;
-        }, function () use (&$wp_id, $new) {
+        }, function () use (&$wp_id, $expected) {
             clean_post_cache($wp_id);
             $saved = $wp_id > 0 ? get_post($wp_id) : null;
-            return $saved && (string) $saved->post_content === $new;
+            return $saved instanceof \WP_Post && $saved->post_content === $expected;
         });
 
         return [
@@ -137,7 +140,7 @@ class Site_Templates_Write
             'id'           => $resolved['theme'] . '//' . $resolved['slug'],
             'wp_id'        => $wp_id,
             'source'       => 'custom',
-            'content_hash' => hash('sha256', $new),
+            'content_hash' => hash('sha256', $expected),
         ];
     }
 
