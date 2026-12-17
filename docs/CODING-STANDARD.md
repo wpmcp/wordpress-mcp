@@ -218,7 +218,10 @@ change that adds a literal entry to a list that reads the registry
 (Opt_In_Settings, Plugin_Refusal, Theme_Integration, Data_Registry) or any
 line to strip.php or policy.php; grows Plugin.php or Plugin_Data_Integration
 by more than one line; or adds a hand-maintained count to readme.txt or
-README.md. A justified line carries `// central-list-ok: <reason>`.
+README.md. The one count it accepts is the readme.txt release line ("<free>
+abilities in the free plugin (<pro> more with Pro)"), and only when both numbers
+equal tools/registry/ability-manifest.php, as bin/release-check.sh requires. A
+justified line carries `// central-list-ok: <reason>`.
 
 ```php
 // Good: src/Modules/Acme_Forms/Ops/Acme_Forms_Ops.php
