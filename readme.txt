@@ -4,7 +4,7 @@ Tags: mcp, ai, ai agent, automation, undo
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 2.3.0
+Stable tag: 2.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -187,6 +187,13 @@ Yes. The safety core and the MCP server are free and GPL. Pro adds convenience a
 With "Delete all WPMCP data when the plugin is deleted" on, WPMCP also removes its cached entries from a persistent object cache (Redis, Memcached), where they have no database row. It deletes every entry it can identify from its own stored data: its fixed cache names, the Elementor widget schema cache, the personal data export and erase caches for the privacy requests on the site, and the abandoned plugin checks. It never empties the shared object cache, and with the setting off nothing is removed. Other cache entries are keyed by a URL, a client or a one-time token that nothing stored lists; they hold no credentials and expire on their own. WPMCP asks for a lifetime of seven days at most for anything this version writes (a filter that asked for longer now gets seven days; this includes the OAuth client registration rate limit window, which now has a seven day maximum by design, and a window that is not a positive number uses the default hour), and rate limit counters last one rate limit window; another plugin's filter or the object cache drop-in can still change the expiry the cache actually keeps. Some can hold personal or user-supplied data and keep their short original lifetimes, which this version does not lengthen: the IP addresses and the Amelia customer IDs cached for a privacy request, which are removed only while that request still exists on the site, so a request deleted before the plugin leaves them to expire (one hour); and the copy of a memory form that failed to save, which can include text that was submitted but never stored (ten minutes). Pro chat approvals issued before the deletion stop working, because the key they are signed with is deleted. Entries written by older versions that cannot be identified keep the expiry they were written with.
 
 == Changelog ==
+
+= 2.3.1 =
+WordPress 7.2 support, and a fix for edits that were undone with "Verification failed" for users who cannot post unfiltered HTML.
+
+* Tested with WordPress 7.2 (Tested up to: 7.2).
+* Fixed: block edits, template and template part saves and pattern detaches by a user without the unfiltered_html capability (editors and authors, and site admins on a multisite network who are not super admins) were rolled back with "Verification failed; change rolled back" when WordPress only reformatted the saved markup, for example by writing tag attributes in another order. WordPress 7.2's new HTML filtering does that on nearly every save, so on 7.2 almost every such edit was refused. Each write is now checked against what WordPress actually stored, and the content hash returned is that of the stored content, so the next edit chains correctly. A save that would change what the content means is still refused and rolled back.
+* New: try WPMCP Pro free for 14 days, no card needed. WPMCP > Upgrade has a "Start your free 14-day trial" button; when the trial ends nothing is charged, the Pro tools stop and everything free keeps working.
 
 = 2.3.0 =
 A feature release. Elementor reads are now part of the free plugin, ChatGPT can search and fetch your content, an AI app can send several tool calls as one plan and undo the whole plan in one step, and a new Stage-first switch has the AI edit a copy of a published page and show you the difference before it goes live. Elementor 4 sites get much fuller support. Read "Changed defaults" before upgrading a store, an Elementor site with Theme Builder templates, or a site that installs plugins through an AI app.
@@ -1471,6 +1478,9 @@ Admin and tooling:
 * Freemius licensing shows its stock, default-off opt-in screen on activation rather than deciding consent for you. Sites that ran a pre-release build under anonymous mode see that connect screen once after upgrading; Skip dismisses it and the plugin keeps working unchanged. The WordPress.org build ships no licensing SDK at all.
 
 == Upgrade Notice ==
+
+= 2.3.1 =
+WordPress 7.2 support. Fixes block and template edits rolled back with "Verification failed" for users without unfiltered_html (editors, authors, network site admins). Adds a free 14-day Pro trial, no card needed.
 
 = 2.3.0 =
 Changed defaults: you confirm order moves that can capture or void a payment, not the AI; activating a plugin the AI installed needs the install-activation opt-in; page builder code needs unfiltered_html. New: free Elementor reads, ChatGPT search and fetch, run-plan with plan undo, Stage-first.

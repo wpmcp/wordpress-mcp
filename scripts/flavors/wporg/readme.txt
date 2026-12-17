@@ -308,6 +308,12 @@ No. Nothing here requires registration. Stock image search with Pexels or Unspla
 == Changelog ==
 
 = {{VERSION}} =
+WordPress 7.2 support, and a fix for edits that were undone with "Verification failed" for users who cannot post unfiltered HTML.
+
+* Tested with WordPress 7.2 (Tested up to: 7.2).
+* Fixed: block edits, template and template part saves and pattern detaches by a user without the unfiltered_html capability (editors and authors, and site admins on a multisite network who are not super admins) were rolled back with "Verification failed; change rolled back" when WordPress only reformatted the saved markup, for example by writing tag attributes in another order. WordPress 7.2's new HTML filtering does that on nearly every save, so on 7.2 almost every such edit was refused. Each write is now checked against what WordPress actually stored, and the content hash returned is that of the stored content, so the next edit chains correctly. A save that would change what the content means is still refused and rolled back.
+
+= 2.3.0 =
 A feature release. ChatGPT can search and fetch your content, an AI app can send several read calls as one plan, Elementor reads cover Theme Builder templates, global classes and variables, and a new Stage-first switch has the AI edit a copy of a published page and show you the difference before it goes live. Read "Changed defaults" before upgrading a store or a site that installs plugins through an AI app.
 
 New:
@@ -472,6 +478,9 @@ Admin:
 == Upgrade Notice ==
 
 = {{VERSION}} =
+WordPress 7.2 support. Fixes block and template edits rolled back with "Verification failed" for users without unfiltered_html (editors, authors, network site admins).
+
+= 2.3.0 =
 Changed defaults: you confirm order moves that can capture or void a payment, not the AI; activating a plugin the AI installed needs the install-activation opt-in; page builder code needs unfiltered_html. New: ChatGPT search and fetch, read plans, Stage-first editing, Elementor reads.
 
 = 2.2.2 =
