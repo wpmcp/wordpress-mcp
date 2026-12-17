@@ -624,6 +624,9 @@ final class Core_Patterns_Pack
                 continue;
             }
             $new = serialize_blocks(self::replace_placements($blocks, $pattern_id, $pattern_blocks));
+            // What the save stores (its kses form for a user without
+            // unfiltered_html; the same page, or the check above refused).
+            $expected = $kses->stored($post_id, $new);
             try {
                 $out = Safe_Mutation::run(
                     [
@@ -637,9 +640,10 @@ final class Core_Patterns_Pack
                         Save_Filters::update_post([ 'ID' => $post_id, 'post_content' => wp_slash($new) ]);
                         return true;
                     },
-                    static function () use ($post_id, $new): bool {
+                    static function () use ($post_id, $expected): bool {
                         clean_post_cache($post_id);
-                        return (string) get_post($post_id)->post_content === $new;
+                        $post = get_post($post_id);
+                        return $post instanceof \WP_Post && $post->post_content === $expected;
                     }
                 );
             } catch (\Throwable $e) {
@@ -663,7 +667,7 @@ final class Core_Patterns_Pack
                 ), [ 'failed_post_id' => $post_id, 'session_id' => (string) $context['session_id'], 'operation_ids' => $left ]);
             }
             $ids[]      = $out['operation_id'];
-            $detached[] = [ 'post_id' => $post_id, 'placements' => $n, 'operation_id' => $out['operation_id'], 'content_hash' => hash('sha256', $new) ];
+            $detached[] = [ 'post_id' => $post_id, 'placements' => $n, 'operation_id' => $out['operation_id'], 'content_hash' => hash('sha256', $expected) ];
         }
 
         return [ 'result' => [ 'detached' => $detached, 'skipped' => $skipped ], 'operation_ids' => $ids ];
