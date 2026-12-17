@@ -192,7 +192,7 @@ With "Delete all WPMCP data when the plugin is deleted" on, WPMCP also removes i
 WordPress 7.2 support, and a fix for edits that were undone with "Verification failed" for users who cannot post unfiltered HTML.
 
 * Tested with WordPress 7.2 (Tested up to: 7.2).
-* Fixed: block edits, template and template part saves and pattern detaches by a user without the unfiltered_html capability (editors and authors, and site admins on a multisite network who are not super admins) were rolled back with "Verification failed; change rolled back" when WordPress only reformatted the saved markup, for example by writing tag attributes in another order. WordPress 7.2's new HTML filtering does that on nearly every save, so on 7.2 almost every such edit was refused. Each write is now checked against what WordPress actually stored, and the content hash returned is that of the stored content, so the next edit chains correctly. A save that would change what the content means is still refused and rolled back.
+* Fixed: block edits, template and template part saves and pattern detaches by a user without the unfiltered_html capability (authors and contributors, site admins and editors on a multisite network who are not super admins, and every user on a site that sets DISALLOW_UNFILTERED_HTML) were rolled back with "Verification failed; change rolled back" when WordPress only reformatted the saved markup, for example by writing tag attributes in another order. WordPress 7.2's new HTML filtering does that on nearly every save, so on 7.2 almost every such edit was refused. Each write is now checked against what WordPress actually stored, and the content hash returned is that of the stored content, so the next edit chains correctly. A save that would change what the content means is still refused and rolled back.
 * New: try WPMCP Pro free for 14 days, no card needed. WPMCP > Upgrade has a "Start your free 14-day trial" button; when the trial ends nothing is charged, the Pro tools stop and everything free keeps working.
 
 = 2.3.0 =
@@ -1480,7 +1480,7 @@ Admin and tooling:
 == Upgrade Notice ==
 
 = 2.3.1 =
-WordPress 7.2 support. Fixes block and template edits rolled back with "Verification failed" for users without unfiltered_html (editors, authors, network site admins). Adds a free 14-day Pro trial, no card needed.
+WordPress 7.2 support. Fixes block and template edits rolled back with "Verification failed" for users without unfiltered_html, such as authors and multisite site admins. Adds a free 14-day Pro trial, no card needed.
 
 = 2.3.0 =
 Changed defaults: you confirm order moves that can capture or void a payment, not the AI; activating a plugin the AI installed needs the install-activation opt-in; page builder code needs unfiltered_html. New: free Elementor reads, ChatGPT search and fetch, run-plan with plan undo, Stage-first.

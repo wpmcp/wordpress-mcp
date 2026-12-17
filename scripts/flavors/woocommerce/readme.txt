@@ -148,7 +148,7 @@ Same safety core, same snapshot engine, scoped to what a WooCommerce store needs
 WordPress 7.2 support, and a fix for edits that were undone with "Verification failed" for users who cannot post unfiltered HTML.
 
 * Tested with WordPress 7.2 (Tested up to: 7.2).
-* Fixed: block edits and template and template part saves by a user without the unfiltered_html capability (editors and authors, and site admins on a multisite network who are not super admins) were rolled back with "Verification failed; change rolled back" when WordPress only reformatted the saved markup, for example by writing tag attributes in another order. WordPress 7.2's new HTML filtering does that on nearly every save, so on 7.2 almost every such edit was refused. Each write is now checked against what WordPress actually stored, and the content hash returned is that of the stored content, so the next edit chains correctly. A save that would change what the content means is still refused and rolled back.
+* Fixed: block edits and template and template part saves by a user without the unfiltered_html capability (authors and contributors, site admins and editors on a multisite network who are not super admins, and every user on a site that sets DISALLOW_UNFILTERED_HTML) were rolled back with "Verification failed; change rolled back" when WordPress only reformatted the saved markup, for example by writing tag attributes in another order. WordPress 7.2's new HTML filtering does that on nearly every save, so on 7.2 almost every such edit was refused. Each write is now checked against what WordPress actually stored, and the content hash returned is that of the stored content, so the next edit chains correctly. A save that would change what the content means is still refused and rolled back.
 
 = 2.3.0 =
 A safety release for stores. Order moves that can capture or void a payment are now confirmed by you, not by the AI, read tools describe the fields of their answers, and one chat's changes are undone together. Read "Changed defaults" before upgrading.
@@ -289,7 +289,7 @@ Admin:
 == Upgrade Notice ==
 
 = {{VERSION}} =
-WordPress 7.2 support. Fixes block and template edits rolled back with "Verification failed" for users without unfiltered_html (editors, authors, network site admins).
+WordPress 7.2 support. Fixes block and template edits rolled back with "Verification failed" for users without unfiltered_html, such as authors and multisite site admins.
 
 = 2.3.0 =
 Changed defaults: you, not the AI, confirm order moves that can capture or void a payment, and activating a plugin the AI installed needs the install-activation opt-in. Read the changelog before upgrading a store.
