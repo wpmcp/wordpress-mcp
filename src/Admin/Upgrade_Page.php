@@ -22,7 +22,10 @@ if (! defined('ABSPATH')) {
  * says so and links to the public pricing page.
  *
  * Each plan card opens Freemius Checkout with its plan, site count, billing
- * cycle and coupon preset. When the licensing SDK's own checkout screen is
+ * cycle and coupon preset. When the plan has a free trial (Freemius
+ * trial_period, public since 2026-12-17) and this site has not used one, a
+ * trial action stands before the cards and opens the same checkout in trial
+ * mode for the plan's smallest tier, with no coupon. When the licensing SDK's own checkout screen is
  * registered (the install has answered the opt-in), the link goes through it,
  * so the licence activates on this site when the purchase completes; before
  * that, it is a plain link to the hosted checkout.
@@ -44,7 +47,8 @@ if (! defined('ABSPATH')) {
  * @phpstan-type PlanView array{id: int, title: string, cards: non-empty-list<Card>}
  * @phpstan-type Deal array{code: string, amount_off: int, ends: int, price: ?float, list_price: ?float, checkout: ?Checkout}
  * @phpstan-type Sale array{code: string, percent: int, ends: int}
- * @phpstan-type View array{available: bool, cycle: string, currency: string, plans: list<PlanView>, deal: ?Deal, sale: ?Sale, money_back_days: int, free_localhost: bool, pricing_url: string}
+ * @phpstan-type Trial array{days: int, card: bool, checkout: Checkout}
+ * @phpstan-type View array{available: bool, cycle: string, currency: string, plans: list<PlanView>, deal: ?Deal, sale: ?Sale, trial: ?Trial, money_back_days: int, free_localhost: bool, pricing_url: string}
  */
 final class Upgrade_Page
 {
@@ -245,6 +249,7 @@ final class Upgrade_Page
             'plans'           => [],
             'deal'            => null,
             'sale'            => null === $sale ? null : ['code' => $sale['code'], 'percent' => $sale['percent'], 'ends' => $sale['ends']],
+            'trial'           => null,
             'money_back_days' => null !== $pricing ? $pricing['money_back_days'] : 0,
             'free_localhost'  => null !== $pricing && $pricing['free_localhost'],
             'pricing_url'     => add_query_arg($utm + ('' !== $coupon ? ['coupon' => $coupon] : []), self::PRICING_URL),
@@ -291,8 +296,43 @@ final class Upgrade_Page
             }
         }
         $view['available'] = [] !== $view['plans'];
+        if ($view['available']) {
+            $view['trial'] = self::trial($pricing, $utm);
+        }
 
         return $view;
+    }
+
+    /**
+     * The free trial offer: the first plan with a trial, for its smallest
+     * tier (this site), annual, without a coupon. Null when no plan has one
+     * or this site has already used its trial (the licensing SDK knows once
+     * the install is connected; before that, Freemius checks at checkout).
+     *
+     * @param Pricing               $pricing
+     * @param array<string, string> $utm
+     * @return Trial|null
+     */
+    private static function trial(array $pricing, array $utm): ?array
+    {
+        $fs   = Bootstrap::fs();
+        $used = null !== $fs && is_callable([$fs, 'is_trial_utilized']) ? call_user_func([$fs, 'is_trial_utilized']) : false;
+        if (true === $used) {
+            return null;
+        }
+        foreach ($pricing['plans'] as $plan) {
+            if ($plan['trial_days'] <= 0) {
+                continue;
+            }
+
+            return [
+                'days'     => $plan['trial_days'],
+                'card'     => $plan['trial_card'],
+                'checkout' => self::checkout($plan['id'], $plan['tiers'][0]['licenses'], 'annual', '', $utm, true, $plan['trial_card']),
+            ];
+        }
+
+        return null;
     }
 
     /**
@@ -300,6 +340,10 @@ final class Upgrade_Page
      * it is registered, so the purchase activates the licence here; the
      * hosted checkout otherwise. Every value is a preset the buyer can still
      * change on the checkout.
+     *
+     * With $trial the checkout opens in trial mode: through the SDK screen
+     * as its own trial flag, on the hosted checkout as trial=free (no
+     * payment method) or trial=paid ($card).
      *
      * The coupon goes out as its in-dashboard alias
      * (Promotions::checkout_code(): YEAREND20WP, LIFETIME199WP), the marker
@@ -309,7 +353,7 @@ final class Upgrade_Page
      * @param array<string, string> $utm
      * @return Checkout
      */
-    public static function checkout(int $plan_id, int $licenses, string $cycle, string $coupon, array $utm): array
+    public static function checkout(int $plan_id, int $licenses, string $cycle, string $coupon, array $utm, bool $trial = false, bool $card = false): array
     {
         $params = [
             'plan_id'       => (string) $plan_id,
@@ -324,7 +368,7 @@ final class Upgrade_Page
         $fs = Bootstrap::fs();
         if (null !== $fs && self::sdk_checkout_registered()) {
             $sdk_checkout = [$fs, 'checkout_url'];
-            $url          = is_callable($sdk_checkout) ? call_user_func($sdk_checkout, $cycle, false, $params) : null;
+            $url          = is_callable($sdk_checkout) ? call_user_func($sdk_checkout, $cycle, $trial, $params) : null;
             if (is_string($url) && '' !== $url) {
                 return ['url' => $url, 'external' => false];
             }
@@ -333,6 +377,9 @@ final class Upgrade_Page
         $id = defined('WPMCP_FS_ID') ? constant('WPMCP_FS_ID') : 0;
         $id = is_numeric($id) ? (int) $id : 0;
         unset($params['plan_id']);
+        if ($trial) {
+            $params = ['trial' => $card ? 'paid' : 'free'] + $params;
+        }
 
         return ['url' => add_query_arg(array_map('rawurlencode', $params), sprintf(self::CHECKOUT_URL, $id, $plan_id)), 'external' => true];
     }
@@ -564,6 +611,7 @@ final class Upgrade_Page
         ?>
         <section class="wpmcp-upgrade__pricing" aria-labelledby="wpmcp-upgrade-plans-title">
             <h2 id="wpmcp-upgrade-plans-title"><?php esc_html_e('Choose your plan', 'wpmcp'); ?></h2>
+            <?php $this->print_trial($view); ?>
             <input type="radio" class="wpmcp-upgrade__radio screen-reader-text" name="wpmcp_upgrade_cycle" id="wpmcp-upgrade-annual" value="annual"<?php checked(! $lifetime); ?>>
             <input type="radio" class="wpmcp-upgrade__radio screen-reader-text" name="wpmcp_upgrade_cycle" id="wpmcp-upgrade-lifetime" value="lifetime"<?php checked($lifetime); ?>>
             <div class="wpmcp-upgrade__toggle" role="group" aria-label="<?php esc_attr_e('Billing', 'wpmcp'); ?>">
@@ -605,6 +653,49 @@ final class Upgrade_Page
                 </ul>
             <?php endforeach; ?>
         </section>
+        <?php
+    }
+
+    /** @param View $view */
+    private function print_trial(array $view): void
+    {
+        $trial = $view['trial'];
+        if (null === $trial) {
+            return;
+        }
+        $days     = $trial['days'];
+        $checkout = $trial['checkout'];
+        /* translators: %d: number of days the free trial lasts. */
+        $label = sprintf(__('Start your free %d-day trial', 'wpmcp'), $days);
+        ?>
+        <div class="wpmcp-upgrade__trial" id="wpmcp-upgrade-trial">
+            <div class="wpmcp-upgrade__trial-text">
+                <p class="wpmcp-upgrade__trial-title">
+                    <?php
+                    /* translators: %d: number of days the free trial lasts. */
+                    echo esc_html(sprintf(__('Try Pro free for %d days on this site', 'wpmcp'), $days));
+                    ?>
+                </p>
+                <p>
+                    <?php
+                    if ($trial['card']) {
+                        esc_html_e('Starting the trial asks for a payment method. Cancel before it ends and nothing is charged.', 'wpmcp');
+                    } else {
+                        esc_html_e('No card needed. When the trial ends nothing is charged: the Pro tools stop and everything free keeps working.', 'wpmcp');
+                    }
+                    ?>
+                </p>
+            </div>
+            <?php
+            printf(
+                '<a class="button wpmcp-upgrade__trial-button" href="%1$s"%2$s>%3$s<span class="screen-reader-text"> (%4$s)</span></a>',
+                esc_url($checkout['url']),
+                $checkout['external'] ? ' target="_blank" rel="noopener noreferrer"' : '',
+                esc_html($label),
+                esc_html($checkout['external'] ? __('opens Freemius Checkout in a new tab', 'wpmcp') : __('opens Freemius Checkout', 'wpmcp'))
+            );
+            ?>
+        </div>
         <?php
     }
 
@@ -768,6 +859,13 @@ final class Upgrade_Page
             .wpmcp-upgrade .button.button-primary:hover { background: var(--u-night-2); color: #fff; }
             .wpmcp-upgrade .button.button-primary:focus-visible { outline: 3px solid var(--u-teal); outline-offset: 3px; box-shadow: none; }
             .wpmcp-upgrade .button.button-hero { min-height: 48px; padding: 0 26px; font-size: 15px; line-height: 48px; }
+            .wpmcp-upgrade__trial { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 28px; margin: 0 0 22px; padding: 20px 24px; background: #effafc; border: 1px solid #bfe3ea; border-radius: 16px; }
+            .wpmcp-upgrade__trial-text { flex: 1 1 360px; }
+            .wpmcp-upgrade__trial p { margin: 0; color: var(--u-slate); font-size: 13.5px; line-height: 1.55; }
+            .wpmcp-upgrade .wpmcp-upgrade__trial-title { margin: 0 0 4px; color: var(--u-ink); font-size: 16px; font-weight: 600; }
+            .wpmcp-upgrade .button.wpmcp-upgrade__trial-button { height: auto; min-height: 44px; padding: 0 22px; background: var(--u-teal); border: 0; border-radius: 12px; box-shadow: none; color: #fff; font-size: 14px; font-weight: 600; line-height: 44px; text-shadow: none; }
+            .wpmcp-upgrade .button.wpmcp-upgrade__trial-button:hover { background: #085d6e; color: #fff; }
+            .wpmcp-upgrade .button.wpmcp-upgrade__trial-button:focus-visible { outline: 3px solid var(--u-teal); outline-offset: 3px; box-shadow: none; }
             .wpmcp-upgrade__toggle { display: inline-flex; margin: 0 0 20px; padding: 3px; background: #e9eef2; border-radius: 10px; }
             .wpmcp-upgrade__toggle label { padding: 7px 18px; border-radius: 8px; color: var(--u-slate); cursor: pointer; font-size: 13.5px; font-weight: 500; }
             #wpmcp-upgrade-annual:checked ~ .wpmcp-upgrade__toggle label[for="wpmcp-upgrade-annual"],

@@ -466,6 +466,8 @@ return [
         'fs_dynamic_init',
         '^[[:space:]]*\'pro\',[[:space:]]*$',
         '\'tier\'[[:space:]]*=>[[:space:]]*\'pro\'',
+        // The licensing SDK's trial config (Freemius\Bootstrap::config()).
+        'is_require_payment', // central-list-ok: paid-tier vocabulary, not an integration
     ],
 
     /**
@@ -486,6 +488,10 @@ return [
         '[Pp]ro tier',
         'unlicensed',
         'needs? an active',
+        // The public Pro trial's copy (the Upgrade screen's trial action).
+        '[0-9]+-day trial', // central-list-ok: paid-tier vocabulary, not an integration
+        '[Ff]ree trial', // central-list-ok: paid-tier vocabulary, not an integration
+        '[Tt]ry Pro free', // central-list-ok: paid-tier vocabulary, not an integration
     ],
 
     /**

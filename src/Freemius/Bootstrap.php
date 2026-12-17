@@ -9,6 +9,12 @@ if (! defined('ABSPATH')) {
 class Bootstrap
 {
     /**
+     * Length of the public Pro trial, in days. It matches the Pro plan's
+     * trial_period on Freemius; the plan stays the authority at checkout.
+     */
+    public const TRIAL_DAYS = 14;
+
+    /**
      * Test seam: forced SDK start.php path. Subject to the same existence
      * check as the real candidates, so pointing it at a missing file
      * simulates an SDK-less install. Guarded by WPMCP_TESTING.
@@ -64,6 +70,14 @@ class Bootstrap
             'premium_suffix'      => 'Pro',
             'has_addons'          => false,
             'has_paid_plans'      => true,
+            // The Pro plan's free trial, offered to every free install:
+            // TRIAL_DAYS days, no payment method. The SDK uses it for its
+            // trial notice before the install is connected; once connected
+            // it reads the plan's own trial terms from Freemius instead.
+            'trial'               => [
+                'days'               => self::TRIAL_DAYS,
+                'is_require_payment' => false,
+            ],
             // wp.org guideline 7: consent must be an explicit, default-off
             // opt-in. anonymous_mode would suppress the SDK's stock opt-in
             // screen and decide on the user's behalf, so it stays false and

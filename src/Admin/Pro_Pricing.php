@@ -30,7 +30,7 @@ if (! defined('ABSPATH')) {
  * shape is validated the same way a live answer is.
  *
  * @phpstan-type Tier array{pricing_id: int, licenses: int, annual: ?float, lifetime: ?float}
- * @phpstan-type Plan array{id: int, title: string, tiers: non-empty-list<Tier>}
+ * @phpstan-type Plan array{id: int, title: string, tiers: non-empty-list<Tier>, trial_days: int, trial_card: bool}
  * @phpstan-type Pricing array{plans: non-empty-list<Plan>, currency: string, money_back_days: int, free_localhost: bool}
  */
 final class Pro_Pricing
@@ -91,7 +91,9 @@ final class Pro_Pricing
     /**
      * Keeps what the page shows from a pricing.json body: every visible paid
      * plan with its visible price points, sorted by site count (unlimited
-     * last), plus the refund window and whether localhost sites are free.
+     * last), and its free trial (trial_period days, 0 for none, and whether
+     * starting it needs a payment method), plus the refund window and
+     * whether localhost sites are free.
      * Anything unexpected is dropped rather than guessed; a body with no
      * sellable plan maps to null.
      *
@@ -129,10 +131,14 @@ final class Pro_Pricing
                 return $a_key <=> $b_key;
             });
             $title   = isset($plan['title']) && is_string($plan['title']) && '' !== trim($plan['title']) ? sanitize_text_field($plan['title']) : 'Pro';
+            $trial   = $plan['trial_period'] ?? null;
             $plans[] = [
-                'id'    => (int) $plan['id'],
-                'title' => $title,
-                'tiers' => $tiers,
+                'id'         => (int) $plan['id'],
+                'title'      => $title,
+                'tiers'      => $tiers,
+                'trial_days' => is_numeric($trial) ? max(0, (int) $trial) : 0,
+                // "No card" is claimed only on an explicit false.
+                'trial_card' => false !== ($plan['is_require_subscription'] ?? true),
             ];
             $free_localhost = $free_localhost || true === ($plan['is_free_localhost'] ?? false);
         }
