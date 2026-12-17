@@ -21,7 +21,12 @@
  * `central-list-ok: <reason>` is not counted (the allowance sits next to the
  * code, rule S10). For readme.txt and README.md, an added line that states a
  * hand-maintained count ("274 abilities") fails: counts come from generated
- * docs. Exit codes: 0 ok, 1 guard failed, 2 bad usage or git failure.
+ * docs. One exception: the readme.txt release count line ("<free> abilities in
+ * the free plugin (<pro> more with Pro) ...", which bin/release-check.sh
+ * requires to equal the manifest) passes when both numbers equal
+ * tools/registry/ability-manifest.php, and fails naming the expected numbers
+ * when they do not (ENG-074, wordpress-mcp#1872). Exit codes: 0 ok, 1 guard
+ * failed, 2 bad usage or git failure.
  */
 
 declare(strict_types=1);
@@ -43,6 +48,10 @@ const ENTRY_PATTERN = <<<'RE'
 RE;
 const COUNTED_DOCS = ['readme.txt', 'README.md'];
 const COUNT_PATTERN = '/\b\d{2,}\+?\s+(abilities|tools|integrations|plugins|packs)\b/i';
+// The release count line bin/release-check.sh compares with the manifest (same wording).
+const RELEASE_COUNT_FILE = 'readme.txt';
+const RELEASE_COUNT_PATTERN = '/^(\d+) abilities in the free plugin \((\d+) more with Pro\)/';
+const ABILITY_MANIFEST = 'tools/registry/ability-manifest.php';
 
 /** @return list<string> */
 function wpmcp_git(string $args): array
@@ -85,6 +94,41 @@ function wpmcp_counts(string $line): bool
     return ! (str_starts_with($code, '//') || str_starts_with($code, '#') || str_starts_with($code, '*') || str_starts_with($code, '/*'));
 }
 
+/** @return array{int, int}|null the free and Pro counts the generated manifest states, null when it is missing or unreadable */
+function wpmcp_manifest_counts(): ?array
+{
+    if (! is_file(ABILITY_MANIFEST)) {
+        return null;
+    }
+    $manifest = (static fn (): mixed => include ABILITY_MANIFEST)();
+    if (! is_array($manifest) || ! is_int($manifest['free'] ?? null) || ! is_int($manifest['pro'] ?? null)) {
+        return null;
+    }
+    return [$manifest['free'], $manifest['pro']];
+}
+
+/**
+ * Judges an added readme.txt release count line: null when both numbers
+ * equal the manifest and the rest of the line states no other count, else
+ * the failure message.
+ *
+ * @param array{0: string, 1: string, 2: string} $match RELEASE_COUNT_PATTERN's match
+ */
+function wpmcp_release_count_failure(string $line, array $match): ?string
+{
+    $expected = wpmcp_manifest_counts();
+    if (null === $expected) {
+        return sprintf('%s changes the release ability count, but %s is missing or unreadable, so the count cannot be checked.', RELEASE_COUNT_FILE, ABILITY_MANIFEST);
+    }
+    if ((int) $match[1] !== $expected[0] || (int) $match[2] !== $expected[1]) {
+        return sprintf('%s release ability count "%s" does not match %s: expected "%d abilities in the free plugin (%d more with Pro)".', RELEASE_COUNT_FILE, $match[0], ABILITY_MANIFEST, $expected[0], $expected[1]);
+    }
+    if (1 === preg_match(COUNT_PATTERN, substr($line, strlen($match[0])))) {
+        return sprintf('%s adds a hand-maintained count: "%s". Counts come from generated docs.', RELEASE_COUNT_FILE, trim($line));
+    }
+    return null;
+}
+
 $ref = $argv[1] ?? '';
 if ('' === $ref) {
     fwrite(STDERR, "usage: php tools/standard/central-list-guard.php <base-ref>\n");
@@ -115,6 +159,13 @@ foreach (CENTRAL as $file) {
 }
 foreach (COUNTED_DOCS as $file) {
     foreach (wpmcp_changed_lines($base, $file)[0] as $line) {
+        if (RELEASE_COUNT_FILE === $file && 1 === preg_match(RELEASE_COUNT_PATTERN, $line, $match)) {
+            $failure = wpmcp_release_count_failure($line, $match);
+            if (null !== $failure) {
+                $failures[] = $failure;
+            }
+            continue;
+        }
         if (1 === preg_match(COUNT_PATTERN, $line) && ! str_contains($line, 'central-list-ok:')) {
             $failures[] = sprintf('%s adds a hand-maintained count: "%s". Counts come from generated docs.', $file, trim($line));
         }
