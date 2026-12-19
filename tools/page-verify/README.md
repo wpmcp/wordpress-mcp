@@ -58,7 +58,7 @@ It prints where the output is. `examples/report-example/` holds the report from 
 
 ## Browser check
 
-1. Ask WPMCP for the recipe: call `get-rendered-html` with `render_map: true` for an Elementor page and save the answer (the whole answer, its `render_map`, or just `render_map.screenshot`).
+1. Ask WPMCP for the recipe: call `get-rendered-html` with `render_map: true` for an Elementor page and save the answer. Any of these forms is read: the whole JSON-RPC reply, its `result`, the tool answer, its `render_map`, or just `render_map.screenshot`. When the file still has the render map's `elements` list, a target is labelled with its widget type (`button fc3cdb7`).
 2. Run the check against your local copy of the site:
 
 ```
@@ -69,7 +69,7 @@ node tools/page-verify/page-verify.mjs browser \
   --out out/home
 ```
 
-`--target` is an Elementor element id from the recipe. For a page without a recipe (the block editor, for example) give the address and name the targets:
+`--target` is an Elementor element id from the recipe. A page that is not built with Elementor answers `"render_map": null`; the tool refuses that file as a recipe and says so. For such a page (the block editor, for example) give the address and name the targets:
 
 ```
 node tools/page-verify/page-verify.mjs browser \
@@ -128,10 +128,15 @@ Target status:
 | `offscreen` | Its center is outside the viewport even after scrolling | fail |
 | `blocked` | Another element is at its center; the blocker is named | fail |
 | `timeout` | The page or the measurement did not finish in time | inconclusive |
-| `skipped` | Not attempted: navigation denied, error status, or time budget spent | inconclusive |
+| `skipped` | Not attempted: navigation denied, error status, a redirect, or time budget spent | inconclusive |
 | `inconclusive` | The measurement cannot be trusted: the target moved between two looks, has no size, or its center cannot be hit tested | inconclusive |
 
 The result also records the viewport height, the browser build, the Playwright version and timings.
+
+Two cases worth knowing:
+
+- A redirect. When the address answers with a redirect, even to a page of the same site or only to add the closing slash, what loads is another page. Nothing is measured, the width is reported as `page redirected` with the final address, and the verdict is inconclusive. The HTML checks treat a redirect the same way (`redirected`). Give the final address to check that page.
+- An element hidden by an Elementor setting. If you name a target that the render map lists as hidden on a device (`hidden_on: ["mobile"]`), it is still reported as `hidden`, which counts as a fail, at the widths where it does not render. The result adds that an Elementor setting hides it, so you can tell an intended setting from a defect. The tool does not guess which widths a device name covers.
 
 ### Limits you should know
 
@@ -156,7 +161,7 @@ The result also records the viewport height, the browser build, the Playwright v
 
 The report works on saved files only.
 
-1. Save the HTML check answer: the `get-rendered-html` answer with `checks_only: true`, and the `checks` list you sent with it.
+1. Save the HTML check answer: the `get-rendered-html` answer with `checks_only: true`, and the `checks` list you sent with it. The answer is read as the whole JSON-RPC reply, as its `result`, as the tool answer alone, or as a result that kept only its text content. An error answer (a refused call, `isError: true`) is refused with its message instead of being replayed as "no saved result".
 2. Bundle it with the browser result of the same page:
 
 ```
@@ -218,7 +223,7 @@ node tools/page-verify/page-verify.mjs site --manifest manifest.json --out runs/
 ```
 
 - The manifest and every file it names are validated before any page is loaded. Unknown fields are refused, so there is no place for credentials, cookies or headers. File paths are relative and must stay inside the manifest's folder.
-- `html_source` can only be `offline_replay`. This tool has no MCP client: `html_answer` is a saved `get-rendered-html` answer, and the summary and the report say so. Checks without a saved answer are inconclusive.
+- `html_source` can only be `offline_replay`. This tool has no MCP client: `html_answer` is a saved `get-rendered-html` answer (in any of the forms listed under "Before and after report"), and the summary and the report say so. Checks without a saved answer are inconclusive.
 - Pages run one after another, each inside `page_ms`. `run.json` is rewritten after every page, so a slow or broken page does not take the earlier results with it.
 - Only the listed paths are loaded. No link is followed.
 - `--origin` replaces the manifest's origin. `--baseline` compares with an earlier run folder.

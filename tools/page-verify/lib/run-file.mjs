@@ -45,6 +45,7 @@ export function normalizeBrowser(raw) {
 	const targets = raw.targets.map((t, index) => ({
 		key: isPlainObject(t) && typeof t.key === 'string' && t.key.length <= 3000 ? t.key : `unreadable-${index}`,
 		label: clean(isPlainObject(t) ? t.label : '', MAX_LABEL) || `target ${index}`,
+		hidden_on: isPlainObject(t) && Array.isArray(t.hidden_on) ? t.hidden_on.filter((device) => typeof device === 'string' && /^[a-z0-9][a-z0-9_-]{0,39}$/.test(device)).slice(0, 8) : [],
 	}));
 	const tolerance = isInt(raw.settings?.overflow_tolerance_px, 0, 16) ? raw.settings.overflow_tolerance_px : 0;
 	const items = [];
@@ -74,6 +75,7 @@ export function normalizeBrowser(raw) {
 			if ('blocked' === status) detail = `blocked by ${blockerText(t.blocker)}`;
 			else if ('duplicate' === status && isInt(t.count, 2, 100000)) detail = `duplicate, found ${t.count}`;
 			else if ('ok' !== status && typeof t.reason === 'string' && /^[a-z_]{1,60}$/.test(t.reason)) detail = `${status}: ${t.reason.replaceAll('_', ' ')}`;
+			if ('hidden' === status && targets[t.index].hidden_on.length > 0) detail += `; an Elementor setting hides it on: ${targets[t.index].hidden_on.join(', ')}`;
 			items.push({
 				key: `target|${size}|${targets[t.index].key}`,
 				kind: 'target',

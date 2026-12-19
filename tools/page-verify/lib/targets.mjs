@@ -24,7 +24,7 @@ function only(spec, allowed, what) {
 	}
 }
 
-function one(spec, index, recipeIds) {
+function one(spec, index, recipeIds, facts) {
 	const what = `target ${index}`;
 	if (!isPlainObject(spec)) throw new UsageError(`${what}: expected an object`);
 	let target;
@@ -56,20 +56,27 @@ function one(spec, index, recipeIds) {
 			throw new UsageError(`${what}: kind must be elementor, heading or cta`);
 	}
 	const { selector, ...identity } = target;
-	const fallback = 'elementor' === target.kind ? `element ${target.id}` : 'heading' === target.kind ? `h${target.level} "${target.text}"` : `cta "${target.name}"`;
+	const fact = 'elementor' === target.kind ? facts?.[target.id] : undefined;
+	const fallback = 'elementor' === target.kind ? `${fact?.type || 'element'} ${target.id}` : 'heading' === target.kind ? `h${target.level} "${target.text}"` : `cta "${target.name}"`;
 	const label = undefined === spec.label ? clean(fallback, MAX_LABEL) : clean(text(spec.label, `${what} label`, MAX_LABEL), MAX_LABEL);
-	return { index, key: canonical(identity), label, ...target };
+	// What the render map says about the element is a note, not identity:
+	// the key is the same with and without it.
+	const notes = {};
+	if (fact?.type) notes.widget = fact.type;
+	if (fact?.hidden_on?.length) notes.hidden_on = [...fact.hidden_on];
+	return { index, key: canonical(identity), label, ...target, ...notes };
 }
 
 /**
  * @param {unknown} specs
  * @param {string[]|null} recipeIds ids from the recipe, null when there is none
+ * @param {Object<string,{type:string, hidden_on:string[]}>} [facts] the recipe's element facts
  */
-export function parseTargets(specs, recipeIds) {
+export function parseTargets(specs, recipeIds, facts = {}) {
 	if (!Array.isArray(specs)) throw new UsageError('targets: expected a list');
 	if (specs.length > MAX_TARGETS) throw new UsageError(`targets: at most ${MAX_TARGETS}`);
 	const ids = null === recipeIds ? null : new Set(recipeIds);
-	const out = specs.map((spec, index) => one(spec, index, ids));
+	const out = specs.map((spec, index) => one(spec, index, ids, facts));
 	const seen = new Set();
 	for (const target of out) {
 		if (seen.has(target.key)) throw new UsageError(`target ${target.index}: the same target is listed twice`);

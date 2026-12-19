@@ -5,6 +5,7 @@ import path from 'node:path';
 import { need } from './args.mjs';
 import { exitFor } from './cmd-browser.mjs';
 import { ensureDir, readText, writeJson } from './files.mjs';
+import { unwrapAnswer } from './mcp-answer.mjs';
 import { loadRun, normalizeRun, PAGE_ID, isoTime } from './run-file.mjs';
 import { parseOperation, reportSummary, writeReport } from './report.mjs';
 import { copyShot } from './shots.mjs';
@@ -40,8 +41,8 @@ export function bundleCommand(options, io) {
 
 	if (undefined !== options['html-checks'] || undefined !== options['html-answer']) {
 		const answer = json(need(options, 'html-answer'), 'html answer');
-		// Accept the tool answer bare or inside an MCP result.
-		const inner = isPlainObject(answer?.result?.structuredContent) ? answer.result.structuredContent : isPlainObject(answer?.structuredContent) ? answer.structuredContent : answer;
+		// Accept the tool answer bare, inside an MCP result or inside a JSON-RPC reply.
+		const inner = unwrapAnswer(answer, 'html answer');
 		page.html = { definitions: json(need(options, 'html-checks'), 'html checks'), answer: inner };
 		page.url = cleanUrl(inner?.final_url);
 	}

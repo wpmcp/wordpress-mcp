@@ -71,7 +71,7 @@ export function planBrowserCheck(options) {
 		url,
 		origins,
 		viewports,
-		targets: parseTargets(targetSpecs(options), recipe ? recipe.ids : null),
+		targets: parseTargets(targetSpecs(options), recipe ? recipe.ids : null, recipe ? recipe.elements : {}),
 		height: clampInt(options.height, { min: MIN_VIEWPORT_HEIGHT, max: MAX_VIEWPORT_HEIGHT, default: DEFAULT_VIEWPORT_HEIGHT }, '--height'),
 		timeouts: timeoutsFrom(options),
 		overflowTolerance: clampInt(options['overflow-tolerance'], { min: 0, max: 16, default: 0 }, '--overflow-tolerance'),

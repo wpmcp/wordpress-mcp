@@ -15,6 +15,9 @@ function targetLine(target, spec) {
 	} else if (target.reason && 'ok' !== target.status) {
 		detail = `${target.status} (${target.reason})`;
 	}
+	if ('hidden' === target.status && Array.isArray(spec?.hidden_on) && spec.hidden_on.length > 0) {
+		detail += `; the render map says an Elementor setting hides it on: ${clean(spec.hidden_on.join(', '), 80)}`;
+	}
 	return `    ${clean(spec?.label ?? 'target ' + target.index, 80)}: ${detail}`;
 }
 
@@ -30,6 +33,7 @@ export function browserSummary(result) {
 		const overflow = null === view.overflow_px ? 'overflow not measured' : `horizontal overflow ${view.overflow_px} px`;
 		const state = 'measured' === view.status ? overflow : `page ${view.status}`;
 		lines.push(`  ${view.width} x ${view.height}: ${WORD[view.verdict]}, ${state}, ${view.timing.total_ms} ms`);
+		if ('redirected' === view.status) lines.push(`    the address redirected to ${clean(view.final_url, 200) || 'another address'}; nothing was measured. Give the final address to check that page`);
 		for (const target of view.targets) lines.push(targetLine(target, result.targets[target.index]));
 		if (view.blocked_requests.count > 0) lines.push(`    ${view.blocked_requests.count} request(s) to origins that are not approved were refused; the layout may differ from the live page`);
 	}
@@ -45,12 +49,13 @@ export function siteSummary(run) {
 		`Browser checks: live, against ${clean(run.origin, 120)}, logged out`,
 		`Verdict: ${WORD[run.verdict]}${run.complete ? '' : ' (run incomplete)'}`,
 	];
+	const idWidth = Math.max(16, ...run.pages.map((page) => clean(page.id, 40).length));
 	for (const page of run.pages) {
 		const html = page.html ? `${page.html.verdict}${page.html.reason ? ' (' + page.html.reason + ')' : ''}` : 'not requested';
 		const browser = page.browser ? `${page.browser.verdict}${page.browser_reason ? ' (' + page.browser_reason + ')' : ''}` : 'not requested';
-		lines.push(`  ${clean(page.id, 40).padEnd(16)} ${WORD[page.verdict].padEnd(12)} html: ${html}; browser: ${browser}; ${page.duration_ms} ms`);
+		lines.push(`  ${clean(page.id, 40).padEnd(idWidth)} ${WORD[page.verdict].padEnd(12)} html: ${html}; browser: ${browser}; ${page.duration_ms} ms`);
 		for (const finding of (page.browser?.findings ?? []).slice(0, 5)) {
-			lines.push(`      ${finding.width} px, ${clean(finding.label, 80)}: ${finding.status}`);
+			lines.push(`      ${finding.width} px, ${clean(finding.label, 80)}: ${finding.status}${finding.hidden_on ? ` (an Elementor setting hides it on: ${clean(finding.hidden_on.join(', '), 80)})` : ''}`);
 		}
 	}
 	return lines.join('\n') + '\n';

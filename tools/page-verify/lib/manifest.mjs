@@ -18,6 +18,7 @@
 import path from 'node:path';
 import { containedFile, readText } from './files.mjs';
 import { parseDefinitions } from './html-checks.mjs';
+import { unwrapAnswer } from './mcp-answer.mjs';
 import { parseOrigin, resolvePath } from './origin.mjs';
 import { parseRecipe, validateViewports } from './recipe.mjs';
 import { PAGE_ID } from './run-file.mjs';
@@ -50,8 +51,7 @@ function onePage(raw, index, origin, baseDir) {
 		if (0 === definitions.length) throw new UsageError(`${what} checks: leave checks out instead of giving an empty list`);
 		let answer = null;
 		if (undefined !== raw.html_answer) {
-			const parsed = parseJson(fileJson(baseDir, raw.html_answer, `${what} html_answer`).text, `${what} html_answer`, MAX_JSON_BYTES);
-			answer = isPlainObject(parsed?.result?.structuredContent) ? parsed.result.structuredContent : isPlainObject(parsed?.structuredContent) ? parsed.structuredContent : parsed;
+			answer = unwrapAnswer(parseJson(fileJson(baseDir, raw.html_answer, `${what} html_answer`).text, `${what} html_answer`, MAX_JSON_BYTES), `${what} html_answer`);
 		}
 		// The raw definitions go into the run file; they were just validated.
 		page.html = { definitions: raw.checks, answer };
@@ -75,7 +75,7 @@ function onePage(raw, index, origin, baseDir) {
 		const viewports = undefined !== raw.viewports ? validateViewports(raw.viewports, `${what} viewports`) : recipe ? recipe.viewports : DEFAULT_VIEWPORTS;
 		page.browser = {
 			viewports,
-			targets: parseTargets(raw.targets ?? [], recipe ? recipe.ids : null),
+			targets: parseTargets(raw.targets ?? [], recipe ? recipe.ids : null, recipe ? recipe.elements : {}),
 			recipe: recipe ? { viewports: recipe.viewports, element_ids: recipe.ids.length, ignored_ids: recipe.ignored_ids, selector_mismatches: recipe.selector_mismatches } : null,
 		};
 	} else if (undefined !== raw.recipe || undefined !== raw.targets || undefined !== raw.viewports) {

@@ -189,6 +189,14 @@ async function oneViewport(browser, proxy, options, width, deadline) {
 			skipAll('skipped', 'page_answered_with_an_error_status');
 			return view;
 		}
+		// The address answered with a redirect (or the page moved itself), so
+		// what loaded is another page. Measuring it would report on the wrong
+		// page; get-rendered-html calls this inconclusive too ("redirected").
+		if (view.redirected) {
+			view.status = 'redirected';
+			skipAll('skipped', 'page_redirected');
+			return view;
+		}
 
 		// Bounded wait for late assets and fonts; not settling is recorded, not fatal.
 		const settleStarted = Date.now();
@@ -211,7 +219,7 @@ async function oneViewport(browser, proxy, options, width, deadline) {
 				view.targets.push({ index: target.index, ...notMeasured('skipped', 'page_time_budget_spent'), screenshot: null });
 				continue;
 			}
-			const { index, key, label, ...spec } = target;
+			const { index, key, label, widget, hidden_on, ...spec } = target;
 			let measured;
 			try {
 				measured = safeMeasurement(await within(page.evaluate(measureTarget, spec), Math.min(timeouts.target, left())));
@@ -245,7 +253,8 @@ function findings(views, targets, tolerance) {
 		else if (view.overflow_px > tolerance) out.push({ width: view.width, target: null, label: 'page', status: 'horizontal_overflow', verdict: 'fail', overflow_px: view.overflow_px });
 		for (const t of view.targets) {
 			if ('ok' === t.status) continue;
-			out.push({ width: view.width, target: t.index, label: targets[t.index].label, status: t.status, verdict: targetVerdict(t.status), ...(t.reason ? { reason: t.reason } : {}) });
+			const hiddenOn = 'hidden' === t.status && targets[t.index].hidden_on?.length ? { hidden_on: [...targets[t.index].hidden_on] } : {};
+			out.push({ width: view.width, target: t.index, label: targets[t.index].label, status: t.status, verdict: targetVerdict(t.status), ...(t.reason ? { reason: t.reason } : {}), ...hiddenOn });
 		}
 	}
 	return out.slice(0, MAX_FINDINGS);
