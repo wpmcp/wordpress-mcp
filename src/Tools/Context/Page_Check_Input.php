@@ -137,8 +137,14 @@ final class Page_Check_Input
      */
     private static function is_markup(string $value): bool
     {
-        return 1 === preg_match('/<[a-z!\/][^<>]*>/i', $value)
-            || html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8') !== $value
+        if (1 === preg_match('/<[a-z!\/][^<>]*>/i', $value)) {
+            return true;
+        }
+        // Decoded the way WordPress and browsers decode page text, so "&#150;" and "&copy2026" are references too.
+        if (class_exists(\WP_HTML_Decoder::class)) {
+            return \WP_HTML_Decoder::decode_text_node($value) !== $value;
+        }
+        return html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8') !== $value
             || 1 === preg_match('/&(?:amp|lt|gt|quot|nbsp|copy|reg)(?![a-z0-9;])/i', $value);
     }
 
