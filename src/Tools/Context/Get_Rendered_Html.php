@@ -338,7 +338,9 @@ class Get_Rendered_Html
             $response = wp_safe_remote_get($url, [
                 'timeout'             => self::TIMEOUT,
                 'redirection'         => 0,
-                'limit_response_size' => self::MAX_BYTES,
+                // One byte over the cap: the transport cuts the body here without
+                // saying so, and that extra byte is how handle() sees the cut.
+                'limit_response_size' => self::MAX_BYTES + 1,
                 'user-agent'          => 'WPMCP-Rendered-Html/1.0',
                 'cookies'             => [],
                 'headers'             => [],
