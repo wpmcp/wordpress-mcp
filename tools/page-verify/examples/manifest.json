@@ -1,0 +1,53 @@
+{
+  "schema": "wpmcp.verify-manifest/1",
+  "name": "North Studio example site",
+  "origin": "http://127.0.0.1:8881",
+  "html_source": "offline_replay",
+  "viewport_height": 800,
+  "timeouts": { "page_ms": 30000, "navigation_ms": 8000, "settle_ms": 1500, "target_ms": 5000 },
+  "pages": [
+    {
+      "id": "winter-sale",
+      "path": "/winter-sale/",
+      "checks": [
+        { "type": "h1_equals", "value": "Winter sale" },
+        { "type": "title_equals", "value": "Winter sale | North Studio" },
+        { "type": "link_equals", "value": "Book a session", "href": "/contact/" },
+        { "type": "text_absent", "value": "Autumn sale" }
+      ],
+      "html_answer": "saved/winter-sale.answer.json",
+      "recipe": "saved/winter-sale.recipe.json",
+      "targets": [
+        { "kind": "elementor", "id": "c92e5f1", "label": "Book a session button" },
+        { "kind": "elementor", "id": "b81d4e0", "label": "Page heading" }
+      ]
+    },
+    {
+      "id": "spring-offer",
+      "path": "/spring-offer/",
+      "checks": [
+        { "type": "h1_equals", "value": "Spring offer" },
+        { "type": "title_equals", "value": "Spring offer | North Studio" },
+        { "type": "link_equals", "value": "Reserve a day", "href": "/contact/" }
+      ],
+      "html_answer": "saved/spring-offer.answer.json",
+      "recipe": "saved/spring-offer.recipe.json",
+      "targets": [
+        { "kind": "elementor", "id": "5d9f204", "label": "Reserve a day button" }
+      ]
+    },
+    {
+      "id": "about",
+      "path": "/about/",
+      "checks": [
+        { "type": "h1_equals", "value": "About North Studio" },
+        { "type": "title_equals", "value": "About | North Studio" }
+      ],
+      "html_answer": "saved/about.answer.json",
+      "targets": [
+        { "kind": "heading", "level": 1, "text": "About North Studio" },
+        { "kind": "cta", "name": "Book a call", "href": "/contact/" }
+      ]
+    }
+  ]
+}
