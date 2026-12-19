@@ -3831,7 +3831,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-rendered-html',
             'free',
-            'Visitor-view HTML of a page (post_id or url/path), chunked; checks: verify H1, tab title, body text, link after editing; render_map: Elementor faults, screenshot recipe',
+            'Visitor-view HTML of a page (post_id/url), chunked; checks: H1, title, text, link after edits; render_map: Elementor faults, screenshot recipe',
             [
                 'type'       => 'object',
                 'properties' => [
