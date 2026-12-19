@@ -53,7 +53,8 @@ Zur Kasse."
 3. `translatepress-update-strings` with the id and the new translation. An
    empty translation clears it.
 4. Read the string back, and check the page in that language with
-   `wpmcp/get-rendered-html` if the user wants to see it.
+   `wpmcp/get-rendered-html` and a `text_contains` check for the new
+   translation.
 
 Strings shared by many pages (menus, buttons) change everywhere at once:
 say so before you write.

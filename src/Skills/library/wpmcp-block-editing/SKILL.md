@@ -57,6 +57,10 @@ User: "Change the Sign up button on the Pricing page to Start free trial."
 2. `wpmcp/update-block` at that path with the new inner HTML and the hash.
 3. `wpmcp/parse-blocks` again to confirm only that block changed, then
    `wpmcp/get-rendered-html` if the user wants to see the result.
+4. On a published page, confirm what visitors get: `wpmcp/get-rendered-html`
+   with `checks_only: true` and `checks` such as `link_equals` (value: the
+   button text, href). Report a fail or inconclusive result; do not edit
+   again or undo without asking.
 
 ## Undo
 

@@ -50,6 +50,11 @@ if (! defined('ABSPATH')) {
  * next_offset (null on the last read) and content_hash, the sha256 of the
  * whole served document, so a caller can continue and detect that the page
  * changed between reads.
+ *
+ * Page checks (issue #1886). `checks` asks up to ten yes or no questions
+ * about the page (Page_Check_Input has the rules, Page_Checks the verdicts).
+ * They are judged on the whole fetched document, from the same single fetch,
+ * and `checks_only` leaves the content out of the answer.
  * @api pro
  */
 class Get_Rendered_Html
@@ -110,6 +115,7 @@ class Get_Rendered_Html
         if ($has_chunk && $has_offset) {
             throw new \InvalidArgumentException('Pass chunk or offset, not both.');
         }
+        $asked = Page_Check_Input::from_args($args);
 
         $url = $this->resolve_target($args);
 
@@ -123,6 +129,29 @@ class Get_Rendered_Html
             $body = substr($body, 0, self::char_boundary($body, self::MAX_BYTES));
         }
         $fetched_bytes = strlen($body);
+        $content_type  = wp_remote_retrieve_header($response, 'content-type');
+        $content_type  = is_array($content_type) ? end($content_type) : $content_type;
+        $content_type  = is_string($content_type) ? $content_type : '';
+
+        $checks = null;
+        if (null !== $asked) {
+            $refresh = wp_remote_retrieve_header($response, 'refresh');
+            $checks  = Page_Checks::evaluate($asked->checks, $body, $status, $content_type, $hops > 0 || ! in_array($refresh, ['', []], true), $truncated, $final_url);
+            if ($asked->only) {
+                // A post's own permalink is public, and on plain permalinks its query
+                // names the post. Any other query string can carry a token.
+                $own_permalink = 0 === $hops && isset($args['post_id']) && '' !== $args['post_id'];
+                $shown_url     = $own_permalink ? $final_url : (string) preg_replace('/[?#].*$/s', '', $final_url);
+                return [
+                    'final_url'    => $shown_url,
+                    'status_code'  => $status,
+                    'redirects'    => $hops,
+                    'truncated'    => $truncated,
+                    'content_hash' => hash('sha256', $body),
+                    'checks'       => $checks,
+                ] + ($shown_url === $final_url ? [] : ['query_removed' => true]);
+            }
+        }
 
         // wpmcp-pro#27: which Elementor elements the visitor view carries,
         // read from the whole fetched document before any reduction.
@@ -170,7 +199,7 @@ class Get_Rendered_Html
             'final_url'     => $final_url,
             'redirects'     => $hops,
             'status_code'   => $status,
-            'content_type'  => (string) wp_remote_retrieve_header($response, 'content-type'),
+            'content_type'  => $content_type,
             'mode'          => $text_only ? 'text' : (! empty($args['strip_scripts']) ? 'stripped' : 'html'),
             'fetched_bytes' => $fetched_bytes,
             'truncated'     => $truncated,
@@ -182,7 +211,7 @@ class Get_Rendered_Html
             'next_offset'   => $end < $total ? $end : null,
             'content_hash'  => hash('sha256', $body),
             'content'       => (string) substr($body, $start, $end - $start),
-        ] + ($want_map ? ['render_map' => $render_map] : []);
+        ] + ($want_map ? ['render_map' => $render_map] : []) + (null !== $checks ? ['checks' => $checks] : []);
     }
 
     /**
@@ -338,7 +367,12 @@ class Get_Rendered_Html
             $response = wp_safe_remote_get($url, [
                 'timeout'             => self::TIMEOUT,
                 'redirection'         => 0,
-                'limit_response_size' => self::MAX_BYTES,
+                // One byte over the cap: the transport cuts the body here without
+                // saying so, and that extra byte is how handle() sees the cut.
+                'limit_response_size' => self::MAX_BYTES + 1,
+                // 1.1 allows a chunked answer, whose chunk headers the socket
+                // transport counts as body, hiding the cut.
+                'httpversion'         => '1.0',
                 'user-agent'          => 'WPMCP-Rendered-Html/1.0',
                 'cookies'             => [],
                 'headers'             => [],

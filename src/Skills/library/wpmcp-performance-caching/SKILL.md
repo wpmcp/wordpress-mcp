@@ -27,7 +27,8 @@ plugins' settings operations, where this site has them, are listed by
 
 1. Read the change back with the tool that made it. If the data is right,
    it is a cache.
-2. `wpmcp/get-rendered-html` for the page: is the old version still served?
+2. `wpmcp/get-rendered-html` for the page with `checks_only: true` and a
+   `text_absent` check for the old text: is the old version still served?
 3. `wpmcp/clear-cache` flushes the object cache, transients, OPcache and the
    detected page cache through its own API, and reports what each layer
    cleared. It is safe to repeat and has nothing to undo.

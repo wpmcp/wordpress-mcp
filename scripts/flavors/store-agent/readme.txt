@@ -27,6 +27,7 @@ Every call is authenticated as a WordPress user (an application password, or OAu
 * Menus and classic widgets, categories, tags and other taxonomies, comments and moderation
 * Redirects, SEO metadata through Yoast SEO, Rank Math or SEOPress, robots.txt rules and llms.txt
 * Read-only site context: site name, address, versions, post types, block types and templates
+* Page checks (read): after an edit, get-rendered-html answers up to 10 yes or no questions about the published page (its H1, text that must be there or gone, where a link points) in one small call, each as pass, fail or inconclusive
 * Content export and import (WXR) inside the plugin's own uploads folder
 * Snapshots, history and undo for each supported write
 
