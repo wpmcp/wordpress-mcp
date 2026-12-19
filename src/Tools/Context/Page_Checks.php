@@ -146,9 +146,12 @@ final class Page_Checks
     {
         $hrefs = [];
         $cased = 0;
+        $based = $page->based;
         foreach ($page->links as $link) {
             if ($link['text'] === $text) {
                 $hrefs[] = $link['href'];
+                // A link from a srcdoc frame with its own base element.
+                $based = $based || true === ($link['based'] ?? false);
             } elseif ($link['href'] !== $href && mb_strtolower($link['text'], 'UTF-8') === mb_strtolower($text, 'UTF-8')) {
                 $cased++;
             }
@@ -163,7 +166,7 @@ final class Page_Checks
             return self::verdict('inconclusive', 'ambiguous_links', $count + $cased, false);
         }
         if ($same === $count) {
-            if ($page->based && str_starts_with($href, '/')) {
+            if ($based && str_starts_with($href, '/')) {
                 return self::verdict('inconclusive', 'base_href', $count, false);
             }
             return self::verdict('pass', 'matched', $count, false);

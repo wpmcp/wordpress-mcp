@@ -42,15 +42,18 @@ final class Page_Check_Document
     /** srcdoc frames read inside one another; a deeper one leaves the page incomplete. */
     private const MAX_FRAME_DEPTH = 3;
 
-    /** Input types whose value a visitor reads on the page. */
-    private const VALUE_SHOWN = ['', 'text', 'search', 'email', 'url', 'tel', 'number', 'submit', 'button', 'reset'];
+    /**
+     * Input types whose value is not shown as text. Any other type, an unknown
+     * or obsolete one included, is shown as a text field.
+     */
+    private const VALUE_HIDDEN = ['hidden', 'checkbox', 'radio', 'password', 'file', 'image', 'range', 'color', 'date', 'time', 'datetime-local', 'month', 'week'];
 
-    /** Input types that show a placeholder while they are empty. */
-    private const PLACEHOLDER_SHOWN = ['', 'text', 'search', 'email', 'url', 'tel', 'number', 'password'];
+    /** Input types that never show a placeholder, besides those above (a password field does). */
+    private const NO_PLACEHOLDER = ['submit', 'button', 'reset'];
 
     /**
      * @param list<string>                          $h1s
-     * @param list<array{text:string,href:?string}> $links
+     * @param list<array{text:string,href:?string,based?:bool}> $links
      * @param string                                $text  Body text, one line per block.
      * @param bool                                  $based A base element decides where relative links go.
      * @param bool                                  $moves A meta refresh sends visitors to another page.
@@ -120,7 +123,7 @@ final class Page_Check_Document
         $content = $parser->get_attribute('content');
         return is_string($equiv) && 'refresh' === strtolower(trim($equiv))
             // A delay, then a separator (; or , or only a space) and an address. A delay alone reloads the same page.
-            && is_string($content) && 1 === preg_match('/^\s*[\d.]*\s*[;,\s]\s*\S|url\s*=/i', $content)
+            && is_string($content) && 1 === preg_match('/^[\t\n\f\r ]*+[\d.]++(?>[\t\n\f\r ]*+[;,]|[\t\n\f\r ])[\t\n\f\r ]*+[^\t\n\f\r ]|url\s*=/i', $content)
             && ! in_array('NOSCRIPT', $parser->get_breadcrumbs(), true);
     }
 
@@ -137,27 +140,45 @@ final class Page_Check_Document
     }
 
     /**
-     * What a form control shows a visitor: a button's label, a filled in
-     * value, the text of a textarea, or its placeholder while it is empty.
-     * Values of other types (hidden, file, image, range, a password) are not
-     * shown as text.
+     * What a form control shows a visitor: a button's label, the value of a
+     * field shown as text, the text of a textarea, or the placeholder while
+     * the field is empty. A browser drops a number that is not valid, and a
+     * password shows dots, not its value.
      */
     private static function control_text(\WP_HTML_Processor $parser, string $name): string
     {
-        $type        = $parser->get_attribute('type');
-        $type        = is_string($type) ? strtolower(trim($type)) : '';
         $placeholder = $parser->get_attribute('placeholder');
+        $placeholder = is_string($placeholder) ? $placeholder : '';
         if ('TEXTAREA' === $name) {
-            $value       = $parser->get_modifiable_text();
-            $placeholder = '' === trim($value) ? $placeholder : null;
-            return implode("\n", array_filter([$value, $placeholder], 'is_string'));
+            $value = $parser->get_modifiable_text();
+            return '' === $value ? $placeholder : $value;
         }
+        $type  = $parser->get_attribute('type');
+        // Browsers compare the type without trimming it: " number" is an unknown type, so a text field.
+        $type  = is_string($type) ? strtolower($type) : '';
         $value = $parser->get_attribute('value');
-        $value = is_string($value) && in_array($type, self::VALUE_SHOWN, true) ? $value : '';
-        if ('' === trim($value) && is_string($placeholder) && in_array($type, self::PLACEHOLDER_SHOWN, true)) {
-            return $placeholder;
+        $value = is_string($value) ? $value : '';
+        if ('number' === $type) {
+            // A number that is not valid, a line break included, or not finite is dropped.
+            $valid = 1 === preg_match('/\A-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?\z/', $value) && is_finite((float) $value);
+            $value = $valid ? $value : '';
+        } elseif (! in_array($type, self::NO_PLACEHOLDER, true)) {
+            // A browser removes line breaks from a field's value, and spaces around an email or url.
+            // A button's label keeps its line breaks.
+            $value = str_replace(["\r", "\n"], '', $value);
+            $value = in_array($type, ['email', 'url'], true) ? trim($value, " \t\f") : $value;
         }
-        return $value;
+        if ('password' === $type) {
+            return '' === $value ? $placeholder : '';
+        }
+        if (in_array($type, self::VALUE_HIDDEN, true)) {
+            return '';
+        }
+        if (in_array($type, ['submit', 'reset'], true) && null === $parser->get_attribute('value')) {
+            // Without a value the browser shows its own label, in English "Submit" or "Reset".
+            return 'submit' === $type ? 'Submit' : 'Reset';
+        }
+        return '' === $value && ! in_array($type, self::NO_PLACEHOLDER, true) ? $placeholder : $value;
     }
 
     private static function read(\WP_HTML_Processor $parser, int $frames): self
@@ -210,11 +231,17 @@ final class Page_Check_Document
 
                 $add = '';
                 if ('#text' === $name) {
+                    // MathML draws text only inside its token elements (mi, mo, mn, ms, mtext), which the parser reports as HTML.
+                    $shown = 'math' !== $parser->get_namespace();
                     // Whitespace is collapsed here so a raw newline is not taken for a block boundary.
-                    $add = (string) preg_replace('/\s+/u', ' ', $parser->get_modifiable_text());
+                    // U+180E is whitespace to PCRE but an invisible mark to a browser; normalise() removes it.
+                    $add = $shown ? (string) preg_replace('/[^\S\x{180E}]+/u', ' ', $parser->get_modifiable_text()) : '';
                 } elseif ('#tag' === $parser->get_token_type()) {
                     $opens = ! $parser->is_tag_closer() && true === $parser->expects_closer();
-                    if ($opens && isset($skipped[ $name ]) && ! self::shown($parser, $name)) {
+                    // In MathML an unknown element still shows its children, so only SVG hides them.
+                    $foreign_control = in_array($name, ['INPUT', 'TEXTAREA', 'IFRAME'], true) && 'svg' === $parser->get_namespace();
+                    if ($opens && ((isset($skipped[ $name ]) && ! self::shown($parser, $name)) || $foreign_control)) {
+                        // A form field or frame inside an SVG is not shown, and neither is what it holds.
                         $skip = $depth;
                         continue;
                     }
@@ -235,7 +262,7 @@ final class Page_Check_Document
                         $line = '';
                     } elseif ('IFRAME' === $name && 'html' === $parser->get_namespace()) {
                         $source = $parser->get_attribute('srcdoc');
-                        if (is_string($source) && $frames >= self::MAX_FRAME_DEPTH) {
+                        if (is_string($source) && '' !== trim($source) && $frames >= self::MAX_FRAME_DEPTH) {
                             // Each level holds another copy of the rest of the page; past this, stop.
                             $complete = false;
                         } elseif (is_string($source)) {
@@ -244,7 +271,10 @@ final class Page_Check_Document
                             array_push($lines, $line, ...explode("\n", $frame->text ?? ''));
                             $line = '';
                             // A link in the frame is on the page too, so a second target for the same words counts.
-                            array_push($links, ...($frame->links ?? []));
+                            // A base element in the frame decides where its relative links go, not the page's.
+                            foreach (null !== $frame ? $frame->links : [] as $framed) {
+                                $links[] = null !== $frame && $frame->based ? ['based' => true] + $framed : $framed;
+                            }
                         }
                     }
                     if ($opens && 'H1' === $name) {
