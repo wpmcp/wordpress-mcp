@@ -35,7 +35,7 @@ Around 180 abilities across content, structure, media and site management:
 * Store, custom field, and SEO plugin integrations, read and write
 * Forms, events, donations and memberships, read
 * Media library plus stock image search and import
-* Page checks (read): after an edit, get-rendered-html answers up to 10 yes or no questions about the published page (its H1, text that must be there or gone, where a link points) in one small call, each as pass, fail or inconclusive
+* Page checks (read): after an edit, get-rendered-html answers up to 10 yes or no questions about the published page (its H1, the title in the browser tab, text that must be there or gone, where a link points) in one small call, each as pass, fail or inconclusive
 * REST passthrough for anything else: reads, and writes that are off until the site turns them on, need confirm:true and say in their result that they cannot be undone
 
 = Add-on =
@@ -309,8 +309,10 @@ No. Nothing here requires registration. Stock image search with Pexels or Unspla
 == Changelog ==
 
 = {{VERSION}} =
-WordPress 7.2 support, and a fix for edits that were undone with "Verification failed" for users who cannot post unfiltered HTML.
+Page checks: after an edit, an AI app can ask up to 10 yes or no questions about the published page, the title in the browser tab included, and get each answer back as pass, fail or inconclusive in one small call. Also WordPress 7.2 support, and a fix for edits undone with "Verification failed" for users who cannot post unfiltered HTML.
 
+* New: page checks on get-rendered-html. After an edit, an AI app sends up to 10 checks about the page a logged-out visitor receives: h1_equals (the main heading), title_equals (the title in the browser tab, with the site name the theme or SEO plugin adds), text_contains and text_absent (text that must be there or must be gone) and link_equals (where a link with a given text points). Each comes back as pass, fail or inconclusive with a reason, and checks_only leaves the page itself out of the answer, so confirming an edit takes a few hundred bytes instead of the whole page. Nothing uncertain passes: a page that redirects, is over the size cap or cannot be read for sure gives inconclusive.
+* Fixed: get-rendered-html reported a page cut at its 1 MB cap as complete. It now says the page was cut.
 * Tested with WordPress 7.2 (Tested up to: 7.2).
 * Fixed: block edits, template and template part saves and pattern detaches by a user without the unfiltered_html capability (authors and contributors, site admins and editors on a multisite network who are not super admins, and every user on a site that sets DISALLOW_UNFILTERED_HTML) were rolled back with "Verification failed; change rolled back" when WordPress only reformatted the saved markup, for example by writing tag attributes in another order. WordPress 7.2's new HTML filtering does that on nearly every save, so on 7.2 almost every such edit was refused. Each write is now checked against what WordPress actually stored, and the content hash returned is that of the stored content, so the next edit chains correctly. A save that would change what the content means is still refused and rolled back.
 
@@ -479,7 +481,7 @@ Admin:
 == Upgrade Notice ==
 
 = {{VERSION}} =
-WordPress 7.2 support. Fixes block and template edits rolled back with "Verification failed" for users without unfiltered_html, such as authors and multisite site admins.
+Page checks: an AI app can confirm an edit on the published page (heading, browser tab title, text, links) in one small call. WordPress 7.2 support, and a fix for edits rolled back with "Verification failed" for users without unfiltered_html.
 
 = 2.3.0 =
 Changed defaults: you confirm order moves that can capture or void a payment, not the AI; activating a plugin the AI installed needs the install-activation opt-in; page builder code needs unfiltered_html. New: ChatGPT search and fetch, read plans, Stage-first editing, Elementor reads.

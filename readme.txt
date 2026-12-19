@@ -4,7 +4,7 @@ Tags: mcp, ai, ai agent, automation, undo
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 2.3.1
+Stable tag: 2.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,7 +33,7 @@ The difference: **every supported write takes a snapshot first.** If the agent g
 * Gutenberg: surgical block edits, full page composition, and block theme templates, template parts and navigation; with Pro, custom block building
 * Elementor: the widget list, widget schemas, global settings with a design-system report, library and theme builder templates with their display conditions and which one applies, dynamic tags, Elementor 4 global classes and variables, and the Elementor version (all read), and CSS regeneration; with Pro, reading and editing the page element tree (widgets, containers, batch updates) with stale-edit refusal and schema checks, creating and editing templates, theme builder and popups (these need Elementor Pro), global styles and custom widget building
 * With Pro, Bricks and Divi structural editing
-* Page checks (read): after an edit, get-rendered-html answers up to 10 yes or no questions about the published page (its H1, text that must be there or gone, where a link points) in one small call, each as pass, fail or inconclusive
+* Page checks (read): after an edit, get-rendered-html answers up to 10 yes or no questions about the published page (its H1, the title in the browser tab, text that must be there or gone, where a link points) in one small call, each as pass, fail or inconclusive
 * WooCommerce, ACF, Meta Box, JetEngine, Pods, TranslatePress, Yoast, Rank Math, SEOPress, The SEO Framework, SureRank, Slim SEO, Redirection; with Pro, All in One SEO, WooCommerce REST operations (woo-ops, woo-read, woo-write), ACF batch field updates, and the social, term, schema and meta tag SEO tools
 * Forms: Contact Form 7 (forms, fields, notifications, and Flamingo-stored entries), Forminator, SureForms, MetForm, WS Form (forms, fields, actions and notifications, submissions listed with values masked and read one at a time, undoable status changes and deletes off until the site turns them on), Everest Forms (forms, fields and notifications, entries listed masked and read one at a time, undoable spam, star and read changes and deletes off until the site turns them on), JetFormBuilder (forms and fields, records listed masked and read one at a time, undoable read changes and deletes off until the site turns them on), Kadence Blocks forms (forms, fields and email notifications, undoable notification changes off until the site turns them on), Jetpack Forms (responses listed masked and read one at a time, undoable inbox, spam, trash and read changes and deletes off until the site turns them on); with Pro, the forms adapter pack for Gravity Forms, WPForms, Formidable, Ninja Forms and Fluent Forms
 * WooCommerce add-ons: Variation Swatches for WooCommerce (attribute swatch types read with each term's colour and image, undoable type changes off until the site turns them on), Product Feed Pro (feeds with status, last run, products in the file and products left out per reason, hand-excluded products, and a feed refresh that asks for confirmation and is not undoable, off until the site turns it on)
@@ -189,9 +189,11 @@ With "Delete all WPMCP data when the plugin is deleted" on, WPMCP also removes i
 
 == Changelog ==
 
-= 2.3.1 =
-WordPress 7.2 support, and a fix for edits that were undone with "Verification failed" for users who cannot post unfiltered HTML.
+= 2.4.0 =
+Page checks: after an edit, an AI app can ask up to 10 yes or no questions about the published page, the title in the browser tab included, and get each answer back as pass, fail or inconclusive in one small call. Also WordPress 7.2 support, a fix for edits undone with "Verification failed" for users who cannot post unfiltered HTML, a fix for Elementor edits on imported pages, and a free 14-day Pro trial.
 
+* New: page checks on get-rendered-html. After an edit, an AI app sends up to 10 checks about the page a logged-out visitor receives: h1_equals (the main heading), title_equals (the title in the browser tab, with the site name the theme or SEO plugin adds), text_contains and text_absent (text that must be there or must be gone) and link_equals (where a link with a given text points). Each comes back as pass, fail or inconclusive with a reason, and checks_only leaves the page itself out of the answer, so confirming an edit takes a few hundred bytes instead of the whole page. Nothing uncertain passes: a page that redirects, is over the size cap or cannot be read for sure gives inconclusive.
+* Fixed: get-rendered-html reported a page cut at its 1 MB cap as complete. It now says the page was cut.
 * Tested with WordPress 7.2 (Tested up to: 7.2).
 * Fixed: block edits, template and template part saves and pattern detaches by a user without the unfiltered_html capability (authors and contributors, site admins and editors on a multisite network who are not super admins, and every user on a site that sets DISALLOW_UNFILTERED_HTML) were rolled back with "Verification failed; change rolled back" when WordPress only reformatted the saved markup, for example by writing tag attributes in another order. WordPress 7.2's new HTML filtering does that on nearly every save, so on 7.2 almost every such edit was refused. Each write is now checked against what WordPress actually stored, and the content hash returned is that of the stored content, so the next edit chains correctly. A save that would change what the content means is still refused and rolled back.
 * Fixed (WPMCP Pro): Elementor edits (batch-update, update-element and the other Elementor write tools) failed and were rolled back on a page whose stored data had an element with empty settings saved as {} instead of [], which happens with imported or hand-made pages but not with pages saved in Elementor's editor. Empty element settings are now read as empty, however they were stored, and the edit goes through.
@@ -1482,8 +1484,8 @@ Admin and tooling:
 
 == Upgrade Notice ==
 
-= 2.3.1 =
-WordPress 7.2 support. Fixes block and template edits rolled back with "Verification failed" for users without unfiltered_html, such as authors and multisite site admins. Adds a free 14-day Pro trial, no card needed.
+= 2.4.0 =
+Page checks: an AI app can confirm an edit on the published page (heading, browser tab title, text, links) in one small call. WordPress 7.2 support, a fix for edits rolled back with "Verification failed" for users without unfiltered_html, and a free 14-day Pro trial.
 
 = 2.3.0 =
 Changed defaults: you confirm order moves that can capture or void a payment, not the AI; activating a plugin the AI installed needs the install-activation opt-in; page builder code needs unfiltered_html. New: free Elementor reads, ChatGPT search and fetch, run-plan with plan undo, Stage-first.
