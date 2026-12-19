@@ -59,8 +59,10 @@ User: "On the Services page, change the hero heading to Book a free call."
 3. `wpmcp/update-builder-content` with operation update, that path and the
    new text.
 4. `wpmcp/get-builder-content` again, then `wpmcp/clear-cache` and
-   `wpmcp/get-rendered-html` to confirm visitors see it. Builders cache CSS
-   and HTML per page.
+   `wpmcp/get-rendered-html` with `checks_only: true` and checks for the new
+   heading, the old text and any changed link, to confirm visitors see it.
+   Report a fail or inconclusive result instead of editing again. Builders
+   cache CSS and HTML per page.
 
 ## Site-wide design
 

@@ -34,6 +34,7 @@ The difference: **a snapshot before each supported write.** A wrong bulk price u
 * Store content: pages, posts, Gutenberg blocks, menus, media
 * SEO metadata through Yoast SEO, Rank Math, or SEOPress
 * Site context, diagnostics, exports, and scheduled maintenance
+* Page checks (read): after an edit, get-rendered-html answers up to 10 yes or no questions about the published page (its H1, text that must be there or gone, where a link points) in one small call, each as pass, fail or inconclusive
 * Media library work, including stock image search and import
 * Security scans, performance analysis, and plugin/theme installs and updates from WordPress.org
 * A snapshot before each supported write, one-click restore, and an audit log of every tool call

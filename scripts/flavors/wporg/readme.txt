@@ -35,6 +35,7 @@ Around 180 abilities across content, structure, media and site management:
 * Store, custom field, and SEO plugin integrations, read and write
 * Forms, events, donations and memberships, read
 * Media library plus stock image search and import
+* Page checks (read): after an edit, get-rendered-html answers up to 10 yes or no questions about the published page (its H1, text that must be there or gone, where a link points) in one small call, each as pass, fail or inconclusive
 * REST passthrough for anything else: reads, and writes that are off until the site turns them on, need confirm:true and say in their result that they cannot be undone
 
 = Add-on =
