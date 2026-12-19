@@ -136,7 +136,16 @@ How text is compared:
 
 How links are compared: `href` is a path starting with `/` or an absolute http(s) URL, compared with the link's `href` as written, trailing slash and query included. If one is relative and the other absolute but both name the same address, the result is `inconclusive` with `href_relative_absolute`; repeat the check with the form the page uses. The link is never opened, so a pass does not say the destination works. Link text is text only: an image link's alt text does not count.
 
-`h1_equals` with `multiple_h1` often means the theme prints the page title as an H1 above the one in the content.
+Reasons for a pass or a fail:
+
+| Reason | Meaning |
+|---|---|
+| `matched` | The H1 or the link is as asked |
+| `no_h1`, `h1_differs` | The page has no H1, or one with another text |
+| `multiple_h1` | The page has more than one H1, often because the theme prints the page title as an H1 above the one in the content |
+| `in_body_text`, `not_in_body_text` | Where the value was or was not found: the first passes `text_contains` and fails `text_absent`, the second the other way round |
+| `link_not_found` | No link has this text |
+| `href_differs` | The link is there but has another `href` |
 
 Nothing uncertain passes. These make a check `inconclusive`:
 
