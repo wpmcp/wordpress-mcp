@@ -14,9 +14,10 @@ if (! defined('ABSPATH')) {
  * fetched; the document is untrusted data and is only ever compared.
  *
  * Left out of the text: the head, scripts, styles, templates, noscript
- * fallbacks, form field contents, and the title and description of an SVG.
- * Text hidden with CSS is still in the HTML, so it counts; text a script adds
- * later is not, so it does not.
+ * fallbacks, and the title and description of an SVG. A template that is a
+ * shadow root, the labels and values of form controls and the document of a
+ * srcdoc frame are shown to visitors, so they count as text. Hidden text is
+ * still in the HTML, so it counts; text a script adds later is not.
  *
  * $complete is false when the parser gave up part way (markup it does not
  * support, nesting too deep, a document that ends inside a tag). What was read
@@ -42,12 +43,18 @@ final class Page_Check_Document
      * @param list<string>                          $h1s
      * @param list<array{text:string,href:?string}> $links
      * @param string                                $text  Body text, one line per block.
+     * @param bool                                  $based A base element decides where relative links go.
+     * @param bool                                  $moves A meta refresh sends visitors to another page.
+     * @param string                                $charset The encoding a meta element names, or ''.
      */
     private function __construct(
         public readonly bool $complete,
         public readonly array $h1s,
         public readonly array $links,
-        public readonly string $text
+        public readonly string $text,
+        public readonly bool $based,
+        public readonly bool $moves,
+        public readonly string $charset
     ) {
     }
 
@@ -79,11 +86,56 @@ final class Page_Check_Document
         return 1 === preg_match("~\\A(?:</body\\s*+>$gap)?+(?:</html\\s*+>$gap)?+\\z~is", substr($html, $at)) ? substr($html, 0, $at) : $html;
     }
 
-    /** Whitespace, including no-break spaces, collapsed to single spaces; null for invalid UTF-8. */
-    public static function normalise(string $text): ?string
+    /** Whether an element of a skipped name is in fact page text. */
+    private static function shown(\WP_HTML_Processor $parser, string $name): bool
     {
-        $text = preg_replace('/[\s\x{0085}\x{00A0}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}]+/u', ' ', $text);
-        return null === $text ? null : trim($text, ' ');
+        if ('TEMPLATE' === $name) {
+            return is_string($parser->get_attribute('shadowrootmode'));
+        }
+        // Outside an SVG these are unknown elements, which browsers show as inline text.
+        return in_array($name, ['DESC', 'METADATA'], true) && 'html' === $parser->get_namespace();
+    }
+
+    /** Whether this META sends a visitor whose browser runs scripts to another page. */
+    private static function moves(\WP_HTML_Processor $parser): bool
+    {
+        $equiv   = $parser->get_attribute('http-equiv');
+        $content = $parser->get_attribute('content');
+        return is_string($equiv) && 'refresh' === strtolower(trim($equiv))
+            && is_string($content) && 1 === preg_match('/[;,]\s*\S|url\s*=/i', $content)
+            && ! in_array('NOSCRIPT', $parser->get_breadcrumbs(), true);
+    }
+
+    private static function charset(\WP_HTML_Processor $parser): string
+    {
+        $charset = $parser->get_attribute('charset');
+        if (is_string($charset)) {
+            return strtolower(trim($charset));
+        }
+        $equiv   = $parser->get_attribute('http-equiv');
+        $content = $parser->get_attribute('content');
+        return is_string($equiv) && 'content-type' === strtolower(trim($equiv)) && is_string($content)
+            && 1 === preg_match('/charset\s*=\s*["\']?([^\s;"\']+)/i', $content, $m) ? strtolower($m[1]) : '';
+    }
+
+    /**
+     * What a form control shows a visitor: a button's label, a filled in
+     * value, a placeholder, the text of a textarea.
+     */
+    private static function control_text(\WP_HTML_Processor $parser, string $name): string
+    {
+        $type  = $parser->get_attribute('type');
+        $type  = is_string($type) ? strtolower(trim($type)) : '';
+        $shown = [];
+        if ('TEXTAREA' === $name) {
+            $shown[] = $parser->get_modifiable_text();
+        } elseif (in_array($type, ['hidden', 'checkbox', 'radio', 'password'], true)) {
+            return '';
+        } else {
+            $shown[] = $parser->get_attribute('value');
+        }
+        $shown[] = $parser->get_attribute('placeholder');
+        return implode("\n", array_filter($shown, 'is_string'));
     }
 
     private static function read(\WP_HTML_Processor $parser): self
@@ -98,6 +150,9 @@ final class Page_Check_Document
         $h1       = null;
         $link     = null;
         $complete = true;
+        $based    = false;
+        $moves    = false;
+        $charset  = '';
 
         try {
             while ($parser->next_token()) {
@@ -105,6 +160,14 @@ final class Page_Check_Document
                 if ($depth > \WP_HTML_Processor::MAX_BOOKMARKS - self::DEPTH_MARGIN) {
                     $complete = false;
                     break;
+                }
+
+                $name = (string) $parser->get_token_name();
+                if ('BASE' === $name && null !== $parser->get_attribute('href')) {
+                    $based = true;
+                } elseif ('META' === $name) {
+                    $moves   = $moves || self::moves($parser);
+                    $charset = '' === $charset ? self::charset($parser) : $charset;
                 }
 
                 // An element is over once the parser is shallower than it was inside it.
@@ -115,22 +178,21 @@ final class Page_Check_Document
                     $skip = null;
                 }
                 if (null !== $h1 && $depth < $h1['depth']) {
-                    $h1s[] = (string) self::normalise($h1['text']);
+                    $h1s[] = (string) Page_Check_Text::normalise($h1['text']);
                     $h1    = null;
                 }
                 if (null !== $link && $depth < $link['depth']) {
-                    $links[] = ['text' => (string) self::normalise($link['text']), 'href' => $link['href']];
+                    $links[] = ['text' => (string) Page_Check_Text::normalise($link['text']), 'href' => $link['href']];
                     $link    = null;
                 }
 
-                $name = (string) $parser->get_token_name();
-                $add  = '';
+                $add = '';
                 if ('#text' === $name) {
                     // Whitespace is collapsed here so a raw newline is not taken for a block boundary.
                     $add = (string) preg_replace('/\s+/u', ' ', $parser->get_modifiable_text());
                 } elseif ('#tag' === $parser->get_token_type()) {
                     $opens = ! $parser->is_tag_closer() && true === $parser->expects_closer();
-                    if ($opens && isset($skipped[ $name ])) {
+                    if ($opens && isset($skipped[ $name ]) && ! self::shown($parser, $name)) {
                         $skip = $depth;
                         continue;
                     }
@@ -146,13 +208,29 @@ final class Page_Check_Document
                         }
                     } elseif ('BR' === $name) {
                         $add = ' ';
+                    } elseif ('INPUT' === $name || 'TEXTAREA' === $name) {
+                        array_push($lines, $line, ...explode("\n", self::control_text($parser, $name)));
+                        $line = '';
+                    } elseif ('IFRAME' === $name) {
+                        $source = $parser->get_attribute('srcdoc');
+                        if (is_string($source)) {
+                            // A frame's document is shorter than the page that quotes it, so this ends.
+                            $frame    = self::parse($source);
+                            $complete = $complete && null !== $frame && $frame->complete;
+                            array_push($lines, $line, ...explode("\n", $frame->text ?? ''));
+                            $line = '';
+                        }
                     }
-                    if ($opens && 'H1' === $name && null === $h1) {
-                        $h1 = ['depth' => $depth, 'text' => ''];
+                    if ($opens && 'H1' === $name) {
+                        if (null !== $h1) {
+                            // An H1 inside an H1 is a second one; its text is already being read.
+                            $h1s[] = '';
+                        }
+                        $h1 ??= ['depth' => $depth, 'text' => ''];
                     }
                     if ($opens && 'A' === $name && null === $link) {
                         $href = $parser->get_attribute('href');
-                        $link = ['depth' => $depth, 'text' => '', 'href' => is_string($href) ? $href : null];
+                        $link = ['depth' => $depth, 'text' => '', 'href' => is_string($href) ? trim($href, " \t\n\f\r") : null];
                     }
                 }
 
@@ -171,7 +249,7 @@ final class Page_Check_Document
         }
 
         $lines[] = $line;
-        $lines   = array_filter(array_map(static fn(string $l): string => (string) self::normalise($l), $lines), static fn(string $l): bool => '' !== $l);
-        return new self($complete, $h1s, $links, implode("\n", $lines));
+        $lines   = array_filter(array_map(static fn(string $l): string => (string) Page_Check_Text::normalise($l), $lines), static fn(string $l): bool => '' !== $l);
+        return new self($complete, $h1s, $links, implode("\n", $lines), $based, $moves, $charset);
     }
 }

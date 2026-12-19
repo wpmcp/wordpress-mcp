@@ -130,23 +130,26 @@ class Get_Rendered_Html
         }
         $fetched_bytes = strlen($body);
         $content_type  = wp_remote_retrieve_header($response, 'content-type');
+        $content_type  = is_array($content_type) ? end($content_type) : $content_type;
         $content_type  = is_string($content_type) ? $content_type : '';
 
         $checks = null;
         if (null !== $asked) {
-            $checks = Page_Checks::evaluate($asked->checks, $body, $status, $content_type, $hops, $truncated, $final_url);
+            $refresh = wp_remote_retrieve_header($response, 'refresh');
+            $checks  = Page_Checks::evaluate($asked->checks, $body, $status, $content_type, $hops > 0 || ! in_array($refresh, ['', []], true), $truncated, $final_url);
             if ($asked->only) {
                 // A post's own permalink is public, and on plain permalinks its query
                 // names the post. Any other query string can carry a token.
                 $own_permalink = 0 === $hops && isset($args['post_id']) && '' !== $args['post_id'];
+                $shown_url     = $own_permalink ? $final_url : (string) preg_replace('/[?#].*$/s', '', $final_url);
                 return [
-                    'final_url'    => $own_permalink ? $final_url : (string) preg_replace('/[?#].*$/s', '', $final_url),
+                    'final_url'    => $shown_url,
                     'status_code'  => $status,
                     'redirects'    => $hops,
                     'truncated'    => $truncated,
                     'content_hash' => hash('sha256', $body),
                     'checks'       => $checks,
-                ];
+                ] + ($shown_url === $final_url ? [] : ['query_removed' => true]);
             }
         }
 
@@ -367,6 +370,9 @@ class Get_Rendered_Html
                 // One byte over the cap: the transport cuts the body here without
                 // saying so, and that extra byte is how handle() sees the cut.
                 'limit_response_size' => self::MAX_BYTES + 1,
+                // 1.1 allows a chunked answer, whose chunk headers the socket
+                // transport counts as body, hiding the cut.
+                'httpversion'         => '1.0',
                 'user-agent'          => 'WPMCP-Rendered-Html/1.0',
                 'cookies'             => [],
                 'headers'             => [],

@@ -2537,7 +2537,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/query',
             'free',
-            'Run a read-only SQL query (SELECT/SHOW/DESCRIBE/EXPLAIN/WITH). Writes, DDL, stacked statements and file-access SQL are rejected. users/usermeta reads are blocked (wpmcp_db_allow_user_table_reads filter opts in, with secrets masked). Results are capped',
+            'Run a read-only SQL query (SELECT/SHOW/DESCRIBE/EXPLAIN/WITH). Writes, DDL, stacked statements and file-access SQL are rejected. users/usermeta reads are blocked (wpmcp_db_allow_user_table_reads filter opts in, with secrets masked). Capped',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -3076,7 +3076,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/search-content',
             'free',
-            'Search all site text, incl. what post_content search misses: Elementor and Bricks settings, block attributes, template parts, reusable blocks and nav menus. Each hit has a location (block path, element id or menu item id) and a snippet. Hits re-checked against read_post. Empty index: run reindex-search',
+            'Search all site text, also what post_content misses: Elementor and Bricks settings, block attributes, template parts, reusable blocks and nav menus. Each hit has a location (block path, element id or menu item id) and a snippet. Hits re-checked against read_post. Empty index: run reindex-search',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -3831,7 +3831,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-rendered-html',
             'free',
-            'Visitor-view HTML of a page (post_id or url/path), chunked; checks: verify H1, text, link after editing; render_map: Elementor faults, screenshot recipe',
+            'Visitor-view HTML of a page (post_id or url/path), chunked; checks: verify H1, body text, link after editing; render_map: Elementor faults, screenshot recipe',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -4787,7 +4787,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/restore-site-backup',
             'free',
-            'Restore this site from a site-backup archive (job_id or path). dry_run (default true) reports format, scope, prefix, multisite, WP downgrade, BLOB tables and a full db.sql parse (truncated dumps refused). dry_run=false queues a job (wait=true runs inline); poll get-backup-status. The job takes a database safety archive (none: no restore), holds maintenance, rolls back on failure. preserve_session (default true) keeps you signed in; include_files (default false, scope all) swaps in staged wp-content',
+            'Restore this site from a site-backup archive (job_id or path). dry_run (default true) reports format, scope, prefix, multisite, WP downgrade, BLOB tables and a full db.sql parse (truncated dumps refused). dry_run=false queues a job, returning its job_id (wait=true runs inline); poll get-backup-status. The job takes a database safety archive (none: no restore), holds maintenance, rolls back on failure. preserve_session (default true) keeps you signed in; include_files (default false, scope all) swaps in staged wp-content',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5383,7 +5383,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-analytics-summary',
             'free',
-            'Sessions/users/pageviews summary (Y-m-d dates; default 28 days to yesterday) from the stats plugin in source (default: first active) or Google Site Kit. Site Kit reads run as the signed-in user; one not connected needs wpmcp_enable_sitekit_shared_reads. A failed read is an error, never zeros',
+            'Sessions/users/pageviews summary (Y-m-d; default 28 days to yesterday) from the stats plugin in source (default: first active) or Google Site Kit. Site Kit reads run as the signed-in user; one not connected to Google needs wpmcp_enable_sitekit_shared_reads. A failed read is an error, never zeros',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5401,7 +5401,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-top-pages',
             'free',
-            'Top pages by pageviews (Y-m-d dates; default 28 days to yesterday) from the stats plugin in source or Google Site Kit; limit default 10, max 100. Site Kit reads run as the signed-in user; one not connected needs wpmcp_enable_sitekit_shared_reads. A failed read is an error, never an empty list',
+            'Top pages by pageviews (Y-m-d; default 28 days to yesterday) from the stats plugin in source or Google Site Kit; limit default 10, max 100. Site Kit reads run as the signed-in user; one not connected to Google needs wpmcp_enable_sitekit_shared_reads. A failed read is an error, never an empty list',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5420,7 +5420,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-search-console-summary',
             'free',
-            'Clicks/impressions/ctr/position summary (Y-m-d dates; default 28 days to yesterday) from Google Site Kit Search Console, read as the signed-in user; one not connected needs wpmcp_enable_sitekit_shared_reads. A failed read is an error, never zeros',
+            'Clicks/impressions/ctr/position summary (Y-m-d; default 28 days to yesterday) from Google Site Kit Search Console, read as the signed-in user; one not connected to Google needs wpmcp_enable_sitekit_shared_reads. A failed read is an error, never zeros',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5437,7 +5437,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-search-console-queries',
             'free',
-            'Top search queries by clicks (Y-m-d dates; default 28 days to yesterday) from Google Site Kit Search Console, read as the signed-in user; limit default 10, max 100. One not connected needs wpmcp_enable_sitekit_shared_reads. A failed read is an error, never an empty list',
+            'Top search queries by clicks (Y-m-d; default 28 days to yesterday) from Google Site Kit Search Console, read as the signed-in user; limit default 10, max 100. One not connected to Google needs wpmcp_enable_sitekit_shared_reads. A failed read is an error, never an empty list',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5533,7 +5533,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/delete-transient',
             'free',
-            'Delete one named transient (cache data, not snapshotted) or run cleanup: expired_transients, revisions (beyond keep newest per post, default 5), auto_drafts (7+ days old), trash (older than days, default 0), spam_comments, orphaned_meta. Dry run by default (counts, bytes, sample ids); dry_run:false+confirm applies up to 200 items/10s, with a cursor to resume. rollback-operation undoes all but transients; attachments and parents are skipped',
+            'Delete one transient (cache data, not snapshotted) or run cleanup: expired_transients, revisions (beyond keep newest per post, default 5), auto_drafts (7+ days old), trash (older than days, default 0), spam_comments, orphaned_meta. Dry run by default (counts, bytes, sample ids); dry_run:false+confirm applies up to 200 items/10s, with a cursor to resume. rollback-operation undoes all but transients; attachments and parents are skipped',
             [
                 'type'       => 'object',
                 'properties' => [

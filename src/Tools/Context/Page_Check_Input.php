@@ -78,13 +78,13 @@ final class Page_Check_Input
         }
 
         foreach (['chunk', 'offset'] as $key) {
-            if (isset($args[ $key ]) && '' !== $args[ $key ]) {
+            if (! in_array($args[ $key ] ?? 0, [0, '0', ''], true)) {
                 throw new \InvalidArgumentException(esc_html(sprintf('checks read the whole page; do not pass %s with them.', $key)));
             }
         }
         if ($only) {
-            foreach (['chunk_size', 'strip_scripts', 'text_only', 'render_map'] as $key) {
-                if ((bool) ($args[ $key ] ?? false)) {
+            foreach (['strip_scripts', 'text_only', 'render_map'] as $key) {
+                if (self::flag($args, $key)) {
                     throw new \InvalidArgumentException(esc_html(sprintf('checks_only returns no page content; do not pass %s with it.', $key)));
                 }
             }
@@ -117,9 +117,13 @@ final class Page_Check_Input
         }
 
         $value = $check['value'] ?? null;
-        $value = is_string($value) && mb_strlen($value, 'UTF-8') <= self::MAX_VALUE ? Page_Check_Document::normalise($value) : null;
+        $value = is_string($value) && mb_strlen($value, 'UTF-8') <= self::MAX_VALUE ? Page_Check_Text::normalise($value) : null;
         if (null === $value || '' === $value) {
             self::refuse($index, sprintf('value must be text of 1 to %d characters', self::MAX_VALUE));
+        }
+
+        if (1 === preg_match('/<[a-z!\/]|&(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);/i', $value)) {
+            self::refuse($index, 'value must be the text a visitor reads, without HTML tags or entities');
         }
 
         return ['type' => $type, 'value' => $value, 'href' => $is_link ? self::href($index, $check['href'] ?? null) : null];
@@ -154,8 +158,8 @@ final class Page_Check_Input
         if (is_bool($value)) {
             return $value;
         }
-        $word = is_scalar($value) ? strtolower((string) $value) : '';
-        if (! in_array($word, ['0', '1', 'true', 'false'], true)) {
+        $word = is_scalar($value) ? strtolower((string) $value) : 'invalid';
+        if (! in_array($word, ['', '0', '1', 'true', 'false'], true)) {
             throw new \InvalidArgumentException(esc_html(sprintf('%s must be true or false.', $key)));
         }
         return in_array($word, ['1', 'true'], true);

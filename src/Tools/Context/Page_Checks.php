@@ -26,17 +26,22 @@ final class Page_Checks
     /**
      * @param list<array{type:string,value:string,href:?string}> $checks
      * @param string $body      The fetched document, already cut to the size cap.
+     * @param bool   $moved     The address sent its visitor to another one.
      * @param string $final_url The address the document came from.
      * @return array{status:string,results:list<array<string,int|string>>}
      */
-    public static function evaluate(array $checks, string $body, int $status, string $content_type, int $redirects, bool $truncated, string $final_url): array
+    public static function evaluate(array $checks, string $body, int $status, string $content_type, bool $moved, bool $truncated, string $final_url): array
     {
-        $doubt = self::unusable($body, $status, $content_type, $redirects);
+        $doubt = self::unusable($body, $status, $content_type, $moved);
         $page  = null;
         if (null === $doubt) {
             $page = Page_Check_Document::parse($body);
             if (null === $page) {
                 $doubt = 'unparseable';
+            } elseif ($page->moves || self::misread($page, $body, $content_type)) {
+                // What was read is not what a visitor sees, so not even found text counts.
+                $doubt = $page->moves ? 'redirected' : 'unsupported_charset';
+                $page  = null;
             } elseif ($truncated) {
                 $doubt = 'truncated';
             } elseif (! $page->complete) {
@@ -72,9 +77,9 @@ final class Page_Checks
     }
 
     /** Why this answer cannot be judged at all, or null when it can. */
-    private static function unusable(string $body, int $status, string $content_type, int $redirects): ?string
+    private static function unusable(string $body, int $status, string $content_type, bool $moved): ?string
     {
-        if ($redirects > 0) {
+        if ($moved) {
             return 'redirected';
         }
         if (200 !== $status) {
@@ -83,10 +88,24 @@ final class Page_Checks
         if (1 !== preg_match('#^\s*text/html\s*(?:;|$)#i', $content_type)) {
             return 'not_html';
         }
-        if (1 === preg_match('#;\s*charset\s*=\s*["\']?([^\s;"\']+)#i', $content_type, $m) && ! in_array(strtolower($m[1]), ['utf-8', 'utf8'], true)) {
+        if (! in_array(self::header_charset($content_type), ['', 'utf-8', 'utf8'], true)) {
             return 'unsupported_charset';
         }
         return '' === trim($body) ? 'empty_response' : null;
+    }
+
+    /** The header's charset decides; without one a browser follows the document, or guesses. */
+    private static function misread(Page_Check_Document $page, string $body, string $content_type): bool
+    {
+        if ('' !== self::header_charset($content_type) || 1 !== preg_match('/[\x80-\xFF]/', $body)) {
+            return false;
+        }
+        return ! in_array($page->charset, ['utf-8', 'utf8'], true);
+    }
+
+    private static function header_charset(string $content_type): string
+    {
+        return 1 === preg_match('#;\s*charset\s*=\s*["\']?([^\s;"\']+)#i', $content_type, $m) ? strtolower($m[1]) : '';
     }
 
     /**
@@ -112,8 +131,12 @@ final class Page_Checks
         }
 
         $count = substr_count($page->text, $check['value']);
+        if (0 === $count && str_contains(strtr($page->text, "\n", ' '), $check['value'])) {
+            // Blocks can be laid out side by side, where the words do read as one text.
+            return self::verdict('inconclusive', 'text_across_blocks', 0, false);
+        }
         $good  = ('text_contains' === $check['type']) === ($count > 0);
-        return self::verdict($good ? 'pass' : 'fail', $count > 0 ? 'text_found' : 'text_not_found', $count, $count > 0);
+        return self::verdict($good ? 'pass' : 'fail', $count > 0 ? 'in_body_text' : 'not_in_body_text', $count, $count > 0);
     }
 
     /**
@@ -122,9 +145,12 @@ final class Page_Checks
     private static function judge_link(string $text, string $href, Page_Check_Document $page, string $final_url): array
     {
         $hrefs = [];
+        $cased = 0;
         foreach ($page->links as $link) {
             if ($link['text'] === $text) {
                 $hrefs[] = $link['href'];
+            } elseif ($link['href'] !== $href && mb_strtolower($link['text'], 'UTF-8') === mb_strtolower($text, 'UTF-8')) {
+                $cased++;
             }
         }
         $count = count($hrefs);
@@ -132,7 +158,14 @@ final class Page_Checks
             return self::verdict('fail', 'link_not_found', 0, false);
         }
         $same = count(array_keys($hrefs, $href, true));
+        if ($same === $count && $cased > 0) {
+            // "BUY NOW" going elsewhere is the same button to a visitor.
+            return self::verdict('inconclusive', 'ambiguous_links', $count + $cased, false);
+        }
         if ($same === $count) {
+            if ($page->based && str_starts_with($href, '/')) {
+                return self::verdict('inconclusive', 'base_href', $count, false);
+            }
             return self::verdict('pass', 'matched', $count, false);
         }
         if ($same > 0) {
@@ -148,13 +181,16 @@ final class Page_Checks
         return self::verdict('fail', 'href_differs', $count, false);
     }
 
-    /** A root-relative href with the page's scheme, host and port in front; anything else unchanged. */
+    /** A root or protocol relative href in full form; anything else unchanged. */
     private static function absolute(string $href, string $final_url): string
     {
-        if (! str_starts_with($href, '/') || str_starts_with($href, '//') || 1 !== preg_match('#^https?://[^/?\#]+#i', $final_url, $m)) {
+        // Scheme and host are the same in any letter case.
+        $href      = (string) preg_replace_callback('#^https?://[^/?\#]+#i', static fn(array $m): string => strtolower($m[0]), $href);
+        $final_url = (string) preg_replace_callback('#^https?://[^/?\#]+#i', static fn(array $m): string => strtolower($m[0]), $final_url);
+        if (! str_starts_with($href, '/') || 1 !== preg_match('#^(https?:)//[^/?\#]+#i', $final_url, $m)) {
             return $href;
         }
-        return $m[0] . $href;
+        return (str_starts_with($href, '//') ? $m[1] : $m[0]) . $href;
     }
 
     /**

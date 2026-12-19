@@ -127,22 +127,31 @@ Each result has the check's `index`, a `status` (`pass`, `fail` or `inconclusive
 How text is compared:
 
 - Entities are decoded, and runs of whitespace (no-break spaces too) count as one space. Upper and lower case matter.
-- Inline tags join their text. Separate blocks do not: "Summer" and "sale" in two paragraphs are not "Summer sale".
-- The head, scripts, styles, templates, `noscript`, comments, attributes and form field contents are not body text. Text hidden with CSS is. Text a script adds in the browser is not in the HTML, so it is not seen.
+- WordPress prints typed quotes, dashes, `...` and `x` between numbers as typographic characters. Both forms count as the same text, so write the value as you typed it. Invisible characters such as soft hyphens are ignored.
+- Inline tags join their text. If the value only appears by joining separate blocks, such as two paragraphs or columns, the result is `inconclusive` with `text_across_blocks`.
+- Write the value as a visitor reads it. HTML tags and entities in a value are refused.
+- Button labels, dropdown options, values and placeholders of form fields count as body text, and so does the content of a `srcdoc` frame.
+- The head, scripts, styles, templates, `noscript`, comments and other attributes do not. An old offer can still be in the page title or meta description; read those with `get-seo-meta`.
+- Hidden text counts, whether CSS or the `hidden` attribute hides it. Text a script adds in the browser is not in the HTML, so it is not seen.
 
-How links are compared: `href` is a path starting with `/` or an absolute http(s) URL, compared with the link's `href` as written, trailing slash and query included. If one is relative and the other absolute but both name the same address, the result is `inconclusive` with `href_relative_absolute`; repeat the check with the form the page uses. The link is never opened, so a pass does not say the destination works.
+How links are compared: `href` is a path starting with `/` or an absolute http(s) URL, compared with the link's `href` as written, trailing slash and query included. If one is relative and the other absolute but both name the same address, the result is `inconclusive` with `href_relative_absolute`; repeat the check with the form the page uses. The link is never opened, so a pass does not say the destination works. Link text is text only: an image link's alt text does not count.
+
+`h1_equals` with `multiple_h1` often means the theme prints the page title as an H1 above the one in the content.
 
 Nothing uncertain passes. These make a check `inconclusive`:
 
 | Reason | Meaning |
 |---|---|
-| `redirected` | The address redirected; check the final address itself |
+| `redirected` | The address redirected, or a refresh sends visitors on; check the final address itself |
 | `http_status` | The answer was not a 200 |
 | `not_html`, `unsupported_charset`, `empty_response`, `no_page_text` | Not a readable UTF-8 HTML page with text |
 | `truncated` | The page is over the 1 MB cap |
-| `unparseable` | WordPress's HTML parser could not read the whole page, which some invalid markup causes |
-| `ambiguous_links` | Several links have this text and only some have this `href` |
+| `unparseable` | WordPress's HTML parser could not read the whole page, which some invalid markup causes, such as wrongly nested `<b>` and `<i>` tags |
+| `ambiguous_links` | Several links have this text, in any letter case, and only some have this `href` |
+| `base_href` | The page has a `<base>` element, which can send a relative link somewhere else |
 
-On a page read only in part, old text or a second H1 that was seen still fails the check.
+On a page read only in part, what was seen still counts: found text settles `text_absent` and `text_contains`, and a second H1 fails `h1_equals`.
 
-A pass describes the HTML one logged-out request received. It does not say how the page looks, whether another visitor gets a cached copy, or whether tracking or checkout works. For layout, make a separate call with `render_map: true`, or open the page in a browser.
+With `checks_only`, `query_removed: true` means `final_url` was shortened because its query string could hold something private.
+
+A pass describes the HTML one logged-out request, sent by the server itself, received. It does not say how the page looks, whether another visitor gets a cached copy, or whether tracking or checkout works. For layout, make a separate call with `render_map: true`, or open the page in a browser.
