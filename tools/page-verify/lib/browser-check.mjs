@@ -262,6 +262,7 @@ function findings(views, targets, tolerance) {
  * @param {{navigation:number, settle:number, target:number, page:number}} options.timeouts
  * @param {string|null} options.outDir where screenshots go, null for none
  * @param {object} [options.recipe] recipe facts to record
+ * @param {AbortSignal} [options.signal] closes the browser when aborted
  */
 export async function runBrowserCheck(options) {
 	const started = Date.now();
@@ -285,6 +286,8 @@ export async function runBrowserCheck(options) {
 			args: ['--block-new-web-contents', '--disable-background-networking', '--no-first-run', '--disable-sync', '--disable-component-update'],
 		});
 		version = browser.version();
+		// A caller's hard stop: closing the browser ends whatever is pending.
+		options.signal?.addEventListener('abort', () => browser.close().catch(() => {}), { once: true });
 		for (const width of options.viewports) {
 			views.push(await oneViewport(browser, proxy, run, width, deadline));
 		}

@@ -1,0 +1,19 @@
+[
+  {
+    "type": "h1_equals",
+    "value": "Winter sale"
+  },
+  {
+    "type": "title_equals",
+    "value": "Winter sale | North Studio"
+  },
+  {
+    "type": "link_equals",
+    "value": "Book a session",
+    "href": "/contact/"
+  },
+  {
+    "type": "text_absent",
+    "value": "Autumn sale"
+  }
+]

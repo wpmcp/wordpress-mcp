@@ -1,0 +1,40 @@
+{
+  "final_url": "http://localhost:8881/winter-sale/",
+  "status_code": 200,
+  "redirects": 0,
+  "truncated": false,
+  "content_hash": "1434be2f8c9eb1ada301621a6065de146dad811cdcfc6c6ebc268f7636c395f2",
+  "checks": {
+    "status": "pass",
+    "results": [
+      {
+        "index": 0,
+        "type": "h1_equals",
+        "status": "pass",
+        "reason": "matched",
+        "count": 1
+      },
+      {
+        "index": 1,
+        "type": "title_equals",
+        "status": "pass",
+        "reason": "matched",
+        "count": 1
+      },
+      {
+        "index": 2,
+        "type": "link_equals",
+        "status": "pass",
+        "reason": "matched",
+        "count": 1
+      },
+      {
+        "index": 3,
+        "type": "text_absent",
+        "status": "pass",
+        "reason": "not_in_body_text",
+        "count": 0
+      }
+    ]
+  }
+}
