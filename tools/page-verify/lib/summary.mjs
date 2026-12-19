@@ -1,0 +1,57 @@
+// Short human summaries. Everything printed went through clean() first.
+
+import { clean } from './text.mjs';
+import { LIMITS_NOTE } from './limits.mjs';
+
+const WORD = { pass: 'PASS', fail: 'FAIL', inconclusive: 'INCONCLUSIVE', not_requested: 'not requested' };
+
+function targetLine(target, spec) {
+	let detail = target.status;
+	if ('blocked' === target.status && target.blocker) {
+		const name = [target.blocker.tag, target.blocker.id ? '#' + target.blocker.id : '', target.blocker.classes ? '.' + target.blocker.classes.split(' ')[0] : ''].join('');
+		detail = `blocked at its center by ${clean(name, 80)} (position ${target.blocker.position})`;
+	} else if ('duplicate' === target.status) {
+		detail = `duplicate, found ${target.count}`;
+	} else if (target.reason && 'ok' !== target.status) {
+		detail = `${target.status} (${target.reason})`;
+	}
+	return `    ${clean(spec?.label ?? 'target ' + target.index, 80)}: ${detail}`;
+}
+
+export function browserSummary(result) {
+	const lines = [
+		'WPMCP page verify: browser check (local, logged out)',
+		`Page: ${result.page.url}`,
+		`Browser: ${result.browser.name} ${result.browser.version}, Playwright ${result.browser.playwright}, viewport height ${result.settings.viewport_height}`,
+		`Verdict: ${WORD[result.verdict]}`,
+	];
+	if (result.repeat) lines.push(`Runs: ${result.repeat.runs}, ${result.repeat.stable ? 'same result each time' : 'results differed, so the verdict is inconclusive'}`);
+	for (const view of result.viewports) {
+		const overflow = null === view.overflow_px ? 'overflow not measured' : `horizontal overflow ${view.overflow_px} px`;
+		const state = 'measured' === view.status ? overflow : `page ${view.status}`;
+		lines.push(`  ${view.width} x ${view.height}: ${WORD[view.verdict]}, ${state}, ${view.timing.total_ms} ms`);
+		for (const target of view.targets) lines.push(targetLine(target, result.targets[target.index]));
+		if (view.blocked_requests.count > 0) lines.push(`    ${view.blocked_requests.count} request(s) to origins that are not approved were refused; the layout may differ from the live page`);
+	}
+	if (0 === result.targets.length) lines.push('No targets were named, so only horizontal overflow was measured.');
+	lines.push(`Note: ${LIMITS_NOTE}`);
+	return lines.join('\n') + '\n';
+}
+
+export function siteSummary(run) {
+	const lines = [
+		`WPMCP page verify: site run "${clean(run.label, 80)}"`,
+		`HTML checks: ${'offline_replay' === run.html_source ? 'OFFLINE REPLAY of saved get-rendered-html answers (this tool did not fetch them)' : clean(run.html_source, 40)}`,
+		`Browser checks: live, against ${clean(run.origin, 120)}, logged out`,
+		`Verdict: ${WORD[run.verdict]}${run.complete ? '' : ' (run incomplete)'}`,
+	];
+	for (const page of run.pages) {
+		const html = page.html ? `${page.html.verdict}${page.html.reason ? ' (' + page.html.reason + ')' : ''}` : 'not requested';
+		const browser = page.browser ? `${page.browser.verdict}${page.browser_reason ? ' (' + page.browser_reason + ')' : ''}` : 'not requested';
+		lines.push(`  ${clean(page.id, 40).padEnd(16)} ${WORD[page.verdict].padEnd(12)} html: ${html}; browser: ${browser}; ${page.duration_ms} ms`);
+		for (const finding of (page.browser?.findings ?? []).slice(0, 5)) {
+			lines.push(`      ${finding.width} px, ${clean(finding.label, 80)}: ${finding.status}`);
+		}
+	}
+	return lines.join('\n') + '\n';
+}

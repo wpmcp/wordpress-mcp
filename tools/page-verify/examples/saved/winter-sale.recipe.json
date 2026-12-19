@@ -1,0 +1,18 @@
+{
+    "render_map": {
+        "screenshot": {
+            "url": "http://localhost:8881/winter-sale/",
+            "viewports": [
+                360,
+                768,
+                1440
+            ],
+            "selectors": {
+                "7f3a1c2": "[data-id=\"7f3a1c2\"]",
+                "b81d4e0": "[data-id=\"b81d4e0\"]",
+                "d03f6a2": "[data-id=\"d03f6a2\"]",
+                "c92e5f1": "[data-id=\"c92e5f1\"]"
+            }
+        }
+    }
+}
