@@ -18,8 +18,9 @@ Commands
   report    write an offline before and after report from two run files
   site      run a manifest of up to ten local pages
   demo      run the shipped examples end to end
+  prune     remove this tool's cache (Playwright, Chromium) and leftover demo folders; --stale keeps the current install
 
-Exit status: 0 pass, 1 fail, 2 inconclusive or incomplete, 3 wrong input, 4 setup needed.
+Exit status: 0 pass, 1 fail, 2 inconclusive or incomplete, 3 wrong input, 4 setup needed (browser, site, demo; see the README for each command).
 Read tools/page-verify/README.md for every option.
 `;
 
@@ -50,6 +51,13 @@ async function main(argv) {
 		case 'site': {
 			const { SITE_ARGS, siteCommand } = await import('./lib/cmd-site.mjs');
 			return siteCommand(parseArgs(rest, SITE_ARGS), io);
+		}
+		case 'prune': {
+			const options = parseArgs(rest, { stale: 'flag' });
+			const { prune } = await import('./lib/deps.mjs');
+			const removed = prune({ stale: options.stale });
+			io.out(0 === removed.length ? 'Nothing to remove.\n' : `Removed:\n${removed.map((item) => `  ${item}\n`).join('')}`);
+			return EXIT.pass;
 		}
 		case 'demo': {
 			const { DEMO_ARGS, demoCommand } = await import('./lib/cmd-demo.mjs');

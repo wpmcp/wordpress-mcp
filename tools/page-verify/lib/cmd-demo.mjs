@@ -6,7 +6,7 @@
 //   3. The before and after report of the two.
 //   4. A three page site manifest: one pass, one fail, one inconclusive.
 
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +14,8 @@ import { BROWSER_ARGS, planBrowserCheck, repeatBrowserCheck } from './cmd-browse
 import { bundleCommand, BUNDLE_ARGS } from './cmd-report.mjs';
 import { parseArgs } from './args.mjs';
 import { loadPlaywright } from './deps.mjs';
-import { ensureDir, writeAtomic, writeJson } from './files.mjs';
+import { ensureDir, subdir, writeAtomic, writeJson } from './files.mjs';
+import { DEMO_TMP_PREFIX } from './deps.mjs';
 import { startFixtureServer } from './fixture-server.mjs';
 import { loadRun } from './run-file.mjs';
 import { reportSummary, writeReport } from './report.mjs';
@@ -30,16 +31,40 @@ const EXAMPLES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const saved = (name) => path.join(EXAMPLES, 'saved', name);
 
 export async function demoCommand(options, io) {
-	const out = ensureDir(options.out ?? mkdtempSync(path.join(tmpdir(), 'wpmcp-page-verify-demo-')));
+	const port = clampInt(options.port, { min: 0, max: 65535, default: 0 }, '--port');
 	const playwright = loadPlaywright();
-	const server = await startFixtureServer(path.join(EXAMPLES, 'site-before'), clampInt(options.port, { min: 0, max: 65535, default: 0 }, '--port'));
+	// Without --out the demo writes to a temporary folder and removes it at
+	// the end, also when it fails or is interrupted.
+	const temporary = undefined === options.out ? mkdtempSync(path.join(tmpdir(), DEMO_TMP_PREFIX)) : null;
+	const removeTemporary = () => {
+		if (null !== temporary) rmSync(temporary, { recursive: true, force: true });
+	};
+	const onSignal = () => {
+		removeTemporary();
+		process.exit(130);
+	};
+	if (null !== temporary) {
+		process.once('SIGINT', onSignal);
+		process.once('SIGTERM', onSignal);
+	}
+	try {
+		return await runDemo(ensureDir(temporary ?? options.out), null !== temporary, playwright, port, io);
+	} finally {
+		removeTemporary();
+		process.off('SIGINT', onSignal);
+		process.off('SIGTERM', onSignal);
+	}
+}
+
+async function runDemo(out, temporary, playwright, port, io) {
+	const server = await startFixtureServer(path.join(EXAMPLES, 'site-before'), port);
 	const quiet = { out: () => {} };
 	const expected = [];
 	try {
 		const browserArgs = (dir) => parseArgs(['--recipe', saved('winter-sale.recipe.json'), '--origin', server.origin, '--rebase-url', '--targets', saved('winter-sale.targets.json'), '--out', dir], BROWSER_ARGS);
 		const state = async (name, root, answer, label) => {
 			server.setRoot(path.join(EXAMPLES, root));
-			const dir = ensureDir(path.join(out, `browser-${name}`));
+			const dir = subdir(out, `browser-${name}`);
 			const result = await repeatBrowserCheck(planBrowserCheck(browserArgs(dir)), playwright, dir, 2);
 			writeJson(path.join(dir, 'browser-check.json'), result);
 			writeAtomic(path.join(dir, 'summary.txt'), browserSummary(result));
@@ -60,23 +85,23 @@ export async function demoCommand(options, io) {
 		expected.push(['both states measured the same twice', true === before.repeat.stable && true === after.repeat.stable]);
 
 		io.out('== 3. Before and after report ==\n');
-		const report = writeReport(loadRun(path.join(out, 'run-before'), 'before run'), loadRun(path.join(out, 'run-after'), 'after run'), path.join(out, 'report'), { title: 'Winter sale page: before and after' });
+		const report = writeReport(loadRun(path.join(out, 'run-before'), 'before run'), loadRun(path.join(out, 'run-after'), 'after run'), subdir(out, 'report'), { title: 'Winter sale page: before and after' });
 		io.out(reportSummary(report) + '\n');
 		expected.push(['the report counts one resolved item and nothing newly failing', 1 === report.compact.summary.browser.resolved && 0 === report.compact.summary.browser.newly_failing]);
 
 		io.out('== 4. Site manifest: three pages, run one after another ==\n');
 		const manifest = loadManifest(path.join(EXAMPLES, 'manifest.json'), { origin: server.origin });
-		const site = await runSite(manifest, { playwright, outDir: path.join(out, 'site') });
+		const site = await runSite(manifest, { playwright, outDir: subdir(out, 'site') });
 		io.out(siteSummary(site.run));
-		const siteReport = writeReport(null, loadRun(path.join(out, 'site'), 'site run'), path.join(out, 'site', 'report'), { title: 'North Studio example site' });
-		io.out(`Report: ${siteReport.html}\n\n`);
+		const siteReport = writeReport(null, loadRun(path.join(out, 'site'), 'site run'), subdir(out, 'site', 'report'), { title: 'North Studio example site' });
+		io.out(temporary ? '\n' : `Report: ${siteReport.html}\n\n`);
 		expected.push(['the site run has one pass, one fail and one inconclusive page', ['pass', 'fail', 'inconclusive'].every((v) => 1 === site.run.pages.filter((p) => p.verdict === v).length)]);
 		expected.push(['the site run as a whole fails (exit status 1)', EXIT.fail === site.exit]);
 	} finally {
 		await server.close();
 	}
 	const wrong = expected.filter(([, ok]) => !ok);
-	io.out(`Demo output: ${out}\n`);
+	io.out(temporary ? 'Demo output was written to a temporary folder and has been removed. Pass --out <folder> to keep it.\n' : `Demo output: ${out}\n`);
 	for (const [what, ok] of expected) io.out(`  ${ok ? 'as expected' : 'NOT AS EXPECTED'}: ${what}\n`);
 	return 0 === wrong.length ? EXIT.pass : EXIT.fail;
 }

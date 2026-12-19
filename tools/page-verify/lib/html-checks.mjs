@@ -7,7 +7,7 @@
 // and the definitions are the checks array that was sent with the call.
 
 import { UsageError, canonical, clean, isInt, isPlainObject } from './text.mjs';
-import { cleanUrl } from './url-clean.mjs';
+import { cleanHref, cleanUrl } from './url-clean.mjs';
 import { CHECK_TYPES, MAX_CHECKS, MAX_CHECK_VALUE, MAX_URL_LENGTH } from './limits.mjs';
 
 const VERDICTS = ['pass', 'fail', 'inconclusive'];
@@ -30,7 +30,7 @@ export function parseDefinitions(list, what = 'checks') {
 		const base = canonical(identity);
 		const nth = seen.get(base) ?? 0;
 		seen.set(base, nth + 1);
-		const shown = `${def.type}: "${clean(def.value, 60)}"` + ('link_equals' === def.type ? ` to ${clean(cleanUrl(def.href) || def.href.split('?')[0], 80)}` : '');
+		const shown = `${def.type}: "${clean(def.value, 60)}"` + ('link_equals' === def.type ? ` to ${clean(cleanHref(def.href) || 'an address', 80)}` : '');
 		return { ...identity, key: 0 === nth ? base : `${base}#${nth}`, label: shown };
 	});
 }
@@ -69,9 +69,48 @@ export function replayHtml(definitions, answer) {
 		if (!VERDICTS.includes(result.status)) return { ...item, reason: 'unreadable_status' };
 		return { ...item, status: result.status, reason: reason(result.reason, 'unknown'), count: isInt(result.count, 0, 100000) ? result.count : null };
 	});
+	// An answer with another number of results than definitions came from
+	// another checks list: no row of it can be tied to a definition.
 	const extra = results.length !== definitions.length;
-	const verdicts = items.map((i) => i.status);
-	let verdict = verdicts.includes('fail') ? 'fail' : verdicts.includes('inconclusive') || 0 === items.length ? 'inconclusive' : 'pass';
-	if (extra && 'pass' === verdict) verdict = 'inconclusive';
-	return { ...facts, verdict, reason: extra ? 'saved_result_count_differs_from_definitions' : '', items };
+	const tied = extra ? items.map((item) => ({ ...item, status: 'inconclusive', reason: 'saved_result_count_differs_from_definitions', count: null })) : items;
+	const verdicts = tied.map((i) => i.status);
+	const verdict = verdicts.includes('fail') ? 'fail' : verdicts.includes('inconclusive') || 0 === tied.length ? 'inconclusive' : 'pass';
+	return { ...facts, verdict, reason: extra ? 'saved_result_count_differs_from_definitions' : '', items: tied };
+}
+
+/**
+ * What a run file keeps of a saved answer: the facts and the check results,
+ * each field checked, the address cleaned. Nothing else of the answer (page
+ * text, its raw address with query values) is stored.
+ */
+export function savedAnswer(answer) {
+	if (!isPlainObject(answer)) return null;
+	const out = {
+		final_url: cleanUrl(answer.final_url),
+		status_code: isInt(answer.status_code, 100, 599) ? answer.status_code : null,
+		redirects: isInt(answer.redirects, 0, 50) ? answer.redirects : null,
+		truncated: 'boolean' === typeof answer.truncated ? answer.truncated : null,
+		content_hash: typeof answer.content_hash === 'string' && /^[a-f0-9]{64}$/.test(answer.content_hash) ? answer.content_hash : '',
+	};
+	if (isPlainObject(answer.checks) && Array.isArray(answer.checks.results)) {
+		out.checks = {
+			status: VERDICTS.includes(answer.checks.status) ? answer.checks.status : 'inconclusive',
+			results: answer.checks.results.slice(0, MAX_CHECKS * 2).map((result) => {
+				if (!isPlainObject(result)) return null;
+				const row = {
+					type: CHECK_TYPES.includes(result.type) ? result.type : 'unknown',
+					status: VERDICTS.includes(result.status) ? result.status : 'unreadable',
+					reason: reason(result.reason, 'unknown'),
+					count: isInt(result.count, 0, 100000) ? result.count : null,
+				};
+				return isInt(result.index, 0, MAX_CHECKS - 1) ? { index: result.index, ...row } : row;
+			}),
+		};
+	}
+	return out;
+}
+
+/** The definitions as a run file keeps them: a link_equals href without credentials, fragment or query values. */
+export function savedDefinitions(list) {
+	return parseDefinitions(list).map((def) => ('link_equals' === def.type ? { type: def.type, value: def.value, href: cleanHref(def.href) || 'removed' } : { type: def.type, value: def.value }));
 }

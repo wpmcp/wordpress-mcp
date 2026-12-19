@@ -59,13 +59,14 @@ ${rows.map((row) => html`<tr class="c-${row.change}"><td data-th="${first}">${ro
 </table>`;
 }
 
-function shotFigure(file, caption) {
-	if (null === file) return html`<figure class="noshot"><div>No screenshot</div><figcaption>${caption}</figcaption></figure>`;
+function shotFigure(file, caption, note = '') {
+	if (null === file) return html`<figure class="noshot"><div>No screenshot${note ? html`: ${note}` : ''}</div><figcaption>${caption}</figcaption></figure>`;
 	return html`<figure><img src="screenshots/${file}" alt="${caption}"><figcaption>${caption}</figcaption></figure>`;
 }
 
 function pageSection(page) {
-	const widths = [...new Set(page.browser.rows.map((r) => `${r.width} x ${r.height}`))];
+	const sizeOf = (r) => (null === r.width ? 'Whole check' : `${r.width} x ${r.height}`);
+	const widths = [...new Set(page.browser.rows.map(sizeOf))];
 	const comparison = {
 		compared: 'Compared with the baseline of the same page.',
 		no_baseline: 'No baseline for this page: results are shown as they are now and nothing is counted as resolved or newly failing.',
@@ -86,12 +87,12 @@ ${rowsTable(page.html.rows, 'Check')}`
 ${page.browser.requested
 		? html`<p class="muted">Local ${page.browser.build || 'browser'}, logged out, fixture site only.</p>
 ${widths.map((size) => html`<h4>${size}</h4>
-${rowsTable(page.browser.rows.filter((r) => `${r.width} x ${r.height}` === size), 'Measurement')}
+${rowsTable(page.browser.rows.filter((r) => sizeOf(r) === size), 'Measurement')}
 `)}`
 		: html`<p class="muted">No browser check was saved for this page.</p>`}
 
 ${page.shots.length > 0 ? html`<h3>Screenshots</h3>
-${page.shots.map((shot) => html`<div class="pair"><p>${shot.label}</p><div class="shots">${shotFigure(shot.before, 'Before')}${shotFigure(shot.after, 'After')}</div></div>
+${page.shots.map((shot) => html`<div class="pair"><p>${shot.label}</p><div class="shots">${shotFigure(shot.before, 'Before', shot.before_note)}${shotFigure(shot.after, 'After', shot.after_note)}</div></div>
 `)}` : ''}
 </section>`;
 }

@@ -21,7 +21,7 @@ export function classify(before, after) {
 
 function side(item) {
 	if (!item) return null;
-	return { status: item.status, detail: item.detail ?? item.reason ?? '', screenshot: item.screenshot ?? null };
+	return { status: item.status, detail: item.detail ?? item.reason ?? '', screenshot: item.screenshot ?? null, shot_note: item.shot_note ?? '' };
 }
 
 function pair(beforeItems, afterItems, comparable) {
@@ -89,7 +89,8 @@ export function compareRuns(before, after) {
 		const shots = [];
 		const wanted = browser.filter((row) => 'overflow' === row.kind).concat(browser.filter((row) => 'target' === row.kind && 'unchanged_pass' !== row.change && 'no_baseline' !== row.change));
 		for (const row of wanted) {
-			if (!row.before?.screenshot && !row.after?.screenshot) continue;
+			// A pair is shown when either side has an image or says why it has none.
+			if (!row.before?.screenshot && !row.after?.screenshot && !row.before?.shot_note && !row.after?.shot_note) continue;
 			if (pairsLeft <= 0) {
 				shotsOmitted++;
 				continue;
@@ -97,8 +98,8 @@ export function compareRuns(before, after) {
 			pairsLeft--;
 			shots.push({
 				label: 'overflow' === row.kind ? `Page at ${row.width} x ${row.height}` : `${row.label} at ${row.width} x ${row.height}`,
-				before: row.before?.screenshot ? { dir: old.shots_dir, file: row.before.screenshot } : null,
-				after: row.after?.screenshot ? { dir: page.shots_dir, file: row.after.screenshot } : null,
+				before: row.before?.screenshot ? { dir: old.shots_dir, file: row.before.screenshot } : row.before?.shot_note ? { note: row.before.shot_note } : null,
+				after: row.after?.screenshot ? { dir: page.shots_dir, file: row.after.screenshot } : row.after?.shot_note ? { note: row.after.shot_note } : null,
 			});
 		}
 		pages.push({

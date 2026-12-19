@@ -4,13 +4,17 @@
 
 import path from 'node:path';
 import { runBrowserCheck } from './browser-check.mjs';
-import { ensureDir, writeJson } from './files.mjs';
+import { ensureDir, subdir, writeJson } from './files.mjs';
+import { savedAnswer, savedDefinitions } from './html-checks.mjs';
+import { pinLocalNames } from './origin.mjs';
 import { normalizeRun } from './run-file.mjs';
-import { EXIT, SCHEMA_RUN } from './limits.mjs';
+import { SetupError } from './text.mjs';
+import { cleanUrl } from './url-clean.mjs';
+import { EXIT, MAX_SHOT_BYTES_PER_RUN, SCHEMA_RUN } from './limits.mjs';
 
 const GRACE_MS = 15000;
 
-async function browserFor(page, manifest, playwright, pageDir) {
+async function browserFor(page, manifest, playwright, pageDir, shared) {
 	const controller = new AbortController();
 	let timer;
 	const guard = new Promise((_, reject) => {
@@ -32,11 +36,15 @@ async function browserFor(page, manifest, playwright, pageDir) {
 				outDir: pageDir,
 				recipe: page.browser.recipe,
 				signal: controller.signal,
+				hostRules: shared.hostRules,
+				screenshotBudget: shared.screenshotBudget,
 			}),
 			guard,
 		]);
 		return { result, reason: '' };
 	} catch (error) {
+		// A missing browser stops the whole run: every page would fail the same way.
+		if (error instanceof SetupError) throw error;
 		return { result: null, reason: 'budget' === error?.message ? 'page_time_budget_exceeded' : 'browser_check_did_not_run' };
 	} finally {
 		clearTimeout(timer);
@@ -45,7 +53,7 @@ async function browserFor(page, manifest, playwright, pageDir) {
 
 /**
  * @param {object} manifest from loadManifest()
- * @param {{playwright: object, outDir: string, label?: string, onPage?: (page: object) => void}} options
+ * @param {{playwright: object, outDir: string, label?: string, onPage?: (page: object) => void, screenshotBudget?: {bytes_left: number}}} options
  * @returns {Promise<{run: object, raw: object, exit: number}>}
  */
 export async function runSite(manifest, options) {
@@ -62,17 +70,21 @@ export async function runSite(manifest, options) {
 	};
 	const extras = new Map();
 	const save = () => writeJson(path.join(out, 'run.json'), raw);
+	// Checked once for the run: names ending in .test or .local must resolve
+	// to loopback. One screenshot budget for all pages.
+	const shared = { hostRules: await pinLocalNames([manifest.origin]), screenshotBudget: options.screenshotBudget ?? { bytes_left: MAX_SHOT_BYTES_PER_RUN } };
 	save();
 
 	for (const page of manifest.pages) {
 		const started = Date.now();
-		const entry = { id: page.id, url: page.url };
-		if (null !== page.html) entry.html = page.html;
+		// The run file keeps cleaned addresses and only the checked parts of a saved answer.
+		const entry = { id: page.id, url: cleanUrl(page.url) };
+		if (null !== page.html) entry.html = { definitions: savedDefinitions(page.html.definitions), answer: savedAnswer(page.html.answer) };
 		let reason = '';
 		let findings = [];
 		if (null !== page.browser) {
-			const pageDir = ensureDir(path.join(out, 'pages', page.id));
-			const browser = await browserFor(page, manifest, options.playwright, pageDir);
+			const pageDir = subdir(out, 'pages', page.id);
+			const browser = await browserFor(page, manifest, options.playwright, pageDir, shared);
 			if (null === browser.result) {
 				entry.incomplete = true;
 				reason = browser.reason;

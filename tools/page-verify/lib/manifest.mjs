@@ -24,6 +24,7 @@ import { parseRecipe, validateViewports } from './recipe.mjs';
 import { PAGE_ID } from './run-file.mjs';
 import { parseTargets } from './targets.mjs';
 import { UsageError, clampInt, clean, isInt, isPlainObject, parseJson } from './text.mjs';
+import { cleanUrl, pagePath } from './url-clean.mjs';
 import { DEFAULT_VIEWPORT_HEIGHT, DEFAULT_VIEWPORTS, MAX_JSON_BYTES, MAX_LABEL, MAX_PAGES, MAX_VIEWPORT_HEIGHT, MIN_VIEWPORT_HEIGHT, SCHEMA_MANIFEST, TIMEOUTS } from './limits.mjs';
 
 function only(object, allowed, what) {
@@ -52,6 +53,8 @@ function onePage(raw, index, origin, baseDir) {
 		let answer = null;
 		if (undefined !== raw.html_answer) {
 			answer = unwrapAnswer(parseJson(fileJson(baseDir, raw.html_answer, `${what} html_answer`).text, `${what} html_answer`, MAX_JSON_BYTES), `${what} html_answer`);
+			const named = isPlainObject(answer) ? cleanUrl(answer.final_url) : '';
+			if ('' !== named && pagePath(named) !== pagePath(url)) throw new UsageError(`${what} html_answer: it is for ${clean(pagePath(named), 120)}, not for this page`);
 		}
 		// The raw definitions go into the run file; they were just validated.
 		page.html = { definitions: raw.checks, answer };

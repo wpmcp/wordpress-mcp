@@ -1,6 +1,6 @@
 // Local file reads and writes with bounds and containment.
 
-import { lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { constants, copyFileSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { UsageError, clean } from './text.mjs';
 import { MAX_JSON_BYTES } from './limits.mjs';
@@ -44,15 +44,86 @@ export function containedFile(base, relative) {
 	}
 }
 
-export function ensureDir(dir) {
-	mkdirSync(dir, { recursive: true });
-	return realpathSync(dir);
+function linkError(dir) {
+	return new UsageError(`${clean(String(dir), 200)} is a link or not a folder. The tool never writes through a link; give a real folder`);
 }
 
-/** Write through a temporary file so a reader never sees half a file. */
+/**
+ * The output folder the user named: created when missing, refused when it
+ * is a file. Returns its real path; everything the tool creates inside it
+ * goes through subdir() and writeNew(), which never follow a link.
+ */
+export function ensureDir(dir) {
+	try {
+		mkdirSync(dir, { recursive: true });
+		const real = realpathSync(dir);
+		if (!lstatSync(real).isDirectory()) throw new Error('ENOTDIR');
+		return real;
+	} catch (error) {
+		throw new UsageError(`cannot use the folder ${clean(String(dir), 200)}: ${clean(error?.code ?? error?.message ?? 'error', 40)}`);
+	}
+}
+
+/**
+ * A folder inside an output folder, one name at a time. A part that is a
+ * link (planted in a folder that came from someone else) is refused, so no
+ * write can leave the output folder.
+ * @param {string} base a real folder (from ensureDir)
+ * @param {...string} parts plain names
+ */
+export function subdir(base, ...parts) {
+	let dir = base;
+	for (const part of parts) {
+		if ('' === part || '.' === part || '..' === part || part.includes('/') || part.includes('\\')) throw new UsageError(`not a plain folder name: ${clean(part, 60)}`);
+		dir = path.join(dir, part);
+		try {
+			mkdirSync(dir);
+		} catch (error) {
+			if ('EEXIST' !== error?.code) throw new UsageError(`cannot create the folder ${clean(dir, 200)}: ${clean(error?.code ?? 'error', 40)}`);
+		}
+		const stat = lstatSync(dir);
+		if (stat.isSymbolicLink() || !stat.isDirectory()) throw linkError(dir);
+	}
+	return dir;
+}
+
+/** Clear the way for a new file: a link or an old file at that name is removed, never followed. */
+function clearName(file) {
+	let stat;
+	try {
+		stat = lstatSync(file);
+	} catch {
+		return;
+	}
+	if (stat.isDirectory()) throw new UsageError(`${clean(file, 200)} is a folder`);
+	unlinkSync(file);
+}
+
+/** Remove a file this tool wrote (a link is removed as a link). */
+export function removeFile(file) {
+	try {
+		if (!lstatSync(file).isDirectory()) unlinkSync(file);
+	} catch {
+		// Already gone.
+	}
+}
+
+/** Write a new file, never through a link: the name is cleared, then created exclusively. */
+export function writeNew(file, data) {
+	clearName(file);
+	writeFileSync(file, data, { flag: 'wx' });
+}
+
+/** Copy into a new file, never through a link. */
+export function copyNew(source, file) {
+	clearName(file);
+	copyFileSync(source, file, constants.COPYFILE_EXCL);
+}
+
+/** Write through a temporary file so a reader never sees half a file; the rename replaces a link, it does not follow it. */
 export function writeAtomic(file, text) {
 	const tmp = `${file}.tmp-${process.pid}`;
-	writeFileSync(tmp, text);
+	writeNew(tmp, text);
 	renameSync(tmp, file);
 }
 

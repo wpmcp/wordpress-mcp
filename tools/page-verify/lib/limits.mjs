@@ -30,8 +30,17 @@ export const MAX_CHECKS = 10;
 export const MAX_CHECK_VALUE = 500;
 export const MAX_DENIED_SAMPLE = 10;
 export const MAX_FINDINGS = 60;
+// Screenshots: one image at most 8 MiB; one page (one browser check, all
+// widths and targets) at most 40 MiB; one site run at most 160 MiB; the
+// images one report copies at most 64 MiB. An image past a bound is not
+// written, and the result says why.
 export const MAX_SCREENSHOT_BYTES = 8 * 1024 * 1024;
+export const MAX_SHOT_BYTES_PER_PAGE = 40 * 1024 * 1024;
+export const MAX_SHOT_BYTES_PER_RUN = 160 * 1024 * 1024;
+export const MAX_REPORT_SHOT_BYTES = 64 * 1024 * 1024;
 export const MAX_SCREENSHOT_PAIRS = 24;
+// A target image covers the target's box plus this margin, cut to the viewport.
+export const TARGET_SHOT_MARGIN = 48;
 
 export const TIMEOUTS = {
 	navigation: { default: 15000, min: 500, max: 60000 },
@@ -46,5 +55,5 @@ export const CHECK_TYPES = ['h1_equals', 'title_equals', 'text_absent', 'text_co
 export const EXIT = { pass: 0, fail: 1, inconclusive: 2, usage: 3, setup: 4 };
 
 export const LIMITS_NOTE =
-	'The obstruction check tests one point, the center of the target after scrolling it into view. ' +
+	'The obstruction check tests one point, the center of the target after scrolling it into view, at one moment after the page settled. ' +
 	'It does not prove that a visitor can click the target or that the page is accessible.';

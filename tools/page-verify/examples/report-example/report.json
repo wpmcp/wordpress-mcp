@@ -1,16 +1,16 @@
 {
   "schema": "wpmcp.verify-report/1",
-  "generated_at": "2026-12-19T12:35:59.155Z",
+  "generated_at": "2026-12-19T13:48:21.605Z",
   "title": "Winter sale page: before and after",
   "origin": "http://127.0.0.1:8881",
   "before": {
     "label": "Before the fix",
-    "captured_at": "2026-12-19T12:35:49.638Z",
+    "captured_at": "2026-12-19T13:48:11.797Z",
     "complete": true
   },
   "after": {
     "label": "After the fix",
-    "captured_at": "2026-12-19T12:35:56.045Z",
+    "captured_at": "2026-12-19T13:48:18.323Z",
     "complete": true
   },
   "verdict": "pass",

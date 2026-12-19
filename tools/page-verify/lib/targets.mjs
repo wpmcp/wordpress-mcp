@@ -9,6 +9,7 @@
 import { UsageError, clean, isPlainObject, isInt, canonical } from './text.mjs';
 import { MAX_LABEL, MAX_TARGETS, MAX_TARGET_TEXT, MAX_URL_LENGTH } from './limits.mjs';
 import { buildSelector, isElementId } from './recipe.mjs';
+import { cleanHref } from './url-clean.mjs';
 
 function text(value, what, max = MAX_TARGET_TEXT) {
 	if (typeof value !== 'string') throw new UsageError(`${what}: expected text`);
@@ -55,7 +56,10 @@ function one(spec, index, recipeIds, facts) {
 		default:
 			throw new UsageError(`${what}: kind must be elementor, heading or cta`);
 	}
+	// The key is stored in results: an href in it is cleaned (no credentials,
+	// fragment or query values). The page is matched with the href as given.
 	const { selector, ...identity } = target;
+	if (undefined !== identity.href) identity.href = cleanHref(identity.href) || 'removed';
 	const fact = 'elementor' === target.kind ? facts?.[target.id] : undefined;
 	const fallback = 'elementor' === target.kind ? `${fact?.type || 'element'} ${target.id}` : 'heading' === target.kind ? `h${target.level} "${target.text}"` : `cta "${target.name}"`;
 	const label = undefined === spec.label ? clean(fallback, MAX_LABEL) : clean(text(spec.label, `${what} label`, MAX_LABEL), MAX_LABEL);

@@ -3,7 +3,8 @@
 import path from 'node:path';
 import { need } from './args.mjs';
 import { loadPlaywright } from './deps.mjs';
-import { ensureDir, writeAtomic } from './files.mjs';
+import { ensureDir, subdir, writeAtomic } from './files.mjs';
+import { pinLocalNames } from './origin.mjs';
 import { loadManifest } from './manifest.mjs';
 import { loadRun } from './run-file.mjs';
 import { parseOperation, writeReport } from './report.mjs';
@@ -20,6 +21,7 @@ export async function siteCommand(options, io) {
 	const manifest = loadManifest(need(options, 'manifest'), { origin: options.origin });
 	const baseline = undefined === options.baseline ? null : loadRun(options.baseline, 'baseline run');
 	const operation = parseOperation(options['operation-ref'], options.undo);
+	await pinLocalNames([manifest.origin]);
 	const out = ensureDir(need(options, 'out'));
 	const playwright = loadPlaywright();
 
@@ -29,7 +31,7 @@ export async function siteCommand(options, io) {
 		label: undefined === options.label ? undefined : clean(options.label, MAX_LABEL),
 		onPage: (page) => io.err(`  done: ${page.id} (${page.duration_ms} ms)\n`),
 	});
-	const report = writeReport(baseline, loadRun(out, 'site run'), path.join(out, 'report'), { title: `${manifest.name}: page verification`, operation });
+	const report = writeReport(baseline, loadRun(out, 'site run'), subdir(out, 'report'), { title: `${manifest.name}: page verification`, operation });
 	const summary = siteSummary(site.run) + `Run file: ${path.join(out, 'run.json')}\nReport: ${report.html}\nCompact JSON: ${report.json}\n`;
 	writeAtomic(path.join(out, 'summary.txt'), summary);
 	io.out(summary);

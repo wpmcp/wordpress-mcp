@@ -2,6 +2,11 @@
 // browser gets its source), takes plain data and returns plain data. Nothing
 // from a recipe or a page is ever evaluated as code, and nothing is clicked,
 // typed or submitted: the only action on the page is scrolling.
+//
+// They run in an isolated world of the page (see browser-check.mjs), so the
+// page's own scripts cannot replace the DOM functions they call
+// (elementFromPoint, getBoundingClientRect, querySelectorAll and so on). The
+// page still controls its layout and styles.
 
 /** Horizontal overflow of the document, in CSS pixels. */
 export function pageMetrics() {
@@ -50,8 +55,27 @@ export async function measureTarget(target) {
 		const r = el.getBoundingClientRect();
 		return { x: Math.round(r.left + window.scrollX), y: Math.round(r.top + window.scrollY), width: Math.round(r.width), height: Math.round(r.height) };
 	};
-	if (1 !== found.length) {
-		return { count: found.length, status: 0 === found.length ? 'missing' : 'duplicate', boxes: found.slice(0, 3).map(box) };
+	const rendered = (el) => ('function' === typeof el.checkVisibility
+		? el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, contentVisibilityAuto: true })
+		: 'none' !== getComputedStyle(el).display && 'hidden' !== getComputedStyle(el).visibility);
+	if (0 === found.length) {
+		return { count: 0, status: 'missing', boxes: [] };
+	}
+	// A theme often has two copies of a menu or a button, one for phones and
+	// one for larger screens, with only one rendered. Only rendered matches
+	// count as duplicates; when exactly one is rendered, that one is measured.
+	const matched = found.length;
+	const counts = { count: matched };
+	if (matched > 1) {
+		const shownOnes = found.filter(rendered);
+		counts.rendered_count = shownOnes.length;
+		if (0 === shownOnes.length) {
+			return { count: found.length, rendered_count: 0, status: 'hidden', reason: 'no_match_is_rendered', visible: false, boxes: found.slice(0, 3).map(box) };
+		}
+		if (shownOnes.length > 1) {
+			return { count: found.length, rendered_count: shownOnes.length, status: 'duplicate', boxes: shownOnes.slice(0, 3).map(box) };
+		}
+		found = shownOnes;
 	}
 
 	const el = found[0];
@@ -74,10 +98,12 @@ export async function measureTarget(target) {
 			status: 'ok',
 			reason: '',
 		};
-		const shown = 'function' === typeof el.checkVisibility
-			? el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, contentVisibilityAuto: true })
-			: 'none' !== getComputedStyle(el).display && 'hidden' !== getComputedStyle(el).visibility;
-		if (!shown) {
+		// display: contents draws the children but gives the element no box
+		// of its own, so there is no center to test.
+		if ('contents' === getComputedStyle(el).display) {
+			return { ...out, box: null, visible: null, status: 'inconclusive', reason: 'display_contents_has_no_box' };
+		}
+		if (!rendered(el)) {
 			return { ...out, visible: false, status: 'hidden', reason: 'not_rendered_or_invisible' };
 		}
 		if (![r.left, r.top, r.width, r.height].every((n) => 'number' === typeof n && Number.isFinite(n))) {
@@ -91,7 +117,7 @@ export async function measureTarget(target) {
 		out.center = { x: Math.round(cx), y: Math.round(cy) };
 		out.in_viewport = cx >= 0 && cy >= 0 && cx < window.innerWidth && cy < window.innerHeight;
 		if (!out.in_viewport) {
-			return { ...out, status: 'offscreen', reason: 'center_outside_viewport_after_scroll' };
+			return { ...out, status: 'offscreen', reason: restored ? 'only_reachable_by_script_scroll' : 'center_outside_viewport_after_scroll' };
 		}
 		const hit = document.elementFromPoint(cx, cy);
 		if (null === hit) {
@@ -127,7 +153,43 @@ export async function measureTarget(target) {
 		};
 	};
 
+	// Scroll the target to the middle of the screen, as a visitor would. A
+	// script can also scroll what a visitor cannot: a container, or the page
+	// itself, whose overflow is hidden (a scroll-locked page, a clipped
+	// wrapper). Those are put back where the page had them, so a target that
+	// only a script could bring into view is reported as offscreen.
+	const locked = (value) => 'hidden' === value || 'clip' === value;
+	const root = document.documentElement;
+	const ancestors = [];
+	for (let node = el.parentElement; node && node !== root; node = node.parentElement) {
+		ancestors.push({ node, left: node.scrollLeft, top: node.scrollTop });
+	}
+	const viewportOverflow = () => {
+		const html = getComputedStyle(root);
+		const body = document.body ? getComputedStyle(document.body) : null;
+		const pick = (axis) => ('visible' === html[axis] && body ? body[axis] : html[axis]);
+		return { x: pick('overflowX'), y: pick('overflowY') };
+	};
+	const start = { x: window.scrollX, y: window.scrollY };
 	el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+	let restored = false;
+	for (const { node, left, top } of ancestors) {
+		const style = getComputedStyle(node);
+		if (locked(style.overflowX) && node.scrollLeft !== left) {
+			node.scrollLeft = left;
+			restored = true;
+		}
+		if (locked(style.overflowY) && node.scrollTop !== top) {
+			node.scrollTop = top;
+			restored = true;
+		}
+	}
+	const viewport = viewportOverflow();
+	const to = { x: locked(viewport.x) ? start.x : window.scrollX, y: locked(viewport.y) ? start.y : window.scrollY };
+	if (to.x !== window.scrollX || to.y !== window.scrollY) {
+		window.scrollTo({ left: to.x, top: to.y, behavior: 'instant' });
+		restored = true;
+	}
 	await frame();
 	const first = look();
 	await new Promise((done) => setTimeout(done, 150));
@@ -135,11 +197,11 @@ export async function measureTarget(target) {
 	const second = look();
 
 	if (null === first.box || null === second.box) {
-		return { count: 1, ...second };
+		return { ...counts, ...second };
 	}
 	const moved = ['x', 'y', 'width', 'height'].some((k) => Math.abs(first.box[k] - second.box[k]) > 1);
 	if (moved || first.status !== second.status) {
-		return { count: 1, ...second, status: 'inconclusive', reason: 'unstable_between_two_looks', center_obstructed: null };
+		return { ...counts, ...second, status: 'inconclusive', reason: 'unstable_between_two_looks', center_obstructed: null };
 	}
-	return { count: 1, ...second };
+	return { ...counts, ...second };
 }

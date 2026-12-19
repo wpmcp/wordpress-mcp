@@ -3,11 +3,11 @@
 
 import path from 'node:path';
 import { compareRuns } from './compare.mjs';
-import { ensureDir, writeAtomic, writeJson } from './files.mjs';
+import { ensureDir, subdir, writeAtomic, writeJson } from './files.mjs';
 import { renderReport } from './report-html.mjs';
-import { copyShot } from './shots.mjs';
+import { SHOT_REASONS, copyShot } from './shots.mjs';
 import { UsageError, clean } from './text.mjs';
-import { LIMITS_NOTE, SCHEMA_REPORT, TOOL_NAME, TOOL_VERSION } from './limits.mjs';
+import { LIMITS_NOTE, MAX_REPORT_SHOT_BYTES, SCHEMA_REPORT, TOOL_NAME, TOOL_VERSION } from './limits.mjs';
 
 export function parseOperation(reference, undo) {
 	if (undefined === reference) {
@@ -28,20 +28,25 @@ export function parseOperation(reference, undo) {
  */
 export function writeReport(before, after, outDir, options = {}) {
 	const out = ensureDir(outDir);
-	const shotsDir = path.join(out, 'screenshots');
 	const compared = compareRuns(before, after);
+	let shotsDir = null;
+	const budget = { bytes_left: options.screenshotBytes ?? MAX_REPORT_SHOT_BYTES };
 
 	let shotsCopied = 0;
 	const pages = compared.pages.map((page, pageIndex) => ({
 		...page,
 		shots: page.shots.map((shot) => {
+			// Each side is a file name, or a note that says why there is none.
 			const place = (side, source, run) => {
-				if (null === source || null === run) return null;
-				const name = copyShot(path.join(run.dir, source.dir), source.file, shotsDir, `p${pageIndex}-${side}`);
-				if (null !== name) shotsCopied++;
-				return name;
+				if (null === source || null === run) return { file: null, note: '' };
+				if (undefined === source.file) return { file: null, note: source.note };
+				const copied = copyShot(path.join(run.dir, source.dir), source.file, () => (shotsDir ??= subdir(out, 'screenshots')), `p${pageIndex}-${side}`, budget);
+				if (null !== copied.name) shotsCopied++;
+				return { file: copied.name, note: copied.skipped };
 			};
-			return { label: shot.label, before: place('before', shot.before, before), after: place('after', shot.after, after) };
+			const b = place('before', shot.before, before);
+			const a = place('after', shot.after, after);
+			return { label: shot.label, before: b.file, after: a.file, before_note: SHOT_REASONS[b.note] ?? '', after_note: SHOT_REASONS[a.note] ?? '' };
 		}),
 	}));
 

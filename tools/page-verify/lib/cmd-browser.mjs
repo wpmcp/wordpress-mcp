@@ -4,7 +4,7 @@ import path from 'node:path';
 import { need } from './args.mjs';
 import { loadPlaywright } from './deps.mjs';
 import { ensureDir, readText, writeAtomic, writeJson } from './files.mjs';
-import { parseOrigin, resolvePageUrl } from './origin.mjs';
+import { parseOrigin, pinLocalNames, resolvePageUrl } from './origin.mjs';
 import { parseRecipe, validateViewports } from './recipe.mjs';
 import { parseTargets } from './targets.mjs';
 import { runBrowserCheck, stableView } from './browser-check.mjs';
@@ -83,8 +83,9 @@ export function planBrowserCheck(options) {
 export async function repeatBrowserCheck(plan, playwright, outDir, runs) {
 	let result = null;
 	let stable = true;
+	const hostRules = await pinLocalNames(plan.origins);
 	for (let i = 0; i < runs; i++) {
-		const next = await runBrowserCheck({ ...plan, playwright, outDir });
+		const next = await runBrowserCheck({ ...plan, playwright, outDir, hostRules });
 		if (null !== result && JSON.stringify(stableView(result)) !== JSON.stringify(stableView(next))) stable = false;
 		result = next;
 	}
@@ -102,6 +103,7 @@ export function exitFor(verdict) {
 export async function browserCommand(options, io) {
 	const plan = planBrowserCheck(options);
 	const runs = clampInt(options.repeat, { min: 1, max: 3, default: 1 }, '--repeat');
+	await pinLocalNames(plan.origins);
 	const out = ensureDir(need(options, 'out'));
 	const playwright = loadPlaywright();
 	const result = await repeatBrowserCheck(plan, playwright, options['no-screenshots'] ? null : out, runs);

@@ -11,7 +11,7 @@ function targetLine(target, spec) {
 		const name = [target.blocker.tag, target.blocker.id ? '#' + target.blocker.id : '', target.blocker.classes ? '.' + target.blocker.classes.split(' ')[0] : ''].join('');
 		detail = `blocked at its center by ${clean(name, 80)} (position ${target.blocker.position})`;
 	} else if ('duplicate' === target.status) {
-		detail = `duplicate, found ${target.count}`;
+		detail = `duplicate, found ${target.rendered_count ?? target.count}`;
 	} else if (target.reason && 'ok' !== target.status) {
 		detail = `${target.status} (${target.reason})`;
 	}
@@ -33,8 +33,11 @@ export function browserSummary(result) {
 		const overflow = null === view.overflow_px ? 'overflow not measured' : `horizontal overflow ${view.overflow_px} px`;
 		const state = 'measured' === view.status ? overflow : `page ${view.status}`;
 		lines.push(`  ${view.width} x ${view.height}: ${WORD[view.verdict]}, ${state}, ${view.timing.total_ms} ms`);
-		if ('redirected' === view.status) lines.push(`    the address redirected to ${clean(view.final_url, 200) || 'another address'}; nothing was measured. Give the final address to check that page`);
+		if ('redirected' === view.status && 'page_navigated_after_load' === view.targets[0]?.reason) lines.push(`    the page moved itself to ${clean(view.final_url, 200) || 'another address'} after it loaded; nothing was measured`);
+		else if ('redirected' === view.status) lines.push(`    the address redirected to ${clean(view.final_url, 200) || 'another address'}; nothing was measured. Give the final address to check that page`);
 		for (const target of view.targets) lines.push(targetLine(target, result.targets[target.index]));
+		const notes = [...new Set([view, ...view.targets].map((item) => item.screenshot_skipped).filter(Boolean))];
+		if (notes.length > 0) lines.push(`    some screenshots were not written: ${notes.join(', ').replaceAll('_', ' ')} (see screenshot_skipped in the result)`);
 		if (view.blocked_requests.count > 0) lines.push(`    ${view.blocked_requests.count} request(s) to origins that are not approved were refused; the layout may differ from the live page`);
 	}
 	if (0 === result.targets.length) lines.push('No targets were named, so only horizontal overflow was measured.');

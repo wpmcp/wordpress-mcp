@@ -28,6 +28,49 @@ export function cleanUrl(input) {
 	return url.origin + path + (parts.length ? '?' + parts.join('&') : '');
 }
 
+/**
+ * An href as written in a page or a check (absolute, root-relative,
+ * relative or scheme-relative), safe to store and show: no credentials, no
+ * fragment, query values outside the kept keys replaced.
+ */
+export function cleanHref(href) {
+	if (typeof href !== 'string' || '' === href || href.length > 4096) return '';
+	if (/^[a-z][a-z0-9+.-]*:/i.test(href)) {
+		const full = cleanUrl(href);
+		if ('' !== full) return full;
+		try {
+			const url = new URL(href);
+			return clean(url.protocol + url.pathname.split('?')[0], 300);
+		} catch {
+			return '';
+		}
+	}
+	const base = 'http://relative.invalid';
+	let url;
+	try {
+		url = new URL(href, base + '/');
+	} catch {
+		return '';
+	}
+	const cleaned = cleanUrl(url.href);
+	if (href.startsWith('//')) return cleaned;
+	const local = cleaned.startsWith(base) ? cleaned.slice(base.length) : '';
+	return href.startsWith('/') ? local : local.replace(/^\//, '');
+}
+
+/**
+ * The path and the kept query values of an address, without its origin:
+ * what two pieces of evidence must share to be about the same page. Query
+ * keys whose values are not kept (tracking, tokens) do not count.
+ */
+export function pagePath(input) {
+	const cleaned = cleanUrl(input);
+	if ('' === cleaned) return '';
+	const url = new URL(cleaned);
+	const kept = [...url.searchParams].filter(([key, value]) => KEPT_KEYS.has(key) && 'removed' !== value).map(([key, value]) => `${key}=${value}`).sort();
+	return url.pathname + (kept.length ? '?' + kept.join('&') : '');
+}
+
 /** What makes two saved results the same page: origin, path and kept query. */
 export function pageIdentity(id, url) {
 	return `${id}\n${cleanUrl(url)}`;

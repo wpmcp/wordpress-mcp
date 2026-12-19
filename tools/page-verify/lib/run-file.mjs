@@ -13,7 +13,8 @@ import { readText } from './files.mjs';
 import { parseDefinitions, replayHtml } from './html-checks.mjs';
 import { targetVerdict, worst } from './browser-check.mjs';
 import { UsageError, clean, isInt, isPlainObject, parseJson } from './text.mjs';
-import { cleanUrl } from './url-clean.mjs';
+import { cleanUrl, pagePath } from './url-clean.mjs';
+import { SHOT_REASONS } from './shots.mjs';
 import { MAX_JSON_BYTES, MAX_LABEL, MAX_PAGES, MAX_TARGETS, MAX_VIEWPORTS, SCHEMA_BROWSER, SCHEMA_RUN } from './limits.mjs';
 
 export const PAGE_ID = /^[a-z0-9][a-z0-9_-]{0,39}$/;
@@ -27,6 +28,12 @@ export function isoTime(value) {
 
 function shot(value) {
 	return typeof value === 'string' && SHOT.test(value) ? value : null;
+}
+
+/** Why a saved result has no screenshot, when it says so in words this tool uses. */
+function shotNote(holder) {
+	const note = holder?.screenshot_skipped;
+	return typeof note === 'string' && Object.hasOwn(SHOT_REASONS, note) ? note : '';
 }
 
 function blockerText(blocker) {
@@ -50,6 +57,18 @@ export function normalizeBrowser(raw) {
 	const tolerance = isInt(raw.settings?.overflow_tolerance_px, 0, 16) ? raw.settings.overflow_tolerance_px : 0;
 	const items = [];
 	const views = [];
+	// One item per key. A second result for the same key (two views of one
+	// size, two rows for one target) cannot be told apart: inconclusive.
+	const byKey = new Map();
+	const add = (item) => {
+		const earlier = byKey.get(item.key);
+		if (undefined !== earlier) {
+			Object.assign(earlier, { status: 'inconclusive', detail: 'the saved result has two results for this', screenshot: null, shot_note: '' });
+			return;
+		}
+		byKey.set(item.key, item);
+		items.push(item);
+	};
 	for (const view of raw.viewports) {
 		if (!isPlainObject(view) || !isInt(view.width, 1, 10000) || !isInt(view.height, 1, 10000)) throw new UsageError('browser result: a viewport has no size');
 		const size = `${view.width}x${view.height}`;
@@ -57,36 +76,46 @@ export function normalizeBrowser(raw) {
 		const overflow = isInt(view.overflow_px, 0, 1000000) ? view.overflow_px : null;
 		const pageStatus = clean(String(view.status ?? ''), 30).replace(/[^a-z_]/g, '') || 'unknown';
 		views.push({ width: view.width, height: view.height, status: pageStatus, screenshot: shot(view.screenshot) });
-		items.push({
-			key: `overflow|${size}`,
+		// The tolerance is part of what was checked: a run with another
+		// tolerance is another check, never a resolution.
+		add({
+			key: `overflow|${size}|tolerance ${tolerance}`,
 			kind: 'overflow',
 			width: view.width,
 			height: view.height,
 			label: 'Horizontal overflow',
 			status: !measured || null === overflow ? 'inconclusive' : overflow > tolerance ? 'fail' : 'pass',
-			detail: !measured ? `page ${pageStatus}` : null === overflow ? 'not measured' : `${overflow} px`,
+			detail: !measured ? `page ${pageStatus}` : null === overflow ? 'not measured' : `${overflow} px${tolerance > 0 ? ` (tolerance ${tolerance} px)` : ''}`,
 			screenshot: shot(view.screenshot),
+			shot_note: shotNote(view),
 		});
 		const list = Array.isArray(view.targets) ? view.targets.slice(0, MAX_TARGETS) : [];
+		const rowFor = new Map();
 		for (const t of list) {
 			if (!isPlainObject(t) || !isInt(t.index, 0, targets.length - 1)) continue;
+			rowFor.set(t.index, rowFor.has(t.index) ? null : t);
+		}
+		// Every declared target gets an item at every width: a target the saved
+		// result does not report on is inconclusive, never left out.
+		targets.forEach((target, index) => {
+			const t = rowFor.get(index);
+			const key = `target|${size}|${target.key}`;
+			const base = { key, kind: 'target', width: view.width, height: view.height, label: target.label };
+			if (undefined === t || null === t) {
+				add({ ...base, status: 'inconclusive', detail: undefined === t ? 'not in the saved result' : 'the saved result has two rows for this target', screenshot: null, shot_note: '' });
+				return;
+			}
 			const status = clean(String(t.status ?? ''), 20).replace(/[^a-z]/g, '') || 'inconclusive';
 			let detail = status;
 			if ('blocked' === status) detail = `blocked by ${blockerText(t.blocker)}`;
-			else if ('duplicate' === status && isInt(t.count, 2, 100000)) detail = `duplicate, found ${t.count}`;
+			else if ('duplicate' === status && isInt(t.count, 2, 100000)) detail = `duplicate, found ${isInt(t.rendered_count, 2, 100000) ? t.rendered_count : t.count}`;
 			else if ('ok' !== status && typeof t.reason === 'string' && /^[a-z_]{1,60}$/.test(t.reason)) detail = `${status}: ${t.reason.replaceAll('_', ' ')}`;
-			if ('hidden' === status && targets[t.index].hidden_on.length > 0) detail += `; an Elementor setting hides it on: ${targets[t.index].hidden_on.join(', ')}`;
-			items.push({
-				key: `target|${size}|${targets[t.index].key}`,
-				kind: 'target',
-				width: view.width,
-				height: view.height,
-				label: targets[t.index].label,
-				status: targetVerdict(status),
-				detail,
-				screenshot: shot(t.screenshot),
-			});
-		}
+			if ('hidden' === status && target.hidden_on.length > 0) detail += `; an Elementor setting hides it on: ${target.hidden_on.join(', ')}`;
+			add({ ...base, status: targetVerdict(status), detail, screenshot: shot(t.screenshot), shot_note: shotNote(t) });
+		});
+	}
+	if (0 === views.length) {
+		add({ key: 'browser|no viewport', kind: 'check', width: null, height: null, label: 'Browser check', status: 'inconclusive', detail: 'the saved result has no viewport, so nothing was measured', screenshot: null, shot_note: '' });
 	}
 	const repeatUnstable = isPlainObject(raw.repeat) && false === raw.repeat.stable;
 	return {
@@ -108,7 +137,17 @@ function normalizePage(raw, index) {
 	if ('' === url) throw new UsageError(`${what}: url is missing or not http(s)`);
 	let html = null;
 	if (isPlainObject(raw.html)) html = replayHtml(parseDefinitions(raw.html.definitions, `${what} checks`), raw.html.answer);
-	const browser = isPlainObject(raw.browser) ? normalizeBrowser(raw.browser) : null;
+	let browser = isPlainObject(raw.browser) ? normalizeBrowser(raw.browser) : null;
+	// Evidence names the page it is about. When the saved HTML answer or the
+	// browser result names another page (path and kept query), it says
+	// nothing about this one: all of it is inconclusive and nothing resolves.
+	const here = pagePath(url);
+	if (null !== html && '' !== html.final_url && pagePath(html.final_url) !== here) {
+		html = { ...html, verdict: 'inconclusive', reason: 'evidence_is_for_another_page', items: html.items.map((item) => ({ ...item, status: 'inconclusive', reason: 'evidence_is_for_another_page' })) };
+	}
+	if (null !== browser && '' !== browser.url && pagePath(browser.url) !== here) {
+		browser = { ...browser, verdict: 'inconclusive', items: browser.items.map((item) => ({ ...item, status: 'inconclusive', detail: 'evidence is for another page', screenshot: null })) };
+	}
 	const verdicts = [html?.verdict, browser?.verdict].filter(Boolean);
 	let verdict = 0 === verdicts.length ? 'inconclusive' : worst(verdicts);
 	if (true === raw.incomplete && 'pass' === verdict) verdict = 'inconclusive';
