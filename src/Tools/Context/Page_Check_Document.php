@@ -19,6 +19,11 @@ if (! defined('ABSPATH')) {
  * srcdoc frame are shown to visitors, so they count as text. Hidden text is
  * still in the HTML, so it counts; text a script adds later is not.
  *
+ * The document title is read apart from the text: only a TITLE element that
+ * is a child of the HEAD is one. A TITLE the parser placed in the body, or
+ * one that follows a noscript element, is only counted: a browser
+ * may or may not take it for the title.
+ *
  * $complete is false when the parser gave up part way (markup it does not
  * support, nesting too deep, a document that ends inside a tag). What was read
  * up to there is really on the page, but nothing can be said about the rest.
@@ -58,6 +63,8 @@ final class Page_Check_Document
      * @param bool                                  $based A base element decides where relative links go.
      * @param bool                                  $moves A meta refresh sends visitors to another page.
      * @param string                                $charset The encoding a meta element names, or ''.
+     * @param list<string>                          $titles  The text of each TITLE element in the head.
+     * @param int                                   $stray_titles Other HTML TITLE elements a browser may use.
      */
     private function __construct(
         public readonly bool $complete,
@@ -66,7 +73,9 @@ final class Page_Check_Document
         public readonly string $text,
         public readonly bool $based,
         public readonly bool $moves,
-        public readonly string $charset
+        public readonly string $charset,
+        public readonly array $titles = [],
+        public readonly int $stray_titles = 0
     ) {
     }
 
@@ -82,6 +91,8 @@ final class Page_Check_Document
         if (! class_exists(\WP_HTML_Processor::class) || 1 !== preg_match('//u', $html)) {
             return null;
         }
+        // A browser drops a byte order mark; the parser would read it as text and open the body before the head.
+        $html   = str_starts_with($html, "\u{FEFF}") ? substr($html, 3) : $html;
         $parser = \WP_HTML_Processor::create_full_parser(self::without_tail($html));
         return $parser instanceof \WP_HTML_Processor ? self::read($parser, $frames) : null;
     }
@@ -196,6 +207,9 @@ final class Page_Check_Document
         $based    = false;
         $moves    = false;
         $charset  = '';
+        $titles   = [];
+        $stray    = 0;
+        $fallback = false;
 
         try {
             while ($parser->next_token()) {
@@ -211,6 +225,19 @@ final class Page_Check_Document
                 } elseif ('META' === $name) {
                     $moves   = $moves || self::moves($parser);
                     $charset = '' === $charset ? self::charset($parser) : $charset;
+                } elseif ('NOSCRIPT' === $name) {
+                    // Anywhere, a template in the head included: a browser that runs scripts reads it as raw text.
+                    $fallback = true;
+                } elseif ('TITLE' === $name && 'html' === $parser->get_namespace() && ! $parser->is_tag_closer()) {
+                    // An SVG title is another element; one inside a template is in no document.
+                    $crumbs = $parser->get_breadcrumbs();
+                    if (['HTML', 'HEAD', 'TITLE'] === $crumbs && ! $fallback) {
+                        $titles[] = (string) Page_Check_Text::normalise($parser->get_modifiable_text());
+                    } elseif (! in_array('TEMPLATE', $crumbs, true)) {
+                        // Also a title after a noscript in the head: the parser moves a title written
+                        // inside the noscript out of it, where a browser that runs scripts has no element.
+                        $stray++;
+                    }
                 }
 
                 // An element is over once the parser is shallower than it was inside it.
@@ -306,6 +333,6 @@ final class Page_Check_Document
 
         $lines[] = $line;
         $lines   = array_filter(array_map(static fn(string $l): string => (string) Page_Check_Text::normalise($l), $lines), static fn(string $l): bool => '' !== $l);
-        return new self($complete, $h1s, $links, implode("\n", $lines), $based, $moves, $charset);
+        return new self($complete, $h1s, $links, implode("\n", $lines), $based, $moves, $charset, $titles, $stray);
     }
 }

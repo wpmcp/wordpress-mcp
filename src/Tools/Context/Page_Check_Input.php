@@ -17,7 +17,7 @@ if (! defined('ABSPATH')) {
  */
 final class Page_Check_Input
 {
-    public const TYPES      = ['h1_equals', 'text_absent', 'text_contains', 'link_equals'];
+    public const TYPES      = ['h1_equals', 'text_absent', 'text_contains', 'link_equals', 'title_equals'];
     public const MAX_CHECKS = 10;
     public const MAX_VALUE  = 200;
     public const MAX_HREF   = 512;

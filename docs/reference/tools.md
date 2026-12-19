@@ -111,7 +111,8 @@ Personal data in list reads is masked before it reaches the AI provider (`masked
 {"post_id": 42, "checks_only": true, "checks": [
   {"type": "h1_equals", "value": "Winter sale"},
   {"type": "text_absent", "value": "Summer sale"},
-  {"type": "link_equals", "value": "Buy now", "href": "/checkout/"}
+  {"type": "link_equals", "value": "Buy now", "href": "/checkout/"},
+  {"type": "title_equals", "value": "Winter sale | North Studio"}
 ]}
 ```
 
@@ -121,6 +122,7 @@ Personal data in list reads is masked before it reaches the AI provider (`masked
 | `text_absent` | `value` appears nowhere in the body text (see `text_across_blocks` below) |
 | `text_contains` | `value` appears in the body text |
 | `link_equals` | Every link whose whole text is `value` has exactly this `href` |
+| `title_equals` | The page's `<title>`, the text of the browser tab, is `value` and nothing more |
 
 Each result has the check's `index`, a `status` (`pass`, `fail` or `inconclusive`), a `reason` and, when the whole page was read, a `count`. The overall status is `fail` if any check failed, else `inconclusive` if any was, else `pass`.
 
@@ -131,16 +133,19 @@ How text is compared:
 - Inline tags join their text. If the value only appears by joining separate blocks, with or without a space between them, such as two paragraphs, columns or a price split into `$` and `49`, the result is `inconclusive` with `text_across_blocks`.
 - Write the value as a visitor reads it. A value with an HTML tag (`<b>`, `</div>`) or a character reference (`&amp;`, `&#169;`, `&#150;`, `&copy 2024` or `&copy2026` without the semicolon) is refused; a lone `<` or `&`, as in `A<B`, `AT&T`, `Q&A;` or `News&notes`, is text.
 - Button labels, dropdown options, the value of a field shown as text (any input type except hidden, checkbox, radio, password, file, image, range, color and the date and time types; an unknown type, or a known one written with spaces around it, is shown as text), the text of a textarea, and a placeholder while its field is empty count as body text. As in a browser, line breaks are removed from the value of a field (not from a button label), spaces around an email or url value too, a number that is not valid or not finite is dropped, and a password field shows only its placeholder while empty. A submit or reset button without a value shows the browser's own label, counted in English as `Submit` or `Reset`. The document of a `srcdoc` frame counts too, read up to three frames deep (a deeper one makes the page `unparseable`); its links count for `link_equals`, and a `<base>` in the frame makes the frame's links `base_href`; its H1 is the frame's own. Form fields and frames inside an SVG are not shown, so neither they nor what they hold count; inside a `foreignObject` they do, and inside MathML the MathML they hold is shown. Text directly in MathML, outside `mi`, `mo`, `mn`, `ms` and `mtext`, is not drawn and does not count.
-- The head, scripts, styles, templates, `noscript`, comments and other attributes do not. A template that is an open or closed shadow root (`shadowrootmode`) is shown, so it counts. An old offer can still be in the page title or meta description; read those with `get-seo-meta` when an SEO plugin is active (the tool is there only then), otherwise the page title is the post's own title. Menu items count as body text, and a menu often carries a page's title, so a renamed page's old title in the menu fails `text_absent`.
+- The head, scripts, styles, templates, `noscript`, comments and other attributes do not. A template that is an open or closed shadow root (`shadowrootmode`) is shown, so it counts. An old offer can still be in the browser tab title or the meta description: add a `title_equals` check for the title, and read the meta description with `get-seo-meta` when an SEO plugin is active (the tool is there only then). Menu items count as body text, and a menu often carries a page's title, so a renamed page's old title in the menu fails `text_absent`.
 - Hidden text counts, whether CSS or the `hidden` attribute hides it. Text a script adds in the browser is not in the HTML, so it is not seen.
 
 How links are compared: `href` is a path starting with `/` or an absolute http(s) URL, compared with the link's `href` as written, trailing slash and query included. If one is relative and the other absolute but both name the same address, the result is `inconclusive` with `href_relative_absolute`; repeat the check with the form the page uses. The link is never opened, so a pass does not say the destination works. Link text is text only: an image link's alt text does not count.
+
+How the title is compared: `title_equals` reads the `<title>` element in the head of the same fetched page, the title a visitor's browser tab shows, with the site name and separator the theme or an SEO plugin adds. It is the whole title, compared like other text (entities decoded once, whitespace as one space, case kept, and the same quotes, dashes and invisible characters counted as equal as described above); a value that is only its start does not match. A value is at most 200 characters, so a longer title cannot be checked. The title stored by an SEO plugin is a template and can differ, so check the published one. A title in an SVG, a template, a comment, a script or a `srcdoc` frame is not the page title. If the only title is in the body or comes after a `<noscript>`, the parser cannot say for sure what a browser shows, so the result is `inconclusive` with `ambiguous_title`. Some theme and page template pairs print the same title twice; titles with one text are judged as one, and `count` says how many there are. The check adds no request.
 
 Reasons for a pass or a fail:
 
 | Reason | Meaning |
 |---|---|
-| `matched` | The H1 or the link is as asked |
+| `matched` | The H1, the link or the title is as asked |
+| `no_title`, `empty_title`, `title_differs` | The head has no title, an empty one, or one with another text |
 | `no_h1`, `h1_differs` | The page has no H1, or one with another text |
 | `multiple_h1` | The page has more than one H1, often because the theme prints the page title as an H1 above the one in the content |
 | `in_body_text`, `not_in_body_text` | Where the value was or was not found: the first passes `text_contains` and fails `text_absent`, the second the other way round |
@@ -158,8 +163,10 @@ Nothing uncertain passes. These make a check `inconclusive`:
 | `unparseable` | WordPress's HTML parser could not read the whole page, which some invalid markup causes, such as wrongly nested `<b>` and `<i>` tags |
 | `ambiguous_links` | Several links have this text, in any letter case, and only some have this `href` |
 | `base_href` | The page has a `<base>` element, which can send a relative link somewhere else |
+| `multiple_titles` | The head has more than one `<title>` and their texts differ |
+| `ambiguous_title` | The head has no title a browser is sure to use, but there is one in the body or after a `<noscript>` |
 
-On a page read only in part, what was seen still counts: found text settles `text_absent` and `text_contains`, and a second H1 fails `h1_equals`.
+On a page read only in part, what was seen still counts: found text settles `text_absent` and `text_contains`, and a second H1 fails `h1_equals`. A title check on such a page is always `inconclusive`.
 
 With `checks_only`, `query_removed: true` means `final_url` was shortened, because its query string could hold something private (a fragment or a bare `?` is removed the same way).
 
