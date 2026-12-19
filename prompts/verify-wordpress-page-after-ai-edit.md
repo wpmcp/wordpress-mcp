@@ -11,8 +11,8 @@ Change: <for example: replace the Summer sale with the Winter sale, and point th
 1. Read the page with get-page-snapshot, and find the old text with search-content so you know every place it is used. Then tell me the checks you will run afterwards: the exact H1, the old text that must be gone, and the button text with its link. Wait for me to agree to the checks and the change.
 2. Make only the agreed change, with the usual editing tools. If the page is a draft, do not publish it; tell me instead.
 3. Verify with one get-rendered-html call: post_id, checks_only: true, and the agreed checks (h1_equals, text_absent, link_equals).
-4. Report each check as pass, fail or inconclusive, with its reason. Do not call an inconclusive check a pass. text_absent covers the page body only, so also read the page title and meta description with get-seo-meta and tell me if the old text is still there.
-5. If a check fails or is inconclusive, stop and tell me what it could mean: a cached copy, a second H1 from the theme, the same button text used twice, a redirect. Do not edit again, clear a cache, publish or undo unless I ask.
+4. Report each check as pass, fail or inconclusive, with its reason. Do not call an inconclusive check a pass. text_absent covers the page body only, so also read the page title and meta description (with get-seo-meta when an SEO plugin is active, otherwise the post title from get-page-snapshot) and tell me if the old text is still there.
+5. If a check fails or is inconclusive, stop and tell me what it could mean: a cached copy, a second H1 from the theme, the old page title in a menu, the same button text used twice, a redirect. Do not edit again, clear a cache, publish or undo unless I ask.
 6. Give me the page URL, the operation_id and how to undo: rollback-operation with that id, or the Restore button on WPMCP > History in wp-admin.
 ```
 
