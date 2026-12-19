@@ -24,7 +24,7 @@ The table covers the core tools. The full reference for all 407 is at [wpmcp-pro
 | `set-post-terms` | write (safe) | Assign taxonomy terms to a post: replace, append, or remove |
 | `search-content` | read | Search all of the site's text at once, including copy `post_content` search cannot see: Elementor/Bricks element settings, Gutenberg block attributes, template parts, reusable blocks, and nav menus. Every hit returns an addressable location (block path, element id, menu item id) plus a snippet |
 | `get-page-snapshot` | read | One-call normalized page digest: structure summary with counts, content outline in document order, media and link inventory, builder detection, and SEO-lite signals, so understanding a page costs one call instead of a chain of reads. Heavy sections (`global_tokens`, `responsive_overrides`) are opt-in via `sections`; a `content_coverage` block says which sections the stored content could not answer for Elementor/Bricks/Divi pages, and the response is bounded by item, string, and byte caps, the last of which is applied after the overlay filter and can drop whole sections (reported in `sections.dropped`) |
-| `get-rendered-html` | read | The rendered front-end HTML a logged-out visitor receives for a published post (`post_id`) or a path/URL on this site, so an agent can check what visitors actually see after an edit. Returns status code, final URL, total size, chunk count, a sha256 `content_hash` of the served document and `next_offset` plus one chunk (`chunk` or byte `offset`, `chunk_size` bounded to 1000 to 50000 bytes), so a caller can continue and detect a page that changed between reads; `strip_scripts` drops script and style blocks and `text_only` returns visible text. Only this site's own host and port are fetched: other hosts, IP literals, non-http(s) schemes, credentials and redirects off the site are refused before any request, every hop is pinned to the site's resolved address, no cookies or auth headers are sent, the body is capped at 1 MB, a `post_id` must be readable by the caller, and drafts, private and password-protected posts are refused rather than fetched with elevated auth |
+| `get-rendered-html` | read | The rendered front-end HTML a logged-out visitor receives for a published post (`post_id`) or a path/URL on this site, so an agent can check what visitors actually see after an edit. Returns status code, final URL, total size, chunk count, a sha256 `content_hash` of the served document and `next_offset` plus one chunk (`chunk` or byte `offset`, `chunk_size` bounded to 1000 to 50000 bytes), so a caller can continue and detect a page that changed between reads; `strip_scripts` drops script and style blocks and `text_only` returns visible text. Only this site's own host and port are fetched: other hosts, IP literals, non-http(s) schemes, credentials and redirects off the site are refused before any request, every hop is pinned to the site's resolved address, no cookies or auth headers are sent, the body is capped at 1 MB, a `post_id` must be readable by the caller, and drafts, private and password-protected posts are refused rather than fetched with elevated auth. `checks` answers up to 10 questions about the page in the same call, see [Page checks](#page-checks) |
 | `reindex-search` | write (index only) | Build or rebuild the content search index. Cursor-based (`batch_size`/`offset`/`next_offset`) so large sites rebuild across bounded calls; the index is otherwise maintained incrementally on every save |
 | `get-media` | read | Read a Media Library attachment's full detail: sizes, dimensions, metadata, alt text, caption, description |
 | `update-media` | write (safe) | Update an attachment's title, alt text, caption, and/or description |
@@ -102,3 +102,47 @@ Payment gateway health for WooCommerce Stripe, WooPayments and WooCommerce PayPa
 WooCommerce Memberships lives as the `memberships` domain of `woo-ops`, `woo-read` and `woo-write` rather than as tools of its own (PR #573). Dates are UTC. Reads: `memberships.plans` (access method, length and dates, products, member counts by status and the plan's content, product and discount rules), `memberships.members` (by plan and status, with each member's email and name masked and `masked: true`; `get-user` gives one member in full) and `memberships.user` (every membership one user holds). Writes go through the plugin's own calls: `memberships.grant` (refused when the user already holds that plan), `memberships.pause`, `memberships.resume` and `memberships.extend` (a later end date, or none). Grant and resume can send the plugin's membership emails, so they need `confirm: true`; extend reschedules the expiry and reminder emails. Each supported write is snapshotted: `rollback-operation` deletes a granted membership and puts any other back exactly (status, plan, member and every meta key), without a status transition, then has Memberships reschedule its expiry. `memberships.cancel` is destructive: off until the site enables it through the `wpmcp_woo_op_enabled` filter, needs `confirm: true`, and reports `recoverable: false`, because access ends at once, the member may be emailed and a tied subscription may react; a rollback still restores the membership on the site. Without the plugin active the domain is left out of `woo-ops` and a call answers `plugin_missing` (or `plugin_inactive` when it is installed) with the plugins screen link. Restoring a membership snapshot takes `manage_woocommerce`.
 
 Personal data in list reads is masked before it reaches the AI provider (`masked: true`): `list-users`, the raw WooCommerce lists `orders.list`, `orders.notes`, `refunds.list` and `customers.list`, `memberships.members`, `memberpress-list-members` and the Paid Memberships Pro `list-members` and `list-orders` (order card, address, phone and notes are left out). Names, emails, phones, addresses, IPs, notes and custom meta values keep only their first character (`j***@example.com`, `J***`); ids, order numbers, statuses, totals, dates, countries and line items stay readable. The single reads stay full for an administrator: `get-user`, `orders.get` (the place to read one order's shipping address), `customers.get` and `refunds.get`. Wordfence IPs (block and unblock need the exact IP), the WXR export and Amelia employee names stay unmasked on purpose.
+
+## Page checks
+
+`get-rendered-html` can answer up to 10 questions about a published page in one call, so an agent can confirm an edit without reading the document. Add `checks_only: true` to leave the page content out of the answer.
+
+```json
+{"post_id": 42, "checks_only": true, "checks": [
+  {"type": "h1_equals", "value": "Winter sale"},
+  {"type": "text_absent", "value": "Summer sale"},
+  {"type": "link_equals", "value": "Buy now", "href": "/checkout/"}
+]}
+```
+
+| Check | Passes when |
+|---|---|
+| `h1_equals` | The page has exactly one H1 and its text is `value` |
+| `text_absent` | `value` appears nowhere in the body text |
+| `text_contains` | `value` appears in the body text |
+| `link_equals` | Every link whose whole text is `value` has exactly this `href` |
+
+Each result has the check's `index`, a `status` (`pass`, `fail` or `inconclusive`), a `reason` and, when the whole page was read, a `count`. The overall status is `fail` if any check failed, else `inconclusive` if any was, else `pass`.
+
+How text is compared:
+
+- Entities are decoded, and runs of whitespace (no-break spaces too) count as one space. Upper and lower case matter.
+- Inline tags join their text. Separate blocks do not: "Summer" and "sale" in two paragraphs are not "Summer sale".
+- The head, scripts, styles, templates, `noscript`, comments, attributes and form field contents are not body text. Text hidden with CSS is. Text a script adds in the browser is not in the HTML, so it is not seen.
+
+How links are compared: `href` is a path starting with `/` or an absolute http(s) URL, compared with the link's `href` as written, trailing slash and query included. If one is relative and the other absolute but both name the same address, the result is `inconclusive` with `href_relative_absolute`; repeat the check with the form the page uses. The link is never opened, so a pass does not say the destination works.
+
+Nothing uncertain passes. These make a check `inconclusive`:
+
+| Reason | Meaning |
+|---|---|
+| `redirected` | The address redirected; check the final address itself |
+| `http_status` | The answer was not a 200 |
+| `not_html`, `unsupported_charset`, `empty_response`, `no_page_text` | Not a readable UTF-8 HTML page with text |
+| `truncated` | The page is over the 1 MB cap |
+| `unparseable` | WordPress's HTML parser could not read the whole page, which some invalid markup causes |
+| `ambiguous_links` | Several links have this text and only some have this `href` |
+
+On a page read only in part, old text or a second H1 that was seen still fails the check.
+
+A pass describes the HTML one logged-out request received. It does not say how the page looks, whether another visitor gets a cached copy, or whether tracking or checkout works. For layout, make a separate call with `render_map: true`, or open the page in a browser.

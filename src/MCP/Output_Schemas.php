@@ -293,6 +293,7 @@ final class Output_Schemas
         $s    = [ 'type' => 'string' ];
         $i    = [ 'type' => 'integer' ];
         $b    = [ 'type' => 'boolean' ];
+        $verdict = [ 'type' => 'string', 'enum' => [ 'pass', 'fail', 'inconclusive' ] ];
         $o    = [ 'type' => 'object' ];
         $list = static fn (array $item): array => [ 'type' => 'array', 'items' => $item ];
 
@@ -313,7 +314,7 @@ final class Output_Schemas
             'wpmcp/get-elementor-data' => self::record([ 'post_id' => $i, 'elements' => $list($o), 'total_elements' => $i, 'returned_elements' => $i, 'truncated' => $b, 'data_hash' => $s ], [ 'post_id', 'elements', 'data_hash' ]),
             'wpmcp/list-operations'    => self::record([ 'operations' => $list($o), 'total_count' => $i ], [ 'operations', 'total_count' ]),
             'wpmcp/scan-security'      => self::record([ 'summary' => self::record([ 'score' => $i, 'grade' => $s, 'counts' => $o ], [ 'score', 'grade' ]), 'sections' => $o, 'scan_meta' => $o ], [ 'summary', 'sections', 'scan_meta' ]),
-            'wpmcp/get-rendered-html'  => self::record([ 'final_url' => $s, 'status_code' => $i, 'mode' => [ 'type' => 'string', 'enum' => [ 'html', 'stripped', 'text' ] ], 'total_bytes' => $i, 'chunk_count' => $i, 'offset' => $i, 'content_hash' => $s, 'content' => $s ], [ 'final_url', 'status_code', 'mode', 'total_bytes', 'chunk_count', 'content' ]),
+            'wpmcp/get-rendered-html'  => self::record([ 'final_url' => $s, 'status_code' => $i, 'mode' => [ 'type' => 'string', 'enum' => [ 'html', 'stripped', 'text' ] ], 'total_bytes' => $i, 'chunk_count' => $i, 'offset' => $i, 'content_hash' => $s, 'content' => $s, 'checks' => self::record([ 'status' => $verdict, 'results' => $list(self::record([ 'index' => $i, 'type' => $s, 'status' => $verdict, 'reason' => $s, 'count' => $i ], [ 'index', 'type', 'status', 'reason' ])) ], [ 'status', 'results' ]) ], [ 'final_url', 'status_code' ]),
             'wpmcp/get-seo-meta'       => self::record([ 'post_id' => $i, 'title' => $s, 'description' => $s, 'focus_keyword' => $s, 'canonical' => $s, 'noindex' => $b ], [ 'post_id' ]),
             // Batch 2 (#1716).
             'wpmcp/get-connection-info'   => self::record([ 'endpoint' => $s, 'application_passwords_available' => $b, 'auth' => $o, 'clients' => $o ], [ 'endpoint', 'auth', 'clients' ]),
