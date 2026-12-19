@@ -131,8 +131,8 @@ final class Page_Checks
         }
 
         $count = substr_count($page->text, $check['value']);
-        if (0 === $count && str_contains(strtr($page->text, "\n", ' '), $check['value'])) {
-            // Blocks can be laid out side by side, where the words do read as one text.
+        if (0 === $count && (str_contains(strtr($page->text, "\n", ' '), $check['value']) || str_contains(str_replace("\n", '', $page->text), $check['value']))) {
+            // Blocks can be laid out side by side, with or without a space, where the words do read as one text.
             return self::verdict('inconclusive', 'text_across_blocks', 0, false);
         }
         $good  = ('text_contains' === $check['type']) === ($count > 0);

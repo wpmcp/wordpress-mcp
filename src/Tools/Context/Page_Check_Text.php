@@ -31,8 +31,9 @@ final class Page_Check_Text
      */
     public static function normalise(string $text): ?string
     {
-        // Soft hyphens, zero width characters and direction marks.
-        $text = preg_replace('/\p{Cf}+/u', '', $text);
+        // Soft hyphens, zero width characters, joiners, direction marks and the byte order mark.
+        // Only these: other format characters, such as flag tags, change what a visitor sees.
+        $text = preg_replace('/[\x{00AD}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2064}\x{2066}-\x{2069}\x{FEFF}]+/u', '', $text);
         if (null === $text) {
             return null;
         }
