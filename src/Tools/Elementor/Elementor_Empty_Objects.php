@@ -20,7 +20,9 @@ if (! defined('ABSPATH')) {
  * back into an object before the tree is encoded. Places are keyed by the
  * element id, not by position, so inserting, moving or deleting elements
  * cannot move a restore onto a different element; a place that no longer
- * exists, or no longer holds an empty value, is left alone.
+ * exists, or no longer holds an empty value, is left alone. An element's own
+ * empty fields, such as `"settings":{}`, are not restored: Elementor's save
+ * takes them as arrays only (wpmcp-pro#1114).
  * @api pro
  */
 final class Elementor_Empty_Objects
@@ -103,9 +105,19 @@ final class Elementor_Empty_Objects
             if (null !== $id) {
                 $found = [];
                 foreach (get_object_vars($element) as $key => $value) {
-                    if ('elements' !== (string) $key) {
-                        self::collect_value($value, [ (string) $key ], $found);
+                    if ('elements' === (string) $key) {
+                        continue;
                     }
+                    // An element's own fields (settings; styles,
+                    // editor_settings and interactions on atomic elements)
+                    // are arrays to Elementor, whose save type-hints them:
+                    // an empty one stored as {} (imports, hand-made JSON)
+                    // stays an empty array, as Elementor itself stores it
+                    // (wpmcp-pro#1114). Empty objects inside them are kept.
+                    if (is_object($value) && [] === get_object_vars($value)) {
+                        continue;
+                    }
+                    self::collect_value($value, [ (string) $key ], $found);
                 }
                 if ([] !== $found) {
                     $paths[ $id ] = array_merge($paths[ $id ] ?? [], $found);
