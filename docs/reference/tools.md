@@ -122,7 +122,7 @@ Personal data in list reads is masked before it reaches the AI provider (`masked
 | `text_absent` | `value` appears nowhere in the body text (see `text_across_blocks` below) |
 | `text_contains` | `value` appears in the body text |
 | `link_equals` | Every link whose whole text is `value` has exactly this `href` |
-| `title_equals` | The page's one `<title>`, the text of the browser tab, is exactly `value` |
+| `title_equals` | The page's `<title>`, the text of the browser tab, is exactly `value` |
 
 Each result has the check's `index`, a `status` (`pass`, `fail` or `inconclusive`), a `reason` and, when the whole page was read, a `count`. The overall status is `fail` if any check failed, else `inconclusive` if any was, else `pass`.
 
@@ -138,7 +138,7 @@ How text is compared:
 
 How links are compared: `href` is a path starting with `/` or an absolute http(s) URL, compared with the link's `href` as written, trailing slash and query included. If one is relative and the other absolute but both name the same address, the result is `inconclusive` with `href_relative_absolute`; repeat the check with the form the page uses. The link is never opened, so a pass does not say the destination works. Link text is text only: an image link's alt text does not count.
 
-How the title is compared: `title_equals` reads the `<title>` element in the head of the same fetched page, the title a visitor's browser tab shows, with the site name and separator the theme or an SEO plugin adds. It is the whole title, compared like other text (entities decoded once, whitespace as one space, case kept); a value that is only its start does not match. The title stored by an SEO plugin is a template and can differ, so check the published one. A title in an SVG, a template, a comment, a script or a `srcdoc` frame is not the page title. If the only title is in the body or comes after a `<noscript>` in the head, a browser may or may not use it, so the result is `inconclusive` with `ambiguous_title`. The check adds no request.
+How the title is compared: `title_equals` reads the `<title>` element in the head of the same fetched page, the title a visitor's browser tab shows, with the site name and separator the theme or an SEO plugin adds. It is the whole title, compared like other text (entities decoded once, whitespace as one space, case kept); a value that is only its start does not match. The title stored by an SEO plugin is a template and can differ, so check the published one. A title in an SVG, a template, a comment, a script or a `srcdoc` frame is not the page title. If the only title is in the body or comes after a `<noscript>` in the head, a browser may or may not use it, so the result is `inconclusive` with `ambiguous_title`. Some theme and page template pairs print the same title twice; titles with one text are judged as one, and `count` says how many there are. The check adds no request.
 
 Reasons for a pass or a fail:
 
@@ -163,7 +163,7 @@ Nothing uncertain passes. These make a check `inconclusive`:
 | `unparseable` | WordPress's HTML parser could not read the whole page, which some invalid markup causes, such as wrongly nested `<b>` and `<i>` tags |
 | `ambiguous_links` | Several links have this text, in any letter case, and only some have this `href` |
 | `base_href` | The page has a `<base>` element, which can send a relative link somewhere else |
-| `multiple_titles` | The head has more than one `<title>` |
+| `multiple_titles` | The head has more than one `<title>` and their texts differ |
 | `ambiguous_title` | The head has no title a browser is sure to use, but there is one in the body or after a `<noscript>` in the head |
 
 On a page read only in part, what was seen still counts: found text settles `text_absent` and `text_contains`, and a second H1 fails `h1_equals`. A title check on such a page is always `inconclusive`.

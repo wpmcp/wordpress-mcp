@@ -143,7 +143,7 @@ final class Page_Checks
     }
 
     /**
-     * The browser tab title: the one TITLE element of the head. None of these
+     * The browser tab title: the TITLE element of the head. None of these
      * verdicts holds on a page read in part, where a second title or the
      * only one may lie in what was not read.
      *
@@ -152,7 +152,7 @@ final class Page_Checks
     private static function judge_title(string $value, Page_Check_Document $page): array
     {
         $count = count($page->titles);
-        if ($count > 1) {
+        if (count(array_unique($page->titles)) > 1) {
             return self::verdict('inconclusive', 'multiple_titles', $count, false);
         }
         if (0 === $count) {
@@ -161,12 +161,13 @@ final class Page_Checks
                 ? self::verdict('inconclusive', 'ambiguous_title', $page->stray_titles, false)
                 : self::verdict('fail', 'no_title', 0, false);
         }
+        // Several titles with one text (some themes print it twice) leave no doubt about what the tab shows.
         if ('' === $page->titles[0]) {
-            return self::verdict('fail', 'empty_title', 1, false);
+            return self::verdict('fail', 'empty_title', $count, false);
         }
         return $page->titles[0] === $value
-            ? self::verdict('pass', 'matched', 1, false)
-            : self::verdict('fail', 'title_differs', 1, false);
+            ? self::verdict('pass', 'matched', $count, false)
+            : self::verdict('fail', 'title_differs', $count, false);
     }
 
     /**
