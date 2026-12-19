@@ -39,6 +39,15 @@ final class Page_Check_Document
     /** Open elements the parser must still have room for; WordPress 6.9 throws at its limit. */
     private const DEPTH_MARGIN = 5;
 
+    /** srcdoc frames read inside one another; a deeper one leaves the page incomplete. */
+    private const MAX_FRAME_DEPTH = 3;
+
+    /** Input types whose value a visitor reads on the page. */
+    private const VALUE_SHOWN = ['', 'text', 'search', 'email', 'url', 'tel', 'number', 'submit', 'button', 'reset'];
+
+    /** Input types that show a placeholder while they are empty. */
+    private const PLACEHOLDER_SHOWN = ['', 'text', 'search', 'email', 'url', 'tel', 'number', 'password'];
+
     /**
      * @param list<string>                          $h1s
      * @param list<array{text:string,href:?string}> $links
@@ -61,11 +70,17 @@ final class Page_Check_Document
     /** Null when this WordPress has no usable parser or the text is not UTF-8. */
     public static function parse(string $html): ?self
     {
+        return self::parse_at($html, 0);
+    }
+
+    /** @param int $frames How many srcdoc frames this document is nested in. */
+    private static function parse_at(string $html, int $frames): ?self
+    {
         if (! class_exists(\WP_HTML_Processor::class) || 1 !== preg_match('//u', $html)) {
             return null;
         }
         $parser = \WP_HTML_Processor::create_full_parser(self::without_tail($html));
-        return $parser instanceof \WP_HTML_Processor ? self::read($parser) : null;
+        return $parser instanceof \WP_HTML_Processor ? self::read($parser, $frames) : null;
     }
 
     /**
@@ -90,7 +105,9 @@ final class Page_Check_Document
     private static function shown(\WP_HTML_Processor $parser, string $name): bool
     {
         if ('TEMPLATE' === $name) {
-            return is_string($parser->get_attribute('shadowrootmode'));
+            // Only these two modes make a shadow root; any other value leaves the template inert.
+            $mode = $parser->get_attribute('shadowrootmode');
+            return is_string($mode) && in_array(strtolower(trim($mode)), ['open', 'closed'], true);
         }
         // Outside an SVG these are unknown elements, which browsers show as inline text.
         return in_array($name, ['DESC', 'METADATA'], true) && 'html' === $parser->get_namespace();
@@ -102,7 +119,8 @@ final class Page_Check_Document
         $equiv   = $parser->get_attribute('http-equiv');
         $content = $parser->get_attribute('content');
         return is_string($equiv) && 'refresh' === strtolower(trim($equiv))
-            && is_string($content) && 1 === preg_match('/[;,]\s*\S|url\s*=/i', $content)
+            // A delay, then a separator (; or , or only a space) and an address. A delay alone reloads the same page.
+            && is_string($content) && 1 === preg_match('/^\s*[\d.]*\s*[;,\s]\s*\S|url\s*=/i', $content)
             && ! in_array('NOSCRIPT', $parser->get_breadcrumbs(), true);
     }
 
@@ -120,25 +138,29 @@ final class Page_Check_Document
 
     /**
      * What a form control shows a visitor: a button's label, a filled in
-     * value, a placeholder, the text of a textarea.
+     * value, the text of a textarea, or its placeholder while it is empty.
+     * Values of other types (hidden, file, image, range, a password) are not
+     * shown as text.
      */
     private static function control_text(\WP_HTML_Processor $parser, string $name): string
     {
-        $type  = $parser->get_attribute('type');
-        $type  = is_string($type) ? strtolower(trim($type)) : '';
-        $shown = [];
+        $type        = $parser->get_attribute('type');
+        $type        = is_string($type) ? strtolower(trim($type)) : '';
+        $placeholder = $parser->get_attribute('placeholder');
         if ('TEXTAREA' === $name) {
-            $shown[] = $parser->get_modifiable_text();
-        } elseif (in_array($type, ['hidden', 'checkbox', 'radio', 'password'], true)) {
-            return '';
-        } else {
-            $shown[] = $parser->get_attribute('value');
+            $value       = $parser->get_modifiable_text();
+            $placeholder = '' === trim($value) ? $placeholder : null;
+            return implode("\n", array_filter([$value, $placeholder], 'is_string'));
         }
-        $shown[] = $parser->get_attribute('placeholder');
-        return implode("\n", array_filter($shown, 'is_string'));
+        $value = $parser->get_attribute('value');
+        $value = is_string($value) && in_array($type, self::VALUE_SHOWN, true) ? $value : '';
+        if ('' === trim($value) && is_string($placeholder) && in_array($type, self::PLACEHOLDER_SHOWN, true)) {
+            return $placeholder;
+        }
+        return $value;
     }
 
-    private static function read(\WP_HTML_Processor $parser): self
+    private static function read(\WP_HTML_Processor $parser, int $frames): self
     {
         $blocks   = array_fill_keys(self::BLOCKS, true);
         $skipped  = array_fill_keys(self::SKIPPED, true);
@@ -208,17 +230,21 @@ final class Page_Check_Document
                         }
                     } elseif ('BR' === $name) {
                         $add = ' ';
-                    } elseif ('INPUT' === $name || 'TEXTAREA' === $name) {
+                    } elseif (('INPUT' === $name || 'TEXTAREA' === $name) && 'html' === $parser->get_namespace()) {
                         array_push($lines, $line, ...explode("\n", self::control_text($parser, $name)));
                         $line = '';
-                    } elseif ('IFRAME' === $name) {
+                    } elseif ('IFRAME' === $name && 'html' === $parser->get_namespace()) {
                         $source = $parser->get_attribute('srcdoc');
-                        if (is_string($source)) {
-                            // A frame's document is shorter than the page that quotes it, so this ends.
-                            $frame    = self::parse($source);
+                        if (is_string($source) && $frames >= self::MAX_FRAME_DEPTH) {
+                            // Each level holds another copy of the rest of the page; past this, stop.
+                            $complete = false;
+                        } elseif (is_string($source)) {
+                            $frame    = self::parse_at($source, $frames + 1);
                             $complete = $complete && null !== $frame && $frame->complete;
                             array_push($lines, $line, ...explode("\n", $frame->text ?? ''));
                             $line = '';
+                            // A link in the frame is on the page too, so a second target for the same words counts.
+                            array_push($links, ...($frame->links ?? []));
                         }
                     }
                     if ($opens && 'H1' === $name) {

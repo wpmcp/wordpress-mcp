@@ -122,11 +122,24 @@ final class Page_Check_Input
             self::refuse($index, sprintf('value must be text of 1 to %d characters', self::MAX_VALUE));
         }
 
-        if (1 === preg_match('/<[a-z!\/]|&(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);/i', $value)) {
+        if (self::is_markup($value)) {
             self::refuse($index, 'value must be the text a visitor reads, without HTML tags or entities');
         }
 
         return ['type' => $type, 'value' => $value, 'href' => $is_link ? self::href($index, $check['href'] ?? null) : null];
+    }
+
+    /**
+     * Whether a value holds an HTML tag or a character reference rather than
+     * the text a visitor reads. "5 < 6", "A<B", "AT&T" and "Q&A;" are text;
+     * "<b>", "&amp;", "&#169;" and the legacy "&copy " a browser also decodes
+     * are not.
+     */
+    private static function is_markup(string $value): bool
+    {
+        return 1 === preg_match('/<[a-z!\/][^<>]*>/i', $value)
+            || html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8') !== $value
+            || 1 === preg_match('/&(?:amp|lt|gt|quot|nbsp|copy|reg)(?![a-z0-9;])/i', $value);
     }
 
     /** A root-relative path or an absolute http(s) URL, kept exactly as given. */

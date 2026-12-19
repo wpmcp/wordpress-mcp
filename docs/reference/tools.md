@@ -118,7 +118,7 @@ Personal data in list reads is masked before it reaches the AI provider (`masked
 | Check | Passes when |
 |---|---|
 | `h1_equals` | The page has exactly one H1 and its text is `value` |
-| `text_absent` | `value` appears nowhere in the body text |
+| `text_absent` | `value` appears nowhere in the body text (see `text_across_blocks` below) |
 | `text_contains` | `value` appears in the body text |
 | `link_equals` | Every link whose whole text is `value` has exactly this `href` |
 
@@ -127,11 +127,11 @@ Each result has the check's `index`, a `status` (`pass`, `fail` or `inconclusive
 How text is compared:
 
 - Entities are decoded, and runs of whitespace (no-break spaces too) count as one space. Upper and lower case matter.
-- WordPress prints typed quotes, dashes, `...` and `x` between numbers as typographic characters. Both forms count as the same text, so write the value as you typed it. Invisible characters such as soft hyphens are ignored.
-- Inline tags join their text. If the value only appears by joining separate blocks, such as two paragraphs or columns, the result is `inconclusive` with `text_across_blocks`.
-- Write the value as a visitor reads it. HTML tags and entities in a value are refused.
-- Button labels, dropdown options, values and placeholders of form fields count as body text, and so does the content of a `srcdoc` frame.
-- The head, scripts, styles, templates, `noscript`, comments and other attributes do not. An old offer can still be in the page title or meta description; read those with `get-seo-meta`.
+- WordPress prints typed quotes, dashes, `...` and `x` between numbers as typographic characters. Both forms count as the same text, so write the value as you typed it. In detail: curly and angle quotes, guillemets and primes count as straight quotes, any run of dashes or minus signs as one `-`, `…` as `...`, `×` as `x` and `™` as `(tm)`, and letters are compared in composed form (with PHP's intl extension). Soft hyphens, zero width characters, joiners, direction marks and the byte order mark are ignored; other invisible characters are kept.
+- Inline tags join their text. If the value only appears by joining separate blocks, with or without a space between them, such as two paragraphs, columns or a price split into `$` and `49`, the result is `inconclusive` with `text_across_blocks`.
+- Write the value as a visitor reads it. A value with an HTML tag (`<b>`, `</div>`) or a character reference (`&amp;`, `&#169;`, or `&copy` without the semicolon) is refused; a lone `<` or `&`, as in `A<B` or `AT&T`, is text.
+- Button labels, dropdown options, the values of text-like fields and buttons (`text`, `search`, `email`, `url`, `tel`, `number`, `submit`, `button`, `reset`), the text of a textarea, and a placeholder while its field is empty count as body text. Values of other inputs (hidden, file, image, range and so on) do not. The document of a `srcdoc` frame counts too, read up to three frames deep (a deeper one makes the page `unparseable`); its links count for `link_equals`, its H1 is the frame's own. Form fields and frames inside an SVG are not shown, so they do not count.
+- The head, scripts, styles, templates, `noscript`, comments and other attributes do not. A template that is an open or closed shadow root (`shadowrootmode`) is shown, so it counts. An old offer can still be in the page title or meta description; read those with `get-seo-meta`.
 - Hidden text counts, whether CSS or the `hidden` attribute hides it. Text a script adds in the browser is not in the HTML, so it is not seen.
 
 How links are compared: `href` is a path starting with `/` or an absolute http(s) URL, compared with the link's `href` as written, trailing slash and query included. If one is relative and the other absolute but both name the same address, the result is `inconclusive` with `href_relative_absolute`; repeat the check with the form the page uses. The link is never opened, so a pass does not say the destination works. Link text is text only: an image link's alt text does not count.
@@ -151,7 +151,7 @@ Nothing uncertain passes. These make a check `inconclusive`:
 
 | Reason | Meaning |
 |---|---|
-| `redirected` | The address redirected, or a refresh sends visitors on; check the final address itself |
+| `redirected` | The address redirected, or a refresh (a `Refresh` header, or a meta refresh with an address after the delay) sends visitors on; check the final address itself |
 | `http_status` | The answer was not a 200 |
 | `not_html`, `unsupported_charset`, `empty_response`, `no_page_text` | Not a readable UTF-8 HTML page with text |
 | `truncated` | The page is over the 1 MB cap |
@@ -161,6 +161,6 @@ Nothing uncertain passes. These make a check `inconclusive`:
 
 On a page read only in part, what was seen still counts: found text settles `text_absent` and `text_contains`, and a second H1 fails `h1_equals`.
 
-With `checks_only`, `query_removed: true` means `final_url` was shortened because its query string could hold something private.
+With `checks_only`, `query_removed: true` means `final_url` was shortened, because its query string could hold something private (a fragment or a bare `?` is removed the same way).
 
 A pass describes the HTML one logged-out request, sent by the server itself, received. It does not say how the page looks, whether another visitor gets a cached copy, or whether tracking or checkout works. For layout, make a separate call with `render_map: true`, or open the page in a browser.
