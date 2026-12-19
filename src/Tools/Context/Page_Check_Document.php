@@ -162,8 +162,9 @@ final class Page_Check_Document
             // A number that is not valid, a line break included, or not finite is dropped.
             $valid = 1 === preg_match('/\A-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?\z/', $value) && is_finite((float) $value);
             $value = $valid ? $value : '';
-        } else {
+        } elseif (! in_array($type, self::NO_PLACEHOLDER, true)) {
             // A browser removes line breaks from a field's value, and spaces around an email or url.
+            // A button's label keeps its line breaks.
             $value = str_replace(["\r", "\n"], '', $value);
             $value = in_array($type, ['email', 'url'], true) ? trim($value, " \t\f") : $value;
         }
@@ -172,6 +173,10 @@ final class Page_Check_Document
         }
         if (in_array($type, self::VALUE_HIDDEN, true)) {
             return '';
+        }
+        if (in_array($type, ['submit', 'reset'], true) && null === $parser->get_attribute('value')) {
+            // Without a value the browser shows its own label, in English "Submit" or "Reset".
+            return 'submit' === $type ? 'Submit' : 'Reset';
         }
         return '' === $value && ! in_array($type, self::NO_PLACEHOLDER, true) ? $placeholder : $value;
     }
@@ -226,9 +231,11 @@ final class Page_Check_Document
 
                 $add = '';
                 if ('#text' === $name) {
+                    // MathML draws text only inside its token elements (mi, mo, mn, ms, mtext), which the parser reports as HTML.
+                    $shown = 'math' !== $parser->get_namespace();
                     // Whitespace is collapsed here so a raw newline is not taken for a block boundary.
                     // U+180E is whitespace to PCRE but an invisible mark to a browser; normalise() removes it.
-                    $add = (string) preg_replace('/[^\S\x{180E}]+/u', ' ', $parser->get_modifiable_text());
+                    $add = $shown ? (string) preg_replace('/[^\S\x{180E}]+/u', ' ', $parser->get_modifiable_text()) : '';
                 } elseif ('#tag' === $parser->get_token_type()) {
                     $opens = ! $parser->is_tag_closer() && true === $parser->expects_closer();
                     // In MathML an unknown element still shows its children, so only SVG hides them.

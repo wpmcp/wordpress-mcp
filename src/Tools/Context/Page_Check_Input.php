@@ -141,10 +141,10 @@ final class Page_Check_Input
             return true;
         }
         // A reference a browser decodes anywhere ("&#150;", "&amp;", "&copy 2024"), or a legacy name
-        // run into digits ("&copy2026"). A legacy name run into letters ("News&notes") is read as words.
+        // run into digits or "=" ("&copy2026"). A legacy name run into letters ("News&notes") is read as words.
         if (class_exists(\WP_HTML_Decoder::class)) {
             return \WP_HTML_Decoder::decode_attribute($value) !== $value
-                || (1 === preg_match('/&[a-z]+\d/i', $value) && \WP_HTML_Decoder::decode_text_node($value) !== $value);
+                || (1 === preg_match('/&[a-z]+[\d=]/i', $value) && \WP_HTML_Decoder::decode_text_node($value) !== $value);
         }
         return html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8') !== $value
             || 1 === preg_match('/&(?:amp|lt|gt|quot|nbsp|copy|reg)(?![a-z0-9;])/i', $value);
