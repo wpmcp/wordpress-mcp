@@ -28,6 +28,12 @@
 
 set -euo pipefail
 
+# Git exports GIT_DIR (and friends) to hooks, in a linked worktree always. With
+# them set, a test that builds its own throwaway repository runs `git add` and
+# `git commit` on this one instead. Every step below finds the repository from
+# the working directory, so drop them for all of them.
+unset $(git rev-parse --local-env-vars)
+
 # Branch or tag deletions send no commits and need no suite.
 sends_commits=false
 while read -r _local_ref local_sha _remote_ref _remote_sha; do
