@@ -21,7 +21,7 @@ if (! defined('ABSPATH')) {
  *
  * The document title is read apart from the text: only a TITLE element that
  * is a child of the HEAD is one. A TITLE the parser placed in the body, or
- * one that follows a noscript element in the head, is only counted: a browser
+ * one that follows a noscript element, is only counted: a browser
  * may or may not take it for the title.
  *
  * $complete is false when the parser gave up part way (markup it does not
@@ -91,6 +91,8 @@ final class Page_Check_Document
         if (! class_exists(\WP_HTML_Processor::class) || 1 !== preg_match('//u', $html)) {
             return null;
         }
+        // A browser drops a byte order mark; the parser would read it as text and open the body before the head.
+        $html   = str_starts_with($html, "\u{FEFF}") ? substr($html, 3) : $html;
         $parser = \WP_HTML_Processor::create_full_parser(self::without_tail($html));
         return $parser instanceof \WP_HTML_Processor ? self::read($parser, $frames) : null;
     }
@@ -223,7 +225,8 @@ final class Page_Check_Document
                 } elseif ('META' === $name) {
                     $moves   = $moves || self::moves($parser);
                     $charset = '' === $charset ? self::charset($parser) : $charset;
-                } elseif ('NOSCRIPT' === $name && ['HTML', 'HEAD', 'NOSCRIPT'] === $parser->get_breadcrumbs()) {
+                } elseif ('NOSCRIPT' === $name) {
+                    // Anywhere, a template in the head included: a browser that runs scripts reads it as raw text.
                     $fallback = true;
                 } elseif ('TITLE' === $name && 'html' === $parser->get_namespace() && ! $parser->is_tag_closer()) {
                     // An SVG title is another element; one inside a template is in no document.

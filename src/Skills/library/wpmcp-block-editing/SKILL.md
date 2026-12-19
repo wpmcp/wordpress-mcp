@@ -59,7 +59,7 @@ User: "Change the Sign up button on the Pricing page to Start free trial."
    `wpmcp/get-rendered-html` if the user wants to see the result.
 4. On a published page, confirm what visitors get: `wpmcp/get-rendered-html`
    with `checks_only: true` and `checks` such as `link_equals` (value: the
-   button text, href). Report a fail or inconclusive result; do not edit
+   button text, href) and `title_equals` (the full browser tab title). Report a fail or inconclusive result; do not edit
    again or undo without asking.
 
 ## Undo

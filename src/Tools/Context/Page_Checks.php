@@ -97,7 +97,14 @@ final class Page_Checks
     /** The header's charset decides; without one a browser follows the document, or guesses. */
     private static function misread(Page_Check_Document $page, string $body, string $content_type): bool
     {
-        if ('' !== self::header_charset($content_type) || 1 !== preg_match('/[\x80-\xFF]/', $body)) {
+        if ('' !== self::header_charset($content_type)) {
+            return false;
+        }
+        if (1 === preg_match('/^(?:iso-2022|csiso2022|hz-gb|replacement)/', $page->charset)) {
+            // A browser decodes these differently even when every byte is ASCII, or shows nothing at all.
+            return true;
+        }
+        if (1 !== preg_match('/[\x80-\xFF]/', $body)) {
             return false;
         }
         return ! in_array($page->charset, ['utf-8', 'utf8'], true);
