@@ -1,0 +1,33 @@
+{
+  "final_url": "http://localhost:8881/spring-offer/",
+  "status_code": 200,
+  "redirects": 0,
+  "truncated": false,
+  "content_hash": "a1651ff67591dc7a93b6f5f66795b6b4b9ca13b7a3c51939c55bb6016af170d4",
+  "checks": {
+    "status": "pass",
+    "results": [
+      {
+        "index": 0,
+        "type": "h1_equals",
+        "status": "pass",
+        "reason": "matched",
+        "count": 1
+      },
+      {
+        "index": 1,
+        "type": "title_equals",
+        "status": "pass",
+        "reason": "matched",
+        "count": 1
+      },
+      {
+        "index": 2,
+        "type": "link_equals",
+        "status": "pass",
+        "reason": "matched",
+        "count": 1
+      }
+    ]
+  }
+}

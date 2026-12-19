@@ -1,0 +1,26 @@
+{
+  "final_url": "http://localhost:8881/about/",
+  "status_code": 200,
+  "redirects": 0,
+  "truncated": false,
+  "content_hash": "2493dad58b4e832e790c6cbad650736f8d8236c5653ff2e63cd990326cc150ba",
+  "checks": {
+    "status": "inconclusive",
+    "results": [
+      {
+        "index": 0,
+        "type": "h1_equals",
+        "status": "pass",
+        "reason": "matched",
+        "count": 1
+      },
+      {
+        "index": 1,
+        "type": "title_equals",
+        "status": "inconclusive",
+        "reason": "multiple_titles",
+        "count": 2
+      }
+    ]
+  }
+}

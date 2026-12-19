@@ -1,0 +1,14 @@
+{
+  "name": "wpmcp-page-verify",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Optional local page verification for WPMCP: a browser check that follows the get-rendered-html screenshot recipe, a before and after report, and a site manifest runner. A developer tool that runs on your own machine against a local site. It is not part of the WordPress plugin and is never included in a plugin ZIP.",
+  "license": "GPL-2.0-or-later",
+  "type": "module",
+  "engines": {
+    "node": ">=22.22.2"
+  },
+  "dependencies": {
+    "playwright": "1.65.2"
+  }
+}

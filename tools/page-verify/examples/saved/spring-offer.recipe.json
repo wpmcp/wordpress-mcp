@@ -1,0 +1,18 @@
+{
+    "render_map": {
+        "screenshot": {
+            "url": "http://localhost:8881/spring-offer/",
+            "viewports": [
+                360,
+                768,
+                1440
+            ],
+            "selectors": {
+                "2a6c9d1": "[data-id=\"2a6c9d1\"]",
+                "3b7d0e2": "[data-id=\"3b7d0e2\"]",
+                "4c8e1f3": "[data-id=\"4c8e1f3\"]",
+                "5d9f204": "[data-id=\"5d9f204\"]"
+            }
+        }
+    }
+}

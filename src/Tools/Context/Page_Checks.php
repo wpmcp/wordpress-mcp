@@ -97,7 +97,14 @@ final class Page_Checks
     /** The header's charset decides; without one a browser follows the document, or guesses. */
     private static function misread(Page_Check_Document $page, string $body, string $content_type): bool
     {
-        if ('' !== self::header_charset($content_type) || 1 !== preg_match('/[\x80-\xFF]/', $body)) {
+        if ('' !== self::header_charset($content_type)) {
+            return false;
+        }
+        if (1 === preg_match('/^(?:iso-2022|csiso2022|hz-gb|replacement)/', $page->charset)) {
+            // A browser decodes these differently even when every byte is ASCII, or shows nothing at all.
+            return true;
+        }
+        if (1 !== preg_match('/[\x80-\xFF]/', $body)) {
             return false;
         }
         return ! in_array($page->charset, ['utf-8', 'utf8'], true);
@@ -129,6 +136,9 @@ final class Page_Checks
         if ('link_equals' === $check['type']) {
             return self::judge_link($check['value'], (string) $check['href'], $page, $final_url);
         }
+        if ('title_equals' === $check['type']) {
+            return self::judge_title($check['value'], $page);
+        }
 
         $count = substr_count($page->text, $check['value']);
         if (0 === $count && (str_contains(strtr($page->text, "\n", ' '), $check['value']) || str_contains(str_replace("\n", '', $page->text), $check['value']))) {
@@ -137,6 +147,34 @@ final class Page_Checks
         }
         $good  = ('text_contains' === $check['type']) === ($count > 0);
         return self::verdict($good ? 'pass' : 'fail', $count > 0 ? 'in_body_text' : 'not_in_body_text', $count, $count > 0);
+    }
+
+    /**
+     * The browser tab title: the TITLE element of the head. None of these
+     * verdicts holds on a page read in part, where a second title or the
+     * only one may lie in what was not read.
+     *
+     * @return array{status:string,reason:string,count:int,seen:bool}
+     */
+    private static function judge_title(string $value, Page_Check_Document $page): array
+    {
+        $count = count($page->titles);
+        if (count(array_unique($page->titles)) > 1) {
+            return self::verdict('inconclusive', 'multiple_titles', $count, false);
+        }
+        if (0 === $count) {
+            // A browser may show a title found elsewhere; whether it does is not ours to guess.
+            return $page->stray_titles > 0
+                ? self::verdict('inconclusive', 'ambiguous_title', $page->stray_titles, false)
+                : self::verdict('fail', 'no_title', 0, false);
+        }
+        // Several titles with one text (some themes print it twice) leave no doubt about what the tab shows.
+        if ('' === $page->titles[0]) {
+            return self::verdict('fail', 'empty_title', $count, false);
+        }
+        return $page->titles[0] === $value
+            ? self::verdict('pass', 'matched', $count, false)
+            : self::verdict('fail', 'title_differs', $count, false);
     }
 
     /**

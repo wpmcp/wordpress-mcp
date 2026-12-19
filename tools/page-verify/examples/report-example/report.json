@@ -1,0 +1,174 @@
+{
+  "schema": "wpmcp.verify-report/1",
+  "generated_at": "2026-12-19T13:48:21.605Z",
+  "title": "Winter sale page: before and after",
+  "origin": "http://127.0.0.1:8881",
+  "before": {
+    "label": "Before the fix",
+    "captured_at": "2026-12-19T13:48:11.797Z",
+    "complete": true
+  },
+  "after": {
+    "label": "After the fix",
+    "captured_at": "2026-12-19T13:48:18.323Z",
+    "complete": true
+  },
+  "verdict": "pass",
+  "html_source": "offline_replay",
+  "operation": null,
+  "summary": {
+    "pages": 1,
+    "pages_compared": 1,
+    "html": {
+      "now_pass": 4,
+      "now_fail": 0,
+      "now_inconclusive": 0,
+      "newly_failing": 0,
+      "resolved": 0,
+      "still_failing": 0,
+      "unknown": 0,
+      "unchanged_pass": 4,
+      "no_baseline": 0,
+      "not_rerun": 0,
+      "not_compared": 0
+    },
+    "browser": {
+      "now_pass": 9,
+      "now_fail": 0,
+      "now_inconclusive": 0,
+      "newly_failing": 0,
+      "resolved": 1,
+      "still_failing": 0,
+      "unknown": 0,
+      "unchanged_pass": 8,
+      "no_baseline": 0,
+      "not_rerun": 0,
+      "not_compared": 0
+    },
+    "screenshot_pairs_omitted": 0
+  },
+  "pages": [
+    {
+      "id": "winter-sale",
+      "url": "http://127.0.0.1:8881/winter-sale/",
+      "comparison": "compared",
+      "verdict_before": "fail",
+      "verdict_after": "pass",
+      "html": [
+        {
+          "label": "h1_equals: \"Winter sale\"",
+          "before": "pass",
+          "after": "pass",
+          "change": "unchanged_pass",
+          "detail": "matched"
+        },
+        {
+          "label": "title_equals: \"Winter sale | North Studio\"",
+          "before": "pass",
+          "after": "pass",
+          "change": "unchanged_pass",
+          "detail": "matched"
+        },
+        {
+          "label": "link_equals: \"Book a session\" to /contact/",
+          "before": "pass",
+          "after": "pass",
+          "change": "unchanged_pass",
+          "detail": "matched"
+        },
+        {
+          "label": "text_absent: \"Autumn sale\"",
+          "before": "pass",
+          "after": "pass",
+          "change": "unchanged_pass",
+          "detail": "not_in_body_text"
+        }
+      ],
+      "browser": [
+        {
+          "label": "Horizontal overflow",
+          "viewport": "360x800",
+          "before": "pass",
+          "after": "pass",
+          "change": "unchanged_pass",
+          "detail": "0 px"
+        },
+        {
+          "label": "Book a session button",
+          "viewport": "360x800",
+          "before": "fail",
+          "after": "pass",
+          "change": "resolved",
+          "detail": "ok"
+        },
+        {
+          "label": "Page heading",
+          "viewport": "360x800",
+          "before": "pass",
+          "after": "pass",
+          "change": "unchanged_pass",
+          "detail": "ok"
+        },
+        {
+          "label": "Horizontal overflow",
+          "viewport": "768x800",
+          "before": "pass",
+          "after": "pass",
+          "change": "unchanged_pass",
+          "detail": "0 px"
+        },
+        {
+          "label": "Book a session button",
+          "viewport": "768x800",
+          "before": "pass",
+          "after": "pass",
+          "change": "unchanged_pass",
+          "detail": "ok"
+        },
+        {
+          "label": "Page heading",
+          "viewport": "768x800",
+          "before": "pass",
+          "after": "pass",
+          "change": "unchanged_pass",
+          "detail": "ok"
+        },
+        {
+          "label": "Horizontal overflow",
+          "viewport": "1440x800",
+          "before": "pass",
+          "after": "pass",
+          "change": "unchanged_pass",
+          "detail": "0 px"
+        },
+        {
+          "label": "Book a session button",
+          "viewport": "1440x800",
+          "before": "pass",
+          "after": "pass",
+          "change": "unchanged_pass",
+          "detail": "ok"
+        },
+        {
+          "label": "Page heading",
+          "viewport": "1440x800",
+          "before": "pass",
+          "after": "pass",
+          "change": "unchanged_pass",
+          "detail": "ok"
+        }
+      ],
+      "screenshots": [
+        "screenshots/p0-before-page-w360.png",
+        "screenshots/p0-after-page-w360.png",
+        "screenshots/p0-before-page-w768.png",
+        "screenshots/p0-after-page-w768.png",
+        "screenshots/p0-before-page-w1440.png",
+        "screenshots/p0-after-page-w1440.png",
+        "screenshots/p0-before-target-0-w360.png",
+        "screenshots/p0-after-target-0-w360.png"
+      ]
+    }
+  ],
+  "baseline_pages_not_rerun": []
+}
