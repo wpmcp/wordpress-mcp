@@ -27,7 +27,7 @@ class Rollback_Operation
         // A preview restores nothing: it lists the object, the hash the
         // operation left, the hash now and any conflict (wpmcp-pro#225).
         if (true === ($args['preview'] ?? false)) {
-            return Rollback_Service::preview_operation($operation_id);
+            return Rollback_Service::preview_operation($operation_id, Rollback_Conflicts::mode($args['mode'] ?? null), is_string($args['approval_id'] ?? null) ? $args['approval_id'] : '');
         }
 
         $restored = Rollback_Service::restore_operation($operation_id, Rollback_Conflicts::mode($args['mode'] ?? null), is_string($args['approval_id'] ?? null) ? $args['approval_id'] : '');

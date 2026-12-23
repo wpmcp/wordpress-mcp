@@ -284,7 +284,7 @@ class Rollback_Service
     {
         $details = [ 'action' => $action, 'target' => $target, 'id' => $approval_id ];
         if (Rollback_Approval::read_only()) {
-            $error = new \WP_Error('rollback_force_read_only', 'A read-only connection cannot force a rollback. Nothing was restored.', [ 'status' => 403 ]);
+            $error = self::force_read_only();
             Rollback_Audit::record('refused', $details + [ 'code' => $error->get_error_code() ]);
             return $error;
         }
@@ -1623,16 +1623,17 @@ class Rollback_Service
      * @return array<string, mixed>|\WP_Error
      * @api pro
      */
-    public static function preview_operation(string $operation_id): array|\WP_Error
+    public static function preview_operation(string $operation_id, string $mode = Rollback_Conflicts::STRICT, string $approval_id = ''): array|\WP_Error
     {
         self::ensure_ledger_schema();
         $row = Snapshot_Store::get_by_operation($operation_id);
         if (null === $row) {
             return new \WP_Error('operation_not_found', sprintf('No undo point exists for operation %s.', $operation_id));
         }
-        // The strict undo's own decision (wpmcp-pro#311): the same unit,
-        // the same refusals in the same order, the same codes.
-        $decision = self::operation_decision($row, $operation_id, Rollback_Conflicts::STRICT);
+        // The undo's own decision in the mode asked for (wpmcp-pro#311,
+        // wordpress-mcp#1921): the same unit, the same refusals in the same
+        // order, the same codes.
+        $decision = self::operation_decision($row, $operation_id, $mode);
         $refusal  = $decision['refusal'];
         if (null !== $refusal && 'refuse' === $refusal['kind']) {
             return new \WP_Error($refusal['code'], $refusal['message'], [ 'status' => 403, 'operation_id' => $operation_id ]);
@@ -1646,11 +1647,17 @@ class Rollback_Service
             $unit    = self::operation_unit($row, $operation_id);
             $entries = null === $unit['refusal'] ? Rollback_Conflicts::check($unit['rows']) : [];
         }
+        $blocked = array_merge(Rollback_Conflicts::conflicts($entries), Rollback_Conflicts::unverifiable($entries));
+        $skips   = null === $refusal && Rollback_Conflicts::NON_CONFLICTING === $mode ? $blocked : [];
+        if (null === $refusal && [] !== $blocked && Rollback_Conflicts::FORCE === $mode && null !== $unit) {
+            $refusal = self::force_preview_refusal('operation', $operation_id, $unit['rows'], $entries, $approval_id, sprintf('Undoing operation %s', $operation_id));
+        }
         $preview = [
             'preview'        => true,
+            'mode'           => $mode,
             'operation_id'   => $operation_id,
             'already_undone' => null !== $undone,
-            'would_restore'  => null === $refusal,
+            'would_restore'  => null === $refusal && [] === $skips,
             'summary'        => Rollback_Conflicts::summary($entries),
             'objects'        => $entries,
         ];
@@ -1664,6 +1671,10 @@ class Rollback_Service
         if ([] !== $lost) {
             $preview['pages_not_restored'] = $lost;
         }
+        if ([] !== $skips) {
+            $preview['partial'] = true;
+            $preview            = self::skipped_result($preview, $skips);
+        }
         if (null !== $refusal) {
             $preview['refused']      = $refusal['message'];
             $preview['refusal_code'] = $refusal['code'];
@@ -1671,7 +1682,7 @@ class Rollback_Service
         $preview['rechecked_under_lock'] = self::RECHECKED_UNDER_LOCK;
         $preview['decided_during_write'] = self::DECIDED_DURING_WRITE;
 
-        return self::legacy_preview($preview, $entries);
+        return self::mode_preview($preview, $entries, $mode);
     }
 
     /**
@@ -1682,11 +1693,12 @@ class Rollback_Service
      * @throws Mutation_Failed When the caller may not undo the session.
      * @api pro
      */
-    public static function preview_session(string $session_id): array
+    public static function preview_session(string $session_id, string $mode = Rollback_Conflicts::STRICT, string $approval_id = ''): array
     {
         self::ensure_ledger_schema();
-        // The strict session undo's own decision (wpmcp-pro#311).
-        $decision = self::session_decision($session_id, Rollback_Conflicts::STRICT);
+        // The session undo's own decision in the mode asked for
+        // (wpmcp-pro#311, wordpress-mcp#1921).
+        $decision = self::session_decision($session_id, $mode);
         $refusal  = $decision['refusal'];
         $rows     = $decision['rows'];
         $live     = $decision['live'];
@@ -1695,18 +1707,44 @@ class Rollback_Service
             // Refused before the conflict check: still list each object.
             $entries = Rollback_Conflicts::check($rows);
         }
-        $preview = [
+        // What the undo decides after session_decision(), with its own code:
+        // the approval a force needs, the objects non_conflicting leaves
+        // alone, and the theme pair of what remains.
+        $blocked = array_merge(Rollback_Conflicts::conflicts($entries), Rollback_Conflicts::unverifiable($entries));
+        $undoes  = $live;
+        $skips   = [];
+        if (null === $refusal && [] !== $blocked) {
+            if (Rollback_Conflicts::FORCE === $mode) {
+                $refusal = self::force_preview_refusal('session', $session_id, $rows, $entries, $approval_id, sprintf('Undoing session "%s"', $session_id));
+            } elseif (Rollback_Conflicts::NON_CONFLICTING === $mode) {
+                $skips  = $blocked;
+                $undoes = self::live_of(self::rows_left($rows, $entries));
+            }
+        }
+        if (null === $refusal && [] !== $undoes) {
+            $theme   = self::session_theme_refusal($session_id, $undoes);
+            $refusal = null === $theme ? null : self::thrown($theme);
+        }
+        $undone_ids = null === $refusal ? self::operation_ids($undoes) : [];
+        $preview    = [
             'preview'        => true,
+            'mode'           => $mode,
             'session_id'     => $session_id,
             'operations'     => count($live),
             'already_undone' => count($rows) - count($live),
-            'would_restore'  => [] !== $live && null === $refusal,
+            'would_restore'  => [] !== $undone_ids,
+            'would_restore_operation_ids' => $undone_ids,
             'summary'        => Rollback_Conflicts::summary($entries),
             'objects'        => $entries,
         ];
         if (null !== $refusal) {
             $preview['refused']      = $refusal['message'];
             $preview['refusal_code'] = $refusal['code'];
+        }
+        if ([] !== $skips) {
+            $preview['partial']                  = true;
+            $preview['would_skip_operation_ids'] = array_values(array_diff(self::operation_ids($live), self::operation_ids($undoes)));
+            $preview                             = self::skipped_result($preview, $skips);
         }
         $preview['rechecked_under_lock'] = self::RECHECKED_UNDER_LOCK;
         $preview['decided_during_write'] = self::DECIDED_DURING_WRITE;
@@ -1715,7 +1753,95 @@ class Rollback_Service
         // are restored, and lists it in its warnings.
         $preview['skips_decided_during_unwind'] = self::SESSION_SKIPS_DURING_UNWIND;
 
-        return self::legacy_preview($preview, $entries);
+        return self::mode_preview($preview, $entries, $mode);
+    }
+
+    /**
+     * The refusal a forced undo over conflicts would meet for want of an
+     * approval, or null when it would go through. Reads only: it requests no
+     * approval, uses none and audits nothing (wordpress-mcp#1921).
+     *
+     * @param array<array-key, mixed>          $rows
+     * @param array<int, array<string, mixed>> $entries
+     * @return array{kind: string, code: string, message: string, error: \WP_Error|null, exception?: \Throwable}|null
+     */
+    private static function force_preview_refusal(string $action, string $target, array $rows, array $entries, string $approval_id, string $what): ?array
+    {
+        $error = null;
+        if (Rollback_Approval::read_only()) {
+            $error = self::force_read_only();
+        } elseif ('' !== $approval_id) {
+            $record = Rollback_Approval::check($approval_id, $action, $target, Rollback_Conflicts::binding($rows, $entries));
+            $error  = $record instanceof \WP_Error ? $record : null;
+        } elseif (! Rollback_Approval::may_force_unattended()) {
+            $error = Rollback_Approval::approval_needed(Rollback_Conflicts::binding($rows, $entries), $what);
+        }
+        return null === $error ? null : self::decided('error', (string) $error->get_error_code(), $error->get_error_message(), $error);
+    }
+
+    private static function force_read_only(): \WP_Error
+    {
+        return new \WP_Error('rollback_force_read_only', 'A read-only connection cannot force a rollback. Nothing was restored.', [ 'status' => 403 ]);
+    }
+
+    /**
+     * The rows a non_conflicting session undo still works on: without those
+     * of conflicting and unfingerprinted objects. A theme switch is one unit
+     * (issue #869): skipping either half skips both. Shared by the undo and
+     * its preview.
+     *
+     * @param array<int, array<string, mixed>> $rows
+     * @param array<int, array<string, mixed>> $entries
+     * @return array<int, array<string, mixed>>
+     */
+    private static function rows_left(array $rows, array $entries): array
+    {
+        $skip = Rollback_Conflicts::skip_keys($entries);
+        if (isset($skip['option:template']) || isset($skip['option:stylesheet'])) {
+            $skip['option:template']   = true;
+            $skip['option:stylesheet'] = true;
+        }
+        return Rollback_Conflicts::without_conflicts($rows, $skip);
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $rows
+     * @return array<int, array<string, mixed>>
+     */
+    private static function live_of(array $rows): array
+    {
+        return array_values(array_filter($rows, static fn (array $r): bool => null === Snapshot_Store::rolled_back_at($r)));
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $rows
+     * @return list<string> Sorted.
+     */
+    private static function operation_ids(array $rows): array
+    {
+        $ids = array_values(array_map(static fn (array $r): string => self::str_of($r['operation_id'] ?? ''), $rows));
+        sort($ids);
+        return $ids;
+    }
+
+    /**
+     * legacy_preview(), with what the mode asks of a person: a
+     * non_conflicting undo skips, so it needs no approval; a forced one over
+     * conflicts does, unless the preview found it may go through.
+     *
+     * @param array<string, mixed>             $preview
+     * @param array<int, array<string, mixed>> $entries
+     * @return array<string, mixed>
+     */
+    private static function mode_preview(array $preview, array $entries, string $mode): array
+    {
+        $preview = self::legacy_preview($preview, $entries);
+        if (Rollback_Conflicts::NON_CONFLICTING === $mode) {
+            unset($preview['approval_required']);
+        } elseif (Rollback_Conflicts::FORCE === $mode && [] !== Rollback_Conflicts::conflicts($entries)) {
+            $preview['approval_required'] = true;
+        }
+        return $preview;
     }
 
     /**
@@ -2913,15 +3039,8 @@ class Rollback_Service
         // object's whole chain with them, and listed (#293).
         if ([] !== Rollback_Conflicts::conflicts($entries) || [] !== Rollback_Conflicts::unverifiable($entries)) {
             self::$skipped = array_merge(Rollback_Conflicts::conflicts($entries), Rollback_Conflicts::unverifiable($entries));
-            $skip          = Rollback_Conflicts::skip_keys($entries);
-            // A theme switch is one unit (issue #869): skipping either half
-            // skips both.
-            if (isset($skip['option:template']) || isset($skip['option:stylesheet'])) {
-                $skip['option:template']   = true;
-                $skip['option:stylesheet'] = true;
-            }
-            $rows          = Rollback_Conflicts::without_conflicts($rows, $skip);
-            $live          = array_values(array_filter($rows, static fn (array $r): bool => null === Snapshot_Store::rolled_back_at($r)));
+            $rows          = self::rows_left($rows, $entries);
+            $live          = self::live_of($rows);
             $undone_count  = count($rows) - count($live);
             if ([] !== Rollback_Conflicts::conflicts($entries)) {
                 self::warn(Rollback_Conflicts::skipped_note(sprintf('Session "%s"', $session_id), $entries));
