@@ -183,16 +183,13 @@ class User_Creation_Snapshot
     /** Whether an update-user of this user that emptied the key has been undone. */
     private static function undone_edit_cleared_key(int $user_id): bool
     {
-        global $wpdb;
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the plugin's own ledger, read just before a delete.
-        $blobs = $wpdb->get_col($wpdb->prepare('SELECT before_blob FROM %i WHERE object_type = %s AND object_id = %d AND rolled_back_at IS NOT NULL', Snapshot_Store::table_name(), 'user', $user_id));
-        foreach ($blobs as $blob) {
+        foreach (Snapshot_Store::undone_blobs('user', $user_id) as $blob) {
             try {
-                $row = Snapshot::unserialize((string) $blob);
+                $data = Snapshot::unserialize($blob)['data'] ?? null;
             } catch (\RuntimeException $e) {
                 continue; // An unreadable row proves nothing.
             }
-            if (true === ($row['data']['cleared_key'] ?? null)) {
+            if (is_array($data) && true === ($data['cleared_key'] ?? null)) {
                 return true;
             }
         }

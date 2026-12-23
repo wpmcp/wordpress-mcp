@@ -3100,8 +3100,9 @@ class Rollback_Service
             // after them, so its refusal is asked about the account the
             // create left. A user that is gone already has nothing to put
             // back, so its creation row still stands for every later one.
-            if (User_Creation_Snapshot::OBJECT_TYPE === $entry['snapshot']['object_type'] && false !== get_userdata((int) $entry['snapshot']['object_id'])) {
-                $key = User_Creation_Snapshot::OBJECT_TYPE . ':' . (int) $entry['snapshot']['object_id'];
+            $created_user = User_Creation_Snapshot::OBJECT_TYPE === $entry['snapshot']['object_type'] ? self::int_of($entry['snapshot']['object_id']) : 0;
+            if ($created_user > 0 && false !== get_userdata($created_user)) {
+                $key = User_Creation_Snapshot::OBJECT_TYPE . ':' . $created_user;
             }
             $group = $owner[ $key ] ?? $key;
             $known = isset($groups[ $group ]);

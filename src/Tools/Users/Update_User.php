@@ -72,7 +72,7 @@ class Update_User
                 // undo of create-user has to know (wordpress-mcp#1909).
                 'extra_snapshot_data' => [
                     'written_meta' => self::written_meta($user),
-                    'cleared_key'  => '' !== (string) $user->user_activation_key && isset($changes['user_email']) && $changes['user_email'] !== $user->user_email,
+                    'cleared_key'  => '' !== $user->user_activation_key && isset($changes['user_email']) && $changes['user_email'] !== $user->user_email,
                 ],
             ],
             function () use ($id, $changes): void {
