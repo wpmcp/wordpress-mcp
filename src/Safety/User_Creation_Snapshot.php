@@ -20,7 +20,8 @@ if (! defined('ABSPATH')) {
  * address or other profile value in the clear.
  *
  * Undoing it deletes the user, and only a user nothing depends on: one who
- * authored no post of any type or status, wrote no comment and owns no link,
+ * authored no post of any type or status, wrote no comment, owns no link and
+ * is the customer of no WooCommerce order,
  * whose account is unchanged since (a new password, a login, a profile or
  * role edit all change the fingerprint), and, on a network, who belongs to
  * this site only. Otherwise the undo is refused with the reason and nothing
@@ -101,6 +102,9 @@ class User_Creation_Snapshot
         if ($content > 0) {
             return sprintf('user %d has %d item(s) of content (posts of any type or status, comments or links), so it was kept: undoing a creation never deletes or reassigns content.', $user_id, $content);
         }
+        if (self::has_orders($user_id)) {
+            return sprintf('user %d has at least one store order, so it was kept: undoing a creation never takes the customer off an order.', $user_id);
+        }
         if (! self::unchanged($user_id, (array) ($snapshot['data'] ?? []))) {
             return sprintf('user %d changed since create-user made it (a new password, a login, or a profile, role or settings change), so it was kept.', $user_id);
         }
@@ -158,6 +162,28 @@ class User_Creation_Snapshot
         $links    = (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i WHERE link_owner = %d', $wpdb->links, $user_id));
         // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
         return $posts + $comments + $links;
+    }
+
+    /**
+     * Whether any WooCommerce order, of any type or status, names the user
+     * as its customer. Orders may live in WooCommerce's own tables, which
+     * content_count() does not read (wordpress-mcp#1910).
+     */
+    private static function has_orders(int $user_id): bool
+    {
+        if (! function_exists('wc_get_orders') || ! function_exists('wc_get_order_types') || ! function_exists('wc_get_order_statuses')) {
+            return false;
+        }
+        $statuses = wc_get_order_statuses();
+        $found    = wc_get_orders([
+            'customer_id' => $user_id,
+            'type'        => wc_get_order_types(),
+            'status'      => array_merge(is_array($statuses) ? array_keys($statuses) : [], [ 'trash', 'auto-draft', 'checkout-draft' ]),
+            'limit'       => 1,
+            'return'      => 'ids',
+        ]);
+
+        return [] !== $found;
     }
 
     /**

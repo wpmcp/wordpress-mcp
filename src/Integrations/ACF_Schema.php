@@ -156,16 +156,26 @@ class ACF_Schema
                 $errors[] = [ 'field' => (string) $selector, 'message' => 'No ACF field matches this name or key.' ];
                 continue;
             }
-            $unknown = self::unknown_choice($field, $value);
-            if ('' !== $unknown) {
-                $warnings[] = [ 'field' => (string) $selector, 'message' => $unknown ];
+            $notes = [];
+            $wrong = [];
+            $keyed = self::keyed($field, $value, $notes, $wrong);
+            foreach ($wrong as $message) {
+                $errors[] = [ 'field' => (string) $selector, 'message' => $message ];
+            }
+            foreach ($notes as $note) {
+                $warnings[] = [ 'field' => (string) $selector, 'message' => $note ];
             }
             acf_reset_validation_errors();
-            $valid = acf_validate_value($value, $field, 'acf[' . $field['key'] . ']');
-            if (! $valid) {
-                foreach ((array) acf_get_validation_errors() as $error) {
-                    $errors[] = [ 'field' => (string) $selector, 'message' => wp_strip_all_tags((string) ($error['message'] ?? '')) ];
-                }
+            // @phpstan-ignore function.notFound (ACF is not in the analysis stubs.)
+            acf_validate_value($keyed, $field, 'acf[' . (is_string($field['key'] ?? null) ? $field['key'] : '') . ']');
+            // The errors, not the return value: a group, repeater or flexible
+            // content field records its sub-fields' errors and still answers
+            // true for itself.
+            // @phpstan-ignore function.notFound (ACF is not in the analysis stubs.)
+            $found = acf_get_validation_errors(); // false when there are none.
+            foreach (is_array($found) ? $found : [] as $error) {
+                $message  = is_array($error) && is_string($error['message'] ?? null) ? $error['message'] : '';
+                $errors[] = [ 'field' => (string) $selector, 'message' => wp_strip_all_tags($message) ];
             }
         }
         acf_reset_validation_errors();
@@ -217,6 +227,113 @@ class ACF_Schema
     public static function write_warnings(array $fields, int|string $post_id, array $screen = []): array
     {
         return array_intersect_key(self::validate_values($fields, $post_id, $screen), [ 'warnings' => true ]);
+    }
+
+    /**
+     * The value with every sub-field named by its key, at any depth, and the
+     * notes to give about it. $wrong gets what cannot be stored at all: ACF
+     * empties a group or a list of rows that is given text or a number, and
+     * says nothing (an empty value is how a caller clears one). update_field() takes sub-fields by name or key;
+     * ACF's validation reads keys only, and skips the rest unchecked.
+     *
+     * @param array<array-key, mixed> $field
+     * @param list<string>            $notes
+     * @param list<string>            $wrong
+     */
+    private static function keyed(array $field, mixed $value, array &$notes, array &$wrong): mixed
+    {
+        $unknown = self::unknown_choice($field, $value);
+        if ('' !== $unknown) {
+            $notes[] = $unknown;
+        }
+        $type = $field['type'] ?? '';
+        $rows = in_array($type, [ 'repeater', 'flexible_content' ], true);
+        if (! is_array($value)) {
+            if (($rows || 'group' === $type) && null !== $value && '' !== $value && false !== $value) {
+                $name    = is_string($field['name'] ?? null) ? $field['name'] : '';
+                $wrong[] = $rows ? sprintf('"%s" takes a list of rows, not a single value.', $name) : sprintf('"%s" takes its sub-fields as an object, not a single value.', $name);
+            }
+            return $value;
+        }
+        $subs = is_array($field['sub_fields'] ?? null) ? $field['sub_fields'] : [];
+        if ($rows) {
+            $out = [];
+            foreach ($value as $index => $row) {
+                if (! is_array($row)) {
+                    $wrong[] = sprintf('row %s takes its sub-fields as an object, not a single value.', (string) $index);
+                    continue;
+                }
+                $out[ $index ] = self::keyed_row('repeater' === $type ? $subs : self::layout_fields($field, $row['acf_fc_layout'] ?? null), $row, $notes, $wrong);
+            }
+            return $out;
+        }
+
+        return [] === $subs ? $value : self::keyed_row($subs, $value, $notes, $wrong);
+    }
+
+    /**
+     * One group value, or one row of a repeater or flexible content field.
+     *
+     * @param array<array-key, mixed> $subs
+     * @param array<array-key, mixed> $row
+     * @param list<string>            $notes
+     * @param list<string>            $wrong
+     * @return array<array-key, mixed>
+     */
+    private static function keyed_row(array $subs, array $row, array &$notes, array &$wrong): array
+    {
+        $out = [];
+        foreach ($row as $given => $value) {
+            $sub = self::sub_field($subs, (string) $given);
+            if (null === $sub) {
+                $out[ $given ] = $value;
+                if ('acf_fc_layout' !== $given) {
+                    $notes[] = sprintf('"%s" is not a sub-field here, so ACF ignores it.', (string) $given);
+                }
+                continue;
+            }
+            $key = is_string($sub['key'] ?? null) ? $sub['key'] : (string) $given;
+            // Given both ways, ACF writes the one under the key.
+            if ($key === (string) $given || ! array_key_exists($key, $row)) {
+                $out[ $key ] = self::keyed($sub, $value, $notes, $wrong);
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param array<array-key, mixed> $subs
+     * @return array<array-key, mixed>|null
+     */
+    private static function sub_field(array $subs, string $given): ?array
+    {
+        foreach ([ 'key', '_name', 'name' ] as $by) {
+            foreach ($subs as $sub) {
+                if (is_array($sub) && ($sub[ $by ] ?? null) === $given) {
+                    return $sub;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The sub-fields of the layout a flexible content row names.
+     *
+     * @param array<array-key, mixed> $field
+     * @return array<array-key, mixed>
+     */
+    private static function layout_fields(array $field, mixed $name): array
+    {
+        foreach (is_array($field['layouts'] ?? null) ? $field['layouts'] : [] as $layout) {
+            if (is_array($layout) && null !== $name && ($layout['name'] ?? null) === $name && is_array($layout['sub_fields'] ?? null)) {
+                return $layout['sub_fields'];
+            }
+        }
+
+        return [];
     }
 
     /**
