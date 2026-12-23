@@ -3094,7 +3094,16 @@ class Rollback_Service
         $groups = [];
         $owner  = [];
         foreach ($legacy as $entry) {
-            $key   = self::object_identity($entry['snapshot']);
+            $key = self::object_identity($entry['snapshot']);
+            // A user the session created and then edited (wordpress-mcp#1909):
+            // the edits are undone as the user's own group, and the creation
+            // after them, so its refusal is asked about the account the
+            // create left. A user that is gone already has nothing to put
+            // back, so its creation row still stands for every later one.
+            $created_user = User_Creation_Snapshot::OBJECT_TYPE === $entry['snapshot']['object_type'] ? self::int_of($entry['snapshot']['object_id']) : 0;
+            if ($created_user > 0 && false !== get_userdata($created_user)) {
+                $key = User_Creation_Snapshot::OBJECT_TYPE . ':' . $created_user;
+            }
             $group = $owner[ $key ] ?? $key;
             $known = isset($groups[ $group ]);
             if (! $known) {
@@ -3123,9 +3132,10 @@ class Rollback_Service
             // post_date_gmt set) fails the identity check and stays live.
             // A page build-page created and the session then edited
             // (wpmcp-pro#326) likewise, so its undo meets the page as built.
+            // A comment likewise, so the trash holds the text it was posted with.
             if (
                 $known
-                && in_array($groups[ $group ]['snapshot']['object_type'], [ Post_Creation_Snapshot::OBJECT_TYPE, Page_Build_Undo::TYPE ], true)
+                && in_array($groups[ $group ]['snapshot']['object_type'], [ Post_Creation_Snapshot::OBJECT_TYPE, Page_Build_Undo::TYPE, Comment_Creation_Snapshot::OBJECT_TYPE ], true)
                 && $groups[ $group ]['snapshot']['object_type'] !== $entry['snapshot']['object_type']
                 && ! isset($groups[ $group ]['first'][ $key ])
             ) {
@@ -3168,8 +3178,8 @@ class Rollback_Service
             // the session added to it are removed first (issue #598); its
             // refusal is asked then, once they are gone. A created tax rate
             // likewise, so the session's own edits of it are put back first
-            // (issue #761).
-            if (in_array($snapshot['object_type'], [ Menu_Creation_Snapshot::OBJECT_TYPE, Wc_Tax_Rate_Creation_Snapshot::OBJECT_TYPE ], true)) {
+            // (issue #761), and a created user (wordpress-mcp#1909).
+            if (in_array($snapshot['object_type'], [ Menu_Creation_Snapshot::OBJECT_TYPE, User_Creation_Snapshot::OBJECT_TYPE, Wc_Tax_Rate_Creation_Snapshot::OBJECT_TYPE ], true)) {
                 $deferred[ $key ] = $group;
                 continue;
             }

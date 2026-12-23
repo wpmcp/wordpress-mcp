@@ -435,6 +435,26 @@ class Snapshot_Store
         return $out;
     }
 
+    /**
+     * The before-images of every undone operation on one object.
+     *
+     * @return list<string>
+     */
+    public static function undone_blobs(string $object_type, int $object_id): array
+    {
+        /** @var \wpdb $wpdb */
+        global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wpmcp_snapshots is this plugin's own ledger; must see live rows.
+        $blobs = $wpdb->get_col($wpdb->prepare(
+            'SELECT before_blob FROM %i WHERE object_type = %s AND object_id = %d AND rolled_back_at IS NOT NULL',
+            self::table_name(),
+            $object_type,
+            $object_id
+        ));
+
+        return array_values(array_filter($blobs, 'is_string'));
+    }
+
     /** @api pro */
     public static function get_by_operation(string $operation_id): ?array
     {
