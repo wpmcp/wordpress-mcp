@@ -5553,6 +5553,11 @@ class Rollback_Service
                 continue;
             }
             self::$trashed[] = [ 'id' => $post_id, 'post_type' => (string) $current->post_type, 'title' => (string) $current->post_title ];
+            // A trashed variation still counts in its product's stored price
+            // range and stock status until WooCommerce works them out again.
+            if ('product_variation' === $current->post_type) {
+                self::refresh_woocommerce_product($post_id);
+            }
         }
     }
 
