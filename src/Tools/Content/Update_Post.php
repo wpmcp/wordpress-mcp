@@ -123,6 +123,7 @@ class Update_Post
             Post_Status_Guard::assert((string) $post->post_type, sanitize_key((string) $args['status']), false);
             // A code layout goes live through its layout op only (#890, #893).
             Code_Posts::assert_status_allowed($post_id, sanitize_key((string) $args['status']));
+            Post_Status_Guard::assert_schedulable(sanitize_key($args['status']), $post);
             $refusal = Stage_First::status_refusal($post_id, sanitize_key($args['status']));
             if (null !== $refusal) {
                 // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Post_Write_Refused escapes the message it is given.

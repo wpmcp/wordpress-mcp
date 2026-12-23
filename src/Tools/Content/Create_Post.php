@@ -69,6 +69,7 @@ class Create_Post
         }
 
         Post_Status_Guard::assert($post_type, $status, true);
+        Post_Status_Guard::assert_schedulable($status);
 
         $postarr = [
             'post_type'    => $post_type,

@@ -71,4 +71,21 @@ final class Post_Status_Guard
             throw new \RuntimeException(esc_html($denial));
         }
     }
+
+    /**
+     * Refuse "future" for a post without a future date: the content tools set
+     * no date, and WordPress publishes such a post at once.
+     *
+     * @throws \InvalidArgumentException When the post would go live now.
+     */
+    public static function assert_schedulable(string $status, ?\WP_Post $post = null): void
+    {
+        if ('future' !== $status) {
+            return;
+        }
+        $date = $post instanceof \WP_Post ? strtotime($post->post_date_gmt . ' UTC') : false;
+        if (false === $date || $date <= time()) {
+            throw new \InvalidArgumentException('Nothing was written: this tool cannot set a publish date, and without a future date the post would go live at once. Save it as a draft; a person can schedule it in wp-admin.');
+        }
+    }
 }

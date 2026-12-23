@@ -82,6 +82,7 @@ class Import_Content
         $sanitized = [] === $removed ? [] : ['sanitized' => true, 'removed' => array_values(array_unique($removed))];
 
         $created_post_ids = [];
+        $as_draft         = [];
         $meta_refused     = [];
         foreach ($items as $item) {
             $post_type = $item['post_type'] ?? 'post';
@@ -89,6 +90,9 @@ class Import_Content
                 continue;
             }
             $status = in_array($item['status'], self::VALID_STATUSES, true) ? $item['status'] : 'draft';
+            // The file carries no date, and WordPress publishes a scheduled post without one at once.
+            $scheduled = 'future' === $status;
+            $status    = $scheduled ? 'draft' : $status;
 
             $post_id = wp_insert_post(wp_slash([
                 'post_type'    => $post_type,
@@ -112,6 +116,9 @@ class Import_Content
             }
 
             $created_post_ids[] = $post_id;
+            if ($scheduled) {
+                $as_draft[] = $post_id;
+            }
         }
 
         return [
@@ -119,7 +126,7 @@ class Import_Content
             'created_post_ids'  => $created_post_ids,
             'recoverable'       => false,
             'note'              => 'Content creation is not automatically reversible. Use delete-post with each id in created_post_ids to undo.',
-        ] + $sanitized + ([] === $meta_refused ? [] : [ 'meta_refused' => $meta_refused ]);
+        ] + ([] === $as_draft ? [] : [ 'scheduled_as_draft' => $as_draft ]) + $sanitized + ([] === $meta_refused ? [] : [ 'meta_refused' => $meta_refused ]);
     }
 
     /**
