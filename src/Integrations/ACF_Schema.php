@@ -157,7 +157,11 @@ class ACF_Schema
                 continue;
             }
             $notes = [];
-            $keyed = self::keyed($field, $value, $notes);
+            $wrong = [];
+            $keyed = self::keyed($field, $value, $notes, $wrong);
+            foreach ($wrong as $message) {
+                $errors[] = [ 'field' => (string) $selector, 'message' => $message ];
+            }
             foreach ($notes as $note) {
                 $warnings[] = [ 'field' => (string) $selector, 'message' => $note ];
             }
@@ -227,34 +231,44 @@ class ACF_Schema
 
     /**
      * The value with every sub-field named by its key, at any depth, and the
-     * notes to give about it. update_field() takes sub-fields by name or key;
+     * notes to give about it. $wrong gets what cannot be stored at all: ACF
+     * empties a group or a list of rows that is given text or a number, and
+     * says nothing (an empty value is how a caller clears one). update_field() takes sub-fields by name or key;
      * ACF's validation reads keys only, and skips the rest unchecked.
      *
      * @param array<array-key, mixed> $field
      * @param list<string>            $notes
+     * @param list<string>            $wrong
      */
-    private static function keyed(array $field, mixed $value, array &$notes): mixed
+    private static function keyed(array $field, mixed $value, array &$notes, array &$wrong): mixed
     {
         $unknown = self::unknown_choice($field, $value);
         if ('' !== $unknown) {
             $notes[] = $unknown;
         }
-        if (! is_array($value)) {
-            return $value;
-        }
         $type = $field['type'] ?? '';
-        if ('flexible_content' === $type) {
-            return array_map(static fn (mixed $row): mixed => is_array($row) ? self::keyed_row(self::layout_fields($field, $row['acf_fc_layout'] ?? null), $row, $notes) : $row, $value);
-        }
-        $subs = $field['sub_fields'] ?? null;
-        if (! is_array($subs) || [] === $subs) {
+        $rows = in_array($type, [ 'repeater', 'flexible_content' ], true);
+        if (! is_array($value)) {
+            if (($rows || 'group' === $type) && null !== $value && '' !== $value && false !== $value) {
+                $name    = is_string($field['name'] ?? null) ? $field['name'] : '';
+                $wrong[] = $rows ? sprintf('"%s" takes a list of rows, not a single value.', $name) : sprintf('"%s" takes its sub-fields as an object, not a single value.', $name);
+            }
             return $value;
         }
-        if ('repeater' === $type) {
-            return array_map(static fn (mixed $row): mixed => is_array($row) ? self::keyed_row($subs, $row, $notes) : $row, $value);
+        $subs = is_array($field['sub_fields'] ?? null) ? $field['sub_fields'] : [];
+        if ($rows) {
+            $out = [];
+            foreach ($value as $index => $row) {
+                if (! is_array($row)) {
+                    $wrong[] = sprintf('row %s takes its sub-fields as an object, not a single value.', (string) $index);
+                    continue;
+                }
+                $out[ $index ] = self::keyed_row('repeater' === $type ? $subs : self::layout_fields($field, $row['acf_fc_layout'] ?? null), $row, $notes, $wrong);
+            }
+            return $out;
         }
 
-        return self::keyed_row($subs, $value, $notes);
+        return [] === $subs ? $value : self::keyed_row($subs, $value, $notes, $wrong);
     }
 
     /**
@@ -263,9 +277,10 @@ class ACF_Schema
      * @param array<array-key, mixed> $subs
      * @param array<array-key, mixed> $row
      * @param list<string>            $notes
+     * @param list<string>            $wrong
      * @return array<array-key, mixed>
      */
-    private static function keyed_row(array $subs, array $row, array &$notes): array
+    private static function keyed_row(array $subs, array $row, array &$notes, array &$wrong): array
     {
         $out = [];
         foreach ($row as $given => $value) {
@@ -280,7 +295,7 @@ class ACF_Schema
             $key = is_string($sub['key'] ?? null) ? $sub['key'] : (string) $given;
             // Given both ways, ACF writes the one under the key.
             if ($key === (string) $given || ! array_key_exists($key, $row)) {
-                $out[ $key ] = self::keyed($sub, $value, $notes);
+                $out[ $key ] = self::keyed($sub, $value, $notes, $wrong);
             }
         }
 
