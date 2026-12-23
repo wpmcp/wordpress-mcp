@@ -1696,15 +1696,19 @@ final class Amelia_Pack
         // appointment's messages) through Action Scheduler and runs them
         // from a loopback request, outside the hold above (issue #962).
         // Answering 0 for Amelia's own async actions makes Amelia run them
-        // inline, as it does when Action Scheduler is not ready.
+        // inline, as it does when Action Scheduler is not ready. Amelia
+        // 2.4.17 schedules a single action instead (issue #1911).
         $inline = static function ($pre, $hook, $action_args = [], $group = '') {
             unset($action_args);
             return 'amelia' === (string) $group && 0 === strpos((string) $hook, 'amelia_') ? 0 : $pre;
         };
 
+        $inline_single = static fn (mixed $pre, mixed $timestamp, mixed $hook, mixed $action_args = [], mixed $group = ''): mixed => $inline($pre, $hook, $action_args, $group);
+
         add_filter('amelia_manipulate_email_data', $email, PHP_INT_MAX);
         add_filter('amelia_manipulate_sms_data', $sms, PHP_INT_MAX);
         add_filter('pre_as_enqueue_async_action', $inline, PHP_INT_MAX, 4);
+        add_filter('pre_as_schedule_single_action', $inline_single, PHP_INT_MAX, 5);
         try {
             $result = Amelia_Rows_Snapshot::tracked($operation_id, $write, $id_of);
         } catch (Operation_Error $e) {
@@ -1717,6 +1721,7 @@ final class Amelia_Pack
             remove_filter('amelia_manipulate_email_data', $email, PHP_INT_MAX);
             remove_filter('amelia_manipulate_sms_data', $sms, PHP_INT_MAX);
             remove_filter('pre_as_enqueue_async_action', $inline, PHP_INT_MAX);
+            remove_filter('pre_as_schedule_single_action', $inline_single, PHP_INT_MAX);
         }
         return [ $result, [ 'sent' => $sent, 'held' => $held ] ];
     }
