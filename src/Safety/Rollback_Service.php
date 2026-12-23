@@ -196,6 +196,14 @@ class Rollback_Service
     private static array $skipped = [];
 
     /**
+     * The objects the most recent undo put back without being able to see
+     * changes made outside WPMCP (wordpress-mcp#1913).
+     *
+     * @var list<string>
+     */
+    private static array $not_checked = [];
+
+    /**
      * The pages the most recent undo of a global class write could not put
      * back because their linked undo points were pruned (wpmcp-pro#765), so
      * rollback-operation reports a partial restore naming them.
@@ -1380,6 +1388,19 @@ class Rollback_Service
     }
 
     /**
+     * Return and clear the objects ("type id") the most recent undo put back
+     * without checking for changes made outside WPMCP.
+     *
+     * @return list<string>
+     */
+    public static function take_not_checked(): array
+    {
+        $names             = self::$not_checked;
+        self::$not_checked = [];
+        return $names;
+    }
+
+    /**
      * Return and clear the objects the most recent non_conflicting undo skipped.
      *
      * @return array<int, array<string, mixed>>
@@ -1459,8 +1480,8 @@ class Rollback_Service
 
     /**
      * $snapshot limited to the parts its object's conflict entry restores
-     * (Rollback_Conflicts::restore_keys()); a post snapshot only, and only
-     * when the entry has a footprint.
+     * (Rollback_Conflicts::restore_keys()); a post, term, user or comment
+     * snapshot only, and only when the entry has a footprint.
      *
      * @param array<array-key, mixed>                $snapshot
      * @param array<string, array<int, string>|null> $restore_keys
@@ -1468,7 +1489,12 @@ class Rollback_Service
      */
     private static function scoped(array $snapshot, array $restore_keys): array
     {
-        if ('post' !== ($snapshot['object_type'] ?? null)) {
+        $type = self::str_of($snapshot['object_type'] ?? '');
+        if (in_array($type, Conflict_State::PART_TYPES, true)) {
+            $keys = $restore_keys[ $type . ':' . self::str_of($snapshot['object_id'] ?? '') ] ?? null;
+            return is_array($keys) ? Conflict_State::limited_to($snapshot, $keys) : $snapshot;
+        }
+        if ('post' !== $type) {
             return $snapshot;
         }
         $keys = $restore_keys[ 'post:' . self::str_of($snapshot['object_id'] ?? '') ] ?? null;
@@ -1840,6 +1866,7 @@ class Rollback_Service
         foreach (Rollback_Conflicts::take_back_notes($operation_id, $entries) as $note) {
             self::warn($note);
         }
+        self::$not_checked = Rollback_Conflicts::not_checked($entries);
         // Claimed before it is applied, atomically, so two undos racing for
         // the same operation cannot both apply it. Released again when the
         // restore throws, or when a file restore is refused by its own site
@@ -2907,6 +2934,8 @@ class Rollback_Service
             }
         }
 
+        self::$not_checked = Rollback_Conflicts::not_checked($entries);
+
         // The theme options a session puts back must leave a sound template
         // and stylesheet pair, or nothing is restored (issue #869).
         $theme_refusal = self::session_theme_refusal($session_id, $live);
@@ -3057,7 +3086,7 @@ class Rollback_Service
             // same widget in different ways; only a reverse-chronological
             // unwind lands on the pre-session manifest.
             if (self::is_session_reverse_snapshot($snapshot)) {
-                if (self::claim_and_apply($snapshot, [ $row_id ], false, 'operation ' . $r['operation_id'])) {
+                if (self::claim_and_apply(self::scoped($snapshot, $restore_keys), [ $row_id ], false, 'operation ' . self::str_of($r['operation_id'] ?? ''))) {
                     $count++;
                 }
                 continue;
@@ -3104,6 +3133,13 @@ class Rollback_Service
             if ($created_user > 0 && false !== get_userdata($created_user)) {
                 $key = User_Creation_Snapshot::OBJECT_TYPE . ':' . $created_user;
             }
+            // A status change of an order the session created belongs to the
+            // creation (wordpress-mcp#1918), or it would bring the order back
+            // out of the trash.
+            if (Store_Parts::ORDER_STATUS === $entry['snapshot']['object_type']) {
+                $order = Wc_Order_Snapshot::TYPE . ':' . self::int_of($entry['snapshot']['object_id']);
+                $key   = Wc_Order_Snapshot::CREATE_TYPE === ($groups[ $order ]['snapshot']['object_type'] ?? '') ? $order : $key;
+            }
             $group = $owner[ $key ] ?? $key;
             $known = isset($groups[ $group ]);
             if (! $known) {
@@ -3146,6 +3182,16 @@ class Rollback_Service
             }
         }
 
+        $groups = self::linked_newest_first($groups);
+
+        // Posts the undo of a creation deletes below with their creation: a
+        // menu item build-page placed, a step a funnel write added. The undo
+        // of the session's edit of one must not bring it back.
+        $deleted      = [];
+        $note_deleted = static function (mixed $id) use (&$deleted): void {
+            $deleted[] = is_numeric($id) ? 'post:' . (int) $id : '';
+        };
+        add_action('deleted_post', $note_deleted);
         $deferred     = [];
         $theme_groups = [];
         foreach ($groups as $key => $group) {
@@ -3153,6 +3199,13 @@ class Rollback_Service
                 continue;
             }
             $snapshot = $group['snapshot'];
+            if ('post' === $snapshot['object_type'] && in_array($key, $deleted, true) && null === get_post(self::int_of($snapshot['object_id'] ?? 0))) {
+                if (Snapshot_Store::claim_rows($group['live'])) {
+                    $count               += count($group['live']);
+                    self::$rows_restored += count($group['live']);
+                }
+                continue;
+            }
             // As before #593, the later rows of a refused group still count
             // (they are deduped onto it) and only the refused row does not.
             // None of them is recorded as undone.
@@ -3233,6 +3286,7 @@ class Rollback_Service
                 $count += count($group['live']);
             }
         }
+        remove_action('deleted_post', $note_deleted);
         foreach (Term_Restore::remove_created($created_terms) as $warning) {
             self::warn($warning);
         }
@@ -3249,6 +3303,34 @@ class Rollback_Service
     {
         return in_array($snapshot['object_type'], [ 'db_rows', 'db_cleanup', 'acf_options', 'option_set', 'redirection_item', 'plugin_table_rows', 'buddypress_rows', 'bbpress_posts', 'crm_rows', 'funnelkit_automations', 'funnelkit_experiment', 'amelia_rows', 'helpdesk_ticket', 'action_scheduler', 'surecart_object', Wc_Shipping_Zone_Snapshot::TYPE, Wc_Shipping_Zone_Snapshot::CREATE_TYPE ], true)
             || self::is_compiled_widget_snapshot($snapshot);
+    }
+
+    /**
+     * A session's groups with its orders, bookings and memberships newest
+     * first, each in a place one of them held (wordpress-mcp#1918): changing
+     * one moves the status of those linked to it, so the later one's undo
+     * point holds what the earlier change did, and must not be put back last.
+     *
+     * @template T of array
+     * @param array<string, T> $groups
+     * @return array<string, T>
+     */
+    private static function linked_newest_first(array $groups): array
+    {
+        $linked = [];
+        foreach ($groups as $key => $group) {
+            if (in_array(self::map_of($group['snapshot'] ?? null)['object_type'] ?? '', Store_Parts::LINKED, true)) {
+                $linked[] = $key;
+            }
+        }
+        $places = $linked;
+        $out    = [];
+        foreach (array_keys($groups) as $key) {
+            $take         = in_array($key, $places, true) ? array_pop($linked) ?? $key : $key;
+            $out[ $take ] = $groups[ $take ];
+        }
+
+        return $out;
     }
 
     /**
@@ -3763,6 +3845,10 @@ class Rollback_Service
     private static function apply_user_snapshot(array $snapshot): void
     {
         $user_id = (int) $snapshot['object_id'];
+        if (false === get_userdata($user_id)) {
+            self::warn(sprintf('user %d no longer exists, so nothing was restored.', $user_id));
+            return;
+        }
 
         if (! empty($snapshot['data']['fields'])) {
             // wp_update_user() unslashes; the snapshot holds raw stored values.
@@ -5058,6 +5144,12 @@ class Rollback_Service
         self::refresh_woocommerce_lookup_row($object_id);
 
         if ('product_variation' !== $post_type) {
+            // WooCommerce names a variation after its product as it reads it,
+            // so an undone rename reaches the variations here.
+            foreach (Creation_Targets::variations($object_id) as $variation_id) {
+                clean_post_cache($variation_id);
+                wc_get_product($variation_id);
+            }
             return;
         }
 

@@ -78,6 +78,12 @@ class Rollback_Session
         if ([] !== $trashed) {
             $out['moved_to_trash'] = $trashed;
         }
+        // Types with no "changed since" check: later WPMCP operations were
+        // looked for, changes made outside it were not (wordpress-mcp#1913).
+        $not_checked = Rollback_Service::take_not_checked();
+        if ([] !== $not_checked) {
+            $out['outside_changes_not_checked'] = $not_checked;
+        }
         $recovery = Rollback_Service::take_recovery();
         if (null !== $recovery) {
             $out['forced']           = true;

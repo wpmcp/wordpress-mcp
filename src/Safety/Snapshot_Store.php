@@ -301,8 +301,11 @@ class Snapshot_Store
         }
 
         Operation_Context::recorded_under($operation_id, $session_id);
+        $row_id = $wpdb instanceof \wpdb ? $wpdb->insert_id : 0;
+        Creation_Targets::noted($operation_id, $snapshot);
+        Own_Changes::on_rows($snapshot);
 
-        return (int) $wpdb->insert_id;
+        return $row_id;
     }
 
     /**
@@ -408,7 +411,7 @@ class Snapshot_Store
         if (is_int($object_id) || ctype_digit($object_id)) {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wpmcp_snapshots is this plugin's own ledger; must see live rows.
             $rows = $wpdb->get_results($wpdb->prepare(
-                'SELECT operation_id, session_id, tool_name, user_id, created_at, after_hash FROM %i WHERE object_type = %s AND object_id = %d AND id > %d AND rolled_back_at IS NULL ORDER BY id DESC LIMIT %d',
+                'SELECT id, operation_id, session_id, tool_name, user_id, created_at, after_hash FROM %i WHERE object_type = %s AND object_id = %d AND id > %d AND rolled_back_at IS NULL ORDER BY id DESC LIMIT %d',
                 self::table_name(),
                 $object_type,
                 (int) $object_id,
@@ -418,7 +421,7 @@ class Snapshot_Store
         } else {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wpmcp_snapshots is this plugin's own ledger; must see live rows.
             $rows = $wpdb->get_results($wpdb->prepare(
-                'SELECT operation_id, session_id, tool_name, user_id, created_at, after_hash FROM %i WHERE object_type = %s AND object_ref = %s AND id > %d AND rolled_back_at IS NULL ORDER BY id DESC LIMIT %d',
+                'SELECT id, operation_id, session_id, tool_name, user_id, created_at, after_hash FROM %i WHERE object_type = %s AND object_ref = %s AND id > %d AND rolled_back_at IS NULL ORDER BY id DESC LIMIT %d',
                 self::table_name(),
                 $object_type,
                 $object_id,
@@ -433,6 +436,63 @@ class Snapshot_Store
         }
 
         return $out;
+    }
+
+    /**
+     * The posts live creations made: post id => operation id, newest last.
+     *
+     * @param list<string> $types The creation types.
+     * @return array<int, string>
+     */
+    public static function live_creations(array $types): array
+    {
+        $wpdb = $GLOBALS['wpdb'] ?? null;
+        if (! $wpdb instanceof \wpdb) {
+            return [];
+        }
+        $out = [];
+        foreach ($types as $type) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wpmcp_snapshots is this plugin's own ledger; must see live rows.
+            $rows = $wpdb->get_results($wpdb->prepare('SELECT object_id, operation_id FROM %i WHERE object_type = %s AND rolled_back_at IS NULL ORDER BY id', self::table_name(), $type), ARRAY_A);
+            foreach ($rows ?? [] as $row) {
+                if (is_numeric($row['object_id'] ?? null) && is_string($row['operation_id'] ?? null)) {
+                    $out[ (int) $row['object_id'] ] = $row['operation_id'];
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /** The id of the newest ledger row, 0 when there is none. */
+    public static function newest_id(): int
+    {
+        $wpdb = $GLOBALS['wpdb'] ?? null;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wpmcp_snapshots is this plugin's own ledger; must see live rows.
+        $id = $wpdb instanceof \wpdb ? $wpdb->get_var($wpdb->prepare('SELECT MAX(id) FROM %i', self::table_name())) : 0;
+        return is_numeric($id) ? (int) $id : 0;
+    }
+
+    /**
+     * The id of the newest operation on an object, older than row $before_id,
+     * that was undone after $since (GMT, as stored), or ''.
+     */
+    public static function undone_since(string $object_type, int|string $object_id, int $before_id, string $since): string
+    {
+        $wpdb = $GLOBALS['wpdb'] ?? null;
+        if (! $wpdb instanceof \wpdb || '' === $since) {
+            return '';
+        }
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wpmcp_snapshots is this plugin's own ledger; must see live rows.
+        return (string) $wpdb->get_var($wpdb->prepare(
+            'SELECT operation_id FROM %i WHERE object_type = %s AND %i = %s AND id < %d AND rolled_back_at > %s ORDER BY id DESC LIMIT 1',
+            self::table_name(),
+            $object_type,
+            is_int($object_id) || ctype_digit($object_id) ? 'object_id' : 'object_ref',
+            (string) $object_id,
+            $before_id,
+            $since
+        ));
     }
 
     /**

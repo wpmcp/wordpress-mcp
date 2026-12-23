@@ -23,8 +23,9 @@ if (! defined('ABSPATH')) {
  * - conflict: it changed since (a person, another plugin, or a later WPMCP
  *   operation, listed in later_operations); the undo would overwrite that;
  * - unchecked: no fingerprint exists for its type (anything but posts and
- *   options). Restored as before, and reported as unchecked, never as
- *   conflict-free. A build-page undo point is checked on its own terms
+ *   options) and the ledger holds no later operation of another session on
+ *   it (one makes it a conflict, ledger_entry()). Restored as before, and
+ *   reported as unchecked, never as conflict-free. A build-page undo point is checked on its own terms
  *   (page_build_entry(), wpmcp-pro#326): the page it would delete is a
  *   conflict once it was published or edited since the build;
  * - legacy: an undo point recorded by released 2.0.x (before conflict
@@ -169,13 +170,146 @@ final class Rollback_Conflicts
                 // checked as the post's own entry, and put back before the
                 // page is deleted (wpmcp-pro#326).
                 $edits           = $live[ 'post:' . self::str($id) ] ?? [];
-                $entries[ $key ] = self::page_build_entry($object_rows[0], $id, [] !== $edits && self::int($edits[0]['id'] ?? 0) > self::int($object_rows[0]['id'] ?? 0));
+                $entries[ $key ] = self::creation_entry(self::page_build_entry($object_rows[0], $id, [] !== $edits && self::int($edits[0]['id'] ?? 0) > self::int($object_rows[0]['id'] ?? 0)), $object_rows[0]);
                 continue;
             }
-            $entries[ $key ] = self::entry($object_rows, $oldest[ $key ], $type, $id);
+            $entries[ $key ] = self::creation_entry(self::entry($object_rows, $oldest[ $key ], $type, $id), $object_rows[0]);
         }
 
         return array_values($entries);
+    }
+
+    /**
+     * The entry of a creation, a conflict when another session changed what
+     * it made since: the undo would take that work away with the object
+     * (wordpress-mcp#1917). The creating session's own edits go with it.
+     *
+     * @param array<string, mixed>    $entry
+     * @param array<array-key, mixed> $row
+     * @return array<string, mixed>
+     */
+    private static function creation_entry(array $entry, array $row): array
+    {
+        if ('conflict' === $entry['status']) {
+            return $entry;
+        }
+        $changed  = [];
+        $by_hand  = [];
+        $snapshot = self::snapshot_of($row) ?? [];
+        foreach (Creation_Targets::of($snapshot) as [ $type, $id ]) {
+            $later = Snapshot_Store::later_operations($type, $id, self::int($row['id'] ?? 0), self::LATER_LIMIT);
+            if ([] !== $later && ! self::only_own_session($row, $later) && (Post_Creation_Snapshot::OBJECT_TYPE === $type || ! self::later_left_nothing($later, $type, $id))) {
+                array_push($changed, ...$later);
+            } elseif (false === self::as_created([ 'snapshot' => $snapshot ] + $row, $type, $id)) {
+                $by_hand[] = $type . ' ' . $id;
+            }
+        }
+        if ([] === $changed && [] !== $by_hand) {
+            $entry['status']           = 'conflict';
+            $entry['current_hash']     = hash('sha256', 'by hand:' . implode(',', $by_hand));
+            $entry['later_operations'] = [];
+            $entry['reason']           = sprintf('%s changed since this operation created it, outside WPMCP (a person in an editor, another plugin or a direct write), and undoing the creation would take that away too', implode(', ', $by_hand));
+            return $entry;
+        }
+        if ([] === $changed) {
+            // An import's file and post were compared, so it is not one to list in not_checked().
+            $entry['creation_checked'] = [] !== Creation_Targets::recorded($snapshot, 'post', self::int($row['object_id'] ?? 0));
+            return $entry;
+        }
+        $entry['status']           = 'conflict';
+        $entry['current_hash']     = hash('sha256', 'later:' . implode(',', array_map(static fn (array $op): string => self::str($op['operation_id'] ?? ''), $changed)));
+        $entry['later_operations'] = self::later_list($changed);
+        $entry['reason']           = 'another session changed what this operation created, and undoing the creation would take that away too; undo the listed operations first, newest first';
+
+        return $entry;
+    }
+
+    /**
+     * Whether an object still is what its creation left, and the later
+     * operations recorded on it after that; null when nothing was recorded
+     * to compare.
+     *
+     * @param array<array-key, mixed> $row The creation's ledger row.
+     */
+    public static function as_created(array $row, string $type, int|string $id): ?bool
+    {
+        $snapshot = self::snapshot_of($row) ?? [];
+        $expected = Creation_Targets::recorded($snapshot, $type, $id);
+        if ([] === $expected) {
+            return null;
+        }
+        $after = max(self::int($row['id'] ?? 0), Creation_Targets::as_of($snapshot, $type, $id));
+        foreach (array_reverse(self::later_on_object($type, $id, $after)) as $op) {
+            $stored = Snapshot_Store::get_by_operation(self::str($op['operation_id'] ?? ''));
+            $scope  = Conflict_State::scope(is_array($stored['snapshot'] ?? null) ? $stored['snapshot'] : []);
+            if (null === $scope) {
+                return null;
+            }
+            $expected = array_merge($expected, $scope);
+        }
+        $expected = self::on_type($expected, $type);
+
+        return self::same(Conflict_State::current($type, $id, array_map('strval', array_keys($expected))), $expected);
+    }
+
+    /**
+     * The later operations on an object, whichever type they were recorded
+     * under (Store_Parts::same_object()), newest first.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private static function later_on_object(string $type, int|string $id, int $after): array
+    {
+        $later = Snapshot_Store::later_operations($type, $id, $after, self::LATER_LIMIT);
+        foreach (Store_Parts::same_object($type) as $other) {
+            $later = array_merge($later, Snapshot_Store::later_operations($other, $id, $after, self::LATER_LIMIT));
+        }
+        usort($later, static fn (array $a, array $b): int => self::int($b['id'] ?? 0) <=> self::int($a['id'] ?? 0));
+
+        return $later;
+    }
+
+    /**
+     * Whether $row's session and user later changed, and did not undo,
+     * another object of the same order (Store_Parts::order_of()).
+     *
+     * @param array<array-key, mixed> $row
+     */
+    private static function session_changed_linked(array $row): bool
+    {
+        $snapshot = is_array($row['snapshot'] ?? null) ? $row['snapshot'] : [];
+        $order    = Store_Parts::order_of($snapshot);
+        if ($order <= 0) {
+            return false;
+        }
+        foreach (Snapshot_Store::list_by_session(self::str($row['session_id'] ?? '')) as $later) {
+            if (
+                ! is_array($later)
+                || self::int($later['id'] ?? 0) <= self::int($row['id'] ?? 0)
+                || self::int($later['user_id'] ?? 0) !== self::int($row['user_id'] ?? 0)
+                || ! in_array($later['object_type'] ?? '', Store_Parts::TYPES, true)
+                || null !== ($later['rolled_back_at'] ?? null)
+            ) {
+                continue;
+            }
+            $stored = Snapshot_Store::get_by_operation(self::str($later['operation_id'] ?? ''));
+            if (is_array($stored['snapshot'] ?? null) && Store_Parts::order_of($stored['snapshot']) === $order) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Expected hashes without the existence keys other types added.
+     *
+     * @param array<string, string> $expected
+     * @return array<string, string>
+     */
+    private static function on_type(array $expected, string $type): array
+    {
+        return array_diff_key($expected, array_flip(Store_Parts::same_object($type)));
     }
 
     /**
@@ -259,8 +393,7 @@ final class Rollback_Conflicts
             'restore_keys'  => null,
         ];
         if (! Conflict_State::supports($type, $id)) {
-            $entry['reason'] = 'no conflict fingerprint exists for this object type';
-            return $entry;
+            return self::ledger_entry($entry, $rows, $oldest, $type, $id);
         }
         foreach ($rows as $r) {
             $invalid = self::invalid_reason($r);
@@ -268,6 +401,16 @@ final class Rollback_Conflicts
                 $entry['status'] = self::INVALID;
                 $entry['reason'] = sprintf('undo point %s %s, so it cannot be checked; it is never restored by this build', self::str($r['operation_id'] ?? ''), $invalid);
                 return $entry;
+            }
+        }
+        // Terms, users and comments kept no fingerprint before
+        // wordpress-mcp#1914; a chain holding such a point is checked
+        // through the ledger, as it was.
+        if (in_array($type, Conflict_State::PART_TYPES, true)) {
+            foreach ($rows as $r) {
+                if (null === Conflict_State::scope(is_array($r['snapshot'] ?? null) ? $r['snapshot'] : [])) {
+                    return self::ledger_entry($entry, $rows, $oldest, $type, $id);
+                }
             }
         }
         // Any live undo point of the object with no fingerprint at all: no
@@ -293,6 +436,136 @@ final class Rollback_Conflicts
     }
 
     /**
+     * An entry of a type without a fingerprint. What changed outside WPMCP
+     * cannot be known, but the ledger names the later operations on the
+     * object: one of another session is a conflict like any other, since the
+     * undo would put the older state over it (wordpress-mcp#1913). Those of
+     * the same session are taken back with it, and the undo says so.
+     * An object with no id of its own (0, empty, or the one id every
+     * database cleanup shares) names no object two operations have in
+     * common, so it stays unchecked.
+     *
+     * An operation made before another one was undone holds that undone
+     * change in its before-image, so undoing it would bring the change
+     * back: also a conflict (wordpress-mcp#1914).
+     *
+     * @param array<string, mixed>                $entry
+     * @param array<int, array<array-key, mixed>> $rows   Live rows, newest first.
+     * @param array<array-key, mixed>             $oldest The oldest row of the set, undone ones included.
+     * @return array<string, mixed>
+     */
+    private static function ledger_entry(array $entry, array $rows, array $oldest, string $type, int|string $id): array
+    {
+        $row             = $rows[0];
+        $entry['reason'] = in_array($type, Conflict_State::PART_TYPES, true)
+            ? 'the undo point was recorded before this object type kept what a write left'
+            : 'no conflict fingerprint exists for this object type';
+        if (in_array($id, [ 0, '0', '' ], true) || Db_Cleanup_Snapshot::TYPE === $type) {
+            return $entry;
+        }
+        $undone = self::undone_after($oldest, $type, $id);
+        if ('' !== $undone) {
+            $entry['status']           = 'conflict';
+            $entry['current_hash']     = hash('sha256', 'undone:' . $undone);
+            $entry['later_operations'] = [];
+            $entry['reason']           = sprintf('operation %s was undone after this one was made, and undoing this one would bring that change back', $undone);
+            return $entry;
+        }
+        $later = Snapshot_Store::later_operations($type, $id, self::int($row['id'] ?? 0), self::LATER_LIMIT);
+        if ([] === $later) {
+            return $entry;
+        }
+        $ids = array_map(static fn (array $r): string => self::str($r['operation_id'] ?? ''), $later);
+        if (self::only_own_session($row, $later)) {
+            $entry['also_takes_back'] = $ids;
+            return $entry;
+        }
+        if (self::later_left_nothing($later, $type, $id)) {
+            return $entry;
+        }
+        $entry['status']           = 'conflict';
+        $entry['current_hash']     = hash('sha256', 'later:' . implode(',', $ids));
+        $entry['later_operations'] = self::later_list($later);
+        $entry['reason']           = 'later WPMCP operations changed it, and are listed; a change made outside WPMCP cannot be detected for this object type';
+
+        return $entry;
+    }
+
+    /**
+     * The newest operation on the object older than $oldest that was undone
+     * after $oldest was made, or ''. No loss when the object already is as
+     * $oldest found it. The times have a resolution of one second, so an undo
+     * in the very second $oldest was made is not counted.
+     *
+     * @param array<array-key, mixed> $oldest
+     */
+    private static function undone_after(array $oldest, string $type, int|string $id): string
+    {
+        $undone = Snapshot_Store::undone_since($type, $id, self::int($oldest['id'] ?? 0), self::str($oldest['created_at'] ?? ''));
+        $image  = self::snapshot_of($oldest);
+        if ('' === $undone || null === $image) {
+            return '';
+        }
+        try {
+            return self::is_as_found($image, $type, $id) ? '' : $undone;
+        } catch (\Throwable $e) {
+            return $undone;
+        }
+    }
+
+    /**
+     * Whether the object is now as a before-image holds it. Terms, users and
+     * comments are compared part by part, since their writes keep extra
+     * notes in the snapshot; any other type must match exactly.
+     *
+     * @param array<array-key, mixed> $image
+     */
+    private static function is_as_found(array $image, string $type, int|string $id): bool
+    {
+        if (in_array($type, Conflict_State::PART_TYPES, true) && ! in_array($type, Row_Parts::TYPES, true)) {
+            return [] === Conflict_State::differences($image, $type, $id);
+        }
+        return Snapshot::serialize(self::bare($image)) === Snapshot::serialize(Snapshot::capture($type, $id));
+    }
+
+    /**
+     * A snapshot without the scope recorded in it after the capture.
+     *
+     * @param array<array-key, mixed> $snapshot
+     * @return array<array-key, mixed>
+     */
+    private static function bare(array $snapshot): array
+    {
+        if (is_array($snapshot['data'] ?? null)) {
+            unset($snapshot['data'][ Conflict_State::SCOPE_KEY ]);
+        }
+        return $snapshot;
+    }
+
+    /**
+     * Whether the later operations left the object as they found it: the
+     * oldest one's before-image equals the object now (an enrollment of
+     * somebody already enrolled, or an edit put back since). Anything that
+     * cannot be read or compared counts as a change.
+     *
+     * @param array<int, array<string, mixed>> $later Newest first.
+     */
+    private static function later_left_nothing(array $later, string $type, int|string $id): bool
+    {
+        $first = $later[ count($later) - 1 ] ?? null;
+        if (null === $first || count($later) >= self::LATER_LIMIT) {
+            return false;
+        }
+        try {
+            $row    = Snapshot_Store::get_by_operation(self::str($first['operation_id'] ?? ''));
+            $before = is_array($row) ? self::snapshot_of($row) : null;
+            return null !== $before && self::is_as_found($before, $type, $id);
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
      * An entry checked by scope: each key the undo points cover must still
      * hold what the newest of them that covers it left.
      *
@@ -308,19 +581,27 @@ final class Rollback_Conflicts
         foreach (array_reverse($scopes) as $scope) {
             $expected = array_merge($expected, (array) $scope);
         }
-        $keys    = array_map('strval', array_keys($expected));
-        $current = Conflict_State::current($type, $id, $keys);
+        $restored = array_map('strval', array_keys($expected));
+        $expected = Conflict_State::still_expected($type, $id, $expected);
+        $keys     = array_map('strval', array_keys($expected));
+        $current  = Conflict_State::current($type, $id, $keys);
 
-        $entry['restore_keys']  = $keys;
+        $entry['restore_keys']  = $restored;
         $entry['expected_hash'] = Conflict_State::digest($expected);
         $entry['current_hash']  = Conflict_State::digest($current);
         if (self::same($current, $expected)) {
             $entry['status'] = 'unchanged';
             return $entry;
         }
+        // A deleted user is never brought back, so nothing can be lost.
+        if ('user' === $type && false === get_userdata((int) $id)) {
+            $entry['status'] = 'unchanged';
+            $entry['reason'] = 'the user was deleted since, and an undo does not bring one back';
+            return $entry;
+        }
 
         $row   = $rows[0];
-        $later = Snapshot_Store::later_operations($type, $id, self::int($row['id'] ?? 0), self::LATER_LIMIT);
+        $later = self::later_on_object($type, $id, self::int($row['id'] ?? 0));
         // Only the same session's own later operations, by the same user,
         // changed it, and nothing else did after them: undoing to this
         // operation's before-image takes them back too, exactly as
@@ -337,10 +618,13 @@ final class Rollback_Conflicts
                 }
                 $taken = array_merge($taken, $scope);
             }
+            $taken      = self::on_type($taken, $type);
+            $taken_all  = array_map('strval', array_keys($taken));
+            $taken      = Conflict_State::still_expected($type, $id, $taken);
             $taken_keys = array_map('strval', array_keys($taken));
             if ($fine && self::same(Conflict_State::current($type, $id, $taken_keys), $taken)) {
                 $entry['status']          = 'unchanged';
-                $entry['restore_keys']    = $taken_keys;
+                $entry['restore_keys']    = $taken_all;
                 $entry['expected_hash']   = Conflict_State::digest($taken);
                 $entry['also_takes_back'] = array_map(static fn (array $r): string => self::str($r['operation_id'] ?? ''), $later);
                 return $entry;
@@ -356,8 +640,14 @@ final class Rollback_Conflicts
             return $entry;
         }
 
+        $changed = array_values(array_filter($keys, static fn (string $k): bool => ($current[ $k ] ?? '') !== ($expected[ $k ] ?? '')));
+        if (Store_Parts::moved_by_link($changed) && self::session_changed_linked($row)) {
+            $entry['reason'] = 'the same session later changed an order, booking, membership or subscription linked to it, which can move its status; whether someone else moved it too cannot be told';
+            return $entry;
+        }
+
         $entry['status']           = 'conflict';
-        $entry['changed']          = array_values(array_filter($keys, static fn (string $k): bool => ($current[ $k ] ?? '') !== ($expected[ $k ] ?? '')));
+        $entry['changed']          = $changed;
         $entry['later_operations'] = self::later_list($later);
         $entry['reason']           = [] === $later
             ? 'it changed since this operation, outside WPMCP (a person in an editor, another plugin or a direct write)'
@@ -696,6 +986,29 @@ final class Rollback_Conflicts
         return array_values(array_filter($entries, static fn (array $e): bool => 'conflict' === $e['status']));
     }
 
+    /**
+     * The objects ("type id") an undo puts back without being able to see
+     * changes made outside WPMCP. Creations and files are left out: their
+     * restore looks at the object itself first.
+     *
+     * @param array<int, array<string, mixed>> $entries
+     * @return list<string>
+     */
+    public static function not_checked(array $entries): array
+    {
+        $out = [];
+        foreach ($entries as $entry) {
+            $type = self::str($entry['object_type'] ?? '');
+            if ('unchecked' === $entry['status'] && true === ($entry['creation_checked'] ?? null)) {
+                continue;
+            }
+            if ('unchecked' === $entry['status'] && ! str_ends_with($type, '_create') && ! in_array($type, [ Page_Build_Undo::TYPE, File_Write_Snapshot::TYPE ], true)) {
+                $out[] = trim($type . ' ' . self::str($entry['object_id'] ?? ''));
+            }
+        }
+        return $out;
+    }
+
     /** The mode a caller asked for: an unknown value reads as strict. */
     public static function mode(mixed $value): string
     {
@@ -971,30 +1284,23 @@ final class Rollback_Conflicts
             }
         }
         foreach (array_merge(self::conflicts($entries), self::unverifiable($entries)) as $entry) {
-            $type = self::str($entry['object_type'] ?? '');
-            $id   = $entry['object_id'] ?? '';
-            $id   = is_int($id) ? $id : self::str($id);
-            // A build-page undo deletes its page: the page is saved as a
-            // post, so undoing the recovery brings it back (wpmcp-pro#326).
-            if (Page_Build_Undo::TYPE === $type) {
-                $type = 'post';
-                $id   = self::int($id);
+            foreach (self::overwritten($entry) as [ $type, $id ]) {
+                if (isset($operations[ $type . ':' . (string) $id ])) {
+                    continue;
+                }
+                $operation_id = wp_generate_uuid4();
+                $snapshot     = Snapshot::capture($type, $id);
+                Snapshot_Store::save($operation_id, $session, $snapshot, self::RECOVERY_TOOL, hash('sha256', (string) wp_json_encode($entry['operation_ids'] ?? [])));
+                $stored = Snapshot_Store::get_by_operation($operation_id);
+                if (null === $stored || ! is_array($stored['snapshot'] ?? null) || Snapshot::serialize($stored['snapshot']) !== Snapshot::serialize($snapshot)) {
+                    throw new Mutation_Failed(sprintf(
+                        'The forced undo was not started: the recovery snapshot of %s %s could not be verified. Nothing was restored.',
+                        esc_html($type),
+                        esc_html((string) $id)
+                    ));
+                }
+                $operations[ $type . ':' . (string) $id ] = $operation_id;
             }
-            if (isset($operations[ $type . ':' . (string) $id ])) {
-                continue;
-            }
-            $operation_id = wp_generate_uuid4();
-            $snapshot     = Snapshot::capture($type, $id);
-            Snapshot_Store::save($operation_id, $session, $snapshot, self::RECOVERY_TOOL, hash('sha256', (string) wp_json_encode($entry['operation_ids'] ?? [])));
-            $stored = Snapshot_Store::get_by_operation($operation_id);
-            if (null === $stored || ! is_array($stored['snapshot'] ?? null) || Snapshot::serialize($stored['snapshot']) !== Snapshot::serialize($snapshot)) {
-                throw new Mutation_Failed(sprintf(
-                    'The forced undo was not started: the recovery snapshot of %s %s could not be verified. Nothing was restored.',
-                    esc_html($type),
-                    esc_html((string) $id)
-                ));
-            }
-            $operations[ $type . ':' . (string) $id ] = $operation_id;
         }
         // The two theme option recovery rows are linked as a theme switch
         // pair (Theme_Switch_Snapshot), so undoing either restores both.
@@ -1022,6 +1328,32 @@ final class Rollback_Conflicts
         }
 
         return [ 'session_id' => $session, 'operations' => $operations ];
+    }
+
+    /**
+     * The objects a forced undo of an entry overwrites, to save first: the
+     * object itself, or, for a creation, every object its undo takes away.
+     * A page build-page made is saved as a post, so undoing the recovery
+     * brings it back (wpmcp-pro#326).
+     *
+     * @param array<string, mixed> $entry
+     * @return list<array{0: string, 1: int|string}>
+     */
+    private static function overwritten(array $entry): array
+    {
+        $type = self::str($entry['object_type'] ?? '');
+        $id   = $entry['object_id'] ?? '';
+        $id   = is_int($id) ? $id : self::str($id);
+        $out = Page_Build_Undo::TYPE === $type ? [ [ 'post', self::int($id) ] ] : [];
+        foreach (is_array($entry['operation_ids'] ?? null) ? $entry['operation_ids'] : [] as $operation_id) {
+            $row = Snapshot_Store::get_by_operation(self::str($operation_id));
+            foreach (Creation_Targets::of(null === $row ? [] : self::snapshot_of($row) ?? []) as $target) {
+                if (Post_Creation_Snapshot::OBJECT_TYPE !== $target[0] && ! in_array($target, $out, true)) {
+                    $out[] = $target;
+                }
+            }
+        }
+        return [] === $out ? [ [ $type, $id ] ] : $out;
     }
 
     /**

@@ -79,6 +79,12 @@ class Rollback_Operation
         }
         // A forced undo names the recovery session holding what it
         // overwrote (wpmcp-pro#225).
+        // Types with no "changed since" check: later WPMCP operations were
+        // looked for, changes made outside it were not (wordpress-mcp#1913).
+        $not_checked = Rollback_Service::take_not_checked();
+        if ([] !== $not_checked) {
+            $out['outside_changes_not_checked'] = $not_checked;
+        }
         $recovery = Rollback_Service::take_recovery();
         if (null !== $recovery) {
             $out['forced']           = true;

@@ -944,6 +944,9 @@ class Snapshot
                     'description'  => $user->description,
                 ] : null,
                 'meta'   => $user ? get_user_meta($user_id) : [],
+                // Whether a set-password key was waiting, never the key
+                // (Conflict_State::record_after()).
+                'had_key' => false !== $user && '' !== $user->user_activation_key,
             ],
         ];
     }
