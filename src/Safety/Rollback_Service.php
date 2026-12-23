@@ -3086,7 +3086,7 @@ class Rollback_Service
             // same widget in different ways; only a reverse-chronological
             // unwind lands on the pre-session manifest.
             if (self::is_session_reverse_snapshot($snapshot)) {
-                if (self::claim_and_apply($snapshot, [ $row_id ], false, 'operation ' . $r['operation_id'])) {
+                if (self::claim_and_apply(self::scoped($snapshot, $restore_keys), [ $row_id ], false, 'operation ' . self::str_of($r['operation_id'] ?? ''))) {
                     $count++;
                 }
                 continue;

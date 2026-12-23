@@ -120,6 +120,15 @@ final class Conflict_State
         'post_type', 'post_mime_type', 'post_content_filtered',
     ];
 
+    /**
+     * Scope keys WooCommerce works out from orders, variations and stock, and
+     * an image's sizes, which optimizers rebuild, so a change of one is nobody's edit (left_by_creation()).
+     */
+    private const DERIVED_KEYS = [
+        'meta:_price', 'meta:_stock', 'meta:_stock_status', 'meta:total_sales', 'meta:_product_version', 'meta:_product_attributes',
+        'meta:_wc_*', 'meta:_usage_count', 'meta:_used_by', 'terms:product_visibility', 'meta:_wp_attachment_metadata',
+    ];
+
     /** Meta keys (exact) and prefixes (ending in *) never compared and never restored backward. */
     private const VOLATILE_META = [
         '_edit_lock', '_edit_last', '_encloseme', '_pingme',
@@ -357,6 +366,22 @@ final class Conflict_State
         $now  = self::part_hashes($type, $after, $keys);
 
         return array_merge([ $type ], array_values(array_filter($keys, static fn (string $key): bool => $was[ $key ] !== $now[ $key ])));
+    }
+
+    /**
+     * What a creation left: every part of the new object, hashed, less what
+     * the site works out by itself (DERIVED_KEYS). Compared before the object is taken away
+     * again (Rollback_Conflicts::creation_entry()).
+     *
+     * @return array<string, string>
+     */
+    public static function left_by_creation(string $type, int $id): array
+    {
+        $keys = 'post' === $type
+            ? self::post_footprint(null, self::post_state($id))
+            : self::part_footprint($type, null, self::parts_now($type, $id));
+
+        return self::current($type, $id, array_values(array_filter($keys, static fn (string $key): bool => ! self::matches($key, self::DERIVED_KEYS))));
     }
 
     /**

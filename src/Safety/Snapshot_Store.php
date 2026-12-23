@@ -301,6 +301,7 @@ class Snapshot_Store
         }
 
         Operation_Context::recorded_under($operation_id, $session_id);
+        Creation_Targets::noted($operation_id, $snapshot);
 
         return (int) $wpdb->insert_id;
     }

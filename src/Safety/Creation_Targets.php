@@ -38,6 +38,97 @@ final class Creation_Targets
         Wc_Webhook_Snapshot::CREATE_TYPE           => [ Wc_Webhook_Snapshot::TYPE ],
     ];
 
+    /** Snapshot data key of what the creation left: "type:id" => its hashed parts. */
+    public const LEFT_KEY = 'left';
+
+    /** @var list<string> Creations of the running tool call, not settled yet. */
+    private static array $pending = [];
+
+    /**
+     * Snapshot_Store::save(): remember a creation whose undo removes posts or
+     * a comment, for settle().
+     *
+     * @param array<array-key, mixed> $snapshot
+     */
+    public static function noted(string $operation_id, array $snapshot): void
+    {
+        $type = $snapshot['object_type'] ?? null;
+        if (in_array($type, self::POSTS, true) || Comment_Creation_Snapshot::OBJECT_TYPE === $type) {
+            self::$pending[] = $operation_id;
+        }
+    }
+
+    /**
+     * At the end of the outermost tool call (Registrar), once its tools have
+     * written everything: record on each creation what it left, so its undo
+     * sees a person's edit since. A creation that cannot be read or updated
+     * keeps its undo point without that check.
+     */
+    public static function settle(): void
+    {
+        $pending       = self::$pending;
+        self::$pending = [];
+        foreach ($pending as $operation_id) {
+            $row      = Snapshot_Store::get_by_operation($operation_id);
+            $snapshot = is_array($row['snapshot'] ?? null) ? $row['snapshot'] : [];
+            $data     = is_array($snapshot['data'] ?? null) ? $snapshot['data'] : [];
+            $left     = [];
+            foreach (self::of($snapshot) as [ $type, $id ]) {
+                if (in_array($type, [ 'post', 'comment' ], true) && is_int($id)) {
+                    $left[ $type . ':' . $id ] = self::left($type, $id, true === ($data['remove_on_rollback'] ?? null));
+                }
+            }
+            if ([] === $left) {
+                continue;
+            }
+            $data[ self::LEFT_KEY ] = $left;
+            $snapshot['data']       = $data;
+            try {
+                Snapshot_Store::update_snapshot($operation_id, $snapshot, is_string($row['object_ref'] ?? null) ? $row['object_ref'] : '');
+            } catch (Mutation_Failed $e) {
+                unset($e);
+            }
+        }
+    }
+
+    /**
+     * The hashed parts of a new object. Who owns it and when it was dated
+     * are not a person's edit of it, and Post_Creation_Snapshot has its own
+     * check of the date. Nor is switching an imported spec on or off, which
+     * its undo ends by design ($switched).
+     *
+     * @return array<string, string>
+     */
+    private static function left(string $type, int $id, bool $switched): array
+    {
+        $parts = Conflict_State::left_by_creation($type, $id);
+        unset($parts['col:post_author'], $parts['col:post_date_gmt']);
+        if ($switched) {
+            unset($parts['col:post_status'], $parts['col:post_name']);
+        }
+        return $parts;
+    }
+
+    /**
+     * The hashes recorded for one object of a creation; empty for one
+     * recorded without them, or for an object the creation did not make.
+     *
+     * @param array<array-key, mixed> $snapshot
+     * @return array<string, string>
+     */
+    public static function recorded(array $snapshot, string $type, int|string $id): array
+    {
+        $data = is_array($snapshot['data'] ?? null) ? $snapshot['data'] : [];
+        $left = is_array($data[ self::LEFT_KEY ] ?? null) ? $data[ self::LEFT_KEY ] : [];
+        $out  = [];
+        foreach (is_array($left[ $type . ':' . $id ] ?? null) ? $left[ $type . ':' . $id ] : [] as $key => $hash) {
+            if (is_string($hash)) {
+                $out[ (string) $key ] = $hash;
+            }
+        }
+        return $out;
+    }
+
     /**
      * The objects a creation's undo takes away, as [type, id] pairs; empty
      * for a snapshot that is no creation, and for posts already gone or in
