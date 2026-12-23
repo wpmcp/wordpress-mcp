@@ -20,8 +20,9 @@ if (! defined('ABSPATH')) {
  * another session it would take away.
  *
  * User creations are not here: they refuse any changed account by
- * themselves (User_Creation_Snapshot), as do build-page's (Page_Build_Undo)
- * and FunnelKit's funnels (FunnelKit_Funnel_Snapshot).
+ * themselves (User_Creation_Snapshot), as do FunnelKit's funnels
+ * (FunnelKit_Funnel_Snapshot). Page_Build_Undo checks the page build-page
+ * made; the menu items it placed are checked here.
  */
 final class Creation_Targets
 {
@@ -57,7 +58,7 @@ final class Creation_Targets
     public static function noted(string $operation_id, array $snapshot): void
     {
         $type = $snapshot['object_type'] ?? null;
-        if (in_array($type, self::POSTS, true) || Comment_Creation_Snapshot::OBJECT_TYPE === $type) {
+        if (in_array($type, self::POSTS, true) || in_array($type, [ Comment_Creation_Snapshot::OBJECT_TYPE, Page_Build_Undo::TYPE ], true)) {
             self::$pending[] = $operation_id;
         }
     }
@@ -206,12 +207,33 @@ final class Creation_Targets
         if (in_array($type, self::POSTS, true)) {
             return self::posts($snapshot, $id);
         }
+        if (Page_Build_Undo::TYPE === $type) {
+            return self::menu_items($snapshot);
+        }
         if (Menu_Creation_Snapshot::OBJECT_TYPE === $type) {
             $menu = get_term($id, 'nav_menu');
             return $menu instanceof \WP_Term ? [ [ 'term', 'nav_menu:' . $menu->slug ] ] : [];
         }
 
         return array_map(static fn (string $target): array => [ $target, $id ], self::OTHERS[ $type ] ?? []);
+    }
+
+    /**
+     * The menu items a build-page placed, still in place.
+     *
+     * @param array<array-key, mixed> $snapshot
+     * @return list<array{0: string, 1: int}>
+     */
+    private static function menu_items(array $snapshot): array
+    {
+        $data = is_array($snapshot['data'] ?? null) ? $snapshot['data'] : [];
+        $out  = [];
+        foreach (is_array($data['menu_item_ids'] ?? null) ? $data['menu_item_ids'] : [] as $id) {
+            if (is_numeric($id) && 'nav_menu_item' === get_post_type((int) $id) && 'trash' !== get_post_status((int) $id)) {
+                $out[] = [ 'post', (int) $id ];
+            }
+        }
+        return $out;
     }
 
     /**

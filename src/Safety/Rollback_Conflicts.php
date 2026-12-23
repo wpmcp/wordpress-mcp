@@ -170,7 +170,7 @@ final class Rollback_Conflicts
                 // checked as the post's own entry, and put back before the
                 // page is deleted (wpmcp-pro#326).
                 $edits           = $live[ 'post:' . self::str($id) ] ?? [];
-                $entries[ $key ] = self::page_build_entry($object_rows[0], $id, [] !== $edits && self::int($edits[0]['id'] ?? 0) > self::int($object_rows[0]['id'] ?? 0));
+                $entries[ $key ] = self::creation_entry(self::page_build_entry($object_rows[0], $id, [] !== $edits && self::int($edits[0]['id'] ?? 0) > self::int($object_rows[0]['id'] ?? 0)), $object_rows[0]);
                 continue;
             }
             $entries[ $key ] = self::creation_entry(self::entry($object_rows, $oldest[ $key ], $type, $id), $object_rows[0]);
@@ -1216,32 +1216,23 @@ final class Rollback_Conflicts
             }
         }
         foreach (array_merge(self::conflicts($entries), self::unverifiable($entries)) as $entry) {
-            $type = self::str($entry['object_type'] ?? '');
-            $id   = $entry['object_id'] ?? '';
-            $id   = is_int($id) ? $id : self::str($id);
-            // A build-page undo deletes its page: the page is saved as a
-            // post, so undoing the recovery brings it back (wpmcp-pro#326).
-            if (Page_Build_Undo::TYPE === $type) {
-                $type = 'post';
-                $id   = self::int($id);
+            foreach (self::overwritten($entry) as [ $type, $id ]) {
+                if (isset($operations[ $type . ':' . (string) $id ])) {
+                    continue;
+                }
+                $operation_id = wp_generate_uuid4();
+                $snapshot     = Snapshot::capture($type, $id);
+                Snapshot_Store::save($operation_id, $session, $snapshot, self::RECOVERY_TOOL, hash('sha256', (string) wp_json_encode($entry['operation_ids'] ?? [])));
+                $stored = Snapshot_Store::get_by_operation($operation_id);
+                if (null === $stored || ! is_array($stored['snapshot'] ?? null) || Snapshot::serialize($stored['snapshot']) !== Snapshot::serialize($snapshot)) {
+                    throw new Mutation_Failed(sprintf(
+                        'The forced undo was not started: the recovery snapshot of %s %s could not be verified. Nothing was restored.',
+                        esc_html($type),
+                        esc_html((string) $id)
+                    ));
+                }
+                $operations[ $type . ':' . (string) $id ] = $operation_id;
             }
-            // So is what any other creation made (wordpress-mcp#1917).
-            [ $type, $id ] = Creation_Targets::of([ 'object_type' => $type, 'object_id' => $id ])[0] ?? [ $type, $id ];
-            if (isset($operations[ $type . ':' . (string) $id ])) {
-                continue;
-            }
-            $operation_id = wp_generate_uuid4();
-            $snapshot     = Snapshot::capture($type, $id);
-            Snapshot_Store::save($operation_id, $session, $snapshot, self::RECOVERY_TOOL, hash('sha256', (string) wp_json_encode($entry['operation_ids'] ?? [])));
-            $stored = Snapshot_Store::get_by_operation($operation_id);
-            if (null === $stored || ! is_array($stored['snapshot'] ?? null) || Snapshot::serialize($stored['snapshot']) !== Snapshot::serialize($snapshot)) {
-                throw new Mutation_Failed(sprintf(
-                    'The forced undo was not started: the recovery snapshot of %s %s could not be verified. Nothing was restored.',
-                    esc_html($type),
-                    esc_html((string) $id)
-                ));
-            }
-            $operations[ $type . ':' . (string) $id ] = $operation_id;
         }
         // The two theme option recovery rows are linked as a theme switch
         // pair (Theme_Switch_Snapshot), so undoing either restores both.
@@ -1269,6 +1260,32 @@ final class Rollback_Conflicts
         }
 
         return [ 'session_id' => $session, 'operations' => $operations ];
+    }
+
+    /**
+     * The objects a forced undo of an entry overwrites, to save first: the
+     * object itself, or, for a creation, every object its undo takes away.
+     * A page build-page made is saved as a post, so undoing the recovery
+     * brings it back (wpmcp-pro#326).
+     *
+     * @param array<string, mixed> $entry
+     * @return list<array{0: string, 1: int|string}>
+     */
+    private static function overwritten(array $entry): array
+    {
+        $type = self::str($entry['object_type'] ?? '');
+        $id   = $entry['object_id'] ?? '';
+        $id   = is_int($id) ? $id : self::str($id);
+        $out = Page_Build_Undo::TYPE === $type ? [ [ 'post', self::int($id) ] ] : [];
+        foreach (is_array($entry['operation_ids'] ?? null) ? $entry['operation_ids'] : [] as $operation_id) {
+            $row = Snapshot_Store::get_by_operation(self::str($operation_id));
+            foreach (Creation_Targets::of(null === $row ? [] : self::snapshot_of($row) ?? []) as $target) {
+                if (Post_Creation_Snapshot::OBJECT_TYPE !== $target[0] && ! in_array($target, $out, true)) {
+                    $out[] = $target;
+                }
+            }
+        }
+        return [] === $out ? [ [ $type, $id ] ] : $out;
     }
 
     /**

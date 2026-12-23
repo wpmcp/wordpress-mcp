@@ -3175,6 +3175,14 @@ class Rollback_Service
             }
         }
 
+        // Posts the undo of a creation deletes below with their creation: a
+        // menu item build-page placed, a step a funnel write added. The undo
+        // of the session's edit of one must not bring it back.
+        $deleted      = [];
+        $note_deleted = static function (mixed $id) use (&$deleted): void {
+            $deleted[] = is_numeric($id) ? 'post:' . (int) $id : '';
+        };
+        add_action('deleted_post', $note_deleted);
         $deferred     = [];
         $theme_groups = [];
         foreach ($groups as $key => $group) {
@@ -3182,6 +3190,13 @@ class Rollback_Service
                 continue;
             }
             $snapshot = $group['snapshot'];
+            if ('post' === $snapshot['object_type'] && in_array($key, $deleted, true) && null === get_post(self::int_of($snapshot['object_id'] ?? 0))) {
+                if (Snapshot_Store::claim_rows($group['live'])) {
+                    $count               += count($group['live']);
+                    self::$rows_restored += count($group['live']);
+                }
+                continue;
+            }
             // As before #593, the later rows of a refused group still count
             // (they are deduped onto it) and only the refused row does not.
             // None of them is recorded as undone.
@@ -3262,6 +3277,7 @@ class Rollback_Service
                 $count += count($group['live']);
             }
         }
+        remove_action('deleted_post', $note_deleted);
         foreach (Term_Restore::remove_created($created_terms) as $warning) {
             self::warn($warning);
         }
@@ -5091,6 +5107,12 @@ class Rollback_Service
         self::refresh_woocommerce_lookup_row($object_id);
 
         if ('product_variation' !== $post_type) {
+            // WooCommerce names a variation after its product as it reads it,
+            // so an undone rename reaches the variations here.
+            foreach (get_posts([ 'post_type' => 'product_variation', 'post_parent' => $object_id, 'post_status' => 'any', 'fields' => 'ids', 'numberposts' => -1 ]) as $variation_id) {
+                clean_post_cache($variation_id);
+                wc_get_product($variation_id);
+            }
             return;
         }
 
