@@ -180,7 +180,6 @@ class ACF_Schema
      * and the dispatcher operations cannot differ.
      *
      * @param array<array-key, mixed> $fields
-     * @param int|string              $post_id
      * @param array<string, mixed>    $screen
      * @return array{code: string, message: string, data: array<string, mixed>}|null
      */
@@ -212,7 +211,6 @@ class ACF_Schema
      * The warnings key a write's answer carries, or nothing.
      *
      * @param array<array-key, mixed> $fields
-     * @param int|string              $post_id
      * @param array<string, mixed>    $screen
      * @return array{warnings?: list<array{field: string, message: string}>}
      */
