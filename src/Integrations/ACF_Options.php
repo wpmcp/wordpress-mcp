@@ -191,7 +191,7 @@ class ACF_Options
         foreach ((array) $args['fields'] as $selector => $value) {
             update_field((string) $selector, $value, $post_id);
         }
-        return self::get([ 'page' => $args['page'] ]) + ACF_Schema::write_warnings((array) $args['fields'], $post_id, [ 'options_page' => (string) $args['page'] ]);
+        return self::get([ 'page' => $args['page'] ]) + ACF_Schema::write_warnings((array) $args['fields'], $post_id, [ 'options_page' => $args['page'] ]);
     }
 
     /** The ACF post_id an options page stores its values under. */

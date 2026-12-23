@@ -107,7 +107,7 @@ class ACF_Integration extends Integration_Dispatcher
                     ],
                     'required'   => [ 'post_id', 'fields' ],
                 ],
-                'validate'           => static fn (array $args): ?array => ACF_Schema::write_refusal((array) $args['fields'], (int) $args['post_id']),
+                'validate'           => static fn (array $args): ?array => ACF_Schema::write_refusal((array) $args['fields'], is_numeric($args['post_id']) ? (int) $args['post_id'] : 0),
                 'handler'            => function (array $args): array {
                     $post_id = (int) $args['post_id'];
                     foreach ((array) $args['fields'] as $selector => $value) {

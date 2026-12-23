@@ -113,7 +113,7 @@ class Update_User
             if ('user_email' === $column) {
                 $value = trim($value);
                 // Checked before cleaning, which would make it another address (wordpress-mcp#1905).
-                if ('' !== $value && ! is_email($value)) {
+                if ('' !== $value && false === is_email($value)) {
                     throw new \InvalidArgumentException('email is not a valid email address.');
                 }
             }

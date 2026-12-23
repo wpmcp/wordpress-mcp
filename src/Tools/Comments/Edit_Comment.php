@@ -87,7 +87,7 @@ class Edit_Comment
             if ('comment_author_email' === $column) {
                 $value = trim($value);
                 // Checked before cleaning, which would make it another address (wordpress-mcp#1905).
-                if ('' !== $value && ! is_email($value)) {
+                if ('' !== $value && false === is_email($value)) {
                     throw new \InvalidArgumentException('author_email is not a valid email address.');
                 }
                 $changes[ $column ] = sanitize_email($value);

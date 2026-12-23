@@ -717,6 +717,8 @@ class CRM_MailPoet extends CRM_Adapter
 
     protected function api_create_campaign(array $fields): int
     {
+        // The defaults go last: with + the first array wins (wordpress-mcp#1905).
+        // @phpstan-ignore class.notFound (MailPoet is not in the analysis stubs.)
         $saved = self::endpoint(\MailPoet\API\JSON\v1\Newsletters::class, 'save', self::newsletter_data($fields) + [ 'type' => 'standard', 'preheader' => '' ]);
         return (int) ($saved['id'] ?? 0);
     }

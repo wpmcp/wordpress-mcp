@@ -92,6 +92,7 @@ class ACF_Batch_Update
         $ids     = [];
         foreach ((array) $args['updates'] as $update) {
             $post_id = (int) $update['post_id'];
+            $values  = is_array($update) && is_array($update['fields'] ?? null) ? $update['fields'] : [];
             $out     = Safe_Mutation::run(
                 [
                     'object_type' => 'post',
@@ -109,7 +110,7 @@ class ACF_Batch_Update
                 }
             );
             $ids[]     = $out['operation_id'];
-            $results[] = [ 'post_id' => $post_id, 'operation_id' => $out['operation_id'], 'fields' => $out['result'] ] + ACF_Schema::write_warnings((array) $update['fields'], $post_id);
+            $results[] = [ 'post_id' => $post_id, 'operation_id' => $out['operation_id'], 'fields' => $out['result'] ] + ACF_Schema::write_warnings($values, $post_id);
         }
 
         return [ 'result' => [ 'updated' => $results ], 'operation_ids' => $ids ];

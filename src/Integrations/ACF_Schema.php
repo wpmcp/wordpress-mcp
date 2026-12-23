@@ -142,10 +142,11 @@ class ACF_Schema
      * is shown, so a value outside them is a warning, not an error
      * (wordpress-mcp#1905).
      *
-     * @param array<string, mixed> $screen the options page, for a value that is not on a post
+     * @param array<array-key, mixed> $fields
+     * @param array<string, mixed>    $screen the options page, for a value that is not on a post
      * @return array{valid: bool, errors: array<int, array{field: string, message: string}>, warnings?: list<array{field: string, message: string}>}
      */
-    public static function validate_values(array $fields, $post_id = false, array $screen = []): array
+    public static function validate_values(array $fields, int|string|false $post_id = false, array $screen = []): array
     {
         $errors   = [];
         $warnings = [];
@@ -183,7 +184,7 @@ class ACF_Schema
      * @param array<string, mixed>    $screen
      * @return array{code: string, message: string, data: array<string, mixed>}|null
      */
-    public static function write_refusal(array $fields, $post_id, array $screen = []): ?array
+    public static function write_refusal(array $fields, int|string $post_id, array $screen = []): ?array
     {
         foreach (array_keys($fields) as $selector) {
             if (null === self::resolve_field((string) $selector, $post_id, $screen)) {
@@ -215,7 +216,7 @@ class ACF_Schema
      * @param array<string, mixed>    $screen
      * @return array{warnings?: list<array{field: string, message: string}>}
      */
-    public static function write_warnings(array $fields, $post_id, array $screen = []): array
+    public static function write_warnings(array $fields, int|string $post_id, array $screen = []): array
     {
         return array_intersect_key(self::validate_values($fields, $post_id, $screen), [ 'warnings' => true ]);
     }
@@ -224,11 +225,11 @@ class ACF_Schema
      * What to say about a value that is not among a choice field's choices;
      * '' when it is, or when the field takes values of the user's own.
      *
-     * @param array<string, mixed> $field
+     * @param array<array-key, mixed> $field
      */
     private static function unknown_choice(array $field, mixed $value): string
     {
-        $open = ! empty($field['allow_custom']) || ! empty($field['other_choice']) || ! empty($field['create_options']);
+        $open = (bool) ( $field['allow_custom'] ?? false ) || (bool) ( $field['other_choice'] ?? false ) || (bool) ( $field['create_options'] ?? false );
         if ($open || ! in_array($field['type'] ?? '', [ 'select', 'radio', 'button_group', 'checkbox' ], true) || ! is_array($field['choices'] ?? null)) {
             return '';
         }
