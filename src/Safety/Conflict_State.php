@@ -48,6 +48,8 @@ if (! defined('ABSPATH')) {
  *   rows a create added included). A row someone edited, added or removed
  *   under the captured ids since is a conflict. Other kinds keep no
  *   fingerprint and stay unchecked, as before.
+ * - term, user, comment (wordpress-mcp#1914): the type's own name (it exists,
+ *   always compared), `col:<column>`, `meta:<key>`, for what the write changed.
  *
  * Undo points recorded before scopes existed carry only a whole-object
  * fingerprint (after_hash, format 1) or none (released 2.0.x). Format 1 is
@@ -66,7 +68,27 @@ final class Conflict_State
      *
      * @api pro
      */
-    public const TYPES = [ 'post', 'option' ];
+    public const TYPES = [ 'post', 'option', 'term', 'user', 'comment' ];
+
+    /**
+     * The types of TYPES whose undo points had no scope before
+     * wordpress-mcp#1914. One without a scope is checked through the undo
+     * ledger instead (Rollback_Conflicts::ledger_entry()).
+     */
+    public const PART_TYPES = [ 'term', 'user', 'comment' ];
+
+    /**
+     * Term, user and comment parts that change without anybody editing the
+     * object, never compared and left as they are by an undo.
+     */
+    private const VOLATILE_PARTS = [
+        'term'    => [ 'col:count', 'meta:product_count_*' ],
+        'user'    => [
+            'meta:session_tokens', 'meta:_application_passwords', 'meta:last_update', 'meta:wc_last_active',
+            'meta:_woocommerce_persistent_cart_*', 'meta:community-events-location',
+        ],
+        'comment' => [ 'col:comment_karma' ],
+    ];
 
     /**
      * The snapshot data key holding an undo point's scope.
@@ -238,11 +260,137 @@ final class Conflict_State
             $value = self::option_raw($object_id);
             return hash('sha256', null === $value ? 'absent' : 'value:' . self::text($value));
         }
+        if (in_array($object_type, self::PART_TYPES, true)) {
+            $parts = self::parts_now($object_type, $object_id);
+            return hash('sha256', null === $parts ? 'absent' : (string) wp_json_encode($parts));
+        }
         if (self::supports($object_type, $object_id) && is_string($object_id)) {
             return self::rows_hash(self::rows_now($object_id));
         }
 
         return null;
+    }
+
+    /**
+     * A term, user or comment snapshot as scope key => stored value, or null
+     * when it holds no object.
+     *
+     * @param array<array-key, mixed> $data
+     * @return array<string, mixed>|null
+     */
+    private static function parts(string $type, array $data): ?array
+    {
+        $row = $data[ [ 'term' => 'term', 'user' => 'fields', 'comment' => 'comment' ][ $type ] ?? '' ] ?? null;
+        if (! is_array($row) || [] === $row) {
+            return null;
+        }
+        if ('term' === $type) {
+            $row = array_intersect_key($row, array_flip([ 'name', 'slug', 'description', 'parent' ]));
+        }
+        $parts = [];
+        foreach ($row as $column => $value) {
+            $parts[ 'col:' . $column ] = is_scalar($value) ? (string) $value : $value;
+        }
+        foreach (self::map($data['meta'] ?? []) as $key => $values) {
+            $parts[ 'meta:' . $key ] = $values;
+        }
+        $volatile = self::VOLATILE_PARTS[ $type ] ?? [];
+        $parts    = array_filter($parts, static fn (string $key): bool => ! self::matches($key, $volatile), ARRAY_FILTER_USE_KEY);
+        ksort($parts, SORT_STRING);
+
+        return $parts;
+    }
+
+    /** @return array<string, mixed>|null */
+    private static function parts_now(string $type, mixed $object_id): ?array
+    {
+        if (! is_int($object_id) && ! is_string($object_id)) {
+            return null;
+        }
+        // Read past the object cache, as posts are.
+        if ('user' === $type) {
+            wp_cache_delete((int) $object_id, 'users');
+            wp_cache_delete((int) $object_id, 'user_meta');
+        } elseif ('comment' === $type) {
+            wp_cache_delete((int) $object_id, 'comment');
+            wp_cache_delete((int) $object_id, 'comment_meta');
+        }
+
+        return self::parts($type, self::map(Snapshot::capture($type, $object_id)['data'] ?? []));
+    }
+
+    /**
+     * @param array<string, mixed>|null $parts
+     * @param array<int, string>        $keys
+     * @return array<string, string>
+     */
+    private static function part_hashes(string $type, ?array $parts, array $keys): array
+    {
+        $out = [];
+        foreach ($keys as $key) {
+            $out[ $key ] = hash('sha256', null === $parts ? 'absent' : (string) wp_json_encode([ $key, $type === $key ? 'exists' : $parts[ $key ] ?? null ]));
+        }
+
+        return $out;
+    }
+
+    /**
+     * The scope keys a term, user or comment write changed, its type first.
+     *
+     * @param array<string, mixed>|null $before
+     * @param array<string, mixed>|null $after
+     * @return array<int, string>
+     */
+    private static function part_footprint(string $type, ?array $before, ?array $after): array
+    {
+        $keys = array_keys(($before ?? []) + ($after ?? []));
+        $was  = self::part_hashes($type, $before, $keys);
+        $now  = self::part_hashes($type, $after, $keys);
+
+        return array_merge([ $type ], array_values(array_filter($keys, static fn (string $key): bool => $was[ $key ] !== $now[ $key ])));
+    }
+
+    /**
+     * A term, user or comment snapshot whose parts outside $keys hold what
+     * the object holds now, so its restore changes nothing else. Unchanged
+     * when either of them has no object: that restore creates or deletes it.
+     *
+     * @param array<array-key, mixed> $snapshot
+     * @param array<int, string>      $keys
+     * @return array<array-key, mixed>
+     */
+    public static function limited_to(array $snapshot, array $keys): array
+    {
+        $type = self::text($snapshot['object_type'] ?? '');
+        $data = self::map($snapshot['data'] ?? []);
+        $id   = $snapshot['object_id'] ?? null;
+        if (! in_array($type, self::PART_TYPES, true) || (! is_int($id) && ! is_string($id)) || null === self::parts($type, $data)) {
+            return $snapshot;
+        }
+        $now = self::map(Snapshot::capture($type, $id)['data'] ?? []);
+        if (null === self::parts($type, $now)) {
+            return $snapshot;
+        }
+        $row_key = [ 'term' => 'term', 'user' => 'fields', 'comment' => 'comment' ][ $type ];
+        foreach ([ $row_key => 'col:', 'meta' => 'meta:' ] as $part => $prefix) {
+            $then    = self::map($data[ $part ] ?? []);
+            $current = self::map($now[ $part ] ?? []);
+            foreach (array_keys($then + $current) as $name) {
+                // Login credentials and roles follow the user restore's own rules.
+                if (in_array($prefix . $name, $keys, true) || ('user' === $type && 1 === preg_match('/^(session_tokens|_application_passwords|.*(capabilities|user_level))$/', (string) $name))) {
+                    continue;
+                }
+                if (array_key_exists($name, $current)) {
+                    $then[ $name ] = $current[ $name ];
+                } else {
+                    unset($then[ $name ]);
+                }
+            }
+            $data[ $part ] = $then;
+        }
+        $snapshot['data'] = $data;
+
+        return $snapshot;
     }
 
     /**
@@ -477,6 +625,8 @@ final class Conflict_State
             foreach ($keys as $key) {
                 $out[ $key ] = self::option_key_hash($object_id, $key, $raw);
             }
+        } elseif (in_array($object_type, self::PART_TYPES, true)) {
+            $out = self::part_hashes($object_type, self::parts_now($object_type, $object_id), $keys);
         } elseif (self::supports($object_type, $object_id) && is_string($object_id)) {
             $hash = self::rows_hash(self::rows_now($object_id));
             foreach ($keys as $key) {
@@ -512,6 +662,8 @@ final class Conflict_State
             foreach ($keys as $key) {
                 $out[ $key ] = self::option_key_hash($name, $key, $raw);
             }
+        } elseif (in_array($type, self::PART_TYPES, true)) {
+            $out = self::part_hashes($type, self::parts($type, $data), $keys);
         } elseif (Plugin_Table_Rows_Snapshot::TYPE === $type) {
             $hash = self::rows_hash(true !== ($data['table_exists'] ?? false) ? null : self::map($data['rows'] ?? []));
             foreach ($keys as $key) {
@@ -581,6 +733,8 @@ final class Conflict_State
         $data = self::map($snapshot['data'] ?? []);
         if ('post' === $object_type) {
             $keys = self::post_footprint(self::snapshot_post_state($data), self::post_state(is_numeric($object_id) ? (int) $object_id : 0));
+        } elseif (in_array($object_type, self::PART_TYPES, true)) {
+            $keys = self::part_footprint($object_type, self::parts($object_type, $data), self::parts_now($object_type, $object_id));
         } elseif (Plugin_Table_Rows_Snapshot::TYPE === $object_type) {
             $keys = [ 'rows' ];
         } else {
@@ -748,6 +902,11 @@ final class Conflict_State
         }
         if ('option' === $object_type && is_string($object_id) && '' !== $object_id) {
             return self::before($snapshot, [ 'option' ]) === self::current('option', $object_id, [ 'option' ]) ? [] : [ 'option' ];
+        }
+        if (in_array($object_type, self::PART_TYPES, true)) {
+            $before = self::parts($object_type, self::map($snapshot['data'] ?? []));
+            $now    = self::parts_now($object_type, $object_id);
+            return array_values(array_filter(self::part_footprint($object_type, $before, $now), static fn (string $k): bool => $k !== $object_type || (null === $before) !== (null === $now)));
         }
         if (self::supports($object_type, $object_id)) {
             return self::before($snapshot, [ 'rows' ]) === self::current($object_type, $object_id, [ 'rows' ]) ? [] : [ 'rows' ];

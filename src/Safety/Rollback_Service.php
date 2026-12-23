@@ -1480,8 +1480,8 @@ class Rollback_Service
 
     /**
      * $snapshot limited to the parts its object's conflict entry restores
-     * (Rollback_Conflicts::restore_keys()); a post snapshot only, and only
-     * when the entry has a footprint.
+     * (Rollback_Conflicts::restore_keys()); a post, term, user or comment
+     * snapshot only, and only when the entry has a footprint.
      *
      * @param array<array-key, mixed>                $snapshot
      * @param array<string, array<int, string>|null> $restore_keys
@@ -1489,7 +1489,12 @@ class Rollback_Service
      */
     private static function scoped(array $snapshot, array $restore_keys): array
     {
-        if ('post' !== ($snapshot['object_type'] ?? null)) {
+        $type = self::str_of($snapshot['object_type'] ?? '');
+        if (in_array($type, Conflict_State::PART_TYPES, true)) {
+            $keys = $restore_keys[ $type . ':' . self::str_of($snapshot['object_id'] ?? '') ] ?? null;
+            return is_array($keys) ? Conflict_State::limited_to($snapshot, $keys) : $snapshot;
+        }
+        if ('post' !== $type) {
             return $snapshot;
         }
         $keys = $restore_keys[ 'post:' . self::str_of($snapshot['object_id'] ?? '') ] ?? null;
@@ -3787,6 +3792,10 @@ class Rollback_Service
     private static function apply_user_snapshot(array $snapshot): void
     {
         $user_id = (int) $snapshot['object_id'];
+        if (false === get_userdata($user_id)) {
+            self::warn(sprintf('user %d no longer exists, so nothing was restored.', $user_id));
+            return;
+        }
 
         if (! empty($snapshot['data']['fields'])) {
             // wp_update_user() unslashes; the snapshot holds raw stored values.

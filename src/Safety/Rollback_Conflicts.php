@@ -260,7 +260,7 @@ final class Rollback_Conflicts
             'restore_keys'  => null,
         ];
         if (! Conflict_State::supports($type, $id)) {
-            return self::ledger_entry($entry, $row, $type, $id);
+            return self::ledger_entry($entry, $rows, $oldest, $type, $id);
         }
         foreach ($rows as $r) {
             $invalid = self::invalid_reason($r);
@@ -268,6 +268,16 @@ final class Rollback_Conflicts
                 $entry['status'] = self::INVALID;
                 $entry['reason'] = sprintf('undo point %s %s, so it cannot be checked; it is never restored by this build', self::str($r['operation_id'] ?? ''), $invalid);
                 return $entry;
+            }
+        }
+        // Terms, users and comments kept no fingerprint before
+        // wordpress-mcp#1914; a chain holding such a point is checked
+        // through the ledger, as it was.
+        if (in_array($type, Conflict_State::PART_TYPES, true)) {
+            foreach ($rows as $r) {
+                if (null === Conflict_State::scope(is_array($r['snapshot'] ?? null) ? $r['snapshot'] : [])) {
+                    return self::ledger_entry($entry, $rows, $oldest, $type, $id);
+                }
             }
         }
         // Any live undo point of the object with no fingerprint at all: no
@@ -302,14 +312,30 @@ final class Rollback_Conflicts
      * database cleanup shares) names no object two operations have in
      * common, so it stays unchecked.
      *
-     * @param array<string, mixed>    $entry
-     * @param array<array-key, mixed> $row The newest live row.
+     * An operation made before another one was undone holds that undone
+     * change in its before-image, so undoing it would bring the change
+     * back: also a conflict (wordpress-mcp#1914).
+     *
+     * @param array<string, mixed>                $entry
+     * @param array<int, array<array-key, mixed>> $rows   Live rows, newest first.
+     * @param array<array-key, mixed>             $oldest The oldest row of the set, undone ones included.
      * @return array<string, mixed>
      */
-    private static function ledger_entry(array $entry, array $row, string $type, int|string $id): array
+    private static function ledger_entry(array $entry, array $rows, array $oldest, string $type, int|string $id): array
     {
-        $entry['reason'] = 'no conflict fingerprint exists for this object type';
+        $row             = $rows[0];
+        $entry['reason'] = in_array($type, Conflict_State::PART_TYPES, true)
+            ? 'the undo point was recorded before this object type kept what a write left'
+            : 'no conflict fingerprint exists for this object type';
         if (in_array($id, [ 0, '0', '' ], true) || Db_Cleanup_Snapshot::TYPE === $type) {
+            return $entry;
+        }
+        $undone = self::undone_after($oldest, $type, $id);
+        if ('' !== $undone) {
+            $entry['status']           = 'conflict';
+            $entry['current_hash']     = hash('sha256', 'undone:' . $undone);
+            $entry['later_operations'] = [];
+            $entry['reason']           = sprintf('operation %s was undone after this one was made, and undoing this one would bring that change back', $undone);
             return $entry;
         }
         $later = Snapshot_Store::later_operations($type, $id, self::int($row['id'] ?? 0), self::LATER_LIMIT);
@@ -333,6 +359,57 @@ final class Rollback_Conflicts
     }
 
     /**
+     * The newest operation on the object older than $oldest that was undone
+     * after $oldest was made, or ''. No loss when the object already is as
+     * $oldest found it. The times have a resolution of one second, so an undo
+     * in the very second $oldest was made is not counted.
+     *
+     * @param array<array-key, mixed> $oldest
+     */
+    private static function undone_after(array $oldest, string $type, int|string $id): string
+    {
+        $undone = Snapshot_Store::undone_since($type, $id, self::int($oldest['id'] ?? 0), self::str($oldest['created_at'] ?? ''));
+        $image  = self::snapshot_of($oldest);
+        if ('' === $undone || null === $image) {
+            return '';
+        }
+        try {
+            return self::is_as_found($image, $type, $id) ? '' : $undone;
+        } catch (\Throwable $e) {
+            return $undone;
+        }
+    }
+
+    /**
+     * Whether the object is now as a before-image holds it. Terms, users and
+     * comments are compared part by part, since their writes keep extra
+     * notes in the snapshot; any other type must match exactly.
+     *
+     * @param array<array-key, mixed> $image
+     */
+    private static function is_as_found(array $image, string $type, int|string $id): bool
+    {
+        if (in_array($type, Conflict_State::PART_TYPES, true)) {
+            return [] === Conflict_State::differences($image, $type, $id);
+        }
+        return Snapshot::serialize(self::bare($image)) === Snapshot::serialize(Snapshot::capture($type, $id));
+    }
+
+    /**
+     * A snapshot without the scope recorded in it after the capture.
+     *
+     * @param array<array-key, mixed> $snapshot
+     * @return array<array-key, mixed>
+     */
+    private static function bare(array $snapshot): array
+    {
+        if (is_array($snapshot['data'] ?? null)) {
+            unset($snapshot['data'][ Conflict_State::SCOPE_KEY ]);
+        }
+        return $snapshot;
+    }
+
+    /**
      * Whether the later operations left the object as they found it: the
      * oldest one's before-image equals the object now (an enrollment of
      * somebody already enrolled, or an edit put back since). Anything that
@@ -349,7 +426,7 @@ final class Rollback_Conflicts
         try {
             $row    = Snapshot_Store::get_by_operation(self::str($first['operation_id'] ?? ''));
             $before = is_array($row) ? self::snapshot_of($row) : null;
-            return null !== $before && Snapshot::serialize($before) === Snapshot::serialize(Snapshot::capture($type, $id));
+            return null !== $before && self::is_as_found($before, $type, $id);
         } catch (\Throwable $e) {
             return false;
         }
@@ -379,6 +456,12 @@ final class Rollback_Conflicts
         $entry['current_hash']  = Conflict_State::digest($current);
         if (self::same($current, $expected)) {
             $entry['status'] = 'unchanged';
+            return $entry;
+        }
+        // A deleted user is never brought back, so nothing can be lost.
+        if ('user' === $type && false === get_userdata((int) $id)) {
+            $entry['status'] = 'unchanged';
+            $entry['reason'] = 'the user was deleted since, and an undo does not bring one back';
             return $entry;
         }
 
