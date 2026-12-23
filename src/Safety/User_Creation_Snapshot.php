@@ -16,7 +16,8 @@ if (! defined('ABSPATH')) {
  * Like Post_Creation_Snapshot, there is no prior state to capture, so the
  * row records what the call made: the user id, the login, and a fingerprint
  * of the account as the call left it (the wp_users row, password hash and
- * activation key included, and every usermeta row). It holds no email
+ * activation key included, and every usermeta row but WooCommerce's
+ * last_update stamp, which every profile save renews). It holds no email
  * address or other profile value in the clear.
  *
  * Undoing it deletes the user, and only a user nothing depends on: one who
@@ -196,14 +197,12 @@ class User_Creation_Snapshot
      */
     private static function unchanged(int $user_id, array $data): bool
     {
-        $now = self::fingerprint($user_id);
-        if (is_string($data['fingerprint'] ?? null) && hash_equals($data['fingerprint'], $now)) {
-            return true;
-        }
+        // Rows recorded before wordpress-mcp#1914 hold the stamp as well.
+        $now     = [ self::fingerprint($user_id), self::fingerprint($user_id, false, true) ];
+        $matches = static fn (mixed $recorded): bool => is_string($recorded) && in_array($recorded, $now, true);
 
-        return is_string($data['keyless'] ?? null)
-            && hash_equals($data['keyless'], $now)
-            && self::undone_edit_cleared_key($user_id);
+        return $matches($data['fingerprint'] ?? null)
+            || ($matches($data['keyless'] ?? null) && self::undone_edit_cleared_key($user_id));
     }
 
     /** Whether an update-user of this user that emptied the key has been undone. */
@@ -223,8 +222,13 @@ class User_Creation_Snapshot
         return false;
     }
 
-    /** The wp_users row and every usermeta row of the user, as one hash; $keyless reads the set-password key as empty. */
-    private static function fingerprint(int $user_id, bool $keyless = false): string
+    /**
+     * The wp_users row and every usermeta row of the user, as one hash.
+     *
+     * @param bool $keyless Read the set-password key as empty.
+     * @param bool $stamped Include WooCommerce's last_update stamp.
+     */
+    private static function fingerprint(int $user_id, bool $keyless = false, bool $stamped = false): string
     {
         global $wpdb;
         // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the raw rows, uncached: the fingerprint must see what is stored now, not a cached user object.
@@ -233,6 +237,9 @@ class User_Creation_Snapshot
         // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
         if ($keyless && is_array($row)) {
             $row['user_activation_key'] = '';
+        }
+        if (! $stamped && is_array($meta)) {
+            $meta = array_values(array_filter($meta, static fn (mixed $m): bool => ! is_array($m) || 'last_update' !== ($m['meta_key'] ?? null)));
         }
         return hash('sha256', (string) wp_json_encode([ 'user' => $row, 'meta' => $meta ]));
     }
