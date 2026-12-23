@@ -337,6 +337,9 @@ abstract class CRM_Adapter
         if (null !== $status) {
             $create['status'] = $status;
         }
+        $opt_in = null !== $status
+            ? "{$label} mails its double opt-in confirmation unless the site allows direct subscribes (wpmcp_crm_direct_subscribe)"
+            : "{$label}'s own sign-up confirmation setting decides whether it mails a confirmation";
         $read = fn (string $access): callable => fn (array $args): ?array => $this->permission_refusal($access);
 
         $ops = [
@@ -401,7 +404,7 @@ abstract class CRM_Adapter
             ],
             "{$p}-create-contact"     => $base + [
                 'mode'         => 'write',
-                'description'  => "Create a {$label} contact through {$label}, so its opt-in rules, hooks and automations run: {$label} mails its double opt-in confirmation unless the site allows direct subscribes (wpmcp_crm_direct_subscribe), and automations on its lists and tags can send mail; lists and tags by id; custom_fields by key. An email that already exists is refused",
+                'description'  => "Create a {$label} contact through {$label}, so its opt-in rules, hooks and automations run: {$opt_in}, and automations on its lists and tags can send mail; lists and tags by id; custom_fields by key. An email that already exists is refused",
                 'input_schema' => [
                     'type'       => 'object',
                     'properties' => $create,
