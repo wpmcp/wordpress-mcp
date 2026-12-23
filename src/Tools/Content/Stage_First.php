@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace WPMCP\Tools\Content;
 
-use WPMCP\Tools\Elementor\Elementor_Page_Data;
-
 if (! defined('ABSPATH')) {
     exit;
 }
@@ -68,7 +66,7 @@ final class Stage_First
      */
     public static function status_refusal(int $post_id, string $new_status): ?\WP_Error
     {
-        if (in_array($new_status, self::LIVE, true) || ! Elementor_Page_Data::is_built_with_elementor($post_id)) {
+        if (in_array($new_status, self::LIVE, true) || ! self::is_elementor_page($post_id)) {
             return null;
         }
         if (null === self::refusal($post_id)) {
@@ -84,6 +82,12 @@ final class Stage_First
             ),
             ['status' => 409, 'post_id' => $post_id]
         );
+    }
+
+    /** Read here: the WooCommerce and Undora builds ship without the Elementor classes. */
+    private static function is_elementor_page(int $post_id): bool
+    {
+        return (bool) get_post_meta($post_id, '_elementor_edit_mode', true);
     }
 
     /** Whether the post is live or scheduled, or was when it went to the trash. */
