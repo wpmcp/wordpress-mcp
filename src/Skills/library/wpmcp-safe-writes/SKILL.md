@@ -62,6 +62,10 @@ refused if anything changed again in the meantime. What force overwrote is
 saved first as a `recovery_session`, which can itself be undone. Never ask
 for force on your own initiative.
 
+An entry with `status: "unchecked"` was not compared with edits made outside
+WPMCP (its type or its undo point records nothing to compare). Preview first,
+and tell the user that a hand edit since then would be overwritten.
+
 Undo points without a conflict fingerprint (recorded by WPMCP 2.0.x,
 `status: "legacy"`, or by a write that did not complete its record,
 `status: "missing_fingerprint"`) cannot be conflict-checked; the label

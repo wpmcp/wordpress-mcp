@@ -32,7 +32,7 @@ final class App_Passwords_Status
      * admin contexts ask for it, so an anonymous caller cannot fingerprint the
      * site's security plugins.
      *
-     * @return array{available: bool, reason?: string, disabled_by?: string, message?: string}
+     * @return array{available: true}|array{available: false, reason: string, disabled_by?: string, message: string}
      */
     public static function state(bool $detail = false): array
     {
@@ -46,7 +46,7 @@ final class App_Passwords_Status
             return [
                 'available' => false,
                 'reason'    => 'https_required',
-                'message'   => 'Application Passwords are unavailable because this site is not served over HTTPS. Serve it over HTTPS, or ' . lcfirst($oauth),
+                'message'   => 'Application Passwords are unavailable because this site is not served over HTTPS. Serve it over HTTPS, ' . lcfirst($oauth),
             ];
         }
 
@@ -104,7 +104,7 @@ final class App_Passwords_Status
         }
 
         // Anonymous callers get the public wording and no plugin name.
-        $extra = [ 'application_passwords_available' => false, 'reason' => 'disabled' ];
+        $extra = [ 'application_passwords_available' => false, 'reason' => $state['reason'] ];
 
         $data = $response->get_data();
         if (! is_array($data)) {

@@ -1102,12 +1102,15 @@ final class Rollback_Conflicts
      * The warning of a non_conflicting undo that skipped objects.
      *
      * @param array<int, array<string, mixed>> $entries
+     * @param bool                             $restores_rest Whether anything is left to restore.
      */
-    public static function skipped_note(string $what, array $entries): string
+    public static function skipped_note(string $what, array $entries, bool $restores_rest): string
     {
         $conflicts = self::conflicts($entries);
         return sprintf(
-            '%s: partial restore. %d object(s) changed since and were skipped (%s); their undo points stay live. Everything else was restored.',
+            $restores_rest
+                ? '%s: partial restore. %d object(s) changed since and were skipped (%s); their undo points stay live. Everything else was restored.'
+                : '%s: nothing was restored. %d object(s) changed since and were skipped (%s); their undo points stay live.',
             $what,
             count($conflicts),
             implode(', ', array_map(static fn (array $e): string => self::str($e['object_type']) . ' ' . self::str($e['object_id']), $conflicts))

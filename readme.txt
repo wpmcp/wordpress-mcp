@@ -4,7 +4,7 @@ Tags: mcp, ai, ai agent, automation, undo
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 2.4.0
+Stable tag: 2.4.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -188,6 +188,25 @@ Yes. The safety core and the MCP server are free and GPL. Pro adds convenience a
 With "Delete all WPMCP data when the plugin is deleted" on, WPMCP also removes its cached entries from a persistent object cache (Redis, Memcached), where they have no database row. It deletes every entry it can identify from its own stored data: its fixed cache names, the Elementor widget schema cache, the personal data export and erase caches for the privacy requests on the site, and the abandoned plugin checks. It never empties the shared object cache, and with the setting off nothing is removed. Other cache entries are keyed by a URL, a client or a one-time token that nothing stored lists; they hold no credentials and expire on their own. WPMCP asks for a lifetime of seven days at most for anything this version writes (a filter that asked for longer now gets seven days; this includes the OAuth client registration rate limit window, which now has a seven day maximum by design, and a window that is not a positive number uses the default hour), and rate limit counters last one rate limit window; another plugin's filter or the object cache drop-in can still change the expiry the cache actually keeps. Some can hold personal or user-supplied data and keep their short original lifetimes, which this version does not lengthen: the IP addresses and the Amelia customer IDs cached for a privacy request, which are removed only while that request still exists on the site, so a request deleted before the plugin leaves them to expire (one hour); and the copy of a memory form that failed to save, which can include text that was submitted but never stored (ten minutes). Pro chat approvals issued before the deletion stop working, because the key they are signed with is deleted. Entries written by older versions that cannot be identified keep the expiry they were written with.
 
 == Changelog ==
+
+= 2.4.1 =
+A fix release, mostly for undo: undoing an AI change no longer overwrites what a person or a later session changed since, and the undo preview shows what a partial undo would do. Also fixes for scheduled posts, mistyped email addresses, ACF, Amelia, Stage-first and Elementor 4 pages.
+
+* Fixed: undo keeps what other people and later AI sessions changed. Undoing an older change to a term, user, comment, redirect, order, webhook, shipping zone or tax rate could put the whole record back over a newer edit without a warning. Each part is now compared first: an edit to the same part makes the undo refuse and name it, and edits to other parts are kept.
+* Fixed: undoing a session that created something (a post, page, product, coupon, menu item, image or user) removed it together with changes another session or a person had made to it since. The undo now refuses and says what changed.
+* Fixed: undoing a session left behind users, products, variations, coupons and customers the session had created and then edited, or brought back items the same undo had just removed. A created customer who has an order is kept.
+* Fixed: the preview of a partial undo (mode non_conflicting) said nothing would be restored. The preview now follows the mode you ask for, and lists what would be restored and what would be skipped. When a partial undo has to skip everything, it says that nothing was restored.
+* Fixed (WPMCP Pro): the same protection covers FluentCRM and MailPoet contacts, Amelia records, bookings, memberships and subscriptions. Undoing an old subscription change never moves a payment date back over a renewal.
+* Fixed: scheduling a post without a date published it at once. It is now refused.
+* Fixed: a mistyped email address is refused when creating or changing a user, editing a comment, restricting a coupon or importing contacts. It used to be stored with characters removed, which could be another person's address.
+* Fixed (WPMCP Pro): with Amelia 2.4.17, customer messages for a new booking could go out although the AI app did not ask for it. They are held again unless notify is true.
+* Fixed: every ACF write now takes the same checks. Names that are not ACF fields are refused by the acf-write update-fields operation too (it used to write them as plain post meta), limits and types are checked inside groups, repeater rows and flexible layouts, and text where a group or row belongs is refused. JetEngine date fields refuse dates that do not exist, such as 30 February.
+* Fixed: with Stage-first on, an AI app could unpublish or trash a live Elementor page, edit it and publish it again. That is now refused. Stage-first covers Elementor edits; the readme now says so.
+* Fixed (WPMCP Pro): a new MailPoet campaign keeps its preview text.
+* Fixed (WPMCP Pro): on a page with an Elementor 4 atomic element, adding or editing a classic container or widget was always rolled back. Those edits work again.
+* Fixed (WPMCP Pro): global colour and typography updates refuse entries they cannot use instead of answering success, and settings on a global widget instance are refused with the name of the template to edit.
+* Improved: every list input says what it holds, get-widget-schema shows how to write links, images, sizes and attributes of atomic widgets, list-widgets filters by atomic, and tools that need WooCommerce, ACF or Elementor stay off the tool list while that plugin is inactive.
+* Fixed: the message shown when Application Passwords are unavailable over plain http gives the right reason.
 
 = 2.4.0 =
 Page checks: after an edit, an AI app can ask up to 10 yes or no questions about the published page, the title in the browser tab included, and get each answer back as pass, fail or inconclusive in one small call. Also WordPress 7.2 support, a fix for edits undone with "Verification failed" for users who cannot post unfiltered HTML, a fix for Elementor edits on imported pages, and a free 14-day Pro trial.
@@ -1483,6 +1502,9 @@ Admin and tooling:
 * Freemius licensing shows its stock, default-off opt-in screen on activation rather than deciding consent for you. Sites that ran a pre-release build under anonymous mode see that connect screen once after upgrading; Skip dismisses it and the plugin keeps working unchanged. The WordPress.org build ships no licensing SDK at all.
 
 == Upgrade Notice ==
+
+= 2.4.1 =
+Undoing an AI change no longer overwrites what a person or a later session changed since, and the undo preview matches the undo. Also fixes for scheduled posts, email addresses, ACF, Amelia 2.4.17 messages and Elementor 4 pages.
 
 = 2.4.0 =
 Page checks: an AI app can confirm an edit on the published page (heading, browser tab title, text, links) in one small call. WordPress 7.2 support, a fix for edits rolled back with "Verification failed" for users without unfiltered_html, and a free 14-day Pro trial.
