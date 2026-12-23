@@ -11,6 +11,7 @@ use WPMCP\Pro\Gate;
 use WPMCP\RateLimit\Rate_Limiter;
 use WPMCP\Safety\Creation_Targets;
 use WPMCP\Safety\Operation_Context;
+use WPMCP\Safety\Own_Changes;
 use WPMCP\Safety\Session_Id;
 use WPMCP\Tools\Content\Content_Guard;
 
@@ -1257,6 +1258,7 @@ class Registrar
             $started = microtime(true);
             if (0 === self::$depth++) {
                 ++self::$call_id;
+                Own_Changes::begin();
             }
             try {
                 // Guarded: a handler that throws inside an in-process REST
@@ -1308,6 +1310,7 @@ class Registrar
             } finally {
                 if (0 === --self::$depth) {
                     Creation_Targets::settle();
+                    Own_Changes::settle($a->name, $mark);
                 }
             }
 

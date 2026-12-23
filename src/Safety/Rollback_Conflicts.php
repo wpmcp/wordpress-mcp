@@ -200,7 +200,7 @@ final class Rollback_Conflicts
             $later = Snapshot_Store::later_operations($type, $id, self::int($row['id'] ?? 0), self::LATER_LIMIT);
             if ([] !== $later && ! self::only_own_session($row, $later) && (Post_Creation_Snapshot::OBJECT_TYPE === $type || ! self::later_left_nothing($later, $type, $id))) {
                 array_push($changed, ...$later);
-            } elseif (self::changed_by_hand(Creation_Targets::recorded($snapshot, $type, $id), $later, $type, $id)) {
+            } elseif (false === self::as_created([ 'snapshot' => $snapshot ] + $row, $type, $id)) {
                 $by_hand[] = $type . ' ' . $id;
             }
         }
@@ -212,6 +212,8 @@ final class Rollback_Conflicts
             return $entry;
         }
         if ([] === $changed) {
+            // An import's file and post were compared, so it is not one to list in not_checked().
+            $entry['creation_checked'] = [] !== Creation_Targets::recorded($snapshot, 'post', self::int($row['object_id'] ?? 0));
             return $entry;
         }
         $entry['status']           = 'conflict';
@@ -223,27 +225,30 @@ final class Rollback_Conflicts
     }
 
     /**
-     * Whether an object differs from what its creation left, and the
-     * creating session's own later operations on it after that.
+     * Whether an object still is what its creation left, and the later
+     * operations recorded on it after that; null when nothing was recorded
+     * to compare.
      *
-     * @param array<string, string>            $expected Empty: the creation recorded nothing to compare.
-     * @param array<int, array<string, mixed>> $later    Newest first.
+     * @param array<array-key, mixed> $row The creation's ledger row.
      */
-    private static function changed_by_hand(array $expected, array $later, string $type, int|string $id): bool
+    public static function as_created(array $row, string $type, int|string $id): ?bool
     {
+        $snapshot = self::snapshot_of($row) ?? [];
+        $expected = Creation_Targets::recorded($snapshot, $type, $id);
         if ([] === $expected) {
-            return false;
+            return null;
         }
-        foreach (array_reverse($later) as $op) {
+        $after = max(self::int($row['id'] ?? 0), Creation_Targets::as_of($snapshot, $type, $id));
+        foreach (array_reverse(Snapshot_Store::later_operations($type, $id, $after, self::LATER_LIMIT)) as $op) {
             $stored = Snapshot_Store::get_by_operation(self::str($op['operation_id'] ?? ''));
             $scope  = Conflict_State::scope(is_array($stored['snapshot'] ?? null) ? $stored['snapshot'] : []);
             if (null === $scope) {
-                return false;
+                return null;
             }
             $expected = array_merge($expected, $scope);
         }
 
-        return ! self::same(Conflict_State::current($type, $id, array_map('strval', array_keys($expected))), $expected);
+        return self::same(Conflict_State::current($type, $id, array_map('strval', array_keys($expected))), $expected);
     }
 
     /**
@@ -926,6 +931,9 @@ final class Rollback_Conflicts
         $out = [];
         foreach ($entries as $entry) {
             $type = self::str($entry['object_type'] ?? '');
+            if ('unchecked' === $entry['status'] && true === ($entry['creation_checked'] ?? null)) {
+                continue;
+            }
             if ('unchecked' === $entry['status'] && ! str_ends_with($type, '_create') && ! in_array($type, [ Page_Build_Undo::TYPE, File_Write_Snapshot::TYPE ], true)) {
                 $out[] = trim($type . ' ' . self::str($entry['object_id'] ?? ''));
             }

@@ -301,9 +301,11 @@ class Snapshot_Store
         }
 
         Operation_Context::recorded_under($operation_id, $session_id);
+        $row_id = $wpdb instanceof \wpdb ? $wpdb->insert_id : 0;
         Creation_Targets::noted($operation_id, $snapshot);
+        Own_Changes::on_rows($snapshot);
 
-        return (int) $wpdb->insert_id;
+        return $row_id;
     }
 
     /**
@@ -434,6 +436,41 @@ class Snapshot_Store
         }
 
         return $out;
+    }
+
+    /**
+     * The posts live creations made: post id => operation id, newest last.
+     *
+     * @param list<string> $types The creation types.
+     * @return array<int, string>
+     */
+    public static function live_creations(array $types): array
+    {
+        $wpdb = $GLOBALS['wpdb'] ?? null;
+        if (! $wpdb instanceof \wpdb) {
+            return [];
+        }
+        $out = [];
+        foreach ($types as $type) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wpmcp_snapshots is this plugin's own ledger; must see live rows.
+            $rows = $wpdb->get_results($wpdb->prepare('SELECT object_id, operation_id FROM %i WHERE object_type = %s AND rolled_back_at IS NULL ORDER BY id', self::table_name(), $type), ARRAY_A);
+            foreach ($rows ?? [] as $row) {
+                if (is_numeric($row['object_id'] ?? null) && is_string($row['operation_id'] ?? null)) {
+                    $out[ (int) $row['object_id'] ] = $row['operation_id'];
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /** The id of the newest ledger row, 0 when there is none. */
+    public static function newest_id(): int
+    {
+        $wpdb = $GLOBALS['wpdb'] ?? null;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wpmcp_snapshots is this plugin's own ledger; must see live rows.
+        $id = $wpdb instanceof \wpdb ? $wpdb->get_var($wpdb->prepare('SELECT MAX(id) FROM %i', self::table_name())) : 0;
+        return is_numeric($id) ? (int) $id : 0;
     }
 
     /**

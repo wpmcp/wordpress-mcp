@@ -25,7 +25,8 @@ if (! defined('ABSPATH')) {
  */
 final class Creation_Targets
 {
-    private const POSTS = [ Post_Creation_Snapshot::OBJECT_TYPE, 'media_import', 'wc_product_create' ];
+    /** Creation types whose undo removes posts. */
+    public const POSTS = [ Post_Creation_Snapshot::OBJECT_TYPE, 'media_import', 'wc_product_create' ];
 
     /** Creation type => the types later writes to the object are recorded under. */
     private const OTHERS = [
@@ -40,6 +41,9 @@ final class Creation_Targets
 
     /** Snapshot data key of what the creation left: "type:id" => its hashed parts. */
     public const LEFT_KEY = 'left';
+
+    /** Snapshot data key of the ledger row each entry of LEFT_KEY was read again after (Own_Changes). */
+    public const AS_OF_KEY = 'left_as_of';
 
     /** @var list<string> Creations of the running tool call, not settled yet. */
     private static array $pending = [];
@@ -83,11 +87,62 @@ final class Creation_Targets
             }
             $data[ self::LEFT_KEY ] = $left;
             $snapshot['data']       = $data;
-            try {
-                Snapshot_Store::update_snapshot($operation_id, $snapshot, is_string($row['object_ref'] ?? null) ? $row['object_ref'] : '');
-            } catch (Mutation_Failed $e) {
-                unset($e);
-            }
+            self::store($row ?? [], $snapshot);
+        }
+    }
+
+    /**
+     * Own_Changes: take what a created post holds now as what WPMCP left,
+     * the creating session's operations so far included.
+     *
+     * @param array<array-key, mixed> $row The creation's ledger row.
+     */
+    public static function read_again(array $row, int $post_id): void
+    {
+        $snapshot = is_array($row['snapshot'] ?? null) ? $row['snapshot'] : [];
+        $data     = is_array($snapshot['data'] ?? null) ? $snapshot['data'] : [];
+        $left     = is_array($data[ self::LEFT_KEY ] ?? null) ? $data[ self::LEFT_KEY ] : [];
+        $as_of    = is_array($data[ self::AS_OF_KEY ] ?? null) ? $data[ self::AS_OF_KEY ] : [];
+        $key      = 'post:' . $post_id;
+        if (! isset($left[ $key ]) || false === get_post_status($post_id) || true === Rollback_Conflicts::as_created($row, 'post', $post_id)) {
+            return;
+        }
+        $left[ $key ]            = self::left('post', $post_id, true === ($data['remove_on_rollback'] ?? null));
+        $as_of[ $key ]           = Snapshot_Store::newest_id();
+        $data[ self::LEFT_KEY ]  = $left;
+        $data[ self::AS_OF_KEY ] = $as_of;
+        $snapshot['data']        = $data;
+        self::store($row, $snapshot);
+    }
+
+    /**
+     * The ledger row id up to which recorded() already includes later
+     * operations; 0 when it was read as the creation ended.
+     *
+     * @param array<array-key, mixed> $snapshot
+     */
+    public static function as_of(array $snapshot, string $type, int|string $id): int
+    {
+        $data  = is_array($snapshot['data'] ?? null) ? $snapshot['data'] : [];
+        $as_of = is_array($data[ self::AS_OF_KEY ] ?? null) ? $data[ self::AS_OF_KEY ] : [];
+        $row   = $as_of[ $type . ':' . $id ] ?? 0;
+
+        return is_int($row) ? $row : 0;
+    }
+
+    /**
+     * An undo point that cannot be updated keeps what it had.
+     *
+     * @param array<array-key, mixed> $row
+     * @param array<array-key, mixed> $snapshot
+     */
+    private static function store(array $row, array $snapshot): void
+    {
+        $text = static fn (string $key): string => is_string($row[ $key ] ?? null) ? $row[ $key ] : '';
+        try {
+            Snapshot_Store::update_snapshot($text('operation_id'), $snapshot, $text('object_ref'));
+        } catch (Mutation_Failed $e) {
+            unset($e);
         }
     }
 
@@ -103,6 +158,10 @@ final class Creation_Targets
     {
         $parts = Conflict_State::left_by_creation($type, $id);
         unset($parts['col:post_author'], $parts['col:post_date_gmt']);
+        if ('product_variation' === get_post_type($id)) {
+            // WooCommerce names a variation after its product and options, on a read.
+            unset($parts['col:post_title'], $parts['col:post_excerpt'], $parts['col:post_name']);
+        }
         if ($switched) {
             unset($parts['col:post_status'], $parts['col:post_name']);
         }
