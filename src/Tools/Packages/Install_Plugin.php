@@ -115,7 +115,9 @@ class Install_Plugin
         // install-activation opt-in from now on (wpmcp-pro#370).
         Package_Origin::record_plugin($plugin_file, 'install-plugin');
 
-        $out = ['installed' => true, 'file' => $plugin_file, 'slug' => $slug, 'activated' => false];
+        // The install step has no undo point; only activation has one
+        // (wordpress-mcp#1905).
+        $out = ['installed' => true, 'file' => $plugin_file, 'slug' => $slug, 'activated' => false, 'install_undo' => 'none: remove it with delete-plugin (opt-in) or in wp-admin'];
         if ($activate) {
             // Issue #1201: an activation that could outlast the request or
             // the client's wait is left for its own activate-plugin call.

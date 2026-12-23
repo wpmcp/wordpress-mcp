@@ -172,6 +172,16 @@ class Broken_Link_Scanner
         }
 
         $existing = $post_id > 0 ? get_post($post_id) : self::find_post_by_path($path);
+        if ($existing instanceof \WP_Post && 'publish' === get_post_status($existing)) {
+            // url_to_postid() does not resolve every live page: the one whose
+            // address serves an archive (the WooCommerce shop page) resolves
+            // to nothing (wordpress-mcp#1869). A published post answering at
+            // another address is not what this path serves.
+            if (Redirect_Store::normalize_path(get_permalink($existing)) === $path) {
+                return null;
+            }
+            $existing = null;
+        }
         if ($existing instanceof \WP_Post) {
             return [
                 'issue'            => self::ISSUE_UNPUBLISHED,
@@ -242,12 +252,23 @@ class Broken_Link_Scanner
             return true;
         }
 
+        $whole = implode('/', $segments);
+        foreach (get_post_types(['public' => true], 'objects') as $post_type) {
+            // A named archive is served at that name, whatever the single
+            // posts' own base is (WooCommerce: /shop and /product/...), and
+            // the name may have several segments.
+            $archive = is_string($post_type->has_archive) ? trim($post_type->has_archive, '/') : '';
+            if ('' !== $archive && ($whole === $archive || str_starts_with($whole, $archive . '/page/') || $whole === $archive . '/feed')) {
+                return true;
+            }
+        }
+
         if (1 === count($segments)) {
             foreach (get_post_types(['public' => true], 'objects') as $post_type) {
-                if (! $post_type->has_archive) {
+                if (true !== $post_type->has_archive) {
                     continue;
                 }
-                $slug = is_string($post_type->has_archive) ? $post_type->has_archive : $post_type->name;
+                $slug = $post_type->name;
                 if (is_array($post_type->rewrite) && ! empty($post_type->rewrite['slug'])) {
                     $slug = (string) $post_type->rewrite['slug'];
                 }

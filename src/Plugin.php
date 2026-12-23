@@ -2353,7 +2353,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/install-theme',
             'free',
-            'Install a theme from wordpress.org by slug. activate:true needs an opt-in; undoable',
+            'Install a theme from wordpress.org by slug. activate:true needs an opt-in (undoable)',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -3304,7 +3304,7 @@ final class Plugin
      * tools. Most pairs register unconditionally: availability is a call-time
      * concern for them (a missing host plugin yields a structured
      * integration_unavailable error, never a fatal). The forms adapters
-     * (issue #66) opt out of that through
+     * (issue #66) and ACF (wordpress-mcp#1903) opt out of that through
      * Integration_Dispatcher::registers_only_when_available() and register
      * only while their host plugin is loaded. This runs on
      * wp_abilities_api_init, after every plugin has loaded, so that check sees
@@ -5674,9 +5674,8 @@ final class Plugin
     /**
      * Register the Elementor widget catalog tools as free-tier abilities.
      *
-     * Registered unconditionally, matching every other tool group: a caller
-     * only reaches a handler by invoking the ability, and each handler
-     * degrades gracefully with a WP_Error when Elementor is not loaded. Both
+     * Each declares the Elementor runtime in requires, so the Registrar holds
+     * it off the tool list while Elementor is not loaded. Both
      * tools are read-only (list-widgets and get-widget-schema inspect
      * Elementor's own widgets manager plus the curated widget catalog and
      * never touch post content), so neither is routed through the safety
@@ -5686,8 +5685,9 @@ final class Plugin
      */
     private function register_elementor_abilities(Registrar $registrar): void
     {
-        // Need the Elementor runtime: listed without it, refused as their
-        // handlers did (wordpress-mcp#1672).
+        // Need the Elementor runtime: held off the tool list without it
+        // (wordpress-mcp#1903); refused as their handlers did when it goes
+        // away after registration (wordpress-mcp#1672).
         $elementor_runtime = [ 'plugin' => [ 'elementor' => 'Elementor' ], 'class' => 'Elementor\\Plugin', 'refusal' => 'elementor_not_active' ]; // central-list-ok: Elementor check moved onto requires (wordpress-mcp#1672)
         $list_widgets      = new List_Widgets();
         $get_widget_schema = new Get_Widget_Schema();
@@ -5818,7 +5818,8 @@ final class Plugin
     private function register_woocommerce_abilities(Registrar $registrar): void
     {
         // WooCommerce is declared on each tool's requires (wordpress-mcp#1675):
-        // listed without it, refused with plugin_missing at call time.
+        // held off the tool list without it, refused with plugin_missing
+        // (wordpress-mcp#1903).
         $requires = [ 'plugin' => [ 'woocommerce' => 'WooCommerce' ], 'class' => 'WooCommerce', 'refusal' => 'plugin_missing' ]; // central-list-ok: WooCommerce check moved onto requires (wordpress-mcp#1675)
         $register = static function (Ability $ability) use ($registrar, $requires): void {
             $ability->requires += $requires; // central-list-ok: WooCommerce check moved onto requires (wordpress-mcp#1675)
@@ -7130,7 +7131,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/create-redirect',
             'free',
-            'Create a redirect (in the active redirect plugin, else WPMCP\'s own table) from a source path to a target URL or target_post_id (survives slug changes). Chains flatten to one hop, loops are refused; the stored target is reported. Snapshotted; rollback-operation removes it',
+            'Create a redirect (in the active redirect plugin, else WPMCP\'s own table) from a source path to a target URL or target_post_id (only provider wpmcp follows later slug changes). Chains flatten to one hop, loops refused; stored target reported. Undo: rollback-operation',
             [
                 'type'       => 'object',
                 'properties' => [

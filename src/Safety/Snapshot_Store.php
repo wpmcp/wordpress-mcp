@@ -258,8 +258,11 @@ class Snapshot_Store
         global $wpdb;
 
         // While a plan runs, every undo point goes under the plan's own
-        // session, so one undo reverts the whole plan (issue #1134).
-        $session_id = \WPMCP\MCP\Plan_Context::session($session_id);
+        // session, so one undo reverts the whole plan (issue #1134). A write
+        // that names no session goes under its connection's own, whichever
+        // recorder saves it: Safe_Mutation, or a creation recorder that
+        // calls here itself (wordpress-mcp#1905).
+        $session_id = Session_Id::record_under($session_id);
 
         // Every undo point is written here, so this is where a write into a
         // session the caller may not add to is refused (issue #461). Safe_Mutation
@@ -296,6 +299,8 @@ class Snapshot_Store
                     . ($wpdb->last_error ? ' (' . esc_html($wpdb->last_error) . ')' : '') . '.'
             );
         }
+
+        Operation_Context::recorded_under($operation_id, $session_id);
 
         return (int) $wpdb->insert_id;
     }

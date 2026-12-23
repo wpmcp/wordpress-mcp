@@ -12,7 +12,8 @@ if (! defined('ABSPATH')) {
  * The render map for get-rendered-html's render_map option (wpmcp-pro#27):
  * every element in a post's `_elementor_data` and whether the visitor-view
  * HTML carries it. Elementor prints each element's id as data-id on its
- * wrapper, so an element whose id is not in the render did not render
+ * wrapper, and an atomic widget with no wrapper prints it as
+ * data-interaction-id on its own tag (wordpress-mcp#1905), so an element whose id is not in the render did not render
  * (removed, hidden by a condition, or broken), which a stored-data read
  * cannot show. Rendered elements are also checked for faults a data read
  * misses: a widget with no text or media, an image with an empty src or a
@@ -34,7 +35,10 @@ final class Elementor_Render_Map
     public const SHOT_VIEWPORTS = [360, 768, 1440];
 
     /** Widgets that render no text or media by design. */
-    private const EMPTY_BY_DESIGN = ['spacer', 'divider', 'menu-anchor'];
+    private const EMPTY_BY_DESIGN = ['spacer', 'divider', 'menu-anchor', 'e-divider', 'e-youtube'];
+
+    /** Tags that are visible content without any text. */
+    private const MEDIA_TAGS = ['img', 'svg', 'video', 'audio', 'iframe', 'picture', 'canvas', 'object', 'embed', 'input', 'select', 'textarea', 'button'];
 
     /**
      * @return array{elements:list<array{id:string, el_type:string, widget_type:string, hidden_on:list<string>, present:bool}>, missing:list<string>, empty:list<string>, broken_images:list<array{id:string, src:string}>, truncated:bool}|null
@@ -102,7 +106,11 @@ final class Elementor_Render_Map
         if ('' !== trim(str_replace("\u{a0}", ' ', $node->textContent))) {
             return false;
         }
-        foreach (['img', 'svg', 'video', 'audio', 'iframe', 'picture', 'canvas', 'object', 'embed', 'input', 'select', 'textarea', 'button'] as $tag) {
+        // An atomic widget can be the media tag itself.
+        if (in_array(strtolower($node->tagName), self::MEDIA_TAGS, true)) {
+            return false;
+        }
+        foreach (self::MEDIA_TAGS as $tag) {
             if ($node->getElementsByTagName($tag)->length > 0) {
                 return false;
             }
@@ -118,8 +126,9 @@ final class Elementor_Render_Map
      */
     private static function img_srcs(\DOMElement $node): array
     {
-        $out = [];
-        foreach ($node->getElementsByTagName('img') as $img) {
+        $out  = [];
+        $imgs = 'img' === strtolower($node->tagName) ? [ $node ] : $node->getElementsByTagName('img');
+        foreach ($imgs as $img) {
             $src   = $img->hasAttribute('src') ? $img->getAttribute('src') : $img->getAttribute('data-src');
             $out[] = trim($src);
         }
@@ -147,7 +156,8 @@ final class Elementor_Render_Map
     }
 
     /**
-     * The first element carrying each data-id, in one pass over the HTML.
+     * The first element carrying each id (data-id, else data-interaction-id),
+     * in one pass over the HTML.
      *
      * @return array<string, \DOMElement>
      */
@@ -166,10 +176,13 @@ final class Elementor_Render_Map
         }
 
         $out   = [];
-        $found = (new \DOMXPath($dom))->query('//*[@data-id]');
-        foreach (false === $found ? [] : $found as $node) {
-            if ($node instanceof \DOMElement && ! isset($out[ $node->getAttribute('data-id') ])) {
-                $out[ $node->getAttribute('data-id') ] = $node;
+        $xpath = new \DOMXPath($dom);
+        foreach (['data-id', 'data-interaction-id'] as $attribute) {
+            $found = $xpath->query('//*[@' . $attribute . ']');
+            foreach (false === $found ? [] : $found as $node) {
+                if ($node instanceof \DOMElement && ! isset($out[ $node->getAttribute($attribute) ])) {
+                    $out[ $node->getAttribute($attribute) ] = $node;
+                }
             }
         }
         return $out;
@@ -187,19 +200,22 @@ final class Elementor_Render_Map
     {
         $selectors = [];
         foreach ($elements as $element) {
-            $selectors[ $element['id'] ] = '[data-id="' . str_replace(['\\', '"'], ['\\\\', '\\"'], $element['id']) . '"]';
+            $id       = str_replace(['\\', '"'], ['\\\\', '\\"'], $element['id']);
+            $selector = '[data-id="' . $id . '"]';
+            // An atomic widget may carry only the interaction id.
+            $selectors[ $element['id'] ] = str_starts_with($element['widget_type'], 'e-') ? $selector . ', [data-interaction-id="' . $id . '"]' : $selector;
         }
         return ['url' => $url, 'viewports' => self::SHOT_VIEWPORTS, 'selectors' => $selectors];
     }
 
     /**
-     * The data-id values in the HTML.
+     * The data-id and data-interaction-id values in the HTML.
      *
      * @return list<string>
      */
     public static function rendered_ids(string $html): array
     {
-        preg_match_all('/\sdata-id\s*=\s*["\']([A-Za-z0-9_-]+)["\']/', $html, $m);
+        preg_match_all('/\sdata-(?:interaction-)?id\s*=\s*["\']([A-Za-z0-9_-]+)["\']/', $html, $m);
         return array_values(array_unique($m[1]));
     }
 

@@ -29,6 +29,9 @@ if (! defined('ABSPATH')) {
  * - font_sizes / spacing: the size and spacing values in use with their
  *   units and counts (#789).
  *
+ * Elementor 4 atomic elements keep those values in typed styles, read by
+ * Atomic_Style_Scan (wordpress-mcp#1905).
+ *
  * guide() turns the same scan into a compact text guide capped near 6 KB (#790).
  *
  * @phpstan-type Row array{post_id:int, element_id:string, setting:string, value:string}
@@ -163,7 +166,14 @@ final class Design_System_Analyzer
             if (! current_user_can('read_post', $post_id)) {
                 continue;
             }
-            $elements = Elementor_Snapshot_Walk::elements(Elementor_Page_Data::get($post_id));
+            $tree     = Elementor_Page_Data::get($post_id);
+            $elements = Elementor_Snapshot_Walk::elements($tree);
+            $atomic   = Atomic_Style_Scan::scan($tree);
+            foreach ($atomic['hard'] as $row) {
+                $hard[] = ['post_id' => $post_id, 'element_id' => $row['element_id'], 'setting' => $row['setting'], 'value' => $row['value']];
+            }
+            self::count_measures($atomic['sizes'], $sizes);
+            self::count_measures($atomic['spacing'], $spacing);
             foreach (Elementor_Token_Scan::hard_coded($elements) as $row) {
                 $hard[] = ['post_id' => $post_id, 'element_id' => $row['element_id'], 'setting' => $row['setting'], 'value' => $row['value']];
             }
@@ -300,6 +310,20 @@ final class Design_System_Analyzer
                 if ('' !== $measure) {
                     $spacing[$measure] = ($spacing[$measure] ?? 0) + 1;
                 }
+            }
+        }
+    }
+
+    /**
+     * @param list<array{mixed, mixed}> $measures size and unit
+     * @param array<string,int> $counts
+     */
+    private static function count_measures(array $measures, array &$counts): void
+    {
+        foreach ($measures as [$size, $unit]) {
+            $measure = self::measure($size, $unit);
+            if ('' !== $measure) {
+                $counts[$measure] = ($counts[$measure] ?? 0) + 1;
             }
         }
     }

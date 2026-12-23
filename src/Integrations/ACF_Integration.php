@@ -23,10 +23,10 @@ if (! defined('ABSPATH')) {
  * standard post snapshot captures them and rollback-operation restores them
  * exactly.
  *
- * Unlike the flat ACF tool group (which skips registration when ACF is
- * absent), the dispatcher pair registers unconditionally: availability is a
- * call-time concern for dispatchers, and a missing host plugin yields a
- * clean integration_unavailable error instead of an absent tool.
+ * Like the flat ACF tool group, the pair registers only while ACF (or a fork
+ * with its API, such as Secure Custom Fields) is loaded (wordpress-mcp#1903).
+ * Until then it is held: off the tool list, and a call to it names the plugin
+ * to activate.
  *
  * Schema authoring (issue #291) lives here too rather than in new tools, so
  * the tools/list surface stays at the one pair: field groups and their
@@ -50,6 +50,17 @@ class ACF_Integration extends Integration_Dispatcher
         return function_exists('acf_get_field_groups')
             && function_exists('get_fields')
             && function_exists('update_field');
+    }
+
+    public function registers_only_when_available(): bool
+    {
+        return true;
+    }
+
+    /** @return array{name: string, several: bool} */
+    public function host_plugin(): array
+    {
+        return [ 'name' => 'Advanced Custom Fields', 'several' => false ];
     }
 
     protected function summary(): string
