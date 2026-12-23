@@ -3133,6 +3133,13 @@ class Rollback_Service
             if ($created_user > 0 && false !== get_userdata($created_user)) {
                 $key = User_Creation_Snapshot::OBJECT_TYPE . ':' . $created_user;
             }
+            // A status change of an order the session created belongs to the
+            // creation (wordpress-mcp#1918), or it would bring the order back
+            // out of the trash.
+            if (Store_Parts::ORDER_STATUS === $entry['snapshot']['object_type']) {
+                $order = Wc_Order_Snapshot::TYPE . ':' . self::int_of($entry['snapshot']['object_id']);
+                $key   = Wc_Order_Snapshot::CREATE_TYPE === ($groups[ $order ]['snapshot']['object_type'] ?? '') ? $order : $key;
+            }
             $group = $owner[ $key ] ?? $key;
             $known = isset($groups[ $group ]);
             if (! $known) {
@@ -3174,6 +3181,8 @@ class Rollback_Service
                 $groups[ $group ]['live'][] = $entry['id'];
             }
         }
+
+        $groups = self::linked_newest_first($groups);
 
         // Posts the undo of a creation deletes below with their creation: a
         // menu item build-page placed, a step a funnel write added. The undo
@@ -3294,6 +3303,34 @@ class Rollback_Service
     {
         return in_array($snapshot['object_type'], [ 'db_rows', 'db_cleanup', 'acf_options', 'option_set', 'redirection_item', 'plugin_table_rows', 'buddypress_rows', 'bbpress_posts', 'crm_rows', 'funnelkit_automations', 'funnelkit_experiment', 'amelia_rows', 'helpdesk_ticket', 'action_scheduler', 'surecart_object', Wc_Shipping_Zone_Snapshot::TYPE, Wc_Shipping_Zone_Snapshot::CREATE_TYPE ], true)
             || self::is_compiled_widget_snapshot($snapshot);
+    }
+
+    /**
+     * A session's groups with its orders, bookings and memberships newest
+     * first, each in a place one of them held (wordpress-mcp#1918): changing
+     * one moves the status of those linked to it, so the later one's undo
+     * point holds what the earlier change did, and must not be put back last.
+     *
+     * @template T of array
+     * @param array<string, T> $groups
+     * @return array<string, T>
+     */
+    private static function linked_newest_first(array $groups): array
+    {
+        $linked = [];
+        foreach ($groups as $key => $group) {
+            if (in_array(self::map_of($group['snapshot'] ?? null)['object_type'] ?? '', Store_Parts::LINKED, true)) {
+                $linked[] = $key;
+            }
+        }
+        $places = $linked;
+        $out    = [];
+        foreach (array_keys($groups) as $key) {
+            $take         = in_array($key, $places, true) ? array_pop($linked) ?? $key : $key;
+            $out[ $take ] = $groups[ $take ];
+        }
+
+        return $out;
     }
 
     /**

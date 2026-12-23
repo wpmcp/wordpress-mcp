@@ -239,7 +239,7 @@ final class Rollback_Conflicts
             return null;
         }
         $after = max(self::int($row['id'] ?? 0), Creation_Targets::as_of($snapshot, $type, $id));
-        foreach (array_reverse(Snapshot_Store::later_operations($type, $id, $after, self::LATER_LIMIT)) as $op) {
+        foreach (array_reverse(self::later_on_object($type, $id, $after)) as $op) {
             $stored = Snapshot_Store::get_by_operation(self::str($op['operation_id'] ?? ''));
             $scope  = Conflict_State::scope(is_array($stored['snapshot'] ?? null) ? $stored['snapshot'] : []);
             if (null === $scope) {
@@ -247,8 +247,69 @@ final class Rollback_Conflicts
             }
             $expected = array_merge($expected, $scope);
         }
+        $expected = self::on_type($expected, $type);
 
         return self::same(Conflict_State::current($type, $id, array_map('strval', array_keys($expected))), $expected);
+    }
+
+    /**
+     * The later operations on an object, whichever type they were recorded
+     * under (Store_Parts::same_object()), newest first.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private static function later_on_object(string $type, int|string $id, int $after): array
+    {
+        $later = Snapshot_Store::later_operations($type, $id, $after, self::LATER_LIMIT);
+        foreach (Store_Parts::same_object($type) as $other) {
+            $later = array_merge($later, Snapshot_Store::later_operations($other, $id, $after, self::LATER_LIMIT));
+        }
+        usort($later, static fn (array $a, array $b): int => self::int($b['id'] ?? 0) <=> self::int($a['id'] ?? 0));
+
+        return $later;
+    }
+
+    /**
+     * Whether $row's session and user later changed, and did not undo,
+     * another object of the same order (Store_Parts::order_of()).
+     *
+     * @param array<array-key, mixed> $row
+     */
+    private static function session_changed_linked(array $row): bool
+    {
+        $snapshot = is_array($row['snapshot'] ?? null) ? $row['snapshot'] : [];
+        $order    = Store_Parts::order_of($snapshot);
+        if ($order <= 0) {
+            return false;
+        }
+        foreach (Snapshot_Store::list_by_session(self::str($row['session_id'] ?? '')) as $later) {
+            if (
+                ! is_array($later)
+                || self::int($later['id'] ?? 0) <= self::int($row['id'] ?? 0)
+                || self::int($later['user_id'] ?? 0) !== self::int($row['user_id'] ?? 0)
+                || ! in_array($later['object_type'] ?? '', Store_Parts::TYPES, true)
+                || null !== ($later['rolled_back_at'] ?? null)
+            ) {
+                continue;
+            }
+            $stored = Snapshot_Store::get_by_operation(self::str($later['operation_id'] ?? ''));
+            if (is_array($stored['snapshot'] ?? null) && Store_Parts::order_of($stored['snapshot']) === $order) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Expected hashes without the existence keys other types added.
+     *
+     * @param array<string, string> $expected
+     * @return array<string, string>
+     */
+    private static function on_type(array $expected, string $type): array
+    {
+        return array_diff_key($expected, array_flip(Store_Parts::same_object($type)));
     }
 
     /**
@@ -540,7 +601,7 @@ final class Rollback_Conflicts
         }
 
         $row   = $rows[0];
-        $later = Snapshot_Store::later_operations($type, $id, self::int($row['id'] ?? 0), self::LATER_LIMIT);
+        $later = self::later_on_object($type, $id, self::int($row['id'] ?? 0));
         // Only the same session's own later operations, by the same user,
         // changed it, and nothing else did after them: undoing to this
         // operation's before-image takes them back too, exactly as
@@ -557,6 +618,7 @@ final class Rollback_Conflicts
                 }
                 $taken = array_merge($taken, $scope);
             }
+            $taken      = self::on_type($taken, $type);
             $taken_all  = array_map('strval', array_keys($taken));
             $taken      = Conflict_State::still_expected($type, $id, $taken);
             $taken_keys = array_map('strval', array_keys($taken));
@@ -578,8 +640,14 @@ final class Rollback_Conflicts
             return $entry;
         }
 
+        $changed = array_values(array_filter($keys, static fn (string $k): bool => ($current[ $k ] ?? '') !== ($expected[ $k ] ?? '')));
+        if ([] === array_diff($changed, Store_Parts::LINKED_STATUS) && self::session_changed_linked($row)) {
+            $entry['reason'] = 'the same session later changed an order, booking or membership linked to it, which can move its status; whether someone else moved it too cannot be told';
+            return $entry;
+        }
+
         $entry['status']           = 'conflict';
-        $entry['changed']          = array_values(array_filter($keys, static fn (string $k): bool => ($current[ $k ] ?? '') !== ($expected[ $k ] ?? '')));
+        $entry['changed']          = $changed;
         $entry['later_operations'] = self::later_list($later);
         $entry['reason']           = [] === $later
             ? 'it changed since this operation, outside WPMCP (a person in an editor, another plugin or a direct write)'

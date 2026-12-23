@@ -411,7 +411,7 @@ class Snapshot_Store
         if (is_int($object_id) || ctype_digit($object_id)) {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wpmcp_snapshots is this plugin's own ledger; must see live rows.
             $rows = $wpdb->get_results($wpdb->prepare(
-                'SELECT operation_id, session_id, tool_name, user_id, created_at, after_hash FROM %i WHERE object_type = %s AND object_id = %d AND id > %d AND rolled_back_at IS NULL ORDER BY id DESC LIMIT %d',
+                'SELECT id, operation_id, session_id, tool_name, user_id, created_at, after_hash FROM %i WHERE object_type = %s AND object_id = %d AND id > %d AND rolled_back_at IS NULL ORDER BY id DESC LIMIT %d',
                 self::table_name(),
                 $object_type,
                 (int) $object_id,
@@ -421,7 +421,7 @@ class Snapshot_Store
         } else {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wpmcp_snapshots is this plugin's own ledger; must see live rows.
             $rows = $wpdb->get_results($wpdb->prepare(
-                'SELECT operation_id, session_id, tool_name, user_id, created_at, after_hash FROM %i WHERE object_type = %s AND object_ref = %s AND id > %d AND rolled_back_at IS NULL ORDER BY id DESC LIMIT %d',
+                'SELECT id, operation_id, session_id, tool_name, user_id, created_at, after_hash FROM %i WHERE object_type = %s AND object_ref = %s AND id > %d AND rolled_back_at IS NULL ORDER BY id DESC LIMIT %d',
                 self::table_name(),
                 $object_type,
                 $object_id,

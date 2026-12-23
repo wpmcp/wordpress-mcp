@@ -50,15 +50,14 @@ final class Creation_Targets
     private static array $pending = [];
 
     /**
-     * Snapshot_Store::save(): remember a creation whose undo removes posts or
-     * a comment, for settle().
+     * Snapshot_Store::save(): remember a creation, for settle().
      *
      * @param array<array-key, mixed> $snapshot
      */
     public static function noted(string $operation_id, array $snapshot): void
     {
         $type = $snapshot['object_type'] ?? null;
-        if (in_array($type, self::POSTS, true) || in_array($type, [ Comment_Creation_Snapshot::OBJECT_TYPE, Page_Build_Undo::TYPE ], true)) {
+        if (in_array($type, self::POSTS, true) || Page_Build_Undo::TYPE === $type || (is_string($type) && isset(self::OTHERS[ $type ]))) {
             self::$pending[] = $operation_id;
         }
     }
@@ -79,7 +78,7 @@ final class Creation_Targets
             $data     = is_array($snapshot['data'] ?? null) ? $snapshot['data'] : [];
             $left     = [];
             foreach (self::of($snapshot) as [ $type, $id ]) {
-                if (in_array($type, [ 'post', 'comment' ], true) && is_int($id)) {
+                if (is_int($id) && (in_array($type, [ 'post', 'comment' ], true) || in_array($type, Store_Parts::TYPES, true)) && Store_Parts::ORDER_STATUS !== $type) {
                     $left[ $type . ':' . $id ] = self::left($type, $id, true === ($data['remove_on_rollback'] ?? null));
                 }
             }

@@ -51,7 +51,8 @@ if (! defined('ABSPATH')) {
  * - term, user, comment (wordpress-mcp#1914): the type's own name (it exists,
  *   always compared), `col:<column>`, `meta:<key>`, for what the write changed.
  * - redirect, CRM rows, Amelia rows (wordpress-mcp#1915): the same, with the
- *   parts Row_Parts names.
+ *   parts Row_Parts names; WooCommerce orders, webhooks, zones, tax rates,
+ *   bookings and memberships (wordpress-mcp#1918) with those of Store_Parts.
  *
  * Undo points recorded before scopes existed carry only a whole-object
  * fingerprint (after_hash, format 1) or none (released 2.0.x). Format 1 is
@@ -77,7 +78,7 @@ final class Conflict_State
      * wordpress-mcp#1914 and #1915. One without a scope is checked through the undo
      * ledger instead (Rollback_Conflicts::ledger_entry()).
      */
-    public const PART_TYPES = [ 'term', 'user', 'comment', ...Row_Parts::TYPES ];
+    public const PART_TYPES = [ 'term', 'user', 'comment', ...Row_Parts::TYPES, ...Store_Parts::TYPES ];
 
     /**
      * Term, user and comment parts that change without anybody editing the
@@ -294,6 +295,9 @@ final class Conflict_State
         if (in_array($type, Row_Parts::TYPES, true)) {
             return Row_Parts::of($type, $data);
         }
+        if (in_array($type, Store_Parts::TYPES, true)) {
+            return Store_Parts::of($type, $data);
+        }
         $row = $data[ [ 'term' => 'term', 'user' => 'fields', 'comment' => 'comment' ][ $type ] ?? '' ] ?? null;
         if (! is_array($row) || [] === $row) {
             return null;
@@ -418,6 +422,10 @@ final class Conflict_State
         }
         if (in_array($type, Row_Parts::TYPES, true)) {
             $snapshot['data'] = Row_Parts::limited($type, $data, $now, $keys);
+            return $snapshot;
+        }
+        if (in_array($type, Store_Parts::TYPES, true)) {
+            $snapshot['data'] = Store_Parts::limited($type, $data, $now, $keys);
             return $snapshot;
         }
         $row_key = [ 'term' => 'term', 'user' => 'fields', 'comment' => 'comment' ][ $type ];
