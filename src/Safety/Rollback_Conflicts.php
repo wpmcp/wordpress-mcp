@@ -641,8 +641,8 @@ final class Rollback_Conflicts
         }
 
         $changed = array_values(array_filter($keys, static fn (string $k): bool => ($current[ $k ] ?? '') !== ($expected[ $k ] ?? '')));
-        if ([] === array_diff($changed, Store_Parts::LINKED_STATUS) && self::session_changed_linked($row)) {
-            $entry['reason'] = 'the same session later changed an order, booking or membership linked to it, which can move its status; whether someone else moved it too cannot be told';
+        if (Store_Parts::moved_by_link($changed) && self::session_changed_linked($row)) {
+            $entry['reason'] = 'the same session later changed an order, booking, membership or subscription linked to it, which can move its status; whether someone else moved it too cannot be told';
             return $entry;
         }
 
