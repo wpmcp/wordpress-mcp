@@ -110,6 +110,7 @@ class Content_Extractor
         // render and still open after it are discarded (wpmcp-pro#706, the
         // pattern of #310 in Rollback_Service).
         $ob_level = ob_get_level();
+        $restore  = self::css_mode_restorer($plugin);
         try {
             $html = $frontend->get_builder_content_for_display($post_id);
         } catch (\Throwable $e) {
@@ -117,6 +118,7 @@ class Content_Extractor
             // read post_content, and `source` says so.
             return null;
         } finally {
+            $restore();
             while (ob_get_level() > $ob_level && ob_end_clean()) {
                 // Close only the buffers this render left open.
             }
@@ -126,6 +128,35 @@ class Content_Extractor
         }
 
         return (string) preg_replace('#<(script|style)\b[^>]*>.*?</\1>#is', '', $html);
+    }
+
+    /**
+     * Elementor switches responsive control duplication and style controls on
+     * while it writes a page's CSS, and off again only when nothing throws.
+     * Left on, they change every widget's controls for the rest of the
+     * request (wordpress-mcp#1926).
+     *
+     * @return \Closure(): void Puts both back as they are now.
+     */
+    private static function css_mode_restorer(object $plugin): \Closure
+    {
+        $breakpoints = $plugin->breakpoints ?? null;
+        $has_mode    = is_object($breakpoints) && method_exists($breakpoints, 'get_responsive_control_duplication_mode') && method_exists($breakpoints, 'set_responsive_control_duplication_mode');
+        $mode        = $has_mode ? $breakpoints->get_responsive_control_duplication_mode() : null;
+        /** @var array{string, string} $get_styles Not in every Elementor version. */
+        $get_styles = [ 'Elementor\\Core\\Frontend\\Performance', 'is_use_style_controls' ];
+        /** @var array{string, string} $set_styles */
+        $set_styles = [ $get_styles[0], 'set_use_style_controls' ];
+        $styles     = is_callable($get_styles) ? $get_styles() : null;
+
+        return static function () use ($breakpoints, $has_mode, $mode, $set_styles, $styles): void {
+            if ($has_mode) {
+                $breakpoints->set_responsive_control_duplication_mode($mode);
+            }
+            if (is_bool($styles) && is_callable($set_styles)) {
+                $set_styles($styles);
+            }
+        };
     }
 
     private static function parse_dom(string $html): ?\DOMDocument

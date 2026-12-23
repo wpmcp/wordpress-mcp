@@ -207,6 +207,7 @@ A fix release, mostly for undo: undoing an AI change no longer overwrites what a
 * Fixed (WPMCP Pro): global colour and typography updates refuse entries they cannot use instead of answering success, and settings on a global widget instance are refused with the name of the template to edit.
 * Improved: every list input says what it holds, get-widget-schema shows how to write links, images, sizes and attributes of atomic widgets, list-widgets filters by atomic, and tools that need WooCommerce, ACF or Elementor stay off the tool list while that plugin is inactive.
 * Fixed: the message shown when Application Passwords are unavailable over plain http gives the right reason.
+* Fixed: when Elementor cannot render a page an AI app is reading, a widget list read later in the same request no longer shows extra tablet and mobile controls.
 
 = 2.4.0 =
 Page checks: after an edit, an AI app can ask up to 10 yes or no questions about the published page, the title in the browser tab included, and get each answer back as pass, fail or inconclusive in one small call. Also WordPress 7.2 support, a fix for edits undone with "Verification failed" for users who cannot post unfiltered HTML, a fix for Elementor edits on imported pages, and a free 14-day Pro trial.
