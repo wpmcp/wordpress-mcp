@@ -58,6 +58,7 @@ class User_Creation_Snapshot
                     'data'        => [
                         'user_login'  => (string) $user->user_login,
                         'fingerprint' => self::fingerprint($user_id),
+                        'keyless'     => self::fingerprint($user_id, true),
                     ],
                 ],
                 $tool_name,
@@ -100,7 +101,7 @@ class User_Creation_Snapshot
         if ($content > 0) {
             return sprintf('user %d has %d item(s) of content (posts of any type or status, comments or links), so it was kept: undoing a creation never deletes or reassigns content.', $user_id, $content);
         }
-        if (! hash_equals((string) ($snapshot['data']['fingerprint'] ?? ''), self::fingerprint($user_id))) {
+        if (! self::unchanged($user_id, (array) ($snapshot['data'] ?? []))) {
             return sprintf('user %d changed since create-user made it (a new password, a login, or a profile, role or settings change), so it was kept.', $user_id);
         }
         if (is_multisite() && count(get_blogs_of_user($user_id, true)) > 1) {
@@ -159,14 +160,57 @@ class User_Creation_Snapshot
         return $posts + $comments + $links;
     }
 
-    /** The wp_users row and every usermeta row of the user, as one hash. */
-    private static function fingerprint(int $user_id): string
+    /**
+     * Whether the account is as create-user left it. The set-password key
+     * may be the one difference, and only when an update-user that has been
+     * undone is what emptied it: a login empties it too, so an empty key by
+     * itself proves nothing and keeps the user (wordpress-mcp#1909).
+     *
+     * @param array<array-key, mixed> $data the creation row's data
+     */
+    private static function unchanged(int $user_id, array $data): bool
+    {
+        $now = self::fingerprint($user_id);
+        if (is_string($data['fingerprint'] ?? null) && hash_equals($data['fingerprint'], $now)) {
+            return true;
+        }
+
+        return is_string($data['keyless'] ?? null)
+            && hash_equals($data['keyless'], $now)
+            && self::undone_edit_cleared_key($user_id);
+    }
+
+    /** Whether an update-user of this user that emptied the key has been undone. */
+    private static function undone_edit_cleared_key(int $user_id): bool
+    {
+        global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the plugin's own ledger, read just before a delete.
+        $blobs = $wpdb->get_col($wpdb->prepare('SELECT before_blob FROM %i WHERE object_type = %s AND object_id = %d AND rolled_back_at IS NOT NULL', Snapshot_Store::table_name(), 'user', $user_id));
+        foreach ($blobs as $blob) {
+            try {
+                $row = Snapshot::unserialize((string) $blob);
+            } catch (\RuntimeException $e) {
+                continue; // An unreadable row proves nothing.
+            }
+            if (true === ($row['data']['cleared_key'] ?? null)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** The wp_users row and every usermeta row of the user, as one hash; $keyless reads the set-password key as empty. */
+    private static function fingerprint(int $user_id, bool $keyless = false): string
     {
         global $wpdb;
         // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the raw rows, uncached: the fingerprint must see what is stored now, not a cached user object.
         $row  = $wpdb->get_row($wpdb->prepare('SELECT * FROM %i WHERE ID = %d', $wpdb->users, $user_id), ARRAY_A);
         $meta = $wpdb->get_results($wpdb->prepare('SELECT meta_key, meta_value FROM %i WHERE user_id = %d ORDER BY meta_key, umeta_id', $wpdb->usermeta, $user_id), ARRAY_A);
         // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        if ($keyless && is_array($row)) {
+            $row['user_activation_key'] = '';
+        }
         return hash('sha256', (string) wp_json_encode([ 'user' => $row, 'meta' => $meta ]));
     }
 }

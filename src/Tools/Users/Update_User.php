@@ -67,7 +67,13 @@ class Update_User
                 // The usermeta wp_update_user() writes; an undo removes only
                 // these if they are new, never a key another plugin added
                 // since (wpmcp-pro#465).
-                'extra_snapshot_data' => [ 'written_meta' => self::written_meta($user) ],
+                // cleared_key: this write empties the set-password key, as core
+                // does when an email changes. No undo restores it, so the
+                // undo of create-user has to know (wordpress-mcp#1909).
+                'extra_snapshot_data' => [
+                    'written_meta' => self::written_meta($user),
+                    'cleared_key'  => '' !== (string) $user->user_activation_key && isset($changes['user_email']) && $changes['user_email'] !== $user->user_email,
+                ],
             ],
             function () use ($id, $changes): void {
                 $result = wp_update_user(wp_slash(array_merge(['ID' => $id], $changes)));
