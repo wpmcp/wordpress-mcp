@@ -146,6 +146,18 @@ Same safety core, same snapshot engine, scoped to what a WooCommerce store needs
 == Changelog ==
 
 = {{VERSION}} =
+A fix release, mostly for undo: undoing an AI change no longer overwrites what a person or a later session changed since, and the undo preview shows what a partial undo would do. Also fixes for scheduled posts and mistyped email addresses.
+
+* Fixed: undo keeps what other people and later AI sessions changed. Undoing an older change to a term, user, comment, redirect, order, webhook, shipping zone or tax rate could put the whole record back over a newer edit without a warning. Each part is now compared first: an edit to the same part makes the undo refuse and name it, and edits to other parts are kept.
+* Fixed: undoing a session that created something (a post, page, product, coupon, menu item, image or user) removed it together with changes another session or a person had made to it since. The undo now refuses and says what changed.
+* Fixed: undoing a session left behind users, products, variations, coupons and customers the session had created and then edited, or brought back items the same undo had just removed. A created customer who has an order is kept.
+* Fixed: the preview of a partial undo (mode non_conflicting) said nothing would be restored. The preview now follows the mode you ask for, and lists what would be restored and what would be skipped. When a partial undo has to skip everything, it says that nothing was restored.
+* Fixed: scheduling a post without a date published it at once. It is now refused.
+* Fixed: a mistyped email address is refused when creating or changing a user, editing a comment or restricting a coupon. It used to be stored with characters removed, which could be another person's address.
+* Improved: every list input says what it holds, and an undo by current session also covers posts, media and users the connection created.
+* Fixed: the message shown when Application Passwords are unavailable over plain http gives the right reason.
+
+= 2.4.0 =
 Page checks: after an edit, an AI app can ask up to 10 yes or no questions about the published page, the title in the browser tab included, and get each answer back as pass, fail or inconclusive in one small call. Also WordPress 7.2 support, and a fix for edits undone with "Verification failed" for users who cannot post unfiltered HTML.
 
 * New: page checks on get-rendered-html. After an edit, an AI app sends up to 10 checks about the page a logged-out visitor receives: h1_equals (the main heading), title_equals (the title in the browser tab, with the site name the theme or SEO plugin adds), text_contains and text_absent (text that must be there or must be gone) and link_equals (where a link with a given text points). Each comes back as pass, fail or inconclusive with a reason, and checks_only leaves the page itself out of the answer, so confirming an edit takes a few hundred bytes instead of the whole page. Nothing uncertain passes: a page that redirects, is over the size cap or cannot be read for sure gives inconclusive.
@@ -292,6 +304,9 @@ Admin:
 == Upgrade Notice ==
 
 = {{VERSION}} =
+Undoing an AI change to an order, product, coupon or other store record no longer overwrites what a person or a later session changed since, and the undo preview matches the undo.
+
+= 2.4.0 =
 Page checks: an AI app can confirm an edit on the published page (heading, browser tab title, text, links) in one small call. WordPress 7.2 support, and a fix for edits rolled back with "Verification failed" for users without unfiltered_html.
 
 = 2.3.0 =

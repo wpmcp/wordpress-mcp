@@ -1982,7 +1982,7 @@ class Rollback_Service
             // #293).
             self::$skipped = array_merge(Rollback_Conflicts::conflicts($entries), Rollback_Conflicts::unverifiable($entries));
             if ([] !== Rollback_Conflicts::conflicts($entries)) {
-                self::warn(Rollback_Conflicts::skipped_note(sprintf('operation %s', $operation_id), $entries));
+                self::warn(Rollback_Conflicts::skipped_note(sprintf('operation %s', $operation_id), $entries, false));
             }
             if ([] !== Rollback_Conflicts::unverifiable($entries)) {
                 self::warn(Rollback_Conflicts::legacy_skipped_note(sprintf('operation %s', $operation_id), $entries));
@@ -3043,7 +3043,7 @@ class Rollback_Service
             $live          = self::live_of($rows);
             $undone_count  = count($rows) - count($live);
             if ([] !== Rollback_Conflicts::conflicts($entries)) {
-                self::warn(Rollback_Conflicts::skipped_note(sprintf('Session "%s"', $session_id), $entries));
+                self::warn(Rollback_Conflicts::skipped_note(sprintf('Session "%s"', $session_id), $entries, [] !== $live));
             }
             if ([] !== Rollback_Conflicts::unverifiable($entries)) {
                 self::warn(Rollback_Conflicts::legacy_skipped_note(sprintf('Session "%s"', $session_id), $entries));
