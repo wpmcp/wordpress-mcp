@@ -23,8 +23,9 @@ if (! defined('ABSPATH')) {
  * - conflict: it changed since (a person, another plugin, or a later WPMCP
  *   operation, listed in later_operations); the undo would overwrite that;
  * - unchecked: no fingerprint exists for its type (anything but posts and
- *   options). Restored as before, and reported as unchecked, never as
- *   conflict-free. A build-page undo point is checked on its own terms
+ *   options) and the ledger holds no later operation of another session on
+ *   it (one makes it a conflict, ledger_entry()). Restored as before, and
+ *   reported as unchecked, never as conflict-free. A build-page undo point is checked on its own terms
  *   (page_build_entry(), wpmcp-pro#326): the page it would delete is a
  *   conflict once it was published or edited since the build;
  * - legacy: an undo point recorded by released 2.0.x (before conflict
@@ -259,8 +260,7 @@ final class Rollback_Conflicts
             'restore_keys'  => null,
         ];
         if (! Conflict_State::supports($type, $id)) {
-            $entry['reason'] = 'no conflict fingerprint exists for this object type';
-            return $entry;
+            return self::ledger_entry($entry, $row, $type, $id);
         }
         foreach ($rows as $r) {
             $invalid = self::invalid_reason($r);
@@ -290,6 +290,69 @@ final class Rollback_Conflicts
         }
 
         return self::legacy_entry($entry, $row, $oldest, $type, $id);
+    }
+
+    /**
+     * An entry of a type without a fingerprint. What changed outside WPMCP
+     * cannot be known, but the ledger names the later operations on the
+     * object: one of another session is a conflict like any other, since the
+     * undo would put the older state over it (wordpress-mcp#1913). Those of
+     * the same session are taken back with it, and the undo says so.
+     * An object with no id of its own (0, empty, or the one id every
+     * database cleanup shares) names no object two operations have in
+     * common, so it stays unchecked.
+     *
+     * @param array<string, mixed>    $entry
+     * @param array<array-key, mixed> $row The newest live row.
+     * @return array<string, mixed>
+     */
+    private static function ledger_entry(array $entry, array $row, string $type, int|string $id): array
+    {
+        $entry['reason'] = 'no conflict fingerprint exists for this object type';
+        if (in_array($id, [ 0, '0', '' ], true) || Db_Cleanup_Snapshot::TYPE === $type) {
+            return $entry;
+        }
+        $later = Snapshot_Store::later_operations($type, $id, self::int($row['id'] ?? 0), self::LATER_LIMIT);
+        if ([] === $later) {
+            return $entry;
+        }
+        $ids = array_map(static fn (array $r): string => self::str($r['operation_id'] ?? ''), $later);
+        if (self::only_own_session($row, $later)) {
+            $entry['also_takes_back'] = $ids;
+            return $entry;
+        }
+        if (self::later_left_nothing($later, $type, $id)) {
+            return $entry;
+        }
+        $entry['status']           = 'conflict';
+        $entry['current_hash']     = hash('sha256', 'later:' . implode(',', $ids));
+        $entry['later_operations'] = self::later_list($later);
+        $entry['reason']           = 'later WPMCP operations changed it, and are listed; a change made outside WPMCP cannot be detected for this object type';
+
+        return $entry;
+    }
+
+    /**
+     * Whether the later operations left the object as they found it: the
+     * oldest one's before-image equals the object now (an enrollment of
+     * somebody already enrolled, or an edit put back since). Anything that
+     * cannot be read or compared counts as a change.
+     *
+     * @param array<int, array<string, mixed>> $later Newest first.
+     */
+    private static function later_left_nothing(array $later, string $type, int|string $id): bool
+    {
+        $first = $later[ count($later) - 1 ] ?? null;
+        if (null === $first || count($later) >= self::LATER_LIMIT) {
+            return false;
+        }
+        try {
+            $row    = Snapshot_Store::get_by_operation(self::str($first['operation_id'] ?? ''));
+            $before = is_array($row) ? self::snapshot_of($row) : null;
+            return null !== $before && Snapshot::serialize($before) === Snapshot::serialize(Snapshot::capture($type, $id));
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 
     /**
@@ -694,6 +757,26 @@ final class Rollback_Conflicts
     public static function conflicts(array $entries): array
     {
         return array_values(array_filter($entries, static fn (array $e): bool => 'conflict' === $e['status']));
+    }
+
+    /**
+     * The objects ("type id") an undo puts back without being able to see
+     * changes made outside WPMCP. Creations and files are left out: their
+     * restore looks at the object itself first.
+     *
+     * @param array<int, array<string, mixed>> $entries
+     * @return list<string>
+     */
+    public static function not_checked(array $entries): array
+    {
+        $out = [];
+        foreach ($entries as $entry) {
+            $type = self::str($entry['object_type'] ?? '');
+            if ('unchecked' === $entry['status'] && ! str_ends_with($type, '_create') && ! in_array($type, [ Page_Build_Undo::TYPE, File_Write_Snapshot::TYPE ], true)) {
+                $out[] = trim($type . ' ' . self::str($entry['object_id'] ?? ''));
+            }
+        }
+        return $out;
     }
 
     /** The mode a caller asked for: an unknown value reads as strict. */

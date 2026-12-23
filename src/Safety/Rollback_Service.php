@@ -196,6 +196,14 @@ class Rollback_Service
     private static array $skipped = [];
 
     /**
+     * The objects the most recent undo put back without being able to see
+     * changes made outside WPMCP (wordpress-mcp#1913).
+     *
+     * @var list<string>
+     */
+    private static array $not_checked = [];
+
+    /**
      * The pages the most recent undo of a global class write could not put
      * back because their linked undo points were pruned (wpmcp-pro#765), so
      * rollback-operation reports a partial restore naming them.
@@ -1380,6 +1388,19 @@ class Rollback_Service
     }
 
     /**
+     * Return and clear the objects ("type id") the most recent undo put back
+     * without checking for changes made outside WPMCP.
+     *
+     * @return list<string>
+     */
+    public static function take_not_checked(): array
+    {
+        $names             = self::$not_checked;
+        self::$not_checked = [];
+        return $names;
+    }
+
+    /**
      * Return and clear the objects the most recent non_conflicting undo skipped.
      *
      * @return array<int, array<string, mixed>>
@@ -1840,6 +1861,7 @@ class Rollback_Service
         foreach (Rollback_Conflicts::take_back_notes($operation_id, $entries) as $note) {
             self::warn($note);
         }
+        self::$not_checked = Rollback_Conflicts::not_checked($entries);
         // Claimed before it is applied, atomically, so two undos racing for
         // the same operation cannot both apply it. Released again when the
         // restore throws, or when a file restore is refused by its own site
@@ -2906,6 +2928,8 @@ class Rollback_Service
                 return 0;
             }
         }
+
+        self::$not_checked = Rollback_Conflicts::not_checked($entries);
 
         // The theme options a session puts back must leave a sound template
         // and stylesheet pair, or nothing is restored (issue #869).
