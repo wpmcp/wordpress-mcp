@@ -776,6 +776,15 @@ final class Conflict_State
 
         $snapshot                = $row['snapshot'];
         $data                    = self::map($snapshot['data'] ?? []);
+        // Core empties a user's set-password key when the email changes. No
+        // undo restores it, so the undo of the user's creation has to know
+        // that this write did it, not a login (wordpress-mcp#1909). Noted
+        // right after the write only, never by a later record.
+        if ('user' === $object_type && true === ($data['had_key'] ?? null) && ! array_key_exists(self::SCOPE_KEY, $data) && is_numeric($object_id)) {
+            clean_user_cache((int) $object_id);
+            $user                = get_userdata((int) $object_id);
+            $data['cleared_key'] = false !== $user && '' === $user->user_activation_key;
+        }
         $data[ self::SCOPE_KEY ] = [ 'v' => self::SCOPE_VERSION, 'after' => $after ];
         $snapshot['data']        = $data;
         Snapshot_Store::update_snapshot($operation_id, $snapshot, self::text($row['object_ref'] ?? ''));

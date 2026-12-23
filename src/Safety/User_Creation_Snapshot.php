@@ -189,7 +189,7 @@ class User_Creation_Snapshot
 
     /**
      * Whether the account is as create-user left it. The set-password key
-     * may be the one difference, and only when an update-user that has been
+     * may be the one difference, and only when a write that has been
      * undone is what emptied it: a login empties it too, so an empty key by
      * itself proves nothing and keeps the user (wordpress-mcp#1909).
      *
@@ -205,7 +205,7 @@ class User_Creation_Snapshot
             || ($matches($data['keyless'] ?? null) && self::undone_edit_cleared_key($user_id));
     }
 
-    /** Whether an update-user of this user that emptied the key has been undone. */
+    /** Whether a write to this user that emptied the key has been undone. */
     private static function undone_edit_cleared_key(int $user_id): bool
     {
         foreach (Snapshot_Store::undone_blobs('user', $user_id) as $blob) {
