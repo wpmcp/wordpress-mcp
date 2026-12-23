@@ -142,14 +142,15 @@ class ACF_Schema
      * is shown, so a value outside them is a warning, not an error
      * (wordpress-mcp#1905).
      *
+     * @param array<string, mixed> $screen the options page, for a value that is not on a post
      * @return array{valid: bool, errors: array<int, array{field: string, message: string}>, warnings?: list<array{field: string, message: string}>}
      */
-    public static function validate_values(array $fields, $post_id = false): array
+    public static function validate_values(array $fields, $post_id = false, array $screen = []): array
     {
         $errors   = [];
         $warnings = [];
         foreach ($fields as $selector => $value) {
-            $field = self::resolve_field((string) $selector, $post_id);
+            $field = self::resolve_field((string) $selector, $post_id, $screen);
             if (! is_array($field)) {
                 $errors[] = [ 'field' => (string) $selector, 'message' => 'No ACF field matches this name or key.' ];
                 continue;
@@ -169,6 +170,54 @@ class ACF_Schema
         acf_reset_validation_errors();
 
         return [ 'valid' => [] === $errors, 'errors' => $errors ] + ( [] === $warnings ? [] : [ 'warnings' => $warnings ] );
+    }
+
+    /**
+     * Why these values may not be written, or null: a selector that is no
+     * ACF field (update_field() would write it as raw meta), or a value ACF's
+     * own form refuses. Every ACF value write asks this first, so the tool
+     * and the dispatcher operations cannot differ.
+     *
+     * @param array<array-key, mixed> $fields
+     * @param int|string              $post_id
+     * @param array<string, mixed>    $screen
+     * @return array{code: string, message: string, data: array<string, mixed>}|null
+     */
+    public static function write_refusal(array $fields, $post_id, array $screen = []): ?array
+    {
+        foreach (array_keys($fields) as $selector) {
+            if (null === self::resolve_field((string) $selector, $post_id, $screen)) {
+                return [
+                    'code'    => 'field_not_found',
+                    'message' => sprintf('"%s" is not an ACF field for %s (a field name or key from list-field-groups), so nothing was written.', (string) $selector, is_int($post_id) ? 'post ' . $post_id : 'this options page'),
+                    'data'    => [ 'status' => 400 ],
+                ];
+            }
+        }
+        $check = self::validate_values($fields, $post_id, $screen);
+        if ($check['valid']) {
+            return null;
+        }
+        $messages = array_map(static fn (array $error): string => $error['field'] . ': ' . $error['message'], $check['errors']);
+
+        return [
+            'code'    => 'invalid_field_values',
+            'message' => 'Nothing was written. ' . implode(' ', $messages),
+            'data'    => [ 'status' => 400, 'errors' => $check['errors'] ],
+        ];
+    }
+
+    /**
+     * The warnings key a write's answer carries, or nothing.
+     *
+     * @param array<array-key, mixed> $fields
+     * @param int|string              $post_id
+     * @param array<string, mixed>    $screen
+     * @return array{warnings?: list<array{field: string, message: string}>}
+     */
+    public static function write_warnings(array $fields, $post_id, array $screen = []): array
+    {
+        return array_intersect_key(self::validate_values($fields, $post_id, $screen), [ 'warnings' => true ]);
     }
 
     /**

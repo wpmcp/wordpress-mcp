@@ -109,7 +109,7 @@ class ACF_Batch_Update
                 }
             );
             $ids[]     = $out['operation_id'];
-            $results[] = [ 'post_id' => $post_id, 'operation_id' => $out['operation_id'], 'fields' => $out['result'] ];
+            $results[] = [ 'post_id' => $post_id, 'operation_id' => $out['operation_id'], 'fields' => $out['result'] ] + ACF_Schema::write_warnings((array) $update['fields'], $post_id);
         }
 
         return [ 'result' => [ 'updated' => $results ], 'operation_ids' => $ids ];

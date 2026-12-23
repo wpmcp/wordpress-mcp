@@ -107,13 +107,14 @@ class ACF_Integration extends Integration_Dispatcher
                     ],
                     'required'   => [ 'post_id', 'fields' ],
                 ],
+                'validate'           => static fn (array $args): ?array => ACF_Schema::write_refusal((array) $args['fields'], (int) $args['post_id']),
                 'handler'            => function (array $args): array {
                     $post_id = (int) $args['post_id'];
                     foreach ((array) $args['fields'] as $selector => $value) {
                         update_field((string) $selector, $value, $post_id);
                     }
                     $fields = get_fields($post_id);
-                    return [ 'post_id' => $post_id, 'fields' => is_array($fields) ? $fields : [] ];
+                    return [ 'post_id' => $post_id, 'fields' => is_array($fields) ? $fields : [] ] + ACF_Schema::write_warnings((array) $args['fields'], $post_id);
                 },
                 'snapshot'           => fn (array $args) => [
                     'object_type' => 'post',
