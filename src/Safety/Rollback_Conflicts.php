@@ -173,10 +173,42 @@ final class Rollback_Conflicts
                 $entries[ $key ] = self::page_build_entry($object_rows[0], $id, [] !== $edits && self::int($edits[0]['id'] ?? 0) > self::int($object_rows[0]['id'] ?? 0));
                 continue;
             }
-            $entries[ $key ] = self::entry($object_rows, $oldest[ $key ], $type, $id);
+            $entries[ $key ] = self::creation_entry(self::entry($object_rows, $oldest[ $key ], $type, $id), $object_rows[0]);
         }
 
         return array_values($entries);
+    }
+
+    /**
+     * The entry of a creation, a conflict when another session changed what
+     * it made since: the undo would take that work away with the object
+     * (wordpress-mcp#1917). The creating session's own edits go with it.
+     *
+     * @param array<string, mixed>    $entry
+     * @param array<array-key, mixed> $row
+     * @return array<string, mixed>
+     */
+    private static function creation_entry(array $entry, array $row): array
+    {
+        if ('conflict' === $entry['status']) {
+            return $entry;
+        }
+        $changed = [];
+        foreach (Creation_Targets::of(self::snapshot_of($row) ?? []) as [ $type, $id ]) {
+            $later = Snapshot_Store::later_operations($type, $id, self::int($row['id'] ?? 0), self::LATER_LIMIT);
+            if ([] !== $later && ! self::only_own_session($row, $later) && (Post_Creation_Snapshot::OBJECT_TYPE === $type || ! self::later_left_nothing($later, $type, $id))) {
+                array_push($changed, ...$later);
+            }
+        }
+        if ([] === $changed) {
+            return $entry;
+        }
+        $entry['status']           = 'conflict';
+        $entry['current_hash']     = hash('sha256', 'later:' . implode(',', array_map(static fn (array $op): string => self::str($op['operation_id'] ?? ''), $changed)));
+        $entry['later_operations'] = self::later_list($changed);
+        $entry['reason']           = 'another session changed what this operation created, and undoing the creation would take that away too; undo the listed operations first, newest first';
+
+        return $entry;
     }
 
     /**
@@ -389,7 +421,7 @@ final class Rollback_Conflicts
      */
     private static function is_as_found(array $image, string $type, int|string $id): bool
     {
-        if (in_array($type, Conflict_State::PART_TYPES, true)) {
+        if (in_array($type, Conflict_State::PART_TYPES, true) && ! in_array($type, Row_Parts::TYPES, true)) {
             return [] === Conflict_State::differences($image, $type, $id);
         }
         return Snapshot::serialize(self::bare($image)) === Snapshot::serialize(Snapshot::capture($type, $id));
@@ -448,10 +480,12 @@ final class Rollback_Conflicts
         foreach (array_reverse($scopes) as $scope) {
             $expected = array_merge($expected, (array) $scope);
         }
-        $keys    = array_map('strval', array_keys($expected));
-        $current = Conflict_State::current($type, $id, $keys);
+        $restored = array_map('strval', array_keys($expected));
+        $expected = Conflict_State::still_expected($type, $id, $expected);
+        $keys     = array_map('strval', array_keys($expected));
+        $current  = Conflict_State::current($type, $id, $keys);
 
-        $entry['restore_keys']  = $keys;
+        $entry['restore_keys']  = $restored;
         $entry['expected_hash'] = Conflict_State::digest($expected);
         $entry['current_hash']  = Conflict_State::digest($current);
         if (self::same($current, $expected)) {
@@ -483,10 +517,12 @@ final class Rollback_Conflicts
                 }
                 $taken = array_merge($taken, $scope);
             }
+            $taken_all  = array_map('strval', array_keys($taken));
+            $taken      = Conflict_State::still_expected($type, $id, $taken);
             $taken_keys = array_map('strval', array_keys($taken));
             if ($fine && self::same(Conflict_State::current($type, $id, $taken_keys), $taken)) {
                 $entry['status']          = 'unchanged';
-                $entry['restore_keys']    = $taken_keys;
+                $entry['restore_keys']    = $taken_all;
                 $entry['expected_hash']   = Conflict_State::digest($taken);
                 $entry['also_takes_back'] = array_map(static fn (array $r): string => self::str($r['operation_id'] ?? ''), $later);
                 return $entry;
@@ -1146,6 +1182,8 @@ final class Rollback_Conflicts
                 $type = 'post';
                 $id   = self::int($id);
             }
+            // So is what any other creation made (wordpress-mcp#1917).
+            [ $type, $id ] = Creation_Targets::of([ 'object_type' => $type, 'object_id' => $id ])[0] ?? [ $type, $id ];
             if (isset($operations[ $type . ':' . (string) $id ])) {
                 continue;
             }

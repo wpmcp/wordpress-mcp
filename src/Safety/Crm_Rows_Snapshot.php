@@ -277,6 +277,20 @@ final class Crm_Rows_Snapshot
         return self::STATUS[ $name ][1] ?? [];
     }
 
+    /**
+     * The columns of a table whose undo follows this class's own rules (a
+     * status, the trash time), never the conflict check's.
+     *
+     * @return string[]
+     */
+    public static function decided_columns(string $name): array
+    {
+        return array_merge(
+            isset(self::STATUS[ $name ]) ? [ self::STATUS[ $name ][0] ] : [],
+            in_array($name, self::SOFT_DELETE, true) ? [ 'deleted_at' ] : []
+        );
+    }
+
     /** The prefixed table for an allowlisted name. */
     public static function table(string $name): string
     {

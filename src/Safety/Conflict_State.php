@@ -50,6 +50,8 @@ if (! defined('ABSPATH')) {
  *   fingerprint and stay unchecked, as before.
  * - term, user, comment (wordpress-mcp#1914): the type's own name (it exists,
  *   always compared), `col:<column>`, `meta:<key>`, for what the write changed.
+ * - redirect, CRM rows, Amelia rows (wordpress-mcp#1915): the same, with the
+ *   parts Row_Parts names.
  *
  * Undo points recorded before scopes existed carry only a whole-object
  * fingerprint (after_hash, format 1) or none (released 2.0.x). Format 1 is
@@ -68,14 +70,14 @@ final class Conflict_State
      *
      * @api pro
      */
-    public const TYPES = [ 'post', 'option', 'term', 'user', 'comment' ];
+    public const TYPES = [ 'post', 'option', ...self::PART_TYPES ];
 
     /**
      * The types of TYPES whose undo points had no scope before
-     * wordpress-mcp#1914. One without a scope is checked through the undo
+     * wordpress-mcp#1914 and #1915. One without a scope is checked through the undo
      * ledger instead (Rollback_Conflicts::ledger_entry()).
      */
-    public const PART_TYPES = [ 'term', 'user', 'comment' ];
+    public const PART_TYPES = [ 'term', 'user', 'comment', ...Row_Parts::TYPES ];
 
     /**
      * Term, user and comment parts that change without anybody editing the
@@ -280,6 +282,9 @@ final class Conflict_State
      */
     private static function parts(string $type, array $data): ?array
     {
+        if (in_array($type, Row_Parts::TYPES, true)) {
+            return Row_Parts::of($type, $data);
+        }
         $row = $data[ [ 'term' => 'term', 'user' => 'fields', 'comment' => 'comment' ][ $type ] ?? '' ] ?? null;
         if (! is_array($row) || [] === $row) {
             return null;
@@ -343,11 +348,26 @@ final class Conflict_State
      */
     private static function part_footprint(string $type, ?array $before, ?array $after): array
     {
+        // Rows that are gone are one fact, however many they were.
+        if (null === $after && in_array($type, Row_Parts::TYPES, true)) {
+            return [ $type ];
+        }
         $keys = array_keys(($before ?? []) + ($after ?? []));
         $was  = self::part_hashes($type, $before, $keys);
         $now  = self::part_hashes($type, $after, $keys);
 
         return array_merge([ $type ], array_values(array_filter($keys, static fn (string $key): bool => $was[ $key ] !== $now[ $key ])));
+    }
+
+    /**
+     * The expected hashes an undo still has to find: Row_Parts::less_removed().
+     *
+     * @param array<string, string> $expected
+     * @return array<string, string>
+     */
+    public static function still_expected(string $type, mixed $object_id, array $expected): array
+    {
+        return in_array($type, Row_Parts::TYPES, true) ? Row_Parts::less_removed($type, $expected, self::parts_now($type, $object_id)) : $expected;
     }
 
     /**
@@ -369,6 +389,10 @@ final class Conflict_State
         }
         $now = self::map(Snapshot::capture($type, $id)['data'] ?? []);
         if (null === self::parts($type, $now)) {
+            return $snapshot;
+        }
+        if (in_array($type, Row_Parts::TYPES, true)) {
+            $snapshot['data'] = Row_Parts::limited($type, $data, $now, $keys);
             return $snapshot;
         }
         $row_key = [ 'term' => 'term', 'user' => 'fields', 'comment' => 'comment' ][ $type ];
@@ -734,7 +758,18 @@ final class Conflict_State
         if ('post' === $object_type) {
             $keys = self::post_footprint(self::snapshot_post_state($data), self::post_state(is_numeric($object_id) ? (int) $object_id : 0));
         } elseif (in_array($object_type, self::PART_TYPES, true)) {
-            $keys = self::part_footprint($object_type, self::parts($object_type, $data), self::parts_now($object_type, $object_id));
+            if (in_array($object_type, Row_Parts::TYPES, true)) {
+                // A create is re-keyed on the id the plugin assigned.
+                $object_id = $snapshot['object_id'] ?? $object_id;
+                if (Row_Parts::unknowable($object_type, $data)) {
+                    return null;
+                }
+            }
+            $now  = self::parts_now($object_type, $object_id);
+            $keys = self::part_footprint($object_type, self::parts($object_type, $data), $now);
+            $out  = self::part_hashes($object_type, $now, $keys);
+            ksort($out, SORT_STRING);
+            return $out;
         } elseif (Plugin_Table_Rows_Snapshot::TYPE === $object_type) {
             $keys = [ 'rows' ];
         } else {

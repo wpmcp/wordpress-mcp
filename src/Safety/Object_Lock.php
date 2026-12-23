@@ -196,6 +196,11 @@ final class Object_Lock
                 continue;
             }
             $out[ $type . ':' . (string) $id ] = [ $type, $id ];
+            // A creation's undo takes the object itself away, so an edit of
+            // it waits too (wordpress-mcp#1917).
+            foreach (Creation_Targets::of($snapshot) as $target) {
+                $out[ $target[0] . ':' . (string) $target[1] ] = $target;
+            }
         }
 
         return array_values($out);
