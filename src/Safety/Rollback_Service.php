@@ -3132,9 +3132,10 @@ class Rollback_Service
             // post_date_gmt set) fails the identity check and stays live.
             // A page build-page created and the session then edited
             // (wpmcp-pro#326) likewise, so its undo meets the page as built.
+            // A comment likewise, so the trash holds the text it was posted with.
             if (
                 $known
-                && in_array($groups[ $group ]['snapshot']['object_type'], [ Post_Creation_Snapshot::OBJECT_TYPE, Page_Build_Undo::TYPE ], true)
+                && in_array($groups[ $group ]['snapshot']['object_type'], [ Post_Creation_Snapshot::OBJECT_TYPE, Page_Build_Undo::TYPE, Comment_Creation_Snapshot::OBJECT_TYPE ], true)
                 && $groups[ $group ]['snapshot']['object_type'] !== $entry['snapshot']['object_type']
                 && ! isset($groups[ $group ]['first'][ $key ])
             ) {
