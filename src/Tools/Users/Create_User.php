@@ -36,10 +36,16 @@ class Create_User
     public function handle(array $args): array
     {
         $username = isset($args['username']) ? sanitize_user((string) $args['username'], true) : '';
-        $email    = isset($args['email']) ? sanitize_email((string) $args['email']) : '';
+        $email    = trim((string) ($args['email'] ?? ''));
         if ('' === $username || '' === $email) {
             throw new \InvalidArgumentException('Both username and email are required.');
         }
+        // Checked before cleaning: sanitize_email() turns a@@b.com into a@b.com,
+        // and the account would go to that address (wordpress-mcp#1905).
+        if (! is_email($email)) {
+            throw new \InvalidArgumentException('email is not a valid email address.');
+        }
+        $email = sanitize_email($email);
 
         $role = isset($args['role']) ? sanitize_key((string) $args['role']) : 'subscriber';
         if (! $this->is_allowed_role($role)) {

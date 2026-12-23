@@ -138,16 +138,25 @@ class ACF_Schema
      * Validate values against their fields with acf_validate_value(), the
      * same check ACF runs on a form submit, without writing anything.
      *
-     * @return array{valid: bool, errors: array<int, array{field: string, message: string}>}
+     * ACF does not check choices, and a site may fill them only when the form
+     * is shown, so a value outside them is a warning, not an error
+     * (wordpress-mcp#1905).
+     *
+     * @return array{valid: bool, errors: array<int, array{field: string, message: string}>, warnings?: list<array{field: string, message: string}>}
      */
     public static function validate_values(array $fields, $post_id = false): array
     {
-        $errors = [];
+        $errors   = [];
+        $warnings = [];
         foreach ($fields as $selector => $value) {
             $field = self::resolve_field((string) $selector, $post_id);
             if (! is_array($field)) {
                 $errors[] = [ 'field' => (string) $selector, 'message' => 'No ACF field matches this name or key.' ];
                 continue;
+            }
+            $unknown = self::unknown_choice($field, $value);
+            if ('' !== $unknown) {
+                $warnings[] = [ 'field' => (string) $selector, 'message' => $unknown ];
             }
             acf_reset_validation_errors();
             $valid = acf_validate_value($value, $field, 'acf[' . $field['key'] . ']');
@@ -159,7 +168,34 @@ class ACF_Schema
         }
         acf_reset_validation_errors();
 
-        return [ 'valid' => [] === $errors, 'errors' => $errors ];
+        return [ 'valid' => [] === $errors, 'errors' => $errors ] + ( [] === $warnings ? [] : [ 'warnings' => $warnings ] );
+    }
+
+    /**
+     * What to say about a value that is not among a choice field's choices;
+     * '' when it is, or when the field takes values of the user's own.
+     *
+     * @param array<string, mixed> $field
+     */
+    private static function unknown_choice(array $field, mixed $value): string
+    {
+        $open = ! empty($field['allow_custom']) || ! empty($field['other_choice']) || ! empty($field['create_options']);
+        if ($open || ! in_array($field['type'] ?? '', [ 'select', 'radio', 'button_group', 'checkbox' ], true) || ! is_array($field['choices'] ?? null)) {
+            return '';
+        }
+        $keys = [];
+        foreach ($field['choices'] as $key => $label) {
+            // A select groups its choices one level deep.
+            $keys = array_merge($keys, is_array($label) ? array_keys($label) : [ $key ]);
+        }
+        $keys = array_map('strval', $keys);
+        foreach ([] === $keys ? [] : (array) $value as $one) {
+            if (is_scalar($one) && '' !== (string) $one && ! in_array((string) $one, $keys, true)) {
+                return sprintf('"%s" is not one of the choices: %s.', (string) $one, implode(', ', array_slice($keys, 0, 20)));
+            }
+        }
+
+        return '';
     }
 
     /**

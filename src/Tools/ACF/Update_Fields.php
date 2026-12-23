@@ -65,6 +65,15 @@ class Update_Fields
             }
         }
 
+        // The check ACF runs when its form is saved, and batch-update-fields too.
+        $check = ACF_Schema::validate_values($fields, $post_id);
+        if (! $check['valid']) {
+            $messages = array_map(static fn (array $error): string => $error['field'] . ': ' . $error['message'], $check['errors']);
+            $error    = new \WP_Error('invalid_field_values', 'Nothing was written. ' . implode(' ', $messages), [ 'status' => 400, 'errors' => $check['errors'] ]);
+            // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Post_Write_Refused escapes the message it is given.
+            throw new Post_Write_Refused($error);
+        }
+
         $out = Safe_Mutation::run(
             [
                 'object_type' => 'post',
@@ -85,6 +94,6 @@ class Update_Fields
             'fields'       => is_array(get_fields($post_id)) ? get_fields($post_id) : [],
             'operation_id' => $out['operation_id'],
             'recoverable'  => true,
-        ];
+        ] + ( isset($check['warnings']) ? [ 'warnings' => $check['warnings'] ] : [] );
     }
 }
