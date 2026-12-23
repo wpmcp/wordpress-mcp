@@ -5,6 +5,7 @@ namespace WPMCP\Tools\Content;
 use WPMCP\Safety\Edit_Lock;
 use WPMCP\Safety\Kses_Safety;
 use WPMCP\Safety\Safe_Mutation;
+use WPMCP\Safety\Session_Id;
 use WPMCP\Safety\Save_Filters;
 use WPMCP\Tools\Builders\Elementor_Cache;
 
@@ -23,7 +24,8 @@ if (! defined('ABSPATH')) {
  * to a stage that no longer exists. One stage per original: lookups go by
  * the stage's meta, and a trashed or published stage no longer carries it.
  *
- * Publishing is ONE Safe_Mutation on the original, so its single snapshot is
+ * Publishing is one Safe_Mutation on the original (trashing the stage inside
+ * it records its own undo point, wordpress-mcp#1905), so its single snapshot is
  * what rollback-operation restores: the row, the whole meta map, the terms
  * and the builder caches. The original keeps its ID, slug, author, date,
  * status and comments; only title, content, excerpt, terms and content meta
@@ -209,10 +211,9 @@ class Post_Stage
                 'tool_name'   => 'duplicate-post',
                 'args'        => $args,
             ],
-            static function () use ($stage, $original, $base): bool {
+            static function () use ($stage, $original, $base, $args): bool {
                 self::write($stage, $original, $base);
-                self::unlink($stage->ID);
-                Save_Filters::trash_post($stage->ID);
+                self::remove_stage($stage->ID, $args);
                 return true;
             }
         );
@@ -298,8 +299,11 @@ class Post_Stage
         return is_array($tree) ? $tree : [];
     }
 
-    /** @return array<string, mixed> */
-    public static function discard(int $stage_id): array
+    /**
+     * @param array<mixed> $args
+     * @return array<string, mixed>
+     */
+    public static function discard(int $stage_id, array $args = []): array
     {
         [$stage, $original] = self::pair($stage_id, false);
 
@@ -307,14 +311,13 @@ class Post_Stage
             throw new \RuntimeException('You cannot delete stage ' . (int) $stage->ID . '.');
         }
 
-        Edit_Lock::assert_writable((int) $stage->ID);
-        self::unlink($stage->ID);
-        Save_Filters::trash_post($stage->ID);
+        $operation_id = self::remove_stage($stage->ID, $args);
 
         return [
-            'post_id'   => (int) $stage->ID,
-            'source_id' => $original instanceof \WP_Post ? (int) $original->ID : 0,
-            'discarded' => true,
+            'post_id'      => $stage->ID,
+            'source_id'    => $original instanceof \WP_Post ? $original->ID : 0,
+            'discarded'    => true,
+            'operation_id' => $operation_id,
         ];
     }
 
@@ -394,6 +397,35 @@ class Post_Stage
         if (metadata_exists('post', $id, '_elementor_data')) {
             Elementor_Cache::invalidate_document($id);
         }
+    }
+
+    /**
+     * Unlink and trash a stage as a write of its own, so its undo point says
+     * WPMCP did it. Without one, rollback-session took the trashing for an
+     * outside change and refused the edits made on the stage
+     * (wordpress-mcp#1905).
+     *
+     * @param array<mixed> $args
+     * @return string the undo point's operation id
+     */
+    private static function remove_stage(int $stage_id, array $args): string
+    {
+        $out = Safe_Mutation::run(
+            [
+                'object_type' => 'post',
+                'object_id'   => $stage_id,
+                'session_id'  => Session_Id::of($args),
+                'tool_name'   => 'duplicate-post',
+                'args'        => $args,
+            ],
+            static function () use ($stage_id): bool {
+                self::unlink($stage_id);
+                Save_Filters::trash_post($stage_id);
+                return true;
+            }
+        );
+
+        return is_string($out['operation_id'] ?? null) ? $out['operation_id'] : '';
     }
 
     private static function unlink(int $stage_id): void

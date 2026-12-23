@@ -114,7 +114,8 @@ class ACF_Options
     {
         $slug = isset($args['page']) && is_scalar($args['page']) ? (string) $args['page'] : '';
         // @phpstan-ignore function.notFound (ACF Pro is not in the analysis stubs; requirement() checked it.)
-        return self::refusal_for(acf_get_options_page($slug), $slug);
+        return self::refusal_for(acf_get_options_page($slug), $slug)
+            ?? ACF_Schema::write_refusal((array) $args['fields'], self::post_id($slug), [ 'options_page' => $slug ]);
     }
 
     /**
@@ -190,7 +191,7 @@ class ACF_Options
         foreach ((array) $args['fields'] as $selector => $value) {
             update_field((string) $selector, $value, $post_id);
         }
-        return self::get([ 'page' => $args['page'] ]);
+        return self::get([ 'page' => $args['page'] ]) + ACF_Schema::write_warnings((array) $args['fields'], $post_id, [ 'options_page' => $args['page'] ]);
     }
 
     /** The ACF post_id an options page stores its values under. */

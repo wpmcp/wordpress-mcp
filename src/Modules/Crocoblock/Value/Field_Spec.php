@@ -243,7 +243,8 @@ final class Field_Spec
     private function encode_date(mixed $value): string|int
     {
         $time = is_string($value) && '' !== trim($value) ? strtotime($value) : ( is_int($value) ? $value : false );
-        if (false === $time) {
+        // strtotime() turns 30 February into 2 March; date_parse() says so.
+        if (false === $time || ( is_string($value) && date_parse($value)['warning_count'] > 0 )) {
             $this->refuse('invalid_value', sprintf('JetEngine field "%s" takes %s such as %s.', $this->name, self::DATE_WORDS[ $this->type ], gmdate(self::DATE_FORMATS[ $this->type ], 1767225600)));
         }
         return $this->is_timestamp ? $time : gmdate(self::DATE_FORMATS[ $this->type ], $time);

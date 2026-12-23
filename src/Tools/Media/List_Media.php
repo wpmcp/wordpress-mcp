@@ -67,6 +67,8 @@ class List_Media
                 'url'         => (string) wp_get_attachment_url($post->ID),
                 'mime_type'   => (string) $post->post_mime_type,
                 'alt'         => (string) get_post_meta($post->ID, '_wp_attachment_image_alt', true),
+                'caption'     => get_post_field('post_excerpt', $post, 'raw'),
+                'description' => get_post_field('post_content', $post, 'raw'),
                 'date'        => (string) $post->post_date,
                 'post_parent' => (int) $post->post_parent,
                 'width'       => isset($meta['width']) ? (int) $meta['width'] : 0,

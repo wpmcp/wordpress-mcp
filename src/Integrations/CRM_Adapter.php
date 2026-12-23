@@ -1331,7 +1331,9 @@ abstract class CRM_Adapter
             $row   = (array) $row;
             $raw   = trim((string) $row['email']);
             $email = sanitize_email($raw);
-            if (! is_email($email)) {
+            // The address as given: sanitize_email() turns a@@b.com into a@b.com,
+            // another person's address (wordpress-mcp#1905).
+            if (false === is_email($raw) || false === is_email($email)) {
                 $out['skipped'][] = [ 'email' => $raw, 'reason' => 'invalid_email' ];
                 continue;
             }

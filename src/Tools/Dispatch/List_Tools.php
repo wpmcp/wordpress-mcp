@@ -48,7 +48,9 @@ if (! defined('ABSPATH')) {
  * description) and shows the first `limit` (default 10; total counts them
  * all, truncated says some were left out). It also finds the tools the
  * availability report names that this site cannot run, and every
- * unavailable hit carries available:false and its reason (issue #1680).
+ * unavailable hit carries available:false and its reason (issue #1680);
+ * an explicit include_unavailable:false leaves those out
+ * (wordpress-mcp#1905).
  *
  * Unavailable tools (issue #629): every reply ends with unavailable_summary,
  * one line naming what this site cannot run; include_unavailable:true adds
@@ -84,9 +86,10 @@ class List_Tools
         $abilities = $registrar->all();
         $exposure  = new Tool_Exposure();
         // A search also finds the tools this site cannot run that the
-        // availability report names, each saying why (wordpress-mcp#1680).
+        // availability report names, each saying why (wordpress-mcp#1680),
+        // unless the caller asked for none (wordpress-mcp#1905).
         $blocks = [];
-        if ('' !== $search) {
+        if ('' !== $search && false !== ($args['include_unavailable'] ?? null)) {
             foreach (Tool_Availability::named_unregistered($registrar) as $name => [ $ability, $block ]) {
                 $abilities[]     = $ability;
                 $blocks[ $name ] = $block;

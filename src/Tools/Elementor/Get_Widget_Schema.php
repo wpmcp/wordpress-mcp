@@ -41,6 +41,14 @@ class Get_Widget_Schema
 {
     public const MODES = [ 'summary', 'detailed' ];
 
+    /** Plain forms Atomic_Props wraps, for the kinds whose nested shape $$type does not tell. */
+    private const PLAIN_FORMS = [
+        'attributes' => [ 'data-name' => 'value' ],
+        'link'       => [ 'url' => 'https://example.com', 'target_blank' => false ],
+        'image'      => [ 'id' => 123, 'alt' => 'Text' ],
+        'size'       => [ 'size' => 24, 'unit' => 'px' ],
+    ];
+
     public function handle(array $args)
     {
         if (empty($args['widget_name'])) {
@@ -161,6 +169,9 @@ class Get_Widget_Schema
             if (null !== $meta['default']) {
                 $row['default'] = $meta['default'];
             }
+            if (isset(self::PLAIN_FORMS[ $meta['kind'] ])) {
+                $row['plain'] = self::PLAIN_FORMS[ $meta['kind'] ];
+            }
             $rows[ $name ] = $row;
         }
 
@@ -171,7 +182,7 @@ class Get_Widget_Schema
             'atomic'      => true,
             'source'      => $schema['source'],
             'props'       => $rows,
-            'hint'        => 'Write with add-atomic-widget or update-atomic-widget; each prop value is {"$$type": <type>, "value": ...}, as in default.',
+            'hint'        => 'Write with add-atomic-widget or update-atomic-widget; each prop value is {"$$type": <type>, "value": ...}, as in default, or the plain form where one is shown.',
         ];
         if ('' === $out['source']) {
             unset($out['source']);

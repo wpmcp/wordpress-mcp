@@ -162,9 +162,11 @@ class Registrar
         // An ability whose requires names a plugin that is not loaded is
         // held, not declared (wordpress-mcp#1114): it stays off tools/list
         // and the ability grid, as a 2.0 module whose Requires is unmet does,
-        // and a call to it is told which plugin to activate (#790). One that
-        // declares a refusal code stays listed and is refused at call time.
-        if (self::ability_permitted($a) && ! isset($a->requires['refusal'])) {
+        // and a call to it is told which plugin to activate (#790). A declared
+        // refusal code changes only what plugin_missing() answers when the
+        // plugin goes away after registration, not whether the tool is listed
+        // (wordpress-mcp#1903).
+        if (self::ability_permitted($a)) {
             $missing = self::unloaded_requirement($a);
             if (null !== $missing) {
                 $this->hold_for_plugin($a, $missing['name']);

@@ -251,7 +251,9 @@ class Build_Page
         }
 
         foreach ([ $this->dialect_refusal($spec), $this->media_refusal($spec) ] as $access) {
-            if (null !== $access) {
+            // A missing licence is no problem with the spec: the preview
+            // carries it as its upgrade note (wordpress-mcp#1902).
+            if (null !== $access && 'pro_required' !== $access->get_error_code()) {
                 $problems[] = $access->get_error_message();
             }
         }
@@ -363,6 +365,12 @@ class Build_Page
         }
         $name      = $composer->required_ability();
         $registrar = Plugin::instance()->registrar();
+        // Not in this edition or not licensed, which is neither switched off
+        // nor a matter of who is asking (wordpress-mcp#1902).
+        $pro = $registrar->pro_required($name);
+        if (null !== $pro) {
+            return $pro;
+        }
         // Governance drops a switched-off ability from the registered set
         // but keeps it declared, so the declared one is judged then.
         $ability = $registrar->get($name);

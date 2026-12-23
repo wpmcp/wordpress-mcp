@@ -67,7 +67,7 @@ class Duplicate_Post
             return Post_Stage::diff((int) $diff_stage);
         }
         if (! empty($args['discard_stage'])) {
-            return Post_Stage::discard((int) $args['discard_stage']);
+            return Post_Stage::discard(is_numeric($args['discard_stage']) ? (int) $args['discard_stage'] : 0, $args);
         }
 
         $post_id = (int) ($args['post_id'] ?? 0);

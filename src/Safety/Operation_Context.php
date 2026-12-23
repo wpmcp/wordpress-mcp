@@ -46,6 +46,14 @@ class Operation_Context
         }
     }
 
+    /** Snapshot_Store::save(): the session $operation_id's undo point went under. Notes no operation. */
+    public static function recorded_under(string $operation_id, string $session_id): void
+    {
+        if ('' !== $operation_id && '' !== $session_id) {
+            self::$sessions[ $operation_id ] = $session_id;
+        }
+    }
+
     /** The session $operation_id was recorded under, or null when it was not noted with one. */
     public static function session_of(?string $operation_id): ?string
     {

@@ -82,7 +82,9 @@ class Install_Theme
         // install-activation opt-in from now on (wpmcp-pro#370).
         Package_Origin::record_theme($slug, 'install-theme');
 
-        $out = ['installed' => true, 'slug' => $slug, 'activated' => false];
+        // The install step has no undo point; only activation has one
+        // (wordpress-mcp#1905).
+        $out = ['installed' => true, 'slug' => $slug, 'activated' => false, 'install_undo' => 'none: remove it with delete-theme (opt-in) or in wp-admin'];
         if ($activate) {
             $out = array_merge($out, $this->activate_installed($slug, $args));
         }

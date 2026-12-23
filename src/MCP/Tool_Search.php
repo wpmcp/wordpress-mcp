@@ -17,7 +17,9 @@ if (! defined('ABSPATH')) {
  * pods-list-fields and friends. Only a dispatcher pair has operations; for
  * every other tool the operation list is empty. Intent words with no
  * literal match (refund, voucher, 301, serp), and bulk, also try their
- * SYNONYMS.
+ * SYNONYMS, and a phrase also matches with hyphens for its spaces, as tool
+ * names are written ("rollback session" finds rollback-session,
+ * wordpress-mcp#1905).
  */
 final class Tool_Search
 {
@@ -47,14 +49,14 @@ final class Tool_Search
     ];
 
     /**
-     * The search term and its synonyms, lower case.
+     * The search term, its hyphenated form and its synonyms, lower case.
      *
      * @return list<string>
      */
     public static function terms(string $search): array
     {
         $needle = strtolower(trim($search));
-        return array_values(array_unique(array_merge([$needle], self::SYNONYMS[ $needle ] ?? [])));
+        return array_values(array_unique(array_merge([$needle, (string) preg_replace('/\s+/', '-', $needle)], self::SYNONYMS[ $needle ] ?? [])));
     }
 
     /**

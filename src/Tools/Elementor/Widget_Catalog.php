@@ -308,6 +308,11 @@ class Widget_Catalog
                 if (! is_int($value) && ! (is_string($value) && ctype_digit($value))) {
                     return $fail('an integer');
                 }
+                $min = $spec['min'] ?? null;
+                $max = $spec['max'] ?? null;
+                if (is_int($min) && is_int($max) && ( (int) $value < $min || (int) $value > $max )) {
+                    return $fail("{$min} to {$max}");
+                }
                 $template_type = is_string($spec['template_type'] ?? null) ? $spec['template_type'] : '';
                 return '' !== $template_type && ! self::is_library_template((int) $value, $template_type)
                     ? $fail("the id of a published {$template_type} template")

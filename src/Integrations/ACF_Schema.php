@@ -138,16 +138,27 @@ class ACF_Schema
      * Validate values against their fields with acf_validate_value(), the
      * same check ACF runs on a form submit, without writing anything.
      *
-     * @return array{valid: bool, errors: array<int, array{field: string, message: string}>}
+     * ACF does not check choices, and a site may fill them only when the form
+     * is shown, so a value outside them is a warning, not an error
+     * (wordpress-mcp#1905).
+     *
+     * @param array<array-key, mixed> $fields
+     * @param array<string, mixed>    $screen the options page, for a value that is not on a post
+     * @return array{valid: bool, errors: array<int, array{field: string, message: string}>, warnings?: list<array{field: string, message: string}>}
      */
-    public static function validate_values(array $fields, $post_id = false): array
+    public static function validate_values(array $fields, int|string|false $post_id = false, array $screen = []): array
     {
-        $errors = [];
+        $errors   = [];
+        $warnings = [];
         foreach ($fields as $selector => $value) {
-            $field = self::resolve_field((string) $selector, $post_id);
+            $field = self::resolve_field((string) $selector, $post_id, $screen);
             if (! is_array($field)) {
                 $errors[] = [ 'field' => (string) $selector, 'message' => 'No ACF field matches this name or key.' ];
                 continue;
+            }
+            $unknown = self::unknown_choice($field, $value);
+            if ('' !== $unknown) {
+                $warnings[] = [ 'field' => (string) $selector, 'message' => $unknown ];
             }
             acf_reset_validation_errors();
             $valid = acf_validate_value($value, $field, 'acf[' . $field['key'] . ']');
@@ -159,7 +170,80 @@ class ACF_Schema
         }
         acf_reset_validation_errors();
 
-        return [ 'valid' => [] === $errors, 'errors' => $errors ];
+        return [ 'valid' => [] === $errors, 'errors' => $errors ] + ( [] === $warnings ? [] : [ 'warnings' => $warnings ] );
+    }
+
+    /**
+     * Why these values may not be written, or null: a selector that is no
+     * ACF field (update_field() would write it as raw meta), or a value ACF's
+     * own form refuses. Every ACF value write asks this first, so the tool
+     * and the dispatcher operations cannot differ.
+     *
+     * @param array<array-key, mixed> $fields
+     * @param array<string, mixed>    $screen
+     * @return array{code: string, message: string, data: array<string, mixed>}|null
+     */
+    public static function write_refusal(array $fields, int|string $post_id, array $screen = []): ?array
+    {
+        foreach (array_keys($fields) as $selector) {
+            if (null === self::resolve_field((string) $selector, $post_id, $screen)) {
+                return [
+                    'code'    => 'field_not_found',
+                    'message' => sprintf('"%s" is not an ACF field for %s (a field name or key from list-field-groups), so nothing was written.', (string) $selector, is_int($post_id) ? 'post ' . $post_id : 'this options page'),
+                    'data'    => [ 'status' => 400 ],
+                ];
+            }
+        }
+        $check = self::validate_values($fields, $post_id, $screen);
+        if ($check['valid']) {
+            return null;
+        }
+        $messages = array_map(static fn (array $error): string => $error['field'] . ': ' . $error['message'], $check['errors']);
+
+        return [
+            'code'    => 'invalid_field_values',
+            'message' => 'Nothing was written. ' . implode(' ', $messages),
+            'data'    => [ 'status' => 400, 'errors' => $check['errors'] ],
+        ];
+    }
+
+    /**
+     * The warnings key a write's answer carries, or nothing.
+     *
+     * @param array<array-key, mixed> $fields
+     * @param array<string, mixed>    $screen
+     * @return array{warnings?: list<array{field: string, message: string}>}
+     */
+    public static function write_warnings(array $fields, int|string $post_id, array $screen = []): array
+    {
+        return array_intersect_key(self::validate_values($fields, $post_id, $screen), [ 'warnings' => true ]);
+    }
+
+    /**
+     * What to say about a value that is not among a choice field's choices;
+     * '' when it is, or when the field takes values of the user's own.
+     *
+     * @param array<array-key, mixed> $field
+     */
+    private static function unknown_choice(array $field, mixed $value): string
+    {
+        $open = (bool) ( $field['allow_custom'] ?? false ) || (bool) ( $field['other_choice'] ?? false ) || (bool) ( $field['create_options'] ?? false );
+        if ($open || ! in_array($field['type'] ?? '', [ 'select', 'radio', 'button_group', 'checkbox' ], true) || ! is_array($field['choices'] ?? null)) {
+            return '';
+        }
+        $keys = [];
+        foreach ($field['choices'] as $key => $label) {
+            // A select groups its choices one level deep.
+            $keys = array_merge($keys, is_array($label) ? array_keys($label) : [ $key ]);
+        }
+        $keys = array_map('strval', $keys);
+        foreach ([] === $keys ? [] : (array) $value as $one) {
+            if (is_scalar($one) && '' !== (string) $one && ! in_array((string) $one, $keys, true)) {
+                return sprintf('"%s" is not one of the choices: %s.', (string) $one, implode(', ', array_slice($keys, 0, 20)));
+            }
+        }
+
+        return '';
     }
 
     /**

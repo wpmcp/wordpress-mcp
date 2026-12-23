@@ -15,7 +15,7 @@ if (! defined('ABSPATH')) {
  * unavailable pro widgets, never as free ones.
  *
  * Rows say where a widget comes from (source, plugin) and whether it is an
- * atomic e-* element; `source` and `plugin` filter on those, and
+ * atomic e-* element; `source`, `plugin` and `atomic` filter on those, and
  * counts_by_source tallies the rows returned (wpmcp-pro#478).
  *
  * With `icons` (a search string, '' for all) it searches Elementor's icon
@@ -56,6 +56,10 @@ class List_Widgets
             }
 
             if (! empty($args['category']) && ! in_array($args['category'], $row['categories'], true)) {
+                continue;
+            }
+
+            if (is_bool($args['atomic'] ?? null) && $row['atomic'] !== $args['atomic']) {
                 continue;
             }
 

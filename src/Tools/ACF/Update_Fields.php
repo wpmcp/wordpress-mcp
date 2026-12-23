@@ -57,12 +57,10 @@ class Update_Fields
             throw new \InvalidArgumentException('One or more fields are required.');
         }
 
-        foreach (array_keys($fields) as $selector) {
-            if (null === ACF_Schema::resolve_field((string) $selector, $post_id)) {
-                $message = sprintf('"%s" is not an ACF field for post %d (a field name or key from list-field-groups), so nothing was written.', (string) $selector, $post_id);
-                // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Post_Write_Refused escapes the message it is given.
-                throw new Post_Write_Refused(new \WP_Error('field_not_found', $message, ['status' => 400]));
-            }
+        $refusal = ACF_Schema::write_refusal($fields, $post_id);
+        if (null !== $refusal) {
+            // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Post_Write_Refused escapes the message it is given.
+            throw new Post_Write_Refused(new \WP_Error($refusal['code'], $refusal['message'], $refusal['data']));
         }
 
         $out = Safe_Mutation::run(
@@ -85,6 +83,6 @@ class Update_Fields
             'fields'       => is_array(get_fields($post_id)) ? get_fields($post_id) : [],
             'operation_id' => $out['operation_id'],
             'recoverable'  => true,
-        ];
+        ] + ACF_Schema::write_warnings($fields, $post_id);
     }
 }
