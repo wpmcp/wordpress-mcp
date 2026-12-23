@@ -30,6 +30,8 @@ return [
         'columns' => [
             'type' => 'integer',
             'description' => 'Columns, 1 to 12.',
+            'min' => 1,
+            'max' => 12,
             'responsive' => true,
         ],
         'posts_per_page' => [

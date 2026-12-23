@@ -1603,7 +1603,7 @@ final class Plugin
                 'properties' => [
                     'post_id'    => [ 'type' => 'integer' ],
                     'taxonomy'   => [ 'type' => 'string' ],
-                    'terms'      => [ 'type' => 'array' ],
+                    'terms'      => [ 'type' => 'array', 'items' => [ 'type' => [ 'integer', 'string' ] ] ],
                     'mode'       => [ 'type' => 'string' ],
                     'session_id' => [ 'type' => 'string' ],
                 ],
@@ -1941,7 +1941,7 @@ final class Plugin
                 'type'       => 'object',
                 'properties' => [
                     'group' => [ 'type' => 'string' ],
-                    'keys'  => [ 'type' => 'array' ],
+                    'keys'  => [ 'type' => 'array', 'items' => [ 'type' => 'string' ] ],
                 ],
             ],
             [$get_settings, 'handle'],
@@ -3565,8 +3565,8 @@ final class Plugin
             [
                 'type'       => 'object',
                 'properties' => [
-                    'types' => [ 'type' => 'array' ],
-                    'ids'   => [ 'type' => 'array' ],
+                    'types' => [ 'type' => 'array', 'items' => [ 'type' => 'string' ] ],
+                    'ids'   => [ 'type' => 'array', 'items' => [ 'type' => [ 'integer', 'string' ] ] ],
                 ],
             ],
             [new \WPMCP\Tools\Portable\Export_Bundle(), 'handle'],
@@ -3993,7 +3993,7 @@ final class Plugin
             [
                 'type'       => 'object',
                 'properties' => [
-                    'blocks' => [ 'type' => 'array' ],
+                    'blocks' => [ 'type' => 'array', 'items' => [ 'type' => 'object' ] ],
                 ],
                 'required'   => [ 'blocks' ],
             ],
@@ -4067,7 +4067,7 @@ final class Plugin
                     'id'            => $id,
                     'action'        => [ 'type' => 'string', 'enum' => [ 'save', 'add_block', 'update_block', 'remove_block', 'revert', 'variation' ] ],
                     'content'       => [ 'type' => 'string' ],
-                    'blocks'        => [ 'type' => 'array' ],
+                    'blocks'        => [ 'type' => 'array', 'items' => [ 'type' => 'object' ] ],
                     'path'          => [ 'type' => 'array', 'items' => [ 'type' => 'integer' ] ],
                     'attrs'         => [ 'type' => 'object' ],
                     'inner_html'    => [ 'type' => 'string' ],
@@ -4116,7 +4116,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/add-block',
             'free',
-            'Insert ONE block ("<!-- wp:... -->" markup) into a post at path (zero-based indexes into the parse-blocks tree; the last may equal the sibling count to append). Needs expected_hash (content_hash from parse-blocks); stale reads refused. Snapshot-first; other blocks stay byte-identical',
+            'Insert ONE block ("<!-- wp:... -->" markup) into a post at path (zero-based indexes into the parse-blocks tree; the last may equal the sibling count to append). expected_hash (content_hash from parse-blocks); stale reads refused. Snapshot-first; other blocks stay byte-identical',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -4136,7 +4136,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/update-block',
             'free',
-            'Update ONE block by path (zero-based indexes into the parse-blocks tree, through innerBlocks): replace attrs (whole) and/or inner_html (leaf blocks only; a container\'s children by their own paths). Needs expected_hash (content_hash from parse-blocks); stale reads refused. Snapshot-first; other blocks stay byte-identical',
+            'Update ONE block by path (zero-based indexes into the parse-blocks tree, through innerBlocks): replace attrs (whole) and/or inner_html (leaf blocks only; a container\'s children by their own paths). expected_hash (content_hash from parse-blocks); stale reads refused. Snapshot-first; other blocks stay byte-identical',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -4157,7 +4157,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/remove-block',
             'free',
-            'Remove ONE block by path (zero-based indexes into the parse-blocks tree, descending innerBlocks); nested removals keep the container. Needs expected_hash (content_hash from parse-blocks); stale reads refused. Undo: rollback-operation',
+            'Remove ONE block by path (zero-based indexes into the parse-blocks tree, descending innerBlocks); nested removals keep the container. expected_hash (content_hash from parse-blocks); stale reads refused. Undo: rollback-operation',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -4176,7 +4176,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/move-block',
             'free',
-            'Move the block at from_path to position to_index among its own siblings (same parent only; across parents: remove-block + add-block). Needs expected_hash (content_hash from parse-blocks); stale reads refused. Snapshot-first',
+            'Move the block at from_path to position to_index among its own siblings (same parent only; across parents: remove-block + add-block). expected_hash (content_hash from parse-blocks); stale reads refused. Snapshot-first',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -4196,7 +4196,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/duplicate-block',
             'free',
-            'Duplicate the block at path (deep copy, inserted immediately after the original within the same parent) and return the copy\'s new_path. Needs expected_hash (content_hash from parse-blocks); stale reads refused. Snapshot-first',
+            'Duplicate the block at path (deep copy, inserted immediately after the original within the same parent) and return the copy\'s new_path. expected_hash (content_hash from parse-blocks); stale reads refused. Snapshot-first',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -4230,7 +4230,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/insert-pattern',
             'free',
-            'Insert a registered block pattern\'s blocks into a post at path (add-block\'s path semantics; whitespace filler dropped). Needs expected_hash (content_hash from parse-blocks); stale reads refused. Snapshot-first; existing blocks stay byte-identical',
+            'Insert a registered block pattern\'s blocks into a post at path (add-block\'s path semantics; whitespace filler dropped). expected_hash (content_hash from parse-blocks); stale reads refused. Snapshot-first; existing blocks stay byte-identical',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5144,12 +5144,12 @@ final class Plugin
                 'type'       => 'object',
                 'properties' => [
                     'name'        => [ 'type' => 'string' ],
-                    'domains'     => [ 'type' => 'array' ],
-                    'operations'  => [ 'type' => 'array' ],
-                    'abilities'   => [ 'type' => 'array' ],
+                    'domains'     => [ 'type' => 'array', 'items' => [ 'type' => 'string' ] ],
+                    'operations'  => [ 'type' => 'array', 'items' => [ 'type' => 'string' ] ],
+                    'abilities'   => [ 'type' => 'array', 'items' => [ 'type' => 'string' ] ],
                     'mode'        => [ 'type' => 'string' ],
                     'exposure'    => [ 'type' => 'string' ],
-                    'allowed_ips' => [ 'type' => 'array' ],
+                    'allowed_ips' => [ 'type' => 'array', 'items' => [ 'type' => 'string' ] ],
                 ],
                 'required'   => [ 'name' ],
             ],
@@ -6510,7 +6510,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/build-page',
             'free',
-            'Compose a page from ONE declarative spec: title, a recursive sections/blocks tree, media (existing attachment ids), optional menu placement. One atomic, recoverable operation: the spec is strictly validated (node-path errors, bounded size/nodes/depth) before any write, a mid-build failure removes everything it created, and success returns one operation_id whose rollback-operation removes the page and its menu placement. Markup is composed deterministically; nothing in the spec is executed. dialect "gutenberg" (default, free) builds block markup; "elementor" (PRO, needs Elementor) an _elementor_data element tree. dry_run=true validates and composes WITHOUT writing, reporting element counts per node type, nesting depth, markup size, unknown widget types, coerced atomic props and every referential problem at once',
+            'Compose a page from ONE spec: title, a recursive sections/blocks tree, media (existing attachment ids), optional menu placement. One atomic operation: the spec is validated (node-path errors, bounded size/nodes/depth) before any write, a mid-build failure removes everything it created, and rollback-operation on the returned operation_id removes the page and its menu placement. dialect "gutenberg" (default, free) builds block markup; "elementor" (PRO, needs Elementor) an _elementor_data element tree. dry_run=true validates and composes WITHOUT writing, reporting element counts, nesting depth, markup size, unknown widget types, coerced atomic props and every referential problem at once',
             [
                 'type'       => 'object',
                 'properties' => [

@@ -52,7 +52,7 @@ final class Elementor_Read_Abilities
                 'type'       => 'object',
                 'properties' => [
                     'template_type' => [ 'type' => 'string' ],
-                    'types'         => [ 'type' => 'array' ],
+                    'types'         => [ 'type' => 'array', 'items' => [ 'type' => 'string' ] ],
                     'conditions'    => [ 'type' => 'boolean' ],
                 ],
             ],
