@@ -5695,13 +5695,14 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/list-widgets',
             'free',
-            'List Elementor widgets (name, title, tier, source, atomic, purpose). Filter by tier (free/pro/unknown), source, plugin, category or search (name, title, keywords); counts_by_source. icons: search icon {value, library} instead (library, limit)',
+            'List Elementor widgets (name, title, tier, source, atomic, purpose). Filter by tier (free/pro/unknown), source, plugin, atomic, category or search (+ keywords); counts_by_source. icons: search icon {value, library} instead (library, limit)',
             [
                 'type'       => 'object',
                 'properties' => [
                     'tier'     => [ 'type' => 'string' ],
                     'source'   => [ 'type' => 'string' ], // central-list-ok: list-widgets filter input
                     'plugin'   => [ 'type' => 'string' ], // central-list-ok: list-widgets filter input
+                    'atomic'   => [ 'type' => 'boolean' ], // central-list-ok: list-widgets filter input
                     'category' => [ 'type' => 'string' ],
                     'search'   => [ 'type' => 'string' ],
                     'icons'    => [ 'type' => 'string' ], // central-list-ok: list-widgets icon search input (wpmcp-pro#29)
