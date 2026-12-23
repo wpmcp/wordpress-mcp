@@ -92,12 +92,9 @@ class Coupon_Input
             if (! is_array($args['email_restrictions'])) {
                 throw new \InvalidArgumentException('email_restrictions must be an array of email addresses.');
             }
-            foreach ($args['email_restrictions'] as $email) {
-                // A leading "*@" is WooCommerce's domain wildcard.
-                $probe = is_string($email) ? preg_replace('/^\*@/', 'x@', trim($email)) : '';
-                if (! is_string($email) || ! is_email($probe)) {
-                    throw new \InvalidArgumentException('email_restrictions has an invalid address: ' . esc_html(is_scalar($email) ? (string) $email : gettype($email)) . '.');
-                }
+            $bad = self::bad_email($args['email_restrictions']);
+            if (null !== $bad) {
+                throw new \InvalidArgumentException('email_restrictions has an invalid address: ' . esc_html($bad) . '.');
             }
         }
 
@@ -109,6 +106,27 @@ class Coupon_Input
         if (array_key_exists('status', $args)) {
             \WPMCP\Tools\Content\Post_Status_Guard::assert('shop_coupon', (string) $args['status'], 0 === $exclude_id);
         }
+    }
+
+    /**
+     * The first entry that is not an email address, or null. WooCommerce
+     * would drop the characters it does not like and keep the rest, which is
+     * a different address.
+     *
+     * @param array<array-key, mixed> $emails
+     * @api pro
+     */
+    public static function bad_email(array $emails): ?string
+    {
+        foreach ($emails as $email) {
+            // A leading "*@" is WooCommerce's domain wildcard.
+            $probe = is_string($email) ? preg_replace('/^\*@/', 'x@', trim($email)) : '';
+            if (! is_string($probe) || false === is_email($probe)) {
+                return is_scalar($email) ? (string) $email : gettype($email);
+            }
+        }
+
+        return null;
     }
 
     /** Apply only the fields present in $args. Call validate() first. */
