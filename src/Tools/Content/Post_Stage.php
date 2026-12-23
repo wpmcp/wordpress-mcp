@@ -311,12 +311,13 @@ class Post_Stage
             throw new \RuntimeException('You cannot delete stage ' . (int) $stage->ID . '.');
         }
 
-        self::remove_stage($stage->ID, $args);
+        $operation_id = self::remove_stage($stage->ID, $args);
 
         return [
-            'post_id'   => (int) $stage->ID,
-            'source_id' => $original instanceof \WP_Post ? (int) $original->ID : 0,
-            'discarded' => true,
+            'post_id'      => $stage->ID,
+            'source_id'    => $original instanceof \WP_Post ? $original->ID : 0,
+            'discarded'    => true,
+            'operation_id' => $operation_id,
         ];
     }
 
@@ -405,10 +406,11 @@ class Post_Stage
      * (wordpress-mcp#1905).
      *
      * @param array<mixed> $args
+     * @return string the undo point's operation id
      */
-    private static function remove_stage(int $stage_id, array $args): void
+    private static function remove_stage(int $stage_id, array $args): string
     {
-        Safe_Mutation::run(
+        $out = Safe_Mutation::run(
             [
                 'object_type' => 'post',
                 'object_id'   => $stage_id,
@@ -422,6 +424,8 @@ class Post_Stage
                 return true;
             }
         );
+
+        return is_string($out['operation_id'] ?? null) ? $out['operation_id'] : '';
     }
 
     private static function unlink(int $stage_id): void
