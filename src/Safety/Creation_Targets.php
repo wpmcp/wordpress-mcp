@@ -237,6 +237,17 @@ final class Creation_Targets
     }
 
     /**
+     * The ids of a product's variations, whatever their status and whoever
+     * may read them: the undo needs all of them, and lists none.
+     *
+     * @return list<int>
+     */
+    public static function variations(int $product_id): array
+    {
+        return array_values(get_posts([ 'post_type' => 'product_variation', 'post_parent' => $product_id, 'post_status' => 'any', 'fields' => 'ids', 'numberposts' => -1 ]));
+    }
+
+    /**
      * The created posts still in place, and the variations of a product,
      * which go to the trash with it whoever added them.
      *
@@ -263,8 +274,7 @@ final class Creation_Targets
             if ('product' !== get_post_type($post_id)) {
                 continue;
             }
-            $variations = get_posts([ 'post_type' => 'product_variation', 'post_parent' => $post_id, 'post_status' => 'any', 'fields' => 'ids', 'numberposts' => -1 ]);
-            foreach ($variations as $variation) {
+            foreach (self::variations($post_id) as $variation) {
                 $out[]     = [ 'post', $variation ];
                 $out[]     = [ Post_Creation_Snapshot::OBJECT_TYPE, $variation ];
             }

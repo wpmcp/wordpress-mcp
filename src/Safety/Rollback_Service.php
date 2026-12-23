@@ -5109,7 +5109,7 @@ class Rollback_Service
         if ('product_variation' !== $post_type) {
             // WooCommerce names a variation after its product as it reads it,
             // so an undone rename reaches the variations here.
-            foreach (get_posts([ 'post_type' => 'product_variation', 'post_parent' => $object_id, 'post_status' => 'any', 'fields' => 'ids', 'numberposts' => -1 ]) as $variation_id) {
+            foreach (Creation_Targets::variations($object_id) as $variation_id) {
                 clean_post_cache($variation_id);
                 wc_get_product($variation_id);
             }
