@@ -28,7 +28,7 @@ class Rollback_Session
         }
         // A preview restores nothing (wpmcp-pro#225).
         if (true === ($args['preview'] ?? false)) {
-            return Rollback_Service::preview_session($session_id);
+            return Rollback_Service::preview_session($session_id, Rollback_Conflicts::mode($args['mode'] ?? null), is_string($args['approval_id'] ?? null) ? $args['approval_id'] : '');
         }
         $mode     = Rollback_Conflicts::mode($args['mode'] ?? null);
         $approval = is_string($args['approval_id'] ?? null) ? $args['approval_id'] : '';

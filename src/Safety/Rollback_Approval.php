@@ -144,12 +144,14 @@ final class Rollback_Approval
     }
 
     /**
-     * Check and consume an authorization for this exact forced rollback.
-     * Called with the objects' locks held and the conflicts just rechecked.
+     * Whether an authorization is good for this exact forced rollback now:
+     * its record, or the refusal. Reads only, so a preview can ask it
+     * (wordpress-mcp#1921); consume() asks it before using the approval up.
      *
      * @param array<string, mixed> $binding Rollback_Conflicts::binding() computed now.
+     * @return array<string, mixed>|\WP_Error
      */
-    public static function consume(string $id, string $action, string $target, array $binding): bool|\WP_Error
+    public static function check(string $id, string $action, string $target, array $binding): array|\WP_Error
     {
         $record = '' === $id ? null : self::find($id);
         if (null === $record) {
@@ -159,7 +161,6 @@ final class Rollback_Approval
             return self::refused('rollback_force_not_approved', 'This forced rollback has not been approved in wp-admin yet. Nothing was restored.');
         }
         if (self::int($record['expires']) < self::now()) {
-            self::delete($id);
             return self::refused('rollback_force_approval_expired', 'This forced-rollback authorization expired. Nothing was restored; request a new approval.');
         }
         $same = $record['action'] === $action
@@ -172,6 +173,25 @@ final class Rollback_Approval
         }
         if (! hash_equals(self::canonical($record['binding']), self::canonical($binding))) {
             return self::refused('rollback_force_approval_mismatch', 'The objects changed again after this forced rollback was approved, so the approval no longer describes what would be overwritten. Nothing was restored; request a new approval.');
+        }
+
+        return $record;
+    }
+
+    /**
+     * Check and consume an authorization for this exact forced rollback.
+     * Called with the objects' locks held and the conflicts just rechecked.
+     *
+     * @param array<string, mixed> $binding Rollback_Conflicts::binding() computed now.
+     */
+    public static function consume(string $id, string $action, string $target, array $binding): bool|\WP_Error
+    {
+        $record = self::check($id, $action, $target, $binding);
+        if ($record instanceof \WP_Error) {
+            if ('rollback_force_approval_expired' === $record->get_error_code()) {
+                self::delete($id);
+            }
+            return $record;
         }
 
         // Single use: the row goes only if it is still exactly the approved
@@ -268,6 +288,36 @@ final class Rollback_Approval
     }
 
     /**
+     * approval_required() for a preview: the same code, and no request is
+     * recorded (wordpress-mcp#1921).
+     *
+     * @param array<string, mixed> $binding
+     */
+    public static function approval_needed(array $binding, string $what): \WP_Error
+    {
+        return new \WP_Error(
+            self::needed_code($binding),
+            sprintf('%s with mode "force" needs a person to approve it in wp-admin. This preview recorded no request: repeat the call without preview to ask for one.', $what),
+            [ 'status' => 409 ]
+        );
+    }
+
+    /**
+     * The code of a forced rollback that needs an approval: its own one when
+     * undo points without a fingerprint are among what it restores.
+     *
+     * @param array<string, mixed> $binding
+     */
+    private static function needed_code(array $binding): string
+    {
+        if (! isset($binding['legacy']) || ! is_array($binding['legacy'])) {
+            return 'rollback_force_approval_required';
+        }
+        $statuses = array_map(static fn (mixed $i): mixed => is_array($i) ? ($i['status'] ?? '') : '', $binding['legacy']);
+        return in_array(Rollback_Conflicts::LEGACY, $statuses, true) ? Rollback_Conflicts::REFUSED_LEGACY : Rollback_Conflicts::REFUSED_MISSING;
+    }
+
+    /**
      * The refusal of a forced rollback with no usable authorization, after
      * recording a new pending request the person can approve.
      *
@@ -285,7 +335,7 @@ final class Rollback_Approval
         if (isset($binding['legacy']) && is_array($binding['legacy'])) {
             $statuses = array_map(static fn (mixed $i): mixed => is_array($i) ? ($i['status'] ?? '') : '', $binding['legacy']);
             return new \WP_Error(
-                in_array(Rollback_Conflicts::LEGACY, $statuses, true) ? Rollback_Conflicts::REFUSED_LEGACY : Rollback_Conflicts::REFUSED_MISSING,
+                self::needed_code($binding),
                 sprintf(
                     '%s restores undo points without a conflict fingerprint (recorded by WPMCP 2.0.x, or by a write that did not complete the record): historical conflict detection is unavailable, so changes made since cannot be ruled out and a person must approve the restore. Nothing was restored. A request was recorded: ask a site manager to approve it under WPMCP in wp-admin, then repeat this call with mode "force" and approval_id "%s" within %d minutes of approval. If the objects change before then, the approval is refused.',
                     $what,
@@ -297,7 +347,7 @@ final class Rollback_Approval
         }
 
         return new \WP_Error(
-            'rollback_force_approval_required',
+            self::needed_code($binding),
             sprintf(
                 '%s would overwrite changes made since, so a forced rollback needs a person to approve it. Nothing was restored. A request was recorded: ask a site manager to approve it under WPMCP in wp-admin, then repeat this call with approval_id "%s" within %d minutes of approval.',
                 $what,
