@@ -4183,6 +4183,7 @@
         "WPMCP\\Safety\\Conflict_State": {
             "kind": "class",
             "constants": [
+                "PART_TYPES",
                 "RESTORE_KEYS",
                 "ROW_KINDS",
                 "SCOPE_KEY",
@@ -4306,6 +4307,21 @@
                     "required": 1,
                     "return": "bool"
                 },
+                "left_by_creation": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "type",
+                            "type": "string"
+                        },
+                        {
+                            "name": "id",
+                            "type": "int"
+                        }
+                    ],
+                    "required": 2,
+                    "return": "array"
+                },
                 "legacy_fingerprint": {
                     "static": true,
                     "params": [
@@ -4320,6 +4336,21 @@
                     ],
                     "required": 2,
                     "return": "?string"
+                },
+                "limited_to": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "snapshot",
+                            "type": "array"
+                        },
+                        {
+                            "name": "keys",
+                            "type": "array"
+                        }
+                    ],
+                    "required": 2,
+                    "return": "array"
                 },
                 "record_after": {
                     "static": true,
@@ -4417,6 +4448,25 @@
                         },
                         {
                             "name": "keys",
+                            "type": "array"
+                        }
+                    ],
+                    "required": 3,
+                    "return": "array"
+                },
+                "still_expected": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "type",
+                            "type": "string"
+                        },
+                        {
+                            "name": "object_id",
+                            "type": "mixed"
+                        },
+                        {
+                            "name": "expected",
                             "type": "array"
                         }
                     ],
@@ -4785,6 +4835,26 @@
                     "required": 3,
                     "return": "?WP_Error"
                 },
+                "stored": {
+                    "static": false,
+                    "params": [
+                        {
+                            "name": "post_id",
+                            "type": "int"
+                        },
+                        {
+                            "name": "planned",
+                            "type": "string"
+                        },
+                        {
+                            "name": "field",
+                            "type": "string",
+                            "default": "'post_content'"
+                        }
+                    ],
+                    "required": 2,
+                    "return": "string"
+                },
                 "subject": {
                     "static": false,
                     "params": [
@@ -5088,6 +5158,7 @@
                 "REFUSED_EXPERIMENT_CHANGED",
                 "REFUSED_FILE",
                 "REFUSED_NOT_OWNER",
+                "REFUSED_OBJECT_GONE",
                 "REFUSED_POST",
                 "REFUSED_THEME_PAIR",
                 "REFUSED_THEME_PAIR_TAKEN",
@@ -5137,6 +5208,16 @@
                         {
                             "name": "operation_id",
                             "type": "string"
+                        },
+                        {
+                            "name": "mode",
+                            "type": "string",
+                            "default": "WPMCP\\Safety\\Rollback_Conflicts::STRICT"
+                        },
+                        {
+                            "name": "approval_id",
+                            "type": "string",
+                            "default": "''"
                         }
                     ],
                     "required": 1,
@@ -5148,6 +5229,16 @@
                         {
                             "name": "session_id",
                             "type": "string"
+                        },
+                        {
+                            "name": "mode",
+                            "type": "string",
+                            "default": "WPMCP\\Safety\\Rollback_Conflicts::STRICT"
+                        },
+                        {
+                            "name": "approval_id",
+                            "type": "string",
+                            "default": "''"
                         }
                     ],
                     "required": 1,
@@ -5235,6 +5326,12 @@
                         }
                     ],
                     "required": 2,
+                    "return": "array"
+                },
+                "take_not_checked": {
+                    "static": true,
+                    "params": [],
+                    "required": 0,
                     "return": "array"
                 },
                 "take_outcome": {
@@ -6034,11 +6131,28 @@
                     "required": 1,
                     "return": "int"
                 },
+                "live_creations": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "types",
+                            "type": "array"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "array"
+                },
                 "min_id": {
                     "static": true,
                     "params": [],
                     "required": 0,
                     "return": "?int"
+                },
+                "newest_id": {
+                    "static": true,
+                    "params": [],
+                    "required": 0,
+                    "return": "int"
                 },
                 "object_ref": {
                     "static": true,
@@ -6266,6 +6380,44 @@
                     "required": 0,
                     "return": "string"
                 },
+                "undone_blobs": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "object_type",
+                            "type": "string"
+                        },
+                        {
+                            "name": "object_id",
+                            "type": "int"
+                        }
+                    ],
+                    "required": 2,
+                    "return": "array"
+                },
+                "undone_since": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "object_type",
+                            "type": "string"
+                        },
+                        {
+                            "name": "object_id",
+                            "type": "string|int"
+                        },
+                        {
+                            "name": "before_id",
+                            "type": "int"
+                        },
+                        {
+                            "name": "since",
+                            "type": "string"
+                        }
+                    ],
+                    "required": 4,
+                    "return": "string"
+                },
                 "update_snapshot": {
                     "static": true,
                     "params": [
@@ -6296,6 +6448,59 @@
                     ],
                     "required": 1,
                     "return": "bool"
+                }
+            }
+        },
+        "WPMCP\\Safety\\User_Creation_Snapshot": {
+            "kind": "class",
+            "constants": [
+                "OBJECT_TYPE"
+            ],
+            "methods": {
+                "record": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "tool_name",
+                            "type": "string"
+                        },
+                        {
+                            "name": "user_id",
+                            "type": "int"
+                        },
+                        {
+                            "name": "args",
+                            "type": "array"
+                        },
+                        {
+                            "name": "session_id",
+                            "type": "string"
+                        }
+                    ],
+                    "required": 4,
+                    "return": "string"
+                },
+                "refusal": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "snapshot",
+                            "type": "array"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "?string"
+                },
+                "undo_creation": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "snapshot",
+                            "type": "array"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "?string"
                 }
             }
         },
@@ -11564,6 +11769,21 @@
                     ],
                     "required": 1,
                     "return": "?WP_Error"
+                },
+                "status_refusal": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "post_id",
+                            "type": "int"
+                        },
+                        {
+                            "name": "new_status",
+                            "type": "string"
+                        }
+                    ],
+                    "required": 2,
+                    "return": "?WP_Error"
                 }
             }
         },
@@ -15792,6 +16012,57 @@
                     ],
                     "required": 2,
                     "return": null
+                }
+            }
+        },
+        "WPMCP\\Tools\\WooCommerce\\Coupon_Input": {
+            "kind": "class",
+            "constants": [],
+            "methods": {
+                "apply": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "coupon",
+                            "type": "WC_Coupon"
+                        },
+                        {
+                            "name": "args",
+                            "type": "array"
+                        }
+                    ],
+                    "required": 2,
+                    "return": "void"
+                },
+                "bad_email": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "emails",
+                            "type": "array"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "?string"
+                },
+                "validate": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "args",
+                            "type": "array"
+                        },
+                        {
+                            "name": "exclude_id",
+                            "type": "int"
+                        },
+                        {
+                            "name": "current_type",
+                            "type": "string"
+                        }
+                    ],
+                    "required": 3,
+                    "return": "void"
                 }
             }
         },

@@ -155,6 +155,31 @@ final class FunnelKit_Funnel_Snapshot
         return $oldest;
     }
 
+    /**
+     * Why restoring $snapshot would change nothing because its object is
+     * gone, read only, or null (wordpress-mcp#1928).
+     *
+     * @param array<array-key, mixed> $snapshot
+     */
+    public static function gone(array $snapshot): ?string
+    {
+        $data = is_array($snapshot['data'] ?? null) ? $snapshot['data'] : [];
+        $id   = is_numeric($snapshot['object_id'] ?? null) ? (int) $snapshot['object_id'] : 0;
+        if (true !== (bool) ($data['exists'] ?? false) || $id <= 0 || ! is_array($data['row'] ?? null)) {
+            return null;
+        }
+        if (! self::table_exists(self::funnels_table())) {
+            return "FunnelKit funnel {$id} could not be restored: FunnelKit's funnels table could not be read.";
+        }
+        // A snapshot recorded before effects were noted cannot say whether
+        // its own write removed the funnel, so it is restored.
+        $effects = is_array($data['effects'] ?? null) ? $data['effects'] : null;
+        if (null !== $effects && true !== (bool) ($effects['funnel_removed'] ?? false) && null === self::row($id)) {
+            return "FunnelKit funnel {$id} was deleted since this operation; it was not brought back.";
+        }
+        return null;
+    }
+
     /** Put a funnel back to a 'funnelkit_funnel' snapshot. Returns a warning, or null. */
     public static function restore(array $snapshot): ?string
     {
@@ -162,8 +187,12 @@ final class FunnelKit_Funnel_Snapshot
 
         $data = (array) ($snapshot['data'] ?? []);
         $id   = (int) ($snapshot['object_id'] ?? 0);
-        if (empty($data['exists']) || $id <= 0 || ! is_array($data['row'] ?? null) || ! self::table_exists(self::funnels_table())) {
+        if (true !== (bool) ($data['exists'] ?? false) || $id <= 0 || ! is_array($data['row'] ?? null)) {
             return null;
+        }
+        $gone_reason = self::gone($snapshot);
+        if (null !== $gone_reason) {
+            return $gone_reason;
         }
 
         // What the write did, or null for a snapshot recorded before that
@@ -174,10 +203,6 @@ final class FunnelKit_Funnel_Snapshot
         $captured = self::captured_posts($data);
         $current  = self::row($id);
         $lists    = null === $current ? [] : FunnelKit_Offer_Lists::lists($current);
-
-        if (null === $current && null !== $effects && empty($effects['funnel_removed'])) {
-            return "FunnelKit funnel {$id} was deleted since this operation; it was not brought back.";
-        }
 
         // Step posts listed now and not captured: this write's own are
         // deleted again, any added since are kept.
