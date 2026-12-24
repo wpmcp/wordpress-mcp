@@ -123,6 +123,26 @@ final class SureCart_Snapshot
         return null;
     }
 
+    /**
+     * Why restoring $snapshot would change nothing because its object is
+     * gone, read only, or null (wordpress-mcp#1928).
+     *
+     * @param array<array-key, mixed> $snapshot
+     */
+    public static function gone(array $snapshot): ?string
+    {
+        $data = is_array($snapshot['data'] ?? null) ? $snapshot['data'] : [];
+        $id   = is_string($data['id'] ?? null) ? $data['id'] : '';
+        if ('' === $id || 'product' !== ($data['kind'] ?? '') || ! isset($data['before'], $data['after'])) {
+            return null;
+        }
+        $now  = SureCart_Api::call('products', 'find', [ 'id' => $id ]);
+        // Any other error is left to restore(), which throws it.
+        return is_wp_error($now) && 'not_found' === $now->get_error_code()
+            ? sprintf('SureCart product %s is gone; its fields were not restored.', $id)
+            : null;
+    }
+
     private static function restore_product(string $id, array $before, array $after): ?string
     {
         $now = SureCart_Api::call('products', 'find', [ 'id' => $id ]);

@@ -139,6 +139,11 @@ class Rollback_Service
      */
     public const REFUSED_EXPERIMENT_CHANGED = 'rollback_experiment_changed';
     /**
+     * The object the undo would put back is gone (deleted since, or its plugin's data cannot be read): nothing changed, the undo point stays live (wordpress-mcp#1928).
+     * @api pro
+     */
+    public const REFUSED_OBJECT_GONE = 'rollback_object_gone';
+    /**
      * A file write's restore was attempted and kept by its own checks (issue #602): nothing changed.
      *
      * @api pro
@@ -966,7 +971,10 @@ class Rollback_Service
             $refused = FunnelKit_Experiment_Snapshot::refusal($snapshot);
             return null === $refused ? null : self::decided('warn', self::REFUSED_EXPERIMENT_CHANGED, $refused);
         }
-        return null;
+        // An object deleted since is refused the same way: undoing its
+        // delete first makes this one undoable again (wordpress-mcp#1928).
+        $gone = Gone_Object::reason($snapshot);
+        return null === $gone ? null : self::decided('warn', self::REFUSED_OBJECT_GONE, $gone);
     }
 
     /**
@@ -2053,7 +2061,8 @@ class Rollback_Service
             self::$refusal_code = match (self::map_of($row['snapshot'])['object_type'] ?? '') {
                 File_Write_Snapshot::TYPE           => self::FAILED_FILE,
                 FunnelKit_Experiment_Snapshot::TYPE => self::REFUSED_EXPERIMENT_CHANGED,
-                default                             => self::FAILED_CREATION,
+                Post_Creation_Snapshot::OBJECT_TYPE, Page_Build_Undo::TYPE => self::FAILED_CREATION,
+                default                             => self::REFUSED_OBJECT_GONE,
             };
             return false;
         }
@@ -2113,7 +2122,8 @@ class Rollback_Service
      * creation whose post was left untouched (issue #756, and a build-page's
      * page, wpmcp-pro#326), or an A/B experiment left as it is because it
      * changed since the write (wordpress-mcp#1652; rollback-session reaches
-     * it without the pre-claim check). Such an undo point was not applied,
+     * it without the pre-claim check), or an object that is gone
+     * (wordpress-mcp#1928). Such an undo point was not applied,
      * so it is not recorded as undone.
      */
     private static function restore_failed(array $snapshot): bool
@@ -2124,6 +2134,9 @@ class Rollback_Service
         }
         if (FunnelKit_Experiment_Snapshot::TYPE === $type) {
             return ! FunnelKit_Experiment_Snapshot::last_restored();
+        }
+        if (null !== Gone_Object::reason($snapshot)) {
+            return true;
         }
         return in_array($type, [ Post_Creation_Snapshot::OBJECT_TYPE, Page_Build_Undo::TYPE ], true) && self::$creation_untouched;
     }

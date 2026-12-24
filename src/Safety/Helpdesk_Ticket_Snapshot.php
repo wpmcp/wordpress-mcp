@@ -102,6 +102,28 @@ final class Helpdesk_Ticket_Snapshot
         Snapshot_Store::update_snapshot($operation_id, $snapshot);
     }
 
+    /**
+     * Why restoring $snapshot would change nothing because its object is
+     * gone, read only, or null (wordpress-mcp#1928).
+     *
+     * @param array<array-key, mixed> $snapshot
+     */
+    public static function gone(array $snapshot): ?string
+    {
+        $data   = is_array($snapshot['data'] ?? null) ? $snapshot['data'] : [];
+        $kind   = is_string($data['kind'] ?? null) ? $data['kind'] : '';
+        $id     = is_numeric($data['id'] ?? null) ? (int) $data['id'] : 0;
+        $before = is_array($data['before'] ?? null) ? $data['before'] : [];
+        if ($id <= 0 || ! in_array($kind, self::KINDS, true) || true !== (bool) ($before['exists'] ?? false)) {
+            return null;
+        }
+        $now = self::image($kind, $id);
+        if ('fluent_support' === $kind) {
+            return ! is_array($now['ticket'] ?? null) ? sprintf('Fluent Support ticket %d is gone; its fields were not restored.', $id) : null;
+        }
+        return true !== ($now['exists'] ?? false) ? sprintf('Awesome Support ticket %d is gone; it was not restored.', $id) : null;
+    }
+
     /** Whether the recorded write changed nothing. */
     public static function unchanged(string $operation_id): bool
     {

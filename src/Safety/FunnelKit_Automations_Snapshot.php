@@ -131,6 +131,23 @@ final class FunnelKit_Automations_Snapshot
         return 'automation' === $kind ? self::restore_automation($id, (int) $before['status'], (int) $after['status'], (int) $now['status']) : self::restore_contact($id, $before, $after, $now);
     }
 
+    /**
+     * Why restoring $snapshot would change nothing because its object is
+     * gone, read only, or null (wordpress-mcp#1928).
+     *
+     * @param array<array-key, mixed> $snapshot
+     */
+    public static function gone(array $snapshot): ?string
+    {
+        $data = is_array($snapshot['data'] ?? null) ? $snapshot['data'] : [];
+        $kind = is_string($data['kind'] ?? null) ? $data['kind'] : '';
+        $id   = is_numeric($data['id'] ?? null) ? (int) $data['id'] : 0;
+        if ('' === $kind || $id <= 0 || true !== (bool) ($data['exists'] ?? false) || ! is_array($data['before'] ?? null) || null !== self::state($kind, $id)) {
+            return null;
+        }
+        return sprintf('FunnelKit %s %d was deleted since the write and was not restored.', $kind, $id);
+    }
+
     // -----------------------------------------------------------------
     // Internals
     // -----------------------------------------------------------------
