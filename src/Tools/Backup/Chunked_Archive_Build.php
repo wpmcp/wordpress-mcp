@@ -111,6 +111,7 @@ class Chunked_Archive_Build
                 'prefix'  => 'uploads' === $scope ? 'wp-content/' . basename($root) : 'wp-content',
                 'started' => false,
                 'found'   => 0,
+                'left_out' => ['count' => 0, 'files' => []],
             ],
             'files'          => [
                 'offset'      => 0,
@@ -320,6 +321,8 @@ class Chunked_Archive_Build
         $stack  = self::load_dirs((string) $build['dirs']);
         $lines  = '';
         $found  = (int) $build['scan']['found'];
+        // A build that an older version started has no such key.
+        $left_out = $build['scan']['left_out'] ?? ['count' => 0, 'files' => []];
 
         while ([] !== $stack) {
             $dir     = (string) array_pop($stack);
@@ -347,10 +350,14 @@ class Chunked_Archive_Build
                     }
                     continue;
                 }
-                if (! is_file($path) || ! is_readable($path) || ! Site_Archive_Builder::should_archive($path)) {
+                if (! is_file($path) || ! is_readable($path)) {
                     continue;
                 }
                 $relative = str_replace('\\', '/', ltrim(substr($path, strlen($root)), '/\\'));
+                if (! Site_Archive_Builder::should_archive($path)) {
+                    $left_out = Site_Archive_Builder::note_left_out($left_out, $path, $prefix . '/' . $relative);
+                    continue;
+                }
                 $lines   .= (string) wp_json_encode([$path, $prefix . '/' . $relative]) . "\n";
                 $found++;
             }
@@ -366,6 +373,7 @@ class Chunked_Archive_Build
         self::write((string) $build['list'], $lines, true);
         $build['list_committed'] += strlen($lines);
         $build['scan']['found']   = $found;
+        $build['scan']['left_out'] = $left_out;
 
         if ([] === $stack) {
             if (is_file((string) $build['dirs'])) {
@@ -485,7 +493,7 @@ class Chunked_Archive_Build
     {
         $dump     = is_array($build['dump'] ?? null) ? Db_Dumper::result($build['dump']) : ['tables' => [], 'blob_tables' => [], 'bytes' => 0];
         $count    = (int) $build['files']['added'];
-        $manifest = $this->builder->manifest((string) $build['scope'], $dump, $count);
+        $manifest = $this->builder->manifest((string) $build['scope'], $dump, $count, $build['scan']['left_out'] ?? ['count' => 0, 'files' => []]);
         $partial  = (string) $build['partial'];
         $target   = (string) $build['target'];
 

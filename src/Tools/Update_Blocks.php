@@ -2,6 +2,7 @@
 
 namespace WPMCP\Tools;
 
+use WPMCP\Safety\Content_Freshness;
 use WPMCP\Safety\Kses_Safety;
 use WPMCP\Safety\Safe_Mutation;
 use WPMCP\Safety\Save_Filters;
@@ -20,9 +21,11 @@ class Update_Blocks
     {
         $id     = (int) ($args['id'] ?? 0);
         $blocks = (string) ($args['blocks'] ?? '');
-        if (! $id || ! get_post($id)) {
+        $post   = $id ? get_post($id) : null;
+        if (! $post instanceof \WP_Post) {
             throw new \InvalidArgumentException('Page not found');
         }
+        Content_Freshness::assert_unchanged($post, $args);
         // What kses will remove for this user is reported (#1243).
         $sanitized = $this->kses->sanitization($id, $blocks);
         $out = Safe_Mutation::run(
@@ -55,6 +58,6 @@ class Update_Blocks
                 return true;
             }
         );
-        return ['operation_id' => $out['operation_id'], 'id' => $id] + $sanitized;
+        return ['operation_id' => $out['operation_id'], 'id' => $id, 'content_hash' => Content_Freshness::hash(get_post($id))] + $sanitized;
     }
 }

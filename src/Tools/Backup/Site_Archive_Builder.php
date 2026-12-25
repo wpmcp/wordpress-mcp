@@ -77,6 +77,17 @@ class Site_Archive_Builder
      */
     public const EXCLUDED_EXTENSIONS = ['log', 'zip', 'gz', 'tar', 'sql'];
 
+    /**
+     * Largest zip, gz, tar or sql file of a plugin or theme that is archived.
+     * Plugins ship demo content and bundled packages (wordpress-mcp#1936); a
+     * larger one is most often a backup that a plugin wrote into its own
+     * folder, so it is left out and named in the manifest.
+     */
+    public const MAX_PACKAGE_BYTES = 10485760;
+
+    /** How many left-out files the manifest names; the count is always whole. */
+    private const LEFT_OUT_NAMED = 50;
+
     /** Extensions still skipped inside uploads. See should_archive(). */
     public const UPLOADS_EXCLUDED_EXTENSIONS = ['log'];
 
@@ -111,7 +122,38 @@ class Site_Archive_Builder
             return ! in_array($extension, self::UPLOADS_EXCLUDED_EXTENSIONS, true);
         }
 
-        return ! in_array($extension, self::EXCLUDED_EXTENSIONS, true);
+        if (! in_array($extension, self::EXCLUDED_EXTENSIONS, true)) {
+            return true;
+        }
+
+        return self::is_package($normalised) && is_file($path) && filesize($path) <= self::MAX_PACKAGE_BYTES;
+    }
+
+    /** Whether $path is a zip, gz, tar or sql file of a plugin or theme; a log is not. */
+    private static function is_package(string $path): bool
+    {
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+
+        return 'log' !== $extension && in_array($extension, self::EXCLUDED_EXTENSIONS, true) && self::in_code($path);
+    }
+
+    /**
+     * Note $path when it is a plugin's or theme's own package that the
+     * archive does not hold. Call it for files in folders that are walked.
+     *
+     * @param array{count:int,files:string[]} $left_out
+     * @return array{count:int,files:string[]}
+     */
+    public static function note_left_out(array $left_out, string $path, string $entry): array
+    {
+        if (self::is_package($path) && ! self::should_archive($path)) {
+            $left_out['count']++;
+            if (count($left_out['files']) < self::LEFT_OUT_NAMED) {
+                $left_out['files'][] = $entry;
+            }
+        }
+
+        return $left_out;
     }
 
     /** Whether the directory at $path is left out of an archive with everything in it. */
@@ -229,12 +271,13 @@ class Site_Archive_Builder
             }
 
             $file_count = 0;
+            $left_out   = ['count' => 0, 'files' => []];
             if (in_array($scope, ['all', 'files', 'uploads'], true)) {
                 $notify(['phase' => 'files']);
-                $file_count = $this->add_files($zip, $scope, $notify);
+                $file_count = $this->add_files($zip, $scope, $notify, $left_out);
             }
 
-            $manifest = $this->manifest($scope, $dump_result, $file_count);
+            $manifest = $this->manifest($scope, $dump_result, $file_count, $left_out);
             $zip->addFromString(
                 'manifest.json',
                 (string) wp_json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)
@@ -504,9 +547,10 @@ class Site_Archive_Builder
      * Add the site's files to the archive under a wp-content/ prefix, and
      * return how many were added.
      *
-     * @param callable(array):void $notify progress sink (see build())
+     * @param callable(array):void            $notify   progress sink (see build())
+     * @param array{count:int,files:string[]} $left_out filled with the packages left out
      */
-    private function add_files(\ZipArchive $zip, string $scope, callable $notify): int
+    private function add_files(\ZipArchive $zip, string $scope, callable $notify, array &$left_out): int
     {
         $uploads = wp_upload_dir();
         $root    = 'uploads' === $scope
@@ -527,9 +571,12 @@ class Site_Archive_Builder
         $iterator = new \RecursiveIteratorIterator(
             new \RecursiveCallbackFilterIterator(
                 new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS),
-                static function (\SplFileInfo $current): bool {
+                static function (\SplFileInfo $current) use (&$left_out, $root, $prefix): bool {
                     if ($current->isDir()) {
                         return ! self::skips_dir($current->getPathname());
+                    }
+                    if ($current->isFile() && ! $current->isLink()) {
+                        $left_out = self::note_left_out($left_out, $current->getPathname(), $prefix . '/' . str_replace('\\', '/', ltrim(substr($current->getPathname(), strlen($root)), '/\\')));
                     }
                     return self::should_archive($current->getPathname());
                 }
@@ -567,8 +614,10 @@ class Site_Archive_Builder
     /**
      * The origin description a restore or migration reads before touching
      * anything.
+     *
+     * @param array{count:int,files:string[]} $left_out
      */
-    public function manifest(string $scope, array $dump_result, int $file_count): array
+    public function manifest(string $scope, array $dump_result, int $file_count, array $left_out = ['count' => 0, 'files' => []]): array
     {
         global $wpdb, $wp_version;
 
@@ -605,6 +654,8 @@ class Site_Archive_Builder
                 // Archives without this key lack the cache and upgrade
                 // folders of plugins and themes (wordpress-mcp#1933).
                 'code_folders' => 'complete',
+                // Packages of plugins and themes over MAX_PACKAGE_BYTES.
+                'left_out'     => $left_out,
             ],
         ];
     }
