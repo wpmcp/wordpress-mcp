@@ -75,6 +75,11 @@ class Get_Post
             'featured_image' => $thumbnail_id ? ['id' => $thumbnail_id, 'url' => (string) wp_get_attachment_image_url($thumbnail_id, 'full')] : null,
             'is_elementor'   => 'builder' === get_post_meta($post->ID, '_elementor_edit_mode', true),
         ];
+        if (! $hidden) {
+            // update-post takes it back as expected_hash. Never for withheld
+            // text: a hash would let a guess of it be checked.
+            $out['content_hash'] = \WPMCP\Safety\Content_Freshness::hash($post);
+        }
         if (null !== $code_note) {
             $out['code_withheld'] = true;
             $out['note']          = $code_note;

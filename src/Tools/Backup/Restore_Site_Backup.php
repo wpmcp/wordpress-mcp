@@ -1295,6 +1295,15 @@ class Restore_Site_Backup
             $warnings[] = 'This archive was made before WPMCP 2.4.2, which means it left out folders named cache or upgrade inside plugins and themes. Where this site has the same plugin or theme, its own copy of those files is kept (files.kept_not_in_archive). Reinstall any plugin that this site does not have, or has in another version.';
         }
 
+        $left_out = Site_Archive_Builder::left_out_in($manifest['files'] ?? null);
+        if ($include_files && $left_out['count'] > 0) {
+            $warnings[] = sprintf(
+                'The archive left out %1$d large package files (zip, gz, tar or sql) of plugins and themes: %2$s. Where this site has the same plugin or theme, its own copy is kept; on another site, reinstall a plugin that needs them.',
+                $left_out['count'],
+                esc_html(implode(', ', array_slice($left_out['files'], 0, 10)))
+            );
+        }
+
         $archive_wp = (string) ($manifest['versions']['wordpress'] ?? '');
         $target_wp  = (string) ($wp_version ?? '');
         if ('' !== $archive_wp && '' !== $target_wp && version_compare($target_wp, $archive_wp, '<')) {

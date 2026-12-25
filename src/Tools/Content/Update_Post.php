@@ -2,6 +2,7 @@
 
 namespace WPMCP\Tools\Content;
 
+use WPMCP\Safety\Content_Freshness;
 use WPMCP\Safety\Kses_Safety;
 use WPMCP\Safety\Post_Write_Refused;
 use WPMCP\Safety\Safe_Mutation;
@@ -80,6 +81,7 @@ class Update_Post
             // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- store_refusal() returns a plugin literal.
             throw new \InvalidArgumentException(Content_Guard::store_refusal((string) $post->post_type) ?? 'That post type is not writable here.');
         }
+        Content_Freshness::assert_unchanged($post, $args);
         if (isset($args['meta']) && is_array($args['meta'])) {
             $guard = Content_Guard::check_meta($args['meta']);
             if (true !== $guard) {
@@ -193,6 +195,9 @@ class Update_Post
         );
 
         $result     = ['operation_id' => $out['operation_id'], 'post_id' => $post_id] + ($sanitized ?? []);
+        if (array_key_exists('content', $args)) {
+            $result['content_hash'] = Content_Freshness::hash(get_post($post_id));
+        }
         $suggestion = $this->suggest_redirect($post_id, $old_url, $old_status);
         if (null !== $suggestion) {
             $result['suggested_redirect'] = $suggestion;

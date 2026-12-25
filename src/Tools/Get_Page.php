@@ -23,6 +23,9 @@ class Get_Page
             'content'      => null === $code_note ? $post->post_content : '',
             'is_elementor' => (bool) get_post_meta($post->ID, '_elementor_edit_mode', true),
         ];
+        if (null === $code_note) {
+            $out['content_hash'] = \WPMCP\Safety\Content_Freshness::hash($post);
+        }
         if (null !== $code_note) {
             $out['code_withheld'] = true;
             $out['note']          = $code_note;

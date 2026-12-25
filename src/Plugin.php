@@ -1293,12 +1293,13 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/update-blocks',
             'free',
-            'Update a page\'s block content',
+            'Update a page\'s block content. expected_hash: content_hash from get-page, refuses a stale write',
             [
                 'type'       => 'object',
                 'properties' => [
                     'id'         => [ 'type' => 'integer' ],
                     'blocks'     => [ 'type' => 'string' ],
+                    'expected_hash' => [ 'type' => 'string' ], // central-list-ok: a parameter of a tool registered here.
                     'session_id' => [ 'type' => 'string' ],
                 ],
                 'required'   => [ 'id', 'blocks' ],
@@ -1464,7 +1465,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/update-post',
             'free',
-            'Partially update a post, page, or custom post type',
+            'Partially update a post, page, or custom post type. expected_hash: content_hash from get-post, refuses a stale write',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -1479,6 +1480,7 @@ final class Plugin
                     'terms_mode'     => [ 'type' => 'string' ],
                     'meta'           => [ 'type' => 'object' ],
                     'featured_image' => [ 'type' => [ 'object', 'null' ] ],
+                    'expected_hash'  => [ 'type' => 'string' ], // central-list-ok: a parameter of a tool registered here.
                     'session_id'     => [ 'type' => 'string' ],
                 ],
                 'required'   => [ 'post_id' ],
@@ -1565,7 +1567,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/diff-revisions',
             'free',
-            'Diff two revisions of a post, or one revision against the post\'s current state: a unified diff per changed field (title, content, excerpt) rather than two full documents. Unchanged fields are omitted',
+            'Diff two revisions of a post, or one revision against the post\'s current state: a unified diff per changed field (title, content, excerpt)',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -1582,7 +1584,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/count-content',
             'free',
-            'Counts so a job can be sized before it starts: posts per public type by status, media by MIME family, comments by status, terms per taxonomy, users per role. From core counting APIs, so figures match wp-admin',
+            'Counts for sizing a job: posts per public type by status, media by MIME family, comments by status, terms per taxonomy, users per role. From core counting APIs, so figures match wp-admin',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -4117,7 +4119,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/add-block',
             'free',
-            'Insert ONE block ("<!-- wp:... -->" markup) into a post at path (zero-based indexes into the parse-blocks tree; the last may equal the sibling count to append). expected_hash (content_hash from parse-blocks); stale reads refused. Snapshot-first; other blocks stay byte-identical',
+            'Insert ONE block ("<!-- wp:... -->" markup) into a post at path (zero-based indexes into the parse-blocks tree; the last may equal the sibling count to append). expected_hash: content_hash from parse-blocks. Snapshot-first; other blocks stay byte-identical',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -4137,7 +4139,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/update-block',
             'free',
-            'Update ONE block by path (zero-based indexes into the parse-blocks tree, through innerBlocks): replace attrs (whole) and/or inner_html (leaf blocks only; a container\'s children by their own paths). expected_hash (content_hash from parse-blocks); stale reads refused. Snapshot-first; other blocks stay byte-identical',
+            'Update ONE block by path (zero-based indexes into the parse-blocks tree, through innerBlocks): replace attrs (whole) and/or inner_html (leaf blocks only; a container\'s children by their own paths). expected_hash: content_hash from parse-blocks. Snapshot-first; other blocks stay byte-identical',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -4158,7 +4160,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/remove-block',
             'free',
-            'Remove ONE block by path (zero-based indexes into the parse-blocks tree, descending innerBlocks); nested removals keep the container. expected_hash (content_hash from parse-blocks); stale reads refused. Undo: rollback-operation',
+            'Remove ONE block by path (zero-based indexes into the parse-blocks tree, descending innerBlocks); nested removals keep the container. expected_hash: content_hash from parse-blocks. Undo: rollback-operation',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -4177,7 +4179,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/move-block',
             'free',
-            'Move the block at from_path to position to_index among its own siblings (same parent only; across parents: remove-block + add-block). expected_hash (content_hash from parse-blocks); stale reads refused. Snapshot-first',
+            'Move the block at from_path to position to_index among its own siblings (same parent only; across parents: remove-block + add-block). expected_hash: content_hash from parse-blocks. Snapshot-first',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -4197,7 +4199,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/duplicate-block',
             'free',
-            'Duplicate the block at path (deep copy, inserted immediately after the original within the same parent) and return the copy\'s new_path. expected_hash (content_hash from parse-blocks); stale reads refused. Snapshot-first',
+            'Duplicate the block at path (deep copy, inserted immediately after the original within the same parent) and return the copy\'s new_path. expected_hash: content_hash from parse-blocks. Snapshot-first',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -4231,7 +4233,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/insert-pattern',
             'free',
-            'Insert a registered block pattern\'s blocks into a post at path (add-block\'s path semantics; whitespace filler dropped). expected_hash (content_hash from parse-blocks); stale reads refused. Snapshot-first; existing blocks stay byte-identical',
+            'Insert a registered block pattern\'s blocks into a post at path (add-block\'s path semantics; whitespace filler dropped). expected_hash: content_hash from parse-blocks. Snapshot-first; existing blocks stay byte-identical',
             [
                 'type'       => 'object',
                 'properties' => [
