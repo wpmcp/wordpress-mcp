@@ -146,6 +146,14 @@ Same safety core, same snapshot engine, scoped to what a WooCommerce store needs
 == Changelog ==
 
 = {{VERSION}} =
+A fix release. An undo that did not finish is no longer recorded as done, and site backups now include every plugin folder.
+
+* Fixed: site backups left out every folder named cache or upgrade, also inside plugins and themes that need them. They are now included. Make a new backup after the update.
+* Fixed: an undo that was cut off (a fatal error, a time limit, a stopped server) was marked as done and could not be run again. It can now be repeated.
+* Fixed: when the database refused the write of an undo or of a change, the answer said it had worked. It is now an error.
+* New: after the update, wp-admin says once if the site has undo points from before 2.4.1, which cannot notice edits made by hand after the AI change.
+
+= 2.4.1 =
 A fix release, mostly for undo: undoing an AI change no longer overwrites what a person or a later session changed since, and the undo preview shows what a partial undo would do. Also fixes for scheduled posts and mistyped email addresses.
 
 * Fixed: undo keeps what other people and later AI sessions changed. Undoing an older change to a term, user, comment, redirect, order, webhook, shipping zone or tax rate could put the whole record back over a newer edit without a warning. Each part is now compared first: an edit to the same part makes the undo refuse and name it, and edits to other parts are kept.
@@ -304,6 +312,9 @@ Admin:
 == Upgrade Notice ==
 
 = {{VERSION}} =
+An undo that did not finish is no longer recorded as done. Site backups now include plugin folders named cache or upgrade; make a new backup after the update.
+
+= 2.4.1 =
 Undoing an AI change to an order, product, coupon or other store record no longer overwrites what a person or a later session changed since, and the undo preview matches the undo.
 
 = 2.4.0 =

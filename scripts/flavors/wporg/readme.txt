@@ -309,6 +309,16 @@ No. Nothing here requires registration. Stock image search with Pexels or Unspla
 == Changelog ==
 
 = {{VERSION}} =
+A fix and security release. Restoring a backup with files no longer removes plugin code, an undo that did not finish is no longer recorded as done, and backup files are checked more strictly before a restore.
+
+* Security: restoring a backup now accepts only the kinds of statements that a WPMCP backup contains. Update before you restore a backup file that somebody else gave you.
+* Fixed: restoring a backup with files could stop the site. Backups left out every folder named cache or upgrade, also inside plugins and themes, and the restore then removed that code (Elementor, for example). Backups now keep those folders. Backups made by older versions restore safely too: files they left out are kept from the site itself, and the restore lists them. Restoring only the database, the default, was not affected.
+* Fixed: an undo that was cut off (a fatal error, a time limit, a stopped server) was marked as done and could not be run again. It can now be repeated.
+* Fixed: when the database refused the write of an undo or of a change, the answer said it had worked. It is now an error.
+* New: after the update, wp-admin says once if the site has undo points from before 2.4.1, which cannot notice edits made by hand after the AI change.
+* Fixed: the Stage-first texts now say that the switch covers Elementor edits only, and that the AI can publish the copy itself.
+
+= 2.4.1 =
 A fix release, mostly for undo: undoing an AI change no longer overwrites what a person or a later session changed since, and the undo preview shows what a partial undo would do. Also fixes for scheduled posts, mistyped email addresses, ACF and Stage-first.
 
 * Fixed: undo keeps what other people and later AI sessions changed. Undoing an older change to a term, user, comment, redirect, order, webhook, shipping zone or tax rate could put the whole record back over a newer edit without a warning. Each part is now compared first: an edit to the same part makes the undo refuse and name it, and edits to other parts are kept.
@@ -496,6 +506,9 @@ Admin:
 == Upgrade Notice ==
 
 = {{VERSION}} =
+Update before you restore a backup: a restore with files could remove plugin code and stop the site, and backup files are now checked more strictly. An undo that did not finish is no longer recorded as done.
+
+= 2.4.1 =
 Undoing an AI change no longer overwrites what a person or a later session changed since, and the undo preview matches the undo. Also fixes for scheduled posts, email addresses and ACF.
 
 = 2.4.0 =

@@ -4,7 +4,7 @@ Tags: mcp, ai, ai agent, automation, undo
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 2.4.1
+Stable tag: 2.4.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -188,6 +188,16 @@ Yes. The safety core and the MCP server are free and GPL. Pro adds convenience a
 With "Delete all WPMCP data when the plugin is deleted" on, WPMCP also removes its cached entries from a persistent object cache (Redis, Memcached), where they have no database row. It deletes every entry it can identify from its own stored data: its fixed cache names, the Elementor widget schema cache, the personal data export and erase caches for the privacy requests on the site, and the abandoned plugin checks. It never empties the shared object cache, and with the setting off nothing is removed. Other cache entries are keyed by a URL, a client or a one-time token that nothing stored lists; they hold no credentials and expire on their own. WPMCP asks for a lifetime of seven days at most for anything this version writes (a filter that asked for longer now gets seven days; this includes the OAuth client registration rate limit window, which now has a seven day maximum by design, and a window that is not a positive number uses the default hour), and rate limit counters last one rate limit window; another plugin's filter or the object cache drop-in can still change the expiry the cache actually keeps. Some can hold personal or user-supplied data and keep their short original lifetimes, which this version does not lengthen: the IP addresses and the Amelia customer IDs cached for a privacy request, which are removed only while that request still exists on the site, so a request deleted before the plugin leaves them to expire (one hour); and the copy of a memory form that failed to save, which can include text that was submitted but never stored (ten minutes). Pro chat approvals issued before the deletion stop working, because the key they are signed with is deleted. Entries written by older versions that cannot be identified keep the expiry they were written with.
 
 == Changelog ==
+
+= 2.4.2 =
+A fix and security release. Restoring a backup with files no longer removes plugin code, an undo that did not finish is no longer recorded as done, and backup files are checked more strictly before a restore.
+
+* Security: restoring a backup now accepts only the kinds of statements that a WPMCP backup contains. Update before you restore a backup file that somebody else gave you.
+* Fixed: restoring a backup with files could stop the site. Backups left out every folder named cache or upgrade, also inside plugins and themes, and the restore then removed that code (Elementor, for example). Backups now keep those folders. Backups made by older versions restore safely too: files they left out are kept from the site itself, and the restore lists them. Restoring only the database, the default, was not affected.
+* Fixed: an undo that was cut off (a fatal error, a time limit, a stopped server) was marked as done and could not be run again. It can now be repeated.
+* Fixed: when the database refused the write of an undo or of a change, the answer said it had worked. It is now an error.
+* New: after the update, wp-admin says once if the site has undo points from before 2.4.1, which cannot notice edits made by hand after the AI change.
+* Fixed: the Stage-first texts now say that the switch covers Elementor edits only, and that the AI can publish the copy itself.
 
 = 2.4.1 =
 A fix release, mostly for undo: undoing an AI change no longer overwrites what a person or a later session changed since, and the undo preview shows what a partial undo would do. Also fixes for scheduled posts, mistyped email addresses, ACF, Amelia, Stage-first and Elementor 4 pages.
@@ -1504,6 +1514,9 @@ Admin and tooling:
 * Freemius licensing shows its stock, default-off opt-in screen on activation rather than deciding consent for you. Sites that ran a pre-release build under anonymous mode see that connect screen once after upgrading; Skip dismisses it and the plugin keeps working unchanged. The WordPress.org build ships no licensing SDK at all.
 
 == Upgrade Notice ==
+
+= 2.4.2 =
+Update before you restore a backup: a restore with files could remove plugin code and stop the site, and backup files are now checked more strictly. An undo that did not finish is no longer recorded as done.
 
 = 2.4.1 =
 Undoing an AI change no longer overwrites what a person or a later session changed since, and the undo preview matches the undo. Also fixes for scheduled posts, email addresses, ACF, Amelia 2.4.17 messages and Elementor 4 pages.
