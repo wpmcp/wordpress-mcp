@@ -4580,9 +4580,10 @@ class Rollback_Service
     public static function apply_snapshot(array $snapshot): void
     {
         // A restore MySQL refused is no restore (wordpress-mcp#1932).
-        $mark = Database_Failures::mark();
+        $mark   = Database_Failures::mark();
+        $warned = count(self::$warnings);
         self::apply_snapshot_now($snapshot);
-        Database_Failures::assert_restored($mark, $snapshot);
+        Database_Failures::assert_restored($mark, $snapshot, count(self::$warnings) > $warned);
     }
 
     /** @param array<array-key, mixed> $snapshot */

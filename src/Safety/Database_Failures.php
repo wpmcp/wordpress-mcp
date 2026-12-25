@@ -19,6 +19,9 @@ if (! defined('ABSPATH')) {
  */
 final class Database_Failures
 {
+    /** Object types stored in WordPress's own tables. */
+    private const CORE_TYPES = [ 'post', 'option', 'term', 'user', 'comment' ];
+
     /** Where the request's list of failed queries stands now. */
     public static function mark(): int
     {
@@ -31,15 +34,20 @@ final class Database_Failures
      * read back counts as not restored. A failed query of somebody else's
      * hook beside a restore that did land is no failure of the undo.
      *
+     * An integration that met the refusal itself (an email address taken
+     * since) and said so in a warning has answered for it.
+     *
      * @param array<array-key, mixed> $snapshot The snapshot as applied.
+     * @param bool                    $warned   Whether the restore gave a warning.
      * @throws Mutation_Failed
      */
-    public static function assert_restored(int $mark, array $snapshot): void
+    public static function assert_restored(int $mark, array $snapshot, bool $warned = false): void
     {
         $type   = is_string($snapshot['object_type'] ?? null) ? $snapshot['object_type'] : '';
         $id     = $snapshot['object_id'] ?? null;
-        $failed = self::writes_since($mark, in_array($type, [ 'post', 'option', 'term', 'user', 'comment' ], true));
-        if ([] === $failed) {
+        $core   = in_array($type, self::CORE_TYPES, true);
+        $failed = self::writes_since($mark, $core);
+        if ([] === $failed || ($warned && ! $core)) {
             return;
         }
         if (Conflict_State::supports($type, $id)) {
@@ -67,7 +75,7 @@ final class Database_Failures
      */
     public static function assert_written(int $mark, string $type, mixed $id): void
     {
-        if (! in_array($type, [ 'post', 'option', 'term', 'user', 'comment' ], true) || ! is_scalar($id) || '' === (string) $id) {
+        if (! in_array($type, self::CORE_TYPES, true) || ! is_scalar($id) || '' === (string) $id) {
             return;
         }
         foreach (self::writes_since($mark, true) as $failure) {
