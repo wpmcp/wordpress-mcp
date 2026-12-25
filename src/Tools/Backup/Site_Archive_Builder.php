@@ -34,6 +34,8 @@ class Site_Archive_Builder
      * Directory names skipped anywhere in the tree. Matched on the directory
      * name itself, not a path fragment, so an unrelated user directory that
      * merely contains the word "cache" in a longer name is still archived.
+     * Those in REGENERATED_DIRS are kept inside a plugin or a theme
+     * (skips_dir()).
      */
     public const EXCLUDED_DIRS = [
         Site_Backup_Dir::DIR_NAME,
@@ -51,6 +53,14 @@ class Site_Archive_Builder
         // previous site inside the next backup.
         'wpmcp-restore',
     ];
+
+    /**
+     * The names WordPress and cache plugins rebuild by themselves, unless
+     * the folder is part of a plugin or a theme: Elementor keeps classes in
+     * core/upgrade, and a restore without them stops the site
+     * (wordpress-mcp#1933).
+     */
+    public const REGENERATED_DIRS = [ 'cache', 'upgrade', 'upgrade-temp-backup' ];
 
     /**
      * File extensions skipped OUTSIDE the uploads directory.
@@ -81,10 +91,9 @@ class Site_Archive_Builder
     {
         $normalised = str_replace('\\', '/', $path);
 
-        foreach (explode('/', trim(dirname($normalised), '/')) as $segment) {
-            if (in_array($segment, self::EXCLUDED_DIRS, true)) {
-                return false;
-            }
+        $dirs = self::in_code($normalised) ? array_diff(self::EXCLUDED_DIRS, self::REGENERATED_DIRS) : self::EXCLUDED_DIRS;
+        if ([] !== array_intersect(explode('/', trim(dirname($normalised), '/')), $dirs)) {
+            return false;
         }
 
         $uploads  = wp_upload_dir();
@@ -103,6 +112,27 @@ class Site_Archive_Builder
         }
 
         return ! in_array($extension, self::EXCLUDED_EXTENSIONS, true);
+    }
+
+    /** Whether the directory at $path is left out of an archive with everything in it. */
+    public static function skips_dir(string $path): bool
+    {
+        $name = basename($path);
+
+        return in_array($name, self::EXCLUDED_DIRS, true) && ! (in_array($name, self::REGENERATED_DIRS, true) && self::in_code($path));
+    }
+
+    /** Whether $path is inside a plugin, a must-use plugin or a theme. */
+    private static function in_code(string $path): bool
+    {
+        $path = str_replace('\\', '/', $path);
+        foreach ([ WP_PLUGIN_DIR, WPMU_PLUGIN_DIR, WP_CONTENT_DIR . '/themes', get_theme_root() ] as $root) {
+            if (str_starts_with($path, rtrim(str_replace('\\', '/', $root), '/') . '/')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private Db_Dumper $dumper;
@@ -499,7 +529,7 @@ class Site_Archive_Builder
                 new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS),
                 static function (\SplFileInfo $current): bool {
                     if ($current->isDir()) {
-                        return ! in_array($current->getFilename(), self::EXCLUDED_DIRS, true);
+                        return ! self::skips_dir($current->getPathname());
                     }
                     return self::should_archive($current->getPathname());
                 }
@@ -571,7 +601,10 @@ class Site_Archive_Builder
                 'percent'     => 'literal',
             ],
             'files'         => [
-                'count' => $file_count,
+                'count'        => $file_count,
+                // Archives without this key lack the cache and upgrade
+                // folders of plugins and themes (wordpress-mcp#1933).
+                'code_folders' => 'complete',
             ],
         ];
     }

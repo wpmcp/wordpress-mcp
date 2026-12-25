@@ -71,7 +71,7 @@ final class Stage_First_Step
                 <?php
                 echo wp_kses(sprintf(
                     /* translators: %s: link to the Stage-first editing switch */
-                    __('Turn on %s so AI changes to a live Elementor page go to a copy you review before it is published.', 'wpmcp'),
+                    __('Turn on %s so Elementor edits to a published page go to a copy first. The AI can publish the copy itself, so ask it to wait if you want to look first.', 'wpmcp'),
                     '<a href="' . esc_url($switch_url) . '">' . esc_html__('Stage-first editing', 'wpmcp') . '</a>'
                 ), [ 'a' => [ 'href' => true ] ]);
                 ?>
