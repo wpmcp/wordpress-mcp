@@ -6,7 +6,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-17T10:20:16+00:00\n"
+"POT-Creation-Date: 2026-12-25T16:24:47+00:00\n"
 "Project-Id-Version: WPMCP\n"
 "Report-Msgid-Bugs-To: \n"
 "X-Domain: wpmcp\n"
@@ -87,8 +87,8 @@ msgid "disabled"
 msgstr ""
 
 #: Admin/Ability_Grid_Page.php:445
-#: Plugin.php:1171
 #: Plugin.php:1172
+#: Plugin.php:1173
 msgctxt "admin menu"
 msgid "Abilities"
 msgstr ""
@@ -300,6 +300,7 @@ msgstr ""
 #: Admin/Connection/Stage_First_Step.php:78
 #: Admin/New_Tools_Notice.php:73
 #: Admin/Redirects_Page.php:128
+#: Admin/Unchecked_Undo_Notice.php:69
 msgid "Dismiss"
 msgstr ""
 
@@ -314,8 +315,8 @@ msgid "You are not allowed to export the request log."
 msgstr ""
 
 #: Admin/Audit_Log_Page.php:136
-#: Plugin.php:1134
 #: Plugin.php:1135
+#: Plugin.php:1136
 msgctxt "admin menu"
 msgid "Audit Log"
 msgstr ""
@@ -1644,8 +1645,8 @@ msgid "You are not allowed to download the connection bundle."
 msgstr ""
 
 #: Admin/Connection_Page.php:727
-#: Plugin.php:1159
 #: Plugin.php:1160
+#: Plugin.php:1161
 msgctxt "admin menu"
 msgid "Connection"
 msgstr ""
@@ -2190,7 +2191,7 @@ msgid "Connected before access levels existed, so it has full access."
 msgstr ""
 
 #: Admin/Handshake_Settings_Page.php:62
-#: Plugin.php:1146
+#: Plugin.php:1147
 msgid "Handshake Instructions"
 msgstr ""
 
@@ -2447,6 +2448,7 @@ msgid "Review on the Abilities screen"
 msgstr ""
 
 #: Admin/New_Tools_Notice.php:81
+#: Admin/Unchecked_Undo_Notice.php:77
 msgid "You are not allowed to change WPMCP settings."
 msgstr ""
 
@@ -2558,7 +2560,7 @@ msgstr ""
 
 #: Admin/Opt_In_Settings_Page.php:48
 #: Admin/Opt_In_Settings_Page.php:160
-#: Plugin.php:1210
+#: Plugin.php:1211
 msgid "Opt-in operations"
 msgstr ""
 
@@ -2820,8 +2822,8 @@ msgid "You are not allowed to dismiss this notice."
 msgstr ""
 
 #: Admin/Redirects_Page.php:32
-#: Plugin.php:1184
 #: Plugin.php:1185
+#: Plugin.php:1186
 msgctxt "admin menu"
 msgid "Redirects"
 msgstr ""
@@ -2968,7 +2970,7 @@ msgid "The change could not be restored. Reload the page and try again."
 msgstr ""
 
 #: Admin/Skills_Settings_Page.php:52
-#: Plugin.php:1196
+#: Plugin.php:1197
 msgid "Agent Skills"
 msgstr ""
 
@@ -3069,6 +3071,18 @@ msgstr ""
 #: Admin/Star_Prompt.php:178
 msgid "Star WPMCP on GitHub"
 msgstr ""
+
+#: Admin/Unchecked_Undo_Notice.php:57
+msgid "WPMCP: some older AI changes cannot be undone with a check for later edits."
+msgstr ""
+
+#. translators: %d: how many undo points.
+#: Admin/Unchecked_Undo_Notice.php:60
+#, php-format
+msgid "%d undo point was recorded by an earlier version, before WPMCP could tell whether the item was edited afterwards. Undoing it puts the old version back even if someone changed the item since, so look at the item first. Changes made from now on are checked where WPMCP supports it."
+msgid_plural "%d undo points were recorded by an earlier version, before WPMCP could tell whether the item was edited afterwards. Undoing one puts the old version back even if someone changed the item since, so look at the item first. Changes made from now on are checked where WPMCP supports it."
+msgstr[0] ""
+msgstr[1] ""
 
 #: Admin/Upgrade_Page.php:113
 msgctxt "admin menu"
@@ -3982,13 +3996,13 @@ msgid "AI builds and edits your WordPress site, with a snapshot before each supp
 msgstr ""
 
 #. translators: 1: tool name, 2: the read tool, 3: the field of its answer.
-#: MCP/Registrar.php:505
+#: MCP/Registrar.php:509
 #, php-format
 msgid "\"expected_hash\" is required by %1$s: call %2$s first and pass back its %3$s. Nothing was changed."
 msgstr ""
 
 #. translators: 1: Ability name, 2: Exception message.
-#: MCP/Registrar.php:1413
+#: MCP/Registrar.php:1421
 #, php-format
 msgid "Ability \"%1$s\" callback threw an exception: %2$s"
 msgstr ""
@@ -4004,7 +4018,7 @@ msgid "This MCP endpoint does not accept requests from that web page's origin. D
 msgstr ""
 
 #: Memory/Memory_Store.php:91
-#: Plugin.php:1229
+#: Plugin.php:1230
 msgid "Agent Memory"
 msgstr ""
 
@@ -4087,27 +4101,27 @@ msgid "%1$s: %2$s"
 msgstr ""
 
 #. translators: %s: product name (not translated)
-#: Plugin.php:1053
+#: Plugin.php:1054
 #, php-format
 msgid "Abilities provided by the %s plugin."
 msgstr ""
 
-#: Plugin.php:1147
+#: Plugin.php:1148
 msgctxt "admin menu"
 msgid "Handshake"
 msgstr ""
 
-#: Plugin.php:1197
+#: Plugin.php:1198
 msgctxt "admin menu"
 msgid "Skills"
 msgstr ""
 
-#: Plugin.php:1211
+#: Plugin.php:1212
 msgctxt "admin menu"
 msgid "Opt-in operations"
 msgstr ""
 
-#: Plugin.php:1230
+#: Plugin.php:1231
 msgctxt "admin menu"
 msgid "Memory"
 msgstr ""
