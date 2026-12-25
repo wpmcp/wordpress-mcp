@@ -21,7 +21,7 @@ class Update_Blocks
     {
         $id     = (int) ($args['id'] ?? 0);
         $blocks = (string) ($args['blocks'] ?? '');
-        $post   = $id ? get_post($id) : null;
+        $post   = 0 !== $id ? get_post($id) : null;
         if (! $post instanceof \WP_Post) {
             throw new \InvalidArgumentException('Page not found');
         }

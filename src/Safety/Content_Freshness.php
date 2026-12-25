@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace WPMCP\Safety;
 
 if (! defined('ABSPATH')) {
@@ -16,10 +18,13 @@ final class Content_Freshness
 {
     public static function hash(\WP_Post $post): string
     {
-        return hash('sha256', (string) $post->post_content);
+        return hash('sha256', $post->post_content);
     }
 
-    /** @throws \InvalidArgumentException When expected_hash was sent and the content has changed. */
+    /**
+     * @param array<array-key,mixed> $args The tool's arguments.
+     * @throws \InvalidArgumentException When expected_hash was sent and the content has changed.
+     */
     public static function assert_unchanged(\WP_Post $post, array $args): void
     {
         $expected = $args['expected_hash'] ?? null;

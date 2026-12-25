@@ -138,6 +138,24 @@ class Site_Archive_Builder
     }
 
     /**
+     * The left-out list held by a manifest or a saved build. An archive or a
+     * build from an older version has none.
+     *
+     * @return array{count:int,files:string[]}
+     */
+    public static function left_out_in(mixed $holder): array
+    {
+        $list  = is_array($holder) ? ($holder['left_out'] ?? null) : null;
+        $count = is_array($list) ? ($list['count'] ?? 0) : 0;
+        $files = is_array($list) ? ($list['files'] ?? []) : [];
+
+        return [
+            'count' => is_int($count) ? $count : 0,
+            'files' => is_array($files) ? array_values(array_filter($files, 'is_string')) : [],
+        ];
+    }
+
+    /**
      * Note $path when it is a plugin's or theme's own package that the
      * archive does not hold. Call it for files in folders that are walked.
      *
@@ -547,7 +565,7 @@ class Site_Archive_Builder
      * Add the site's files to the archive under a wp-content/ prefix, and
      * return how many were added.
      *
-     * @param callable(array):void            $notify   progress sink (see build())
+     * @param callable(array<string,mixed>):void $notify progress sink (see build())
      * @param array{count:int,files:string[]} $left_out filled with the packages left out
      */
     private function add_files(\ZipArchive $zip, string $scope, callable $notify, array &$left_out): int
@@ -615,7 +633,9 @@ class Site_Archive_Builder
      * The origin description a restore or migration reads before touching
      * anything.
      *
+     * @param array<string,mixed>             $dump_result
      * @param array{count:int,files:string[]} $left_out
+     * @return array<string,mixed>
      */
     public function manifest(string $scope, array $dump_result, int $file_count, array $left_out = ['count' => 0, 'files' => []]): array
     {
