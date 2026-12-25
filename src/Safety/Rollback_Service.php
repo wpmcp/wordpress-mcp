@@ -534,6 +534,7 @@ class Rollback_Service
             }
             if (null === $error && [] === $left) {
                 $restored = true;
+                Snapshot_Store::finish_rollback('', $ids);
                 return 'restored';
             }
             // One bounded attempt to put the previous pair back.
@@ -2066,6 +2067,7 @@ class Rollback_Service
             };
             return false;
         }
+        Snapshot_Store::finish_rollback($operation_id);
         self::report_pages_not_restored($operation_id, $lost);
         return true;
     }
@@ -2105,6 +2107,7 @@ class Rollback_Service
             }
             throw $e;
         }
+        Snapshot_Store::finish_rollback('', $ids);
         self::warn(sprintf(
             $complete
                 ? 'operation %s deleted a global class that %d page(s) used: their linked operations were undone with it, so the class and its references are back.'
@@ -2168,12 +2171,16 @@ class Rollback_Service
      * Bring the ledger up to the current schema before an undo reads or
      * claims rolled_back_at, for a site that upgraded without an admin or
      * REST request since (WP-CLI, cron). One autoloaded option read when it
-     * is current.
+     * is current. An undo whose request was cut off is made available again
+     * here too, before anything reads it as undone (wordpress-mcp#1931).
      */
     private static function ensure_ledger_schema(): void
     {
         if (class_exists('\\WPMCP\\Site_Tables')) {
             \WPMCP\Site_Tables::maybe_install();
+        }
+        if (Snapshot_Store::release_interrupted() > 0) {
+            self::warn('An earlier undo ended before it finished, so its undo points are available again. Anything it had already put back counts as changed since.');
         }
     }
 
@@ -3333,6 +3340,7 @@ class Rollback_Service
             $snapshot = $group['snapshot'];
             if ('post' === $snapshot['object_type'] && in_array($key, $deleted, true) && null === get_post(self::int_of($snapshot['object_id'] ?? 0))) {
                 if (Snapshot_Store::claim_rows($group['live'])) {
+                    Snapshot_Store::finish_rollback('', $group['live']);
                     $count               += count($group['live']);
                     self::$rows_restored += count($group['live']);
                 }
@@ -3502,6 +3510,7 @@ class Rollback_Service
             Snapshot_Store::release_rollback('', $ids);
             return false;
         }
+        Snapshot_Store::finish_rollback('', $ids);
         self::$rows_restored += count($ids);
         return true;
     }
@@ -4569,6 +4578,16 @@ class Rollback_Service
      * @api pro
      */
     public static function apply_snapshot(array $snapshot): void
+    {
+        // A restore MySQL refused is no restore (wordpress-mcp#1932).
+        $mark   = Database_Failures::mark();
+        $warned = count(self::$warnings);
+        self::apply_snapshot_now($snapshot);
+        Database_Failures::assert_restored($mark, $snapshot, count(self::$warnings) > $warned);
+    }
+
+    /** @param array<array-key, mixed> $snapshot */
+    private static function apply_snapshot_now(array $snapshot): void
     {
         // Every restore path ends here, so a snapshot a personal data
         // erasure redacted (issue #478) is refused even by a caller that

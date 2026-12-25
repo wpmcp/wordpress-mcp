@@ -966,6 +966,7 @@ final class Plugin
             // Tools an update added and the state they arrived in (issue
             // #853), on the Dashboard until an administrator dismisses it.
             New_Tools_Notice::register();
+            \WPMCP\Admin\Unchecked_Undo_Notice::register(); // central-list-ok: wpmcp-pro#1134
             // In-admin Pro banner: a dismissible pricing-page link for free
             // installs on the Dashboard, the Plugins list and WPMCP screens
             // (wpmcp-pro internal-docs/docs/superpowers/specs/2026-11-01-pro-upgrade-banner.md).

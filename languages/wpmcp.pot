@@ -1575,7 +1575,7 @@ msgstr ""
 #. translators: %s: link to the Stage-first editing switch
 #: Admin/Connection/Stage_First_Step.php:74
 #, php-format
-msgid "Turn on %s so AI changes to a live Elementor page go to a copy you review before it is published."
+msgid "Turn on %s so Elementor edits to a published page go to a copy first. The AI can publish the copy itself, so ask it to wait if you want to look first."
 msgstr ""
 
 #: Admin/Connection/Stage_First_Step.php:75

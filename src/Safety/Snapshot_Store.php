@@ -55,6 +55,14 @@ class Snapshot_Store
      */
     public const LEGACY_FLOOR_OPTION = 'wpmcp_snapshot_legacy_floor';
 
+    /**
+     * The highest ledger row id there was when a version that fingerprints
+     * terms, users, orders and the rest first set up this table: rows up to
+     * it may have no fingerprint because of their age. 0 on a fresh install.
+     * @api pro
+     */
+    public const CHECKED_SINCE_OPTION = 'wpmcp_snapshot_checked_since';
+
     /** Open hold_pruning() scopes; prune() is a no-op while any is open. */
     private static int $prune_holds = 0;
 
@@ -108,9 +116,11 @@ class Snapshot_Store
             rolled_back_at DATETIME NULL DEFAULT NULL,
             after_hash CHAR(64) NULL DEFAULT NULL,
             before_hash CHAR(64) NULL DEFAULT NULL,
+            undo_claim CHAR(36) NULL DEFAULT NULL,
             PRIMARY KEY (id),
             KEY operation_id (operation_id),
-            KEY session_id (session_id)
+            KEY session_id (session_id),
+            KEY undo_claim (undo_claim)
         ) {$charset};");
 
         // Stamp the retention floor while we know what the table looks like:
@@ -118,6 +128,19 @@ class Snapshot_Store
         // being reactivated after an upgrade with history already in it.
         self::ensure_retention_floor();
         self::ensure_legacy_floor();
+        self::ensure_checked_since();
+    }
+
+    /** Stamp CHECKED_SINCE_OPTION once, with the highest ledger row there is now. */
+    private static function ensure_checked_since(): void
+    {
+        if (false !== get_option(self::CHECKED_SINCE_OPTION, false)) {
+            return;
+        }
+        $wpdb = self::db();
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wpmcp_snapshots is this plugin's own ledger; the mark must be the live maximum.
+        $max = $wpdb->get_var((string) $wpdb->prepare('SELECT MAX(id) FROM %i', self::table_name()));
+        add_option(self::CHECKED_SINCE_OPTION, is_numeric($max) ? (int) $max : 0, '', false);
     }
 
     /**
@@ -545,7 +568,9 @@ class Snapshot_Store
      * #593). Atomic: the rows are claimed only while rolled_back_at is still
      * empty, so of two undos racing for one operation exactly one wins and
      * the other restores nothing. Every ledger row of the operation is
-     * claimed together.
+     * claimed together. The claim stays open until finish_rollback() or
+     * release_rollback(); one whose request ended before either is released
+     * by release_interrupted() (wordpress-mcp#1931).
      *
      * @return bool True when this call claimed the operation, false when it
      *              was already undone or has no ledger row.
@@ -555,14 +580,19 @@ class Snapshot_Store
      */
     public static function claim_rollback(string $operation_id): bool
     {
-        global $wpdb;
+        $wpdb = self::db();
+        $token = self::open_claim($operation_id);
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wpmcp_snapshots is this plugin's own ledger; the claim must be one atomic conditional write.
-        $claimed = $wpdb->query($wpdb->prepare(
-            'UPDATE %i SET rolled_back_at = %s WHERE operation_id = %s AND rolled_back_at IS NULL',
+        $claimed = $wpdb->query((string) $wpdb->prepare(
+            "UPDATE %i SET rolled_back_at = %s, undo_claim = NULLIF(%s, '') WHERE operation_id = %s AND rolled_back_at IS NULL",
             self::table_name(),
             current_time('mysql', true),
+            $token,
             $operation_id
         ));
+        if (! is_int($claimed) || $claimed < 1) {
+            self::close_claim($operation_id);
+        }
         return self::claimed($claimed) > 0;
     }
 
@@ -580,23 +610,27 @@ class Snapshot_Store
      */
     public static function claim_rows(array $ids): bool
     {
-        global $wpdb;
+        $wpdb = self::db();
         $ids = array_values(array_unique(array_map('intval', $ids)));
         if ([] === $ids) {
             return false;
         }
-        $at = current_time('mysql', true);
+        $at    = current_time('mysql', true);
+        $key   = self::claim_key($ids);
+        $token = self::open_claim($key);
         // "%d, %d, ..." for the ids: a literal placeholder list, never data.
         $in = implode(', ', array_fill(0, count($ids), '%d'));
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- wpmcp_snapshots is this plugin's own ledger; $in is a list of %d placeholders, all bound on this line.
-        $claimed = self::claimed($wpdb->query($wpdb->prepare("UPDATE %i SET rolled_back_at = %s WHERE id IN ({$in}) AND rolled_back_at IS NULL", array_merge([ self::table_name(), $at ], $ids))));
-        if ($claimed === count($ids)) {
+        $affected = $wpdb->query((string) $wpdb->prepare("UPDATE %i SET rolled_back_at = %s, undo_claim = NULLIF(%s, '') WHERE id IN ({$in}) AND rolled_back_at IS NULL", array_merge([ self::table_name(), $at, $token ], $ids)));
+        if ($affected === count($ids)) {
             return true;
         }
+        self::close_claim($key);
+        $claimed = self::claimed($affected);
         if ($claimed > 0) {
             // The same shape as the claim; releases only the rows this call stamped.
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- wpmcp_snapshots is this plugin's own ledger; $in is a list of %d placeholders, all bound on this line.
-            $wpdb->query($wpdb->prepare("UPDATE %i SET rolled_back_at = NULL WHERE id IN ({$in}) AND rolled_back_at = %s", array_merge([ self::table_name() ], $ids, [ $at ])));
+            $wpdb->query((string) $wpdb->prepare("UPDATE %i SET rolled_back_at = NULL, undo_claim = NULL WHERE id IN ({$in}) AND rolled_back_at = %s", array_merge([ self::table_name() ], $ids, [ $at ])));
         }
         return false;
     }
@@ -611,16 +645,151 @@ class Snapshot_Store
      */
     public static function release_rollback(string $operation_id, array $ids = []): void
     {
-        global $wpdb;
+        $wpdb = self::db();
         if ('' !== $operation_id) {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wpmcp_snapshots is this plugin's own ledger.
-            $wpdb->query($wpdb->prepare('UPDATE %i SET rolled_back_at = NULL WHERE operation_id = %s', self::table_name(), $operation_id));
+            $wpdb->query((string) $wpdb->prepare('UPDATE %i SET rolled_back_at = NULL, undo_claim = NULL WHERE operation_id = %s', self::table_name(), $operation_id));
+            self::close_claim($operation_id);
         }
         $ids = array_values(array_unique(array_map('intval', $ids)));
         if ([] !== $ids) {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- wpmcp_snapshots is this plugin's own ledger; one %d per id, all bound on this line.
-            $wpdb->query($wpdb->prepare('UPDATE %i SET rolled_back_at = NULL WHERE id IN (' . implode(', ', array_fill(0, count($ids), '%d')) . ')', array_merge([ self::table_name() ], $ids)));
+            $wpdb->query((string) $wpdb->prepare('UPDATE %i SET rolled_back_at = NULL, undo_claim = NULL WHERE id IN (' . implode(', ', array_fill(0, count($ids), '%d')) . ')', array_merge([ self::table_name() ], $ids)));
+            self::close_claim(self::claim_key($ids));
         }
+    }
+
+    /**
+     * The claimed undo is complete: its rows stay undone for good. By
+     * operation id or by row ids, as release_rollback().
+     *
+     * @param int[] $ids
+     * @api pro
+     */
+    public static function finish_rollback(string $operation_id, array $ids = []): void
+    {
+        $wpdb = self::db();
+        if ('' !== $operation_id) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wpmcp_snapshots is this plugin's own ledger.
+            $wpdb->query((string) $wpdb->prepare('UPDATE %i SET undo_claim = NULL WHERE operation_id = %s', self::table_name(), $operation_id));
+            self::close_claim($operation_id);
+        }
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        if ([] === $ids) {
+            return;
+        }
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- wpmcp_snapshots is this plugin's own ledger; one %d per id, all bound on this line.
+        $wpdb->query((string) $wpdb->prepare('UPDATE %i SET undo_claim = NULL WHERE id IN (' . implode(', ', array_fill(0, count($ids), '%d')) . ')', array_merge([ self::table_name() ], $ids)));
+        self::close_claim(self::claim_key($ids));
+    }
+
+    /**
+     * Release every claim whose undo ended before it finished: a fatal
+     * error, the PHP time limit, a killed process, a lost connection
+     * (wordpress-mcp#1931). Without this its rows would read as undone
+     * although nothing, or only part, was restored.
+     *
+     * An open claim carries a token, and the request that made it holds the
+     * MySQL named lock of that token, which goes with its connection
+     * however the request ends. So a token whose lock is free has no undo
+     * running behind it, and one still running is never taken over. Any
+     * doubt (the lock state cannot be read) leaves the claim alone. The
+     * undo that follows makes its usual conflict check, so an object the
+     * earlier undo partly restored is refused as changed, not overwritten.
+     *
+     * @return int How many ledger rows are available again.
+     * @api pro
+     */
+    public static function release_interrupted(): int
+    {
+        $wpdb = self::db();
+        $suppressed = $wpdb->suppress_errors(true);
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wpmcp_snapshots is this plugin's own ledger; open claims must be read live.
+        $tokens   = $wpdb->get_col((string) $wpdb->prepare('SELECT DISTINCT undo_claim FROM %i WHERE undo_claim IS NOT NULL', self::table_name()));
+        $released = 0;
+        foreach ($tokens as $token) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- MySQL named lock state; no API exists.
+            if (! is_string($token) || '1' !== (string) $wpdb->get_var((string) $wpdb->prepare('SELECT IS_FREE_LOCK(%s)', self::claim_lock($token)))) {
+                continue;
+            }
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wpmcp_snapshots is this plugin's own ledger.
+            $released += (int) $wpdb->query((string) $wpdb->prepare('UPDATE %i SET rolled_back_at = NULL, undo_claim = NULL WHERE undo_claim = %s', self::table_name(), $token));
+        }
+        $wpdb->suppress_errors($suppressed);
+
+        return $released;
+    }
+
+    /**
+     * Undo points still usable, newer than ledger row $after, that were
+     * recorded before the first version that fingerprints their kind of
+     * object, so their undo cannot see a later edit (wpmcp-pro#1134).
+     *
+     * @return array{count: int, newest: int}
+     * @api pro
+     */
+    public static function unchecked_undo_points(int $after = 0): array
+    {
+        $upto = get_option(self::CHECKED_SINCE_OPTION, false);
+        if (! is_numeric($upto) || (int) $upto <= $after) {
+            return [ 'count' => 0, 'newest' => 0 ];
+        }
+        $wpdb  = self::db();
+        $types = Conflict_State::TYPES;
+        $in = implode(', ', array_fill(0, count($types), '%s'));
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- wpmcp_snapshots is this plugin's own ledger; $in is a list of %s placeholders, all bound on this line.
+        $row = $wpdb->get_row((string) $wpdb->prepare("SELECT COUNT(DISTINCT operation_id) AS points, MAX(id) AS newest FROM %i WHERE after_hash IS NULL AND rolled_back_at IS NULL AND id > %d AND id <= %d AND object_type IN ({$in})", array_merge([ self::table_name(), $after, (int) $upto ], $types)), ARRAY_A);
+        $row = is_array($row) ? $row : [];
+
+        return [
+            'count'  => is_numeric($row['points'] ?? null) ? (int) $row['points'] : 0,
+            'newest' => is_numeric($row['newest'] ?? null) ? (int) $row['newest'] : 0,
+        ];
+    }
+
+    /** @var array<string, string> Open claims of this request: claim key => token. */
+    private static array $claims = [];
+
+    /** @param int[] $ids Unique row ids. */
+    private static function claim_key(array $ids): string
+    {
+        sort($ids);
+        return 'rows:' . implode(',', $ids);
+    }
+
+    private static function claim_lock(string $token): string
+    {
+        return 'wpmcp_undo_' . $token;
+    }
+
+    /**
+     * Take the named lock of a new claim before it is written, so a visible
+     * token always has a live lock behind it. Returns the token, or '' when
+     * the server grants no lock: the claim is then written without one, and
+     * reads as undone from the start, as before wordpress-mcp#1931.
+     */
+    private static function open_claim(string $key): string
+    {
+        $wpdb = self::db();
+        $token = wp_generate_uuid4();
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- MySQL named lock; no API exists.
+        if ('1' !== (string) $wpdb->get_var((string) $wpdb->prepare('SELECT GET_LOCK(%s, 0)', self::claim_lock($token)))) {
+            return '';
+        }
+        self::$claims[ $key ] = $token;
+
+        return $token;
+    }
+
+    private static function close_claim(string $key): void
+    {
+        $wpdb = self::db();
+        if (! isset(self::$claims[ $key ])) {
+            return;
+        }
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- MySQL named lock; no API exists.
+        $wpdb->query((string) $wpdb->prepare('SELECT RELEASE_LOCK(%s)', self::claim_lock(self::$claims[ $key ])));
+        unset(self::$claims[ $key ]);
     }
 
     /**
@@ -631,7 +800,7 @@ class Snapshot_Store
      */
     private static function claimed($affected): int
     {
-        global $wpdb;
+        $wpdb = self::db();
         if (false === $affected) {
             throw new Mutation_Failed(
                 'Nothing was restored: the undo could not be recorded in the snapshot history'
@@ -640,6 +809,16 @@ class Snapshot_Store
             );
         }
         return (int) $affected;
+    }
+
+    private static function db(): \wpdb
+    {
+        $db = $GLOBALS['wpdb'] ?? null;
+        if (! $db instanceof \wpdb) {
+            throw new \RuntimeException('wpdb is not loaded.');
+        }
+
+        return $db;
     }
 
     /**

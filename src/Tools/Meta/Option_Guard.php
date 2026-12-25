@@ -125,6 +125,10 @@ class Option_Guard
         // missing_fingerprint) and never decides whether one is restored,
         // but the option tools may not rewrite it either.
         'wpmcp_snapshot_legacy_floor',
+        // What the older-undo-points notice reads (wpmcp-pro#1134): an AI may
+        // not hide it from the site's manager.
+        'wpmcp_snapshot_checked_since',
+        'wpmcp_unchecked_undo_dismissed',
     ];
 
     /**

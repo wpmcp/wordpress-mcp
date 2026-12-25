@@ -33,6 +33,8 @@ class List_Operations
         // Rows to skip, newest first, so the Mutations tab can page (#759).
         $offset = max(0, (int) ($args['offset'] ?? 0));
         $table = Snapshot_Store::table_name();
+        // An undo that was cut off is no undone operation (wordpress-mcp#1931).
+        Snapshot_Store::release_interrupted();
 
         [$where, $params] = $this->build_where($args);
         $where_sql         = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
