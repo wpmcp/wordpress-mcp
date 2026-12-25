@@ -1292,7 +1292,7 @@ class Restore_Site_Backup
         }
 
         if ($include_files && ! Restore_Files::is_complete($manifest)) {
-            $warnings[] = 'This archive was made by WPMCP 2.4.1 or older, which left out folders named cache or upgrade inside plugins and themes. Where this site has the same plugin or theme, its own copy of those files is kept (files.kept_not_in_archive). Reinstall any plugin that this site does not have, or has in another version.';
+            $warnings[] = 'This archive was made before WPMCP 2.4.2, which means it left out folders named cache or upgrade inside plugins and themes. Where this site has the same plugin or theme, its own copy of those files is kept (files.kept_not_in_archive). Reinstall any plugin that this site does not have, or has in another version.';
         }
 
         $archive_wp = (string) ($manifest['versions']['wordpress'] ?? '');

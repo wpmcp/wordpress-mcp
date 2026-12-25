@@ -94,7 +94,7 @@ class Restore_Files
 
     /**
      * Whether an archive holds the cache and upgrade folders of its plugins
-     * and themes; those of WPMCP 2.4.1 and older do not (wordpress-mcp#1933).
+     * and themes; those made before WPMCP 2.4.2 do not (wordpress-mcp#1933).
      *
      * @param array<array-key, mixed> $manifest
      */
