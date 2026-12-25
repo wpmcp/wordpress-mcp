@@ -491,7 +491,8 @@ class Chunked_Archive_Build
     {
         $dump     = is_array($build['dump'] ?? null) ? Db_Dumper::result($build['dump']) : ['tables' => [], 'blob_tables' => [], 'bytes' => 0];
         $count    = (int) $build['files']['added'];
-        $manifest = $this->builder->manifest((string) $build['scope'], $dump, $count, Site_Archive_Builder::left_out_in($build['scan'] ?? null));
+        $scope    = is_string($build['scope'] ?? null) ? $build['scope'] : 'all';
+        $manifest = $this->builder->manifest($scope, $dump, $count, Site_Archive_Builder::left_out_in($build['scan'] ?? null));
         $partial  = (string) $build['partial'];
         $target   = (string) $build['target'];
 
