@@ -93,6 +93,19 @@ class Restore_Files
     }
 
     /**
+     * Whether an archive holds the cache and upgrade folders of its plugins
+     * and themes; those of WPMCP 2.4.1 and older do not (wordpress-mcp#1933).
+     *
+     * @param array<array-key, mixed> $manifest
+     */
+    public static function is_complete(array $manifest): bool
+    {
+        $files = $manifest['files'] ?? null;
+
+        return is_array($files) && 'complete' === ($files['code_folders'] ?? null);
+    }
+
+    /**
      * Extract the archive's wp-content into a fresh staging directory and
      * return the staged wp-content root. Touches nothing live.
      *
@@ -131,10 +144,12 @@ class Restore_Files
     /**
      * Swap the staged wp-content into place, entry by entry.
      *
-     * @return array{swapped: string[], kept_live: string[], previous_tree: string}
+     * @param bool $complete Whether the archive holds the cache and upgrade
+     *                       folders of plugins and themes.
+     * @return array{swapped: string[], kept_live: string[], previous_tree: string, kept_not_in_archive: array{count: int, files: string[]}}
      * @throws \RuntimeException After rolling back every move already made.
      */
-    public function swap(string $staged_root): array
+    public function swap(string $staged_root, bool $complete = false): array
     {
         $fs       = self::filesystem();
         $previous = $this->work_dir() . '/previous-' . gmdate('Ymd-His') . '-' . bin2hex(random_bytes(16));
@@ -142,6 +157,7 @@ class Restore_Files
         $journal  = [];
         $swapped  = [];
         $kept     = [];
+        $left_out = [];
 
         $move = static function (string $from, string $to) use ($fs, &$journal): void {
             wp_mkdir_p(dirname($to));
@@ -178,6 +194,9 @@ class Restore_Files
                     $move($original, $target);
                     $kept[] = $relative;
                 }
+                if (in_array($name, [ 'plugins', 'themes', 'mu-plugins' ], true)) {
+                    $left_out = array_merge($left_out, $this->keep_left_out($previous, $name, $complete));
+                }
             }
         } catch (\Throwable $e) {
             $stuck = [];
@@ -199,7 +218,50 @@ class Restore_Files
             'swapped'       => $swapped,
             'kept_live'     => $kept,
             'previous_tree' => $previous,
+            'kept_not_in_archive' => [ 'count' => count($left_out), 'files' => array_slice($left_out, 0, 20) ],
         ];
+    }
+
+    /**
+     * Copy back, from the replaced tree, the files an archive never holds
+     * (Site_Archive_Builder's excluded folders and extensions), for each
+     * plugin and theme that is on both sides: without them a plugin can
+     * stop the site (wordpress-mcp#1933). A file the archive could have held
+     * and does not stays out.
+     *
+     * @return string[] Paths relative to wp-content.
+     * @throws \RuntimeException When a file cannot be copied.
+     */
+    private function keep_left_out(string $previous, string $name, bool $complete): array
+    {
+        $dirs = $complete ? array_diff(Site_Archive_Builder::EXCLUDED_DIRS, Site_Archive_Builder::REGENERATED_DIRS) : Site_Archive_Builder::EXCLUDED_DIRS;
+        $kept = [];
+
+        $components = glob($previous . '/' . $name . '/*', GLOB_ONLYDIR);
+        foreach (is_array($components) ? $components : [] as $component) {
+            if (is_link($component) || ! is_dir($this->content_dir . '/' . $name . '/' . basename($component))) {
+                continue;
+            }
+            $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($component, \FilesystemIterator::SKIP_DOTS));
+            foreach ($files as $file) {
+                if (! $file instanceof \SplFileInfo || $file->isLink() || ! $file->isFile()) {
+                    continue;
+                }
+                $relative = str_replace('\\', '/', substr($file->getPathname(), strlen($previous) + 1));
+                $target   = $this->content_dir . '/' . $relative;
+                $excluded = in_array(strtolower($file->getExtension()), Site_Archive_Builder::EXCLUDED_EXTENSIONS, true)
+                    || [] !== array_intersect(explode('/', dirname($relative)), $dirs);
+                if (! $excluded || file_exists($target)) {
+                    continue;
+                }
+                if (! wp_mkdir_p(dirname($target)) || ! copy($file->getPathname(), $target)) {
+                    throw new \RuntimeException(sprintf('Could not keep %s, which the archive does not hold.', esc_html($relative)));
+                }
+                $kept[] = $relative;
+            }
+        }
+
+        return $kept;
     }
 
     /** Remove a staging directory (the parent of a staged wp-content root). */

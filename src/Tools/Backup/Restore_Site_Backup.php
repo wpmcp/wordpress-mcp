@@ -444,7 +444,7 @@ class Restore_Site_Backup
                         $files_result = ['restored' => false, 'reason' => 'The database restore failed, so wp-content was not swapped.'];
                     } else {
                         try {
-                            $files_result = ['restored' => true] + $files->swap($staged);
+                            $files_result = ['restored' => true] + $files->swap($staged, Restore_Files::is_complete(Archive_Locator::read_manifest($archive)));
                         } catch (\RuntimeException $e) {
                             $files_result = ['restored' => false, 'error' => $e->getMessage()];
                         }
@@ -1289,6 +1289,10 @@ class Restore_Site_Backup
                     is_multisite() ? 'multisite' : 'single-site'
                 );
             }
+        }
+
+        if ($include_files && ! Restore_Files::is_complete($manifest)) {
+            $warnings[] = 'This archive was made by WPMCP 2.4.1 or older, which left out folders named cache or upgrade inside plugins and themes. Where this site has the same plugin or theme, its own copy of those files is kept (files.kept_not_in_archive). Reinstall any plugin that this site does not have, or has in another version.';
         }
 
         $archive_wp = (string) ($manifest['versions']['wordpress'] ?? '');

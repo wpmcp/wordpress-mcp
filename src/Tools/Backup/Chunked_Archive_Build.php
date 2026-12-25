@@ -342,7 +342,7 @@ class Chunked_Archive_Build
                     continue;
                 }
                 if (is_dir($path)) {
-                    if (! in_array($entry, Site_Archive_Builder::EXCLUDED_DIRS, true)) {
+                    if (! Site_Archive_Builder::skips_dir($path)) {
                         $subdirs[] = $path;
                     }
                     continue;
