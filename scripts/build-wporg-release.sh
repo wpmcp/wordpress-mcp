@@ -33,6 +33,8 @@ CHECK_ONLY=0
 [ "${1:-}" = "--check-only" ] && CHECK_ONLY=1
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# The updater gate reads its patterns through the autoloader (issue #1894).
+[ "$CHECK_ONLY" = 1 ] || [ -f "$ROOT/vendor/autoload.php" ] || { echo 'vendor/ is missing: run "composer install" first, then build again.' >&2; exit 1; }
 FLAVOR="$ROOT/scripts/flavors/wporg"
 SLUG="wpmcp"
 VERSION="$(sed -n "s/^define( 'WPMCP_VERSION', '\([0-9.]*\)' );/\1/p" "$ROOT/wpmcp.php")"
