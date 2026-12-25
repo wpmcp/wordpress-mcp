@@ -141,6 +141,12 @@ class Sql_Importer
 
         $executed = 0;
         $suppress = $wpdb->suppress_errors(true);
+        // The policy reads quotes as a server in the dump's own mode does: a
+        // server set to another one would end a value somewhere else.
+        if ($wpdb instanceof \wpdb) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- a connection session variable; no API exists.
+            $wpdb->query("SET SESSION sql_mode = 'NO_AUTO_VALUE_ON_ZERO'");
+        }
 
         try {
             foreach ($this->reader()->statements() as $statement) {

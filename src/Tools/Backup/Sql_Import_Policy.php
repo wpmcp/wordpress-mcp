@@ -18,7 +18,9 @@ if (! defined('ABSPATH')) {
  * So a dump is accepted only if it looks exactly like what Db_Dumper
  * writes:
  *
- *  - SET for the four session variables the dump preamble and footer use;
+ *  - SET for the four session variables the dump preamble and footer use,
+ *    with the values a dump gives them: another sql_mode or character set
+ *    changes where a quoted value ends, and so what these checks read;
  *  - DROP TABLE IF EXISTS / CREATE TABLE / INSERT INTO a table named with
  *    this site's prefix and, when the manifest lists its tables, one of
  *    those tables;
@@ -36,6 +38,12 @@ class Sql_Import_Policy
     public const KIND_DROP   = 'drop';
     public const KIND_CREATE = 'create';
     public const KIND_INSERT = 'insert';
+
+    /** Table engines that keep their rows in the table itself. */
+    private const ENGINES = [ 'INNODB', 'XTRADB', 'MYISAM', 'ARIA', 'MARIA', 'MEMORY', 'HEAP', 'ARCHIVE', 'CSV', 'ROCKSDB', 'TOKUDB', 'NDB', 'NDBCLUSTER', 'COLUMNSTORE' ];
+
+    /** Character sets in which the second byte of a character can be a backslash. */
+    private const UNSAFE_CHARSETS = [ 'big5', 'cp932', 'gb18030', 'gbk', 'sjis' ];
 
     private const IDENTIFIER = '`((?:[^`]|``)+)`';
 
@@ -67,13 +75,16 @@ class Sql_Import_Policy
 
         if (preg_match('/^SET\s/i', $sql)) {
             $allowed = '/^SET\s+(?:'
-                . "SQL_MODE\s*=\s*'[A-Z_,]*'"
+                . "SQL_MODE\s*=\s*'(?:NO_AUTO_VALUE_ON_ZERO)?'"
                 . '|FOREIGN_KEY_CHECKS\s*=\s*[01]'
                 . '|UNIQUE_CHECKS\s*=\s*[01]'
                 . '|NAMES\s+[A-Za-z0-9_]+(?:\s+COLLATE\s+[A-Za-z0-9_]+)?'
                 . ')\s*$/i';
             if (! preg_match($allowed, $sql)) {
                 throw new \RuntimeException('Only the SET statements a WPMCP dump writes (sql_mode, foreign_key_checks, unique_checks, names) are allowed.');
+            }
+            if (1 === preg_match('/^SET\s+NAMES\s+(\w+)/i', $sql, $m) && ! self::charset_is_safe($m[1])) {
+                throw new \RuntimeException(sprintf('The dump switches to the character set %s, which this site does not use and in which quoted values cannot be checked safely.', esc_html($m[1])));
             }
             return ['kind' => self::KIND_SET, 'table' => null];
         }
@@ -84,16 +95,13 @@ class Sql_Import_Policy
 
         if (preg_match('/^CREATE\s+TABLE\s+' . self::IDENTIFIER . '\s*\(/i', $sql, $m)) {
             $table = $this->table($m[1]);
-            // CREATE TABLE t (...) SELECT ... copies rows out of any table
-            // the credentials can read; DATA/INDEX DIRECTORY writes files
-            // outside the datadir; FEDERATED/CONNECT/MERGE tables reach
-            // other tables or other servers. Strip literals and identifiers
-            // so a column comment or name cannot trip the check, then look
-            // for the keywords anywhere in the remaining statement.
-            $bare = preg_replace(["/'(?:[^'\\\\]++|\\\\.|'')*+'/s", '/"(?:[^"\\\\]++|\\\\.|"")*+"/s', '/`(?:[^`]++|``)*+`/'], "''", $sql);
-            $reaches_out = '/\b(?:SELECT|LIKE|CONNECTION|UNION|(?:DATA|INDEX)\s+DIRECTORY)\b|\bENGINE\s*=\s*[\'"]?(?:FEDERATED|CONNECT|MERGE|MRG_MYISAM)\b/i';
-            if (null === $bare || preg_match($reaches_out, $bare)) {
-                throw new \RuntimeException(sprintf('CREATE TABLE %s reaches outside its own definition (SELECT, LIKE, a directory, or a federated/merge engine); only plain column definitions are allowed.', esc_html($table)));
+            // CREATE TABLE t (...) SELECT ... (or TABLE x, or VALUES) copies
+            // rows out of any table the credentials can read; DATA/INDEX
+            // DIRECTORY writes files outside the datadir; FEDERATED, CONNECT
+            // and MERGE tables reach other tables or other servers.
+            $bare = self::without_literals($sql);
+            if (null === $bare || ! self::stays_inside($bare)) {
+                throw new \RuntimeException(sprintf('CREATE TABLE %s reaches outside its own definition (SELECT, LIKE, a directory, a comment that hides text, or an engine that reads other tables); only plain column definitions are allowed.', esc_html($table)));
             }
             return ['kind' => self::KIND_CREATE, 'table' => $table];
         }
@@ -108,6 +116,62 @@ class Sql_Import_Policy
         }
 
         throw new \RuntimeException('Only SET, DROP TABLE IF EXISTS, CREATE TABLE and INSERT INTO ... VALUES statements are allowed in a WPMCP dump.');
+    }
+
+    /**
+     * $sql with every string as ? and every quoted name as ~, read from left
+     * to right as the server reads it, so a quote inside a name, a string or
+     * a comment never pairs with one outside it. Null when a comment could
+     * end elsewhere for a server that runs it than for one that skips it, or
+     * when a quote is left open. The text of a comment stays, without its
+     * marks: a server may run it.
+     */
+    private static function without_literals(string $sql): ?string
+    {
+        $string  = "'(?:[^'\\\\]++|\\\\.|'')*+'" . '|"(?:[^"\\\\]++|\\\\.|"")*+"';
+        $name    = '`(?:[^`]++|``)*+`';
+        $comment = "/\\*(?:[^'\"`*/]++|\\*(?!/)|/(?!\\*)|{$string}|{$name})*+\\*/";
+        $bare    = preg_replace_callback(
+            "~{$comment}|{$string}|{$name}~s",
+            static function (array $m): string {
+                if (! str_starts_with($m[0], '/*')) {
+                    return '`' === $m[0][0] ? ' ~ ' : ' ? ';
+                }
+                // An opening mark left in the text refuses the statement.
+                $inner = substr($m[0], 2, -2);
+                $text  = str_contains($inner, '*/') || str_contains($inner, '/*') ? null : self::without_literals($inner);
+                return null === $text ? '/*' : ' ' . ltrim($text, '!') . ' ';
+            },
+            $sql
+        );
+
+        return null === $bare || 0 !== preg_match('~[\'"`#]|/\*|\*/|--~', $bare) ? null : $bare;
+    }
+
+    /** Whether a CREATE TABLE, without its literals, only defines its own columns and rows. */
+    private static function stays_inside(string $bare): bool
+    {
+        if (0 !== preg_match('/\b(?:SELECT|LIKE|CONNECTION|UNION|LOAD_FILE|(?:DATA|INDEX)\s+DIRECTORY)\b|(?<!^CREATE)\s+TABLE\b|\bVALUES\b(?!\s+(?:LESS\s+THAN|IN)\b)/i', $bare)) {
+            return false;
+        }
+        preg_match_all('/\bENGINE\b\s*=?\s*(\S?\w*)/i', $bare, $engines);
+        foreach ($engines[1] as $engine) {
+            if (! in_array(strtoupper($engine), self::ENGINES, true)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** A site that itself runs on one of these character sets keeps its own. */
+    private static function charset_is_safe(string $charset): bool
+    {
+        $charset = strtolower($charset);
+        $wpdb    = $GLOBALS['wpdb'] ?? null;
+        $own     = $wpdb instanceof \wpdb ? strtolower($wpdb->charset) : '';
+
+        return ! in_array($charset, self::UNSAFE_CHARSETS, true) || $own === $charset;
     }
 
     /**
