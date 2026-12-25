@@ -42,8 +42,11 @@ final class Site_Tables
      * 5: no schema change; stamps Snapshot_Store::LEGACY_FLOOR_OPTION, so
      *    undo points recorded by released 2.0.x are told apart from new ones
      *    (legacy undo points need an approved restore).
+     * 6: wpmcp_snapshots.undo_claim, the token of an undo that has not
+     *    finished, so one whose request was cut off can run again
+     *    (wordpress-mcp#1931).
      */
-    public const VERSION = '5';
+    public const VERSION = '6';
 
     /** Per-site option recording the VERSION a site's tables were built at. */
     public const VERSION_OPTION = 'wpmcp_site_tables_version';

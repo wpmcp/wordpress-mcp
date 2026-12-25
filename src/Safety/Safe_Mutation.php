@@ -139,7 +139,9 @@ class Safe_Mutation
 
         add_action('created_term', $note_term, 10, 3);
         try {
+            $mark   = Database_Failures::mark();
             $result = $mutation();
+            Database_Failures::assert_written($mark, $object_type, $object_id);
             // What this write left, read at once: the after_hash a later
             // undo compares with, and the baseline automatic recovery checks
             // so it never restores over a write made after this one.
