@@ -4,6 +4,7 @@ namespace WPMCP\Tools\Content;
 
 use WPMCP\Safety\Edit_Lock;
 use WPMCP\Safety\Kses_Safety;
+use WPMCP\Safety\Live_Post_Guard;
 use WPMCP\Safety\Safe_Mutation;
 use WPMCP\Safety\Session_Id;
 use WPMCP\Safety\Save_Filters;
@@ -63,6 +64,7 @@ class Post_Stage
         '_elementor_page_assets',
         self::STAGE_OF_META,
         self::STAGE_BASE_META,
+        Stage_Css::META,
     ];
 
     /** Statuses a stage may be looked up in; a trashed stage is gone. */
@@ -136,6 +138,7 @@ class Post_Stage
     {
         add_post_meta($stage_id, self::STAGE_OF_META, $original_id, true);
         add_post_meta($stage_id, self::STAGE_BASE_META, self::fingerprint($original_id), true);
+        Stage_Css::carry($stage_id, $original_id);
     }
 
     /**
@@ -174,13 +177,20 @@ class Post_Stage
     public static function publish(int $stage_id, array $args): array
     {
         [$stage, $original] = self::pair($stage_id);
+        if (! $original instanceof \WP_Post) {
+            throw new \RuntimeException('The original of this stage is gone; discard the stage.');
+        }
 
         if (! current_user_can('edit_post', $original->ID) || ! current_user_can('edit_post', $stage->ID)) {
             throw new \RuntimeException('You cannot edit post ' . (int) $original->ID . ' or its stage.');
         }
 
+        /** @var array<string, string> $base */
         $base    = (array) get_post_meta($stage->ID, self::STAGE_BASE_META, true);
         $changed = self::changed($base, self::fingerprint($original->ID));
+        if (Stage_Css::changed_since($stage->ID, $original->ID)) {
+            $changed[] = Stage_Css::FIELD;
+        }
         if ([] !== $changed && empty($args['force'])) {
             throw new \RuntimeException(sprintf(
                 'Post %d changed since it was staged (%s). Review it, then pass force:true to publish over it.',
@@ -203,7 +213,21 @@ class Post_Stage
         // What the original must read back as after the write (wpmcp-pro#842).
         $expected = self::fingerprint($stage->ID);
 
-        $out = Safe_Mutation::run(
+        $css_operation = '';
+        $write         = static function () use ($stage, $original, $base, $args, &$css_operation): bool {
+            self::write($stage, $original, $base);
+            $css_before    = Stage_Css::stored($original->ID);
+            $css_operation = Stage_Css::publish($stage->ID, $original->ID, $args);
+            try {
+                self::remove_stage($stage->ID, $args);
+            } catch (\Throwable $e) {
+                // The post is rolled back below; its CSS is not part of it.
+                Stage_Css::put_back($original->ID, $css_before, '' !== $css_operation);
+                throw $e;
+            }
+            return true;
+        };
+        $out           = Live_Post_Guard::publishing($original->ID, static fn (): array => Safe_Mutation::run(
             [
                 'object_type' => 'post',
                 'object_id'   => $original->ID,
@@ -211,12 +235,8 @@ class Post_Stage
                 'tool_name'   => 'duplicate-post',
                 'args'        => $args,
             ],
-            static function () use ($stage, $original, $base, $args): bool {
-                self::write($stage, $original, $base);
-                self::remove_stage($stage->ID, $args);
-                return true;
-            }
-        );
+            $write
+        ));
 
         $result = [
             'post_id'      => (int) $original->ID,
@@ -224,6 +244,10 @@ class Post_Stage
             'url'          => get_permalink($original->ID),
             'operation_id' => $out['operation_id'],
         ];
+        if ('' !== $css_operation) {
+            // The page's CSS is stored apart from the post, so it has an undo point of its own.
+            $result['page_css_operation_id'] = $css_operation;
+        }
         if ([] !== $changed) {
             $result['overwrote_changes'] = $changed;
         }
@@ -286,7 +310,10 @@ class Post_Stage
         return [
             'stage_id' => $stage->ID,
             'post_id'  => $original->ID,
-            'fields'   => self::changed(self::fingerprint($original->ID), self::fingerprint($stage->ID)),
+            'fields'   => array_merge(
+                self::changed(self::fingerprint($original->ID), self::fingerprint($stage->ID)),
+                Stage_Css::differs($stage->ID, $original->ID) ? [Stage_Css::FIELD] : []
+            ),
             'elements' => Stage_Diff::elements(self::elementor_tree($original->ID), self::elementor_tree($stage->ID)),
         ];
     }
@@ -432,6 +459,7 @@ class Post_Stage
     {
         delete_post_meta($stage_id, self::STAGE_OF_META);
         delete_post_meta($stage_id, self::STAGE_BASE_META);
+        delete_post_meta($stage_id, Stage_Css::META);
     }
 
     /**

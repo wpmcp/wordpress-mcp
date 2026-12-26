@@ -19,6 +19,7 @@ The difference is the undo. Every mutating operation captures a snapshot before 
 = Safety model =
 
 * A snapshot before each supported write, with a browsable history and one-click restore
+* Optional stage-first editing, off by default: one switch for Elementor edits, a second for every change to a published post or page. The AI then edits a staged copy, which it can publish itself
 * Session rollback: undo the supported writes an agent made in one conversation
 * Six governance layers, each of which can only narrow permissions, never widen them
 * An audit log of every tool call and every governance decision

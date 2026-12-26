@@ -76,6 +76,8 @@ class Safe_Mutation
      */
     private static function run_unlocked(array $context, callable $mutation, ?callable $verify): array
     {
+        // A published post, while the site edits those through a stage (wordpress-mcp#1907).
+        Live_Post_Guard::assert_target($context['object_type'], $context['object_id']);
         // A post another user is editing is refused before anything is
         // captured or written (issue #452, Edit_Lock).
         $post_id = 'post' === $context['object_type'] && is_numeric($context['object_id']) ? (int) $context['object_id'] : 0;
@@ -94,6 +96,7 @@ class Safe_Mutation
         if (! empty($context['extra_snapshot_data']) && is_array($context['extra_snapshot_data'])) {
             $snapshot['data'] = array_merge($snapshot['data'], $context['extra_snapshot_data']);
         }
+        Live_Post_Guard::assert_rows($snapshot);
         Snapshot_Store::save(
             $operation_id,
             $context['session_id'],

@@ -18,6 +18,7 @@ return [
     'operations' => [],
     'opt_in_gates' => [
         'wpmcp_require_stage_first',
+        'wpmcp_require_stage_first_posts',
     ],
     'hooks' => [],
     'tools_list_bytes' => 0,

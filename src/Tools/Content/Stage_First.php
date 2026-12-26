@@ -15,12 +15,21 @@ if (! defined('ABSPATH')) {
  * a stage (duplicate-post stage:true) and an unpublished page are written as
  * before, and publish_stage stays the way a stage reaches the live page.
  * Such a page cannot be unpublished through update-post either.
+ *
+ * A second switch, off by default too, covers every published post and page
+ * whatever built it (wordpress-mcp#1907): Safety\Live_Post_Guard asks
+ * post_refusal() on each way a tool can write one.
  * @api pro
  */
 final class Stage_First
 {
     /** @api pro */
     public const FILTER = 'wpmcp_require_stage_first';
+
+    /** The switch for ordinary posts and pages. */
+    public const POSTS_FILTER = 'wpmcp_require_stage_first_posts';
+
+    private const POST_TYPES = [ 'post', 'page' ];
 
     private const LIVE = [ 'publish', 'future' ];
 
@@ -34,6 +43,40 @@ final class Stage_First
         return true === apply_filters('wpmcp_require_stage_first', false);
     }
 
+    /** Whether the switch for ordinary posts and pages is on. */
+    public static function covers_posts(): bool
+    {
+        return true === apply_filters('wpmcp_require_stage_first_posts', false);
+    }
+
+    /**
+     * The refusal for any write to a published post or page, or null. A
+     * stage is a draft, so it is never refused.
+     *
+     * @param string $instead what to do when a staged copy cannot carry the edit
+     */
+    public static function post_refusal(int $post_id, string $instead = ''): ?\WP_Error
+    {
+        if (! self::covers_posts() || ! in_array(get_post_type($post_id), self::POST_TYPES, true) || ! self::is_live($post_id)) {
+            return null;
+        }
+        if ('' !== $instead) {
+            return new \WP_Error(
+                'stage_first_required',
+                sprintf('Post %1$d is published and this site edits published posts and pages through a staged copy. Post %1$d was not changed. %2$s', $post_id, $instead),
+                ['status' => 409, 'post_id' => $post_id]
+            );
+        }
+        return new \WP_Error(
+            'stage_first_required',
+            sprintf(
+                'Post %1$d is published and this site edits published posts and pages through a staged copy. Post %1$d was not changed. Call duplicate-post with post_id %1$d and stage:true, make this edit on the copy it returns, check it with diff_stage, then publish it with publish_stage. A copy carries the title, content, excerpt, terms, custom fields and page CSS. To change the address, date or status, or to delete the post, ask a person to do it in wp-admin.',
+                $post_id
+            ),
+            ['status' => 409, 'post_id' => $post_id]
+        );
+    }
+
     /**
      * The refusal for an Elementor write to $post_id, or null when the write
      * may go ahead.
@@ -41,10 +84,10 @@ final class Stage_First
      */
     public static function refusal(int $post_id): ?\WP_Error
     {
-        if (! self::is_on() || Post_Stage::original_of($post_id) > 0) {
-            return null;
+        if (! self::is_on()) {
+            return self::post_refusal($post_id);
         }
-        if (! self::is_live($post_id)) {
+        if (Post_Stage::original_of($post_id) > 0 || ! self::is_live($post_id)) {
             return null;
         }
         return new \WP_Error(

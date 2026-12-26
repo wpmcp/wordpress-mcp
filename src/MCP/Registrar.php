@@ -1260,6 +1260,7 @@ class Registrar
                 ++self::$call_id;
                 Own_Changes::begin();
             }
+            \WPMCP\Safety\Live_Post_Guard::enter($a->name, $a->read_only_hint);
             try {
                 // Guarded: a handler that throws inside an in-process REST
                 // request, or leaves a source pushed, cannot leave it on
@@ -1308,6 +1309,7 @@ class Registrar
                 // supported WordPress the same outcome.
                 return self::exception_error($a, $e);
             } finally {
+                \WPMCP\Safety\Live_Post_Guard::leave();
                 if (0 === --self::$depth) {
                     Creation_Targets::settle();
                     Own_Changes::settle($a->name, $mark);

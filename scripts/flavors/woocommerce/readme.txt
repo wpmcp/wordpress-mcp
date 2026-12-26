@@ -19,6 +19,7 @@ The difference: **a snapshot before each supported write.** A wrong bulk price u
 = Safety model =
 
 * Automatic snapshot before each supported write, with browsable history and one-click restore
+* Optional stage-first editing, off by default: one switch for Elementor edits, a second for every change to a published post or page. The AI then edits a staged copy, which it can publish itself
 * Session rollback: undo the supported writes an agent made in one conversation
 * Layered governance where permissions can only be narrowed, never widened
 * Full audit log of every tool call
