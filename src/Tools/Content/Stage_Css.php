@@ -32,15 +32,15 @@ final class Stage_Css
     private static ?string $store = null;
 
     /**
-     * Called by the feature that owns the CSS, where it boots.
+     * Called by the feature that owns the CSS, where it boots. A class that
+     * is not a Page_Css store counts as none.
      *
-     * @param class-string<Page_Css>|null $store
      * @return class-string<Page_Css>|null the store that was set before
      */
     public static function use_store(?string $store): ?string
     {
         $before      = self::$store;
-        self::$store = $store;
+        self::$store = null !== $store && is_subclass_of($store, Page_Css::class) ? $store : null;
         return $before;
     }
 
