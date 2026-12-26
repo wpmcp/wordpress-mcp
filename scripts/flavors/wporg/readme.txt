@@ -310,6 +310,15 @@ No. Nothing here requires registration. Stock image search with Pexels or Unspla
 == Changelog ==
 
 = {{VERSION}} =
+A second Stage-first switch covers every published post and page, a rewrite of a whole page can be refused when the content changed since the AI read it, and backups keep the package files that plugins and themes ship.
+
+* New: Stage-first for posts and pages, a second switch under WPMCP > Opt-in operations, off by default. With it on, tools refuse to change a published or scheduled post or page directly: content, title, address, custom fields, terms, page CSS, status, trash and delete. The AI edits a staged copy, checks it with diff_stage and publishes it with publish_stage. It can publish the copy itself, so ask it to wait if you want to look first. The address, date, status and deletion are left to a person in wp-admin. Other post types, sticky posts and reading settings, shared terms, images, menus and templates, WP-CLI, PHP execution, file edits and backup restores are not covered.
+* New: get-post and get-page return content_hash. update-post and update-blocks accept it as expected_hash and refuse the write, with nothing changed, when the content changed since the AI read it. It is optional, and compares the content only.
+* Fixed: site backups left out zip, gz, tar and sql files that belong to a plugin or theme, such as demo content. Each one up to 10 MB is now included; the backup lists the larger ones and a restore with files warns about them.
+* Fixed: ordinary WP-CLI commands no longer load the MCP server, which saves about 32 MB of memory on a site with Elementor. The commands mcp-adapter, mcp-stdio, eval, eval-file and shell still load it.
+* Fixed: a page check that needs PHP's intl extension to compare letters now says so (needs_intl) on a server without it. A Refresh header that only reloads the page, a refresh or base inside a template, an empty base, a byte order mark and the older names for UTF-8 no longer leave a check inconclusive.
+
+= 2.4.2 =
 A fix and security release. Restoring a backup with files no longer removes plugin code, an undo that did not finish is no longer recorded as done, and backup files are checked more strictly before a restore.
 
 * Security: restoring a backup now accepts only the kinds of statements that a WPMCP backup contains. Update before you restore a backup file that somebody else gave you.
@@ -507,6 +516,9 @@ Admin:
 == Upgrade Notice ==
 
 = {{VERSION}} =
+New: a second Stage-first switch, off by default, for every published post and page. Backups now include the zip, gz, tar and sql files of plugins and themes up to 10 MB; make a new backup after the update.
+
+= 2.4.2 =
 Update before you restore a backup: a restore with files could remove plugin code and stop the site, and backup files are now checked more strictly. An undo that did not finish is no longer recorded as done.
 
 = 2.4.1 =
