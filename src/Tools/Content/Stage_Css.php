@@ -6,7 +6,6 @@ namespace WPMCP\Tools\Content;
 
 use WPMCP\Safety\Safe_Mutation;
 use WPMCP\Safety\Session_Id;
-use WPMCP\Tools\CustomCode\Custom_Code_Store;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -18,7 +17,8 @@ if (! defined('ABSPATH')) {
  * While published posts are edited through a stage only
  * (Stage_First::covers_posts()), a new stage starts with the page's CSS and
  * publishing brings the CSS back when it changed on the stage. A stage made
- * with that switch off has no marker and is published as before.
+ * with that switch off has no marker and is published as before. The store
+ * registers itself (use_store()); without one there is no page CSS to carry.
  */
 final class Stage_Css
 {
@@ -28,14 +28,39 @@ final class Stage_Css
     /** The name of this part in diff_stage and in what changed since staging. */
     public const FIELD = 'page_css';
 
+    /** @var class-string<Page_Css>|null */
+    private static ?string $store = null;
+
+    /**
+     * Called by the feature that owns the CSS, where it boots.
+     *
+     * @param class-string<Page_Css>|null $store
+     * @return class-string<Page_Css>|null the store that was set before
+     */
+    public static function use_store(?string $store): ?string
+    {
+        $before      = self::$store;
+        self::$store = $store;
+        return $before;
+    }
+
+    /** The post whose CSS $option holds, or 0. */
+    public static function post_of_option(string $option): int
+    {
+        if (null === self::$store || 1 !== preg_match('/(\d+)\z/', $option, $m)) {
+            return 0;
+        }
+        return self::$store::post_option((int) $m[1]) === $option ? (int) $m[1] : 0;
+    }
+
     public static function carry(int $stage_id, int $original_id): void
     {
-        if (! class_exists(Custom_Code_Store::class) || ! Stage_First::covers_posts()) {
+        if (null === self::$store || ! Stage_First::covers_posts()) {
             return;
         }
-        $css = Custom_Code_Store::verified_css($original_id);
+        $css = self::$store::verified_css($original_id);
         if (null !== $css) {
-            Custom_Code_Store::write_css($stage_id, $css['css'], $css['rules']);
+            self::$store::write_css($stage_id, $css['css'], $css['rules']);
         }
         add_post_meta($stage_id, self::META, self::hash($original_id), true);
     }
@@ -62,23 +87,24 @@ final class Stage_Css
      */
     public static function publish(int $stage_id, int $original_id, array $args): string
     {
-        if (! self::differs($stage_id, $original_id)) {
+        $store = self::$store;
+        if (null === $store || ! self::differs($stage_id, $original_id)) {
             return '';
         }
-        $css = Custom_Code_Store::verified_css($stage_id);
-        if (null === $css && Custom_Code_Store::has_css($stage_id)) {
+        $css = $store::verified_css($stage_id);
+        if (null === $css && $store::has_css($stage_id)) {
             throw new \RuntimeException('The page CSS on the stage was not written by WPMCP, so it cannot be published. Write it again with add-scoped-css. Nothing was published.');
         }
         $out = Safe_Mutation::run(
             [
                 'object_type' => 'option',
-                'object_id'   => Custom_Code_Store::post_option($original_id),
+                'object_id'   => $store::post_option($original_id),
                 'session_id'  => Session_Id::of($args),
                 'tool_name'   => 'duplicate-post',
                 'args'        => $args,
             ],
-            static function () use ($original_id, $css): bool {
-                Custom_Code_Store::write_css($original_id, $css['css'] ?? '', $css['rules'] ?? null);
+            static function () use ($store, $original_id, $css): bool {
+                $store::write_css($original_id, $css['css'] ?? '', $css['rules'] ?? null);
                 return true;
             }
         );
@@ -88,30 +114,25 @@ final class Stage_Css
     /** The original's CSS as stored, for put_back(). */
     public static function stored(int $post_id): mixed
     {
-        return class_exists(Custom_Code_Store::class) ? get_option(Custom_Code_Store::post_option($post_id), null) : null;
+        return null !== self::$store ? get_option(self::$store::post_option($post_id), null) : null;
     }
 
     /** Undo a publish() that a later step of the same publish failed. */
     public static function put_back(int $post_id, mixed $stored, bool $published): void
     {
-        if (! $published) {
-            return;
+        if (null !== self::$store && $published) {
+            self::$store::restore_css($post_id, $stored);
         }
-        if (null === $stored) {
-            Custom_Code_Store::delete_css($post_id);
-            return;
-        }
-        update_option(Custom_Code_Store::post_option($post_id), $stored, false);
     }
 
     private static function base(int $stage_id): string
     {
-        $base = class_exists(Custom_Code_Store::class) ? get_post_meta($stage_id, self::META, true) : '';
+        $base = null !== self::$store ? get_post_meta($stage_id, self::META, true) : '';
         return is_string($base) ? $base : '';
     }
 
     private static function hash(int $post_id): string
     {
-        return md5(Custom_Code_Store::read_css($post_id));
+        return null === self::$store ? '' : md5(self::$store::read_css($post_id));
     }
 }

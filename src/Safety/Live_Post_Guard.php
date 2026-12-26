@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace WPMCP\Safety;
 
+use WPMCP\Tools\Content\Stage_Css;
 use WPMCP\Tools\Content\Stage_First;
-use WPMCP\Tools\CustomCode\Custom_Code_Store;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -124,9 +124,9 @@ final class Live_Post_Guard
         $post_id = 0;
         if ('post' === $type && is_numeric($id)) {
             $post_id = (int) $id;
-        } elseif ('option' === $type && is_string($id) && class_exists(Custom_Code_Store::class) && 1 === preg_match('/(\d+)\z/', $id, $m) && Custom_Code_Store::post_option((int) $m[1]) === $id) {
+        } elseif ('option' === $type && is_string($id)) {
             // The CSS of one page is an option of its own.
-            $post_id = (int) $m[1];
+            $post_id = Stage_Css::post_of_option($id);
         } elseif ('aioseo_row' === $type && is_string($id) && str_starts_with($id, 'post:')) {
             // All in One SEO keeps these in its own table, which a stage does not carry.
             self::assert_writable((int) substr($id, 5), 'All in One SEO keeps these fields in its own table and a staged copy does not carry them, so ask a person to change them in wp-admin.');
