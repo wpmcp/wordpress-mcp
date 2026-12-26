@@ -2,6 +2,7 @@
 
 namespace WPMCP\Safety;
 
+use WPMCP\Tools\Builders\Avada_Globals;
 use WPMCP\Tools\Content\Code_Posts;
 
 if (! defined('ABSPATH')) {
@@ -87,6 +88,8 @@ final class Save_Filters
         // A theme layout's code is never changed through a post write (#893).
         if (array_key_exists('post_content', $postarr) && ! empty($postarr['ID'])) {
             Code_Posts::assert_content_writable((int) $postarr['ID'], (string) wp_unslash((string) $postarr['post_content']));
+            // Nor is an Avada element that other pages share (wpmcp-pro#1144).
+            Avada_Globals::assert_row_writable($postarr);
         }
         $hooks = [];
         foreach (self::POST_COLUMNS as $column => $filters) {
@@ -184,7 +187,7 @@ final class Save_Filters
         add_filter('wp_insert_post_data', $restore, PHP_INT_MIN);
 
         try {
-            return $write();
+            return Avada_Globals::holding($write);
         } finally {
             remove_filter('wp_insert_post_data', $restore, PHP_INT_MIN);
             if ($pending) {

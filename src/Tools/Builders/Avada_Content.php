@@ -80,7 +80,7 @@ class Avada_Content
             'post_id'        => $post_id,
             'builder'        => 'avada',
             'plugin_active'  => self::plugin_active(),
-            'tree'           => Avada_Shortcodes::tree($content),
+            'tree'           => Avada_Globals::mark(Avada_Shortcodes::tree($content)),
             'content'        => $content,
             'builder_status' => (string) get_post_meta($post_id, Avada_Cache::STATUS_META_KEY, true),
             'hash'           => hash('sha256', $content),
