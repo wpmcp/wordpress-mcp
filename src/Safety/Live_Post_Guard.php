@@ -44,8 +44,8 @@ final class Live_Post_Guard
         'delete_post_metadata'                => [ 'on_meta', 3 ],
         'update_post_metadata_by_mid'         => [ 'on_meta_row', 2 ],
         'delete_post_metadata_by_mid'         => [ 'on_meta_row', 2 ],
-        'add_term_relationship'               => [ 'on_terms', 1 ],
-        'delete_term_relationships'           => [ 'on_terms', 1 ],
+        'add_term_relationship'               => [ 'on_terms', 3 ],
+        'delete_term_relationships'           => [ 'on_terms', 3 ],
         'pre_delete_term'                     => [ 'on_term_deletion', 0 ],
         'delete_term'                         => [ 'on_term_deleted', 0 ],
     ];
@@ -136,28 +136,6 @@ final class Live_Post_Guard
     }
 
     /**
-     * The refusal for writing these rows of a table directly, or null.
-     *
-     * @param array<array-key, mixed> $rows
-     */
-    public static function rows_refusal(mixed $table, array $rows): ?\WP_Error
-    {
-        $wpdb = $GLOBALS['wpdb'] ?? null;
-        if (! $wpdb instanceof \wpdb || ! in_array($table, [ $wpdb->posts, $wpdb->postmeta ], true) || ! Stage_First::covers_posts()) {
-            return null;
-        }
-        $column = $table === $wpdb->posts ? 'ID' : 'post_id';
-        foreach ($rows as $row) {
-            $id      = is_array($row) ? $row[ $column ] ?? 0 : 0;
-            $refusal = is_numeric($id) ? self::refusal((int) $id) : null;
-            if (null !== $refusal) {
-                return $refusal;
-            }
-        }
-        return null;
-    }
-
-    /**
      * Safe_Mutation captured the rows a direct table write is about to change.
      *
      * @param array<array-key, mixed> $snapshot
@@ -166,8 +144,8 @@ final class Live_Post_Guard
     public static function assert_rows(array $snapshot): void
     {
         $data = is_array($snapshot['data'] ?? null) ? $snapshot['data'] : [];
-        if ('db_rows' === ($snapshot['object_type'] ?? null)) {
-            self::stop(self::rows_refusal($data['table'] ?? null, is_array($data['rows'] ?? null) ? $data['rows'] : []));
+        if ('db_rows' === ($snapshot['object_type'] ?? null) && is_string($data['table'] ?? null)) {
+            self::stop(Live_Post_Rows::refusal($data['table'], is_array($data['rows'] ?? null) ? $data['rows'] : []));
         }
     }
 
@@ -200,8 +178,12 @@ final class Live_Post_Guard
         return is_object($row) ? self::on_meta($done, $row->post_id ?? 0, $row->meta_key ?? '') : $done;
     }
 
-    public static function on_terms(mixed $post_id): mixed
+    public static function on_terms(mixed $post_id, mixed $terms = null, mixed $taxonomy = null): mixed
     {
+        if (is_string($taxonomy) && Live_Post_Rows::is_not_for_posts($taxonomy)) {
+            // A link's category: the id is a link's, whatever post has the same one.
+            return $post_id;
+        }
         $call = end(self::$calls);
         if (is_numeric($post_id) && is_array($call) && 0 === $call['deleting']) {
             self::assert_writable((int) $post_id);

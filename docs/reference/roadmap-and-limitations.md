@@ -16,7 +16,7 @@ The conflict checks added in 2.4.1 for bookings, user memberships and subscripti
 Stage-first has two switches on WPMCP > Opt-in operations, both off by default.
 
 - **Stage-first editing** covers Elementor edits. Other tools (`update-post`, `set-post-meta`, `add-scoped-css`, `restore-revision`) still write to a published page directly.
-- **Stage-first for posts and pages** refuses every tool that would change a published, scheduled or trashed-while-live post or page: content, title, address, custom fields, terms, page CSS, status, trash and delete, called directly or through `call-tool`, `run-plan` or `call-rest`. The refusal says to edit a staged copy. A copy carries the title, content, excerpt, terms, custom fields and page CSS; the address, date, status and deletion are left to a person in wp-admin. Drafts, and a post the same call creates or publishes, are written directly, and undo still works.
+- **Stage-first for posts and pages** refuses every tool that would change a published, scheduled or trashed-while-live post or page: content, title, address, custom fields, terms, page CSS, status, trash and delete, called directly or through `call-tool`, `run-plan` or `call-rest`, and direct table writes (`insert-row`, `update-rows`, `delete-rows`) to its rows in the posts, postmeta and term relationships tables. The refusal says to edit a staged copy. A copy carries the title, content, excerpt, terms, custom fields and page CSS; the address, date, status and deletion are left to a person in wp-admin. Drafts, and a post the same call creates or publishes, are written directly, and undo still works.
 
 With either switch the AI can publish the staged copy itself, so ask it to wait if you want to look first. The posts and pages switch does not cover:
 

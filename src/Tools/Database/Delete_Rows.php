@@ -2,6 +2,7 @@
 
 namespace WPMCP\Tools\Database;
 
+use WPMCP\Safety\Live_Post_Rows;
 use WPMCP\Safety\Safe_Mutation;
 
 if (! defined('ABSPATH')) {
@@ -74,6 +75,7 @@ class Delete_Rows
         // Raw rows cannot be judged by kses (wpmcp-pro#448): checked after the
         // table and store refusals so those keep their specific reason.
         Database_Guard::assert_raw_write_allowed();
+        Live_Post_Rows::assert_writable($table, $where, []);
 
         $probe  = Database_Guard::recoverability_probe($table, $where);
         $before = $probe['rows'];
