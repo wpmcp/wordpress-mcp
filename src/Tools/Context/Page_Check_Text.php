@@ -24,6 +24,38 @@ final class Page_Check_Text
         "\u{2026}" => '...', "\u{00D7}" => 'x', "\u{2122}" => '(tm)',
     ];
 
+    private static ?bool $intl = null;
+
+    /** Act as a PHP with or without the intl extension; null asks PHP again. */
+    public static function set_intl_for_tests(?bool $intl): void
+    {
+        self::$intl = $intl;
+    }
+
+    private static function has_intl(): bool
+    {
+        return self::$intl ?? class_exists(\Normalizer::class);
+    }
+
+    /**
+     * Whether this PHP, without intl, cannot tell if $page holds $value: a
+     * letter and its accent may be one character on one side and two on the
+     * other, and composing them takes intl. Both texts are normalised.
+     */
+    public static function undecided(string $value, string $page): bool
+    {
+        if (self::has_intl()) {
+            return false;
+        }
+        // The marks and Korean letter parts that composition joins to what stands before them.
+        $marks = '[\x{0300}-\x{036F}\x{0653}-\x{0655}\x{1100}-\x{11FF}\x{3099}\x{309A}]';
+        if (1 === preg_match("/$marks/u", $value)) {
+            return true;
+        }
+        // Plain letters read the same in both forms, unless the last one carries a mark on the page.
+        return 1 === preg_match(1 === preg_match('/[^\x00-\x7F]/', $value) ? "/$marks/u" : '/' . preg_quote($value, '/') . "$marks/u", $page);
+    }
+
     /**
      * Folded text with invisible characters removed and every run of
      * whitespace, no-break spaces included, as one space. Null when the text
@@ -37,7 +69,7 @@ final class Page_Check_Text
         if (null === $text) {
             return null;
         }
-        if (class_exists(\Normalizer::class)) {
+        if (self::has_intl()) {
             $composed = \Normalizer::normalize($text, \Normalizer::FORM_C);
             $text     = is_string($composed) ? $composed : $text;
         }
