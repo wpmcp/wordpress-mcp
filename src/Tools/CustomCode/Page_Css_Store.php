@@ -48,13 +48,8 @@ final class Page_Css_Store implements Page_Css
         Custom_Code_Store::delete_css($post_id);
     }
 
-    /** The option exactly as it was read, its signature included. */
     public static function restore_css(int $post_id, mixed $stored): void
     {
-        if (null === $stored) {
-            Custom_Code_Store::delete_css($post_id);
-            return;
-        }
-        update_option(Custom_Code_Store::post_option($post_id), $stored, false);
+        Custom_Code_Store::restore_css($post_id, $stored);
     }
 }

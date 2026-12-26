@@ -239,6 +239,19 @@ class Custom_Code_Store
     }
 
     /**
+     * Put back a page's option exactly as it was read before a write, its
+     * signature included; null removes it (Stage_Css::put_back()).
+     */
+    public static function restore_css(int $post_id, mixed $stored): void
+    {
+        if (null === $stored) {
+            self::delete_css($post_id);
+            return;
+        }
+        update_option(self::post_option($post_id), $stored, false);
+    }
+
+    /**
      * The site snippet if and only if this plugin wrote it, else ''.
      *
      * @api pro

@@ -441,7 +441,7 @@ return [
         'src/Tools/CustomCode/Css_Sanitizer.php',
         'src/Tools/CustomCode/Custom_Code_Store.php',
         'src/Tools/CustomCode/Custom_Code_Renderer.php',
-        'src/Tools/CustomCode/Page_Css_Store.php',
+        'src/Tools/CustomCode/Page_Css_Store.php', // central-list-ok: goes with the three files above, none of them a module (wordpress-mcp#1907)
     ],
 
     /**
