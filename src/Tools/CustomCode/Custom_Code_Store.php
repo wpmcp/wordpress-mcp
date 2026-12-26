@@ -2,8 +2,6 @@
 
 namespace WPMCP\Tools\CustomCode;
 
-use WPMCP\Tools\Content\Page_Css;
-
 if (! defined('ABSPATH')) {
     exit;
 }
@@ -55,7 +53,7 @@ if (! defined('ABSPATH')) {
  *
  * @api pro
  */
-final class Custom_Code_Store implements Page_Css
+class Custom_Code_Store
 {
     /**
      * Site-wide, governance-gated JS snippet: [ 'js' => [ 'site' => '<js>', 'sig' => '<hmac>' ] ].
@@ -238,19 +236,6 @@ final class Custom_Code_Store implements Page_Css
     public static function delete_css(int $post_id): void
     {
         delete_option(self::post_option($post_id));
-    }
-
-    /**
-     * Put back a page's option exactly as it was read before a write, its
-     * signature included; null removes it (Stage_Css::put_back()).
-     */
-    public static function restore_css(int $post_id, mixed $stored): void
-    {
-        if (null === $stored) {
-            self::delete_css($post_id);
-            return;
-        }
-        update_option(self::post_option($post_id), $stored, false);
     }
 
     /**

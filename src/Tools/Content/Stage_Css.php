@@ -18,7 +18,8 @@ if (! defined('ABSPATH')) {
  * (Stage_First::covers_posts()), a new stage starts with the page's CSS and
  * publishing brings the CSS back when it changed on the stage. A stage made
  * with that switch off has no marker and is published as before. The store
- * registers itself (use_store()); without one there is no page CSS to carry.
+ * names itself on a filter (wpmcp_page_css_store), so nothing here loads until
+ * a stage or a write asks; without one there is no page CSS to carry.
  */
 final class Stage_Css
 {
@@ -28,39 +29,37 @@ final class Stage_Css
     /** The name of this part in diff_stage and in what changed since staging. */
     public const FIELD = 'page_css';
 
-    /** @var class-string<Page_Css>|null */
-    private static ?string $store = null;
-
     /**
-     * Called by the feature that owns the CSS, where it boots. A class that
-     * is not a Page_Css store counts as none.
+     * The store of the feature that owns the CSS, or null without one. A
+     * class that is not a Page_Css store counts as none.
      *
-     * @return class-string<Page_Css>|null the store that was set before
+     * @return class-string<Page_Css>|null
      */
-    public static function use_store(?string $store): ?string
+    private static function store(): ?string
     {
-        $before      = self::$store;
-        self::$store = null !== $store && is_subclass_of($store, Page_Css::class) ? $store : null;
-        return $before;
+        $store = apply_filters('wpmcp_page_css_store', null);
+        return is_string($store) && is_subclass_of($store, Page_Css::class) ? $store : null;
     }
 
     /** The post whose CSS $option holds, or 0. */
     public static function post_of_option(string $option): int
     {
-        if (null === self::$store || 1 !== preg_match('/(\d+)\z/', $option, $m)) {
+        $store = self::store();
+        if (null === $store || 1 !== preg_match('/(\d+)\z/', $option, $m)) {
             return 0;
         }
-        return self::$store::post_option((int) $m[1]) === $option ? (int) $m[1] : 0;
+        return $store::post_option((int) $m[1]) === $option ? (int) $m[1] : 0;
     }
 
     public static function carry(int $stage_id, int $original_id): void
     {
-        if (null === self::$store || ! Stage_First::covers_posts()) {
+        $store = self::store();
+        if (null === $store || ! Stage_First::covers_posts()) {
             return;
         }
-        $css = self::$store::verified_css($original_id);
+        $css = $store::verified_css($original_id);
         if (null !== $css) {
-            self::$store::write_css($stage_id, $css['css'], $css['rules']);
+            $store::write_css($stage_id, $css['css'], $css['rules']);
         }
         add_post_meta($stage_id, self::META, self::hash($original_id), true);
     }
@@ -87,7 +86,7 @@ final class Stage_Css
      */
     public static function publish(int $stage_id, int $original_id, array $args): string
     {
-        $store = self::$store;
+        $store = self::store();
         if (null === $store || ! self::differs($stage_id, $original_id)) {
             return '';
         }
@@ -114,25 +113,28 @@ final class Stage_Css
     /** The original's CSS as stored, for put_back(). */
     public static function stored(int $post_id): mixed
     {
-        return null !== self::$store ? get_option(self::$store::post_option($post_id), null) : null;
+        $store = self::store();
+        return null !== $store ? get_option($store::post_option($post_id), null) : null;
     }
 
     /** Undo a publish() that a later step of the same publish failed. */
     public static function put_back(int $post_id, mixed $stored, bool $published): void
     {
-        if (null !== self::$store && $published) {
-            self::$store::restore_css($post_id, $stored);
+        $store = $published ? self::store() : null;
+        if (null !== $store) {
+            $store::restore_css($post_id, $stored);
         }
     }
 
     private static function base(int $stage_id): string
     {
-        $base = null !== self::$store ? get_post_meta($stage_id, self::META, true) : '';
+        $base = null !== self::store() ? get_post_meta($stage_id, self::META, true) : '';
         return is_string($base) ? $base : '';
     }
 
     private static function hash(int $post_id): string
     {
-        return null === self::$store ? '' : md5(self::$store::read_css($post_id));
+        $store = self::store();
+        return null === $store ? '' : md5($store::read_css($post_id));
     }
 }

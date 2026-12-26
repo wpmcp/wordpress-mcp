@@ -10,8 +10,8 @@ if (! defined('ABSPATH')) {
 
 /**
  * The store that keeps the CSS of single pages, as a stage needs it. The
- * feature that owns the CSS registers its store with Stage_Css::use_store()
- * where it boots; an edition without that feature has none.
+ * feature that owns the CSS names its store on the wpmcp_page_css_store
+ * filter where it boots; an edition without that feature has none.
  */
 interface Page_Css
 {

@@ -2,8 +2,6 @@
 
 namespace WPMCP\Tools\CustomCode;
 
-use WPMCP\Tools\Content\Stage_Css;
-
 if (! defined('ABSPATH')) {
     exit;
 }
@@ -58,7 +56,13 @@ class Custom_Code_Renderer
         // to whatever post takes the id next.
         add_action('deleted_post', [Custom_Code_Store::class, 'delete_css']);
         // A staged copy carries the page's CSS (wordpress-mcp#1907).
-        Stage_Css::use_store(Custom_Code_Store::class);
+        add_filter('wpmcp_page_css_store', [self::class, 'page_css_store']);
+    }
+
+    /** The store Stage_Css asks for, by name: it loads when a stage needs it, not on every request. */
+    public static function page_css_store(): string
+    {
+        return Page_Css_Store::class;
     }
 
     /** Test seam: let a test re-boot the renderer against fresh hooks. */

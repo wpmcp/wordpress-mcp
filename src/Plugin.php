@@ -791,7 +791,7 @@ final class Plugin
             if (class_exists(\WPMCP\Integrations\TablePress_Pack::class)) {
                 add_filter('map_meta_cap', [\WPMCP\Integrations\TablePress_Pack::class, 'map_post_caps'], 10, 4);
             }
-            \WPMCP\Tools\Builders\Avada_Globals::register(); // central-list-ok: wpmcp-pro#1144
+            add_filter('fusion_global_save', [\WPMCP\Tools\Builders\Avada_Globals::class, 'may_save'], PHP_INT_MAX); // central-list-ok: wpmcp-pro#1144, hooked by name so the class loads only when Avada asks
             if (class_exists(\WPMCP\Integrations\Field_Plugin_Meta_Refusals::class)) { // central-list-ok: JetEngine, Pods (meta storage) and Meta Box field values are plain post meta; the generic meta writers refuse them while the plugin's write opt-in is off (wpmcp-pro#330, #363). Legacy packs, not modules.
                 add_filter(\WPMCP\Tools\Meta\Meta_Write_Policy::FILTER, [\WPMCP\Integrations\Field_Plugin_Meta_Refusals::class, 'refusal'], 10, 4); // central-list-ok: see above.
             } // central-list-ok: see above.

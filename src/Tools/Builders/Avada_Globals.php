@@ -30,19 +30,11 @@ if (! defined('ABSPATH')) {
  */
 final class Avada_Globals
 {
-    /** Avada asks this before it writes a page's copy over the library post. */
-    private const SAVE_FILTER = 'fusion_global_save';
-
     private const TAG = 'fusion_global';
 
     private static int $holding = 0;
 
-    public static function register(): void
-    {
-        add_filter(self::SAVE_FILTER, [self::class, 'may_save'], PHP_INT_MAX);
-    }
-
-    /** Whether Avada may write the library from the page being saved: never while a tool writes. */
+    /** On fusion_global_save (Plugin): whether Avada may write the library from the page being saved: never while a tool writes. */
     public static function may_save(mixed $allowed): mixed
     {
         return self::$holding > 0 || Registrar::current_call() > 0 ? false : $allowed;
