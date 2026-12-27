@@ -3,6 +3,7 @@
 namespace WPMCP\Tools\Revisions;
 
 use WPMCP\Safety\Safe_Mutation;
+use WPMCP\Tools\Builders\WPBakery_Grids;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -34,8 +35,10 @@ class Restore_Revision
                 'tool_name'   => 'restore-revision',
                 'args'        => $args,
             ],
-            function () use ($revision_id) {
-                return wp_restore_post_revision($revision_id);
+            function () use ($revision_id, $post_id) {
+                $restored = wp_restore_post_revision($revision_id);
+                WPBakery_Grids::refresh($post_id);
+                return $restored;
             }
         );
 
