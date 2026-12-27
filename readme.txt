@@ -4,7 +4,7 @@ Tags: mcp, ai, ai agent, automation, undo
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 2.5.1
+Stable tag: 2.5.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -189,6 +189,14 @@ Yes. The safety core and the MCP server are free and GPL. Pro adds convenience a
 With "Delete all WPMCP data when the plugin is deleted" on, WPMCP also removes its cached entries from a persistent object cache (Redis, Memcached), where they have no database row. It deletes every entry it can identify from its own stored data: its fixed cache names, the Elementor widget schema cache, the personal data export and erase caches for the privacy requests on the site, and the abandoned plugin checks. It never empties the shared object cache, and with the setting off nothing is removed. Other cache entries are keyed by a URL, a client or a one-time token that nothing stored lists; they hold no credentials and expire on their own. WPMCP asks for a lifetime of seven days at most for anything this version writes (a filter that asked for longer now gets seven days; this includes the OAuth client registration rate limit window, which now has a seven day maximum by design, and a window that is not a positive number uses the default hour), and rate limit counters last one rate limit window; another plugin's filter or the object cache drop-in can still change the expiry the cache actually keeps. Some can hold personal or user-supplied data and keep their short original lifetimes, which this version does not lengthen: the IP addresses and the Amelia customer IDs cached for a privacy request, which are removed only while that request still exists on the site, so a request deleted before the plugin leaves them to expire (one hour); and the copy of a memory form that failed to save, which can include text that was submitted but never stored (ten minutes). Pro chat approvals issued before the deletion stop working, because the key they are signed with is deleted. Entries written by older versions that cannot be identified keep the expiry they were written with.
 
 == Changelog ==
+
+= 2.5.2 =
+A fix release for undo and page builders. Undo works on a Cornerstone page after someone has viewed it, and edits in BeTheme, Cornerstone and Oxygen 6 that visitors would not see are refused. No content was lost.
+
+* Fixed: a change to a Cornerstone page can be undone after someone has viewed the page. Cornerstone stores the page's generated styles again on a visit, and undo took that for a later edit and refused.
+* Fixed (Pro): BeTheme, Cornerstone and Oxygen 6: an edit to a shared element (a global section or wrap, a component) that the page would not show to visitors is now refused, with what to edit instead. Before, the edit was saved and reported as done.
+* Fixed (Pro): Elementor Pro: a colour or other style changed on a global widget, and its undo, now shows on every page that uses the widget. Before, only the text did.
+* Fixed (Pro): two steps added to a FunnelKit funnel can be undone in either order. Before, undoing the older one first made the second undo stop.
 
 = 2.5.1 =
 A fix release for page builders. An edit in Divi, Bricks or WPBakery is now shown to visitors, or refused with the name of the element to edit instead. No content was lost.
@@ -1532,6 +1540,9 @@ Admin and tooling:
 * Freemius licensing shows its stock, default-off opt-in screen on activation rather than deciding consent for you. Sites that ran a pre-release build under anonymous mode see that connect screen once after upgrading; Skip dismisses it and the plugin keeps working unchanged. The WordPress.org build ships no licensing SDK at all.
 
 == Upgrade Notice ==
+
+= 2.5.2 =
+Undo works on Cornerstone pages after someone has viewed them. BeTheme, Cornerstone and Oxygen 6 edits that visitors would not see are refused, and Elementor Pro global widget styles reach every page.
 
 = 2.5.1 =
 Edits in Divi, Bricks and WPBakery that were saved but not shown to visitors are now shown, or refused with the name of the element to edit instead.
