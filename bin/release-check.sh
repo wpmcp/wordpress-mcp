@@ -159,9 +159,15 @@ done
 # Anything else in shipped code, build scripts or current docs that names the
 # old version in a version-like context. Changelog history, tests and dated
 # plans are left out on purpose, and so are the fields checked above.
+# "before WPMCP x.y.z" says since when something works and stays true in every
+# later version (wpmcp-pro#1151); any other mention on that line still counts.
 section "Old version $OLD elsewhere in the plugin repository"
-stale=$(git grep -n -E "(ersion[\"']?[[:space:]]*[:=,]?[[:space:]]*[\"']?|Stable tag:[[:space:]]*|WPMCP[[:space:]]+|[^0-9A-Za-z.]v)$OLD_RE([^0-9]|\$)" -- \
-	':!readme.txt' ':!wpmcp.php' ':!tests' ':!docs/superpowers' ':!docs/wip' ':!*composer.lock' ':!*package-lock.json' ':!pro' 2>/dev/null || true)
+stale_re="(ersion[\"']?[[:space:]]*[:=,]?[[:space:]]*[\"']?|Stable tag:[[:space:]]*|WPMCP[[:space:]]+|[^0-9A-Za-z.]v)$OLD_RE([^0-9]|\$)"
+stale=$(git grep -n -E "$stale_re" -- \
+	':!readme.txt' ':!wpmcp.php' ':!tests' ':!docs/superpowers' ':!docs/wip' ':!*composer.lock' ':!*package-lock.json' ':!pro' 2>/dev/null |
+	while IFS= read -r l; do
+		grep -qE "$stale_re" <<<"$(sed -E "s/before WPMCP $OLD_RE([^0-9]|\$)/\1/g" <<<"$l")" && printf '%s\n' "$l"
+	done || true)
 stale_readme=$(awk -v re="(Version|Stable tag|WPMCP)[: ]+$OLD_RE([^0-9]|\$)" '/^Stable tag:/ { next } /^== Changelog ==/ { hist = 1 } /^== / && !/^== (Changelog|Upgrade Notice) ==/ { hist = 0 } !hist && $0 ~ re { print "readme.txt:" NR ":" $0 }' readme.txt)
 if [ -n "$stale$stale_readme" ]; then
 	while IFS= read -r l; do [ -n "$l" ] && fail "still $OLD: $(cut -c1-160 <<<"$l")"; done <<<"$stale

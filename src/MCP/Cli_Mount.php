@@ -35,6 +35,21 @@ final class Cli_Mount
         return null === $command || in_array($command, self::COMMANDS, true);
     }
 
+    /**
+     * Builds the REST server before the first tool runs in a session that
+     * serves MCP under WP-CLI, where no request has built it yet.
+     *
+     * Elementor reads a global colour or font through its own REST routes
+     * while it writes a page's CSS. With no REST server yet, it first removes
+     * every rest_api_init action, so the server it builds has no WordPress
+     * routes, and every later REST call of the session finds none
+     * (wpmcp-pro#1148). It leaves a server that exists as it is.
+     */
+    public static function keep_rest_routes(): void
+    {
+        rest_get_server();
+    }
+
     /** The first word after `wp`, global flags and aliases aside, or null when WP-CLI does not say. */
     private static function command(): ?string
     {
