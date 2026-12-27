@@ -3,6 +3,7 @@
 namespace WPMCP\Safety;
 
 use WPMCP\Tools\Builders\Avada_Globals;
+use WPMCP\Tools\Builders\WPBakery_Grids;
 use WPMCP\Tools\Content\Code_Posts;
 
 if (! defined('ABSPATH')) {
@@ -97,7 +98,13 @@ final class Save_Filters
                 $hooks = array_merge($hooks, $filters);
             }
         }
-        return self::for_one_row($hooks, static fn () => wp_update_post($postarr, $wp_error));
+        /** @var array{ID?: int, post_content?: string} $postarr */
+        /** @var int|\WP_Error $done Whatever wp_update_post() returned. */
+        $done = self::for_one_row($hooks, static fn () => wp_update_post($postarr, $wp_error));
+        if (array_key_exists('post_content', $postarr) && is_int($done) && $done > 0) {
+            WPBakery_Grids::refresh($done);
+        }
+        return $done;
     }
 
     /**

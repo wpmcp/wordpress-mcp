@@ -11,12 +11,12 @@ if (! defined('ABSPATH')) {
 
 /**
  * Read/write access to a page's WPBakery layout: shortcodes in
- * `post_content`, plus two postmeta rows WPBakery keeps beside them.
+ * `post_content`, plus the postmeta rows WPBakery keeps beside them.
  * `_wpb_vc_js_status` is its backend-editor flag and
  * `_wpb_shortcodes_custom_css` is the compiled `.vc_custom_<n>{...}` rules
  * from each element's `css` attribute. Post content and postmeta are both
  * captured by the post snapshot in Safe_Mutation::run(), so a rollback
- * restores the layout and both meta rows exactly with no safety-core change.
+ * restores the layout and the meta rows exactly with no safety-core change.
  *
  * Works whether or not the WPBakery plugin is loaded: nothing here calls
  * into it. The read also carries the content hash a write can be pinned to
