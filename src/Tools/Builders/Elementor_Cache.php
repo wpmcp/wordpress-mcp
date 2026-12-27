@@ -59,6 +59,7 @@ final class Elementor_Cache
 
     /**
      * Drop one document's render cache and generated CSS so the next view rebuilds both from stored data.
+     * A global widget's template drops them for the pages that show it too.
      *
      * @api pro
      */
@@ -68,6 +69,45 @@ final class Elementor_Cache
             return;
         }
 
+        self::drop($post_id);
+        self::invalidate_global_widget_pages($post_id);
+    }
+
+    /**
+     * Drop the caches of every document that shows a global widget (wpmcp-pro#1156).
+     *
+     * Elementor Pro builds a global widget's styles into the CSS of each page
+     * that uses it. Its editor clears those pages when the widget is saved
+     * there; Document::save() and a restore do not. The pages are read from
+     * the stored layouts, since a restore can put Elementor Pro's own list of
+     * them back to an older one.
+     *
+     * @api pro
+     */
+    public static function invalidate_global_widget_pages(int $template_id): void
+    {
+        /** @var \wpdb $wpdb */
+        global $wpdb;
+        if (! self::available() || 'widget' !== get_post_meta($template_id, '_elementor_template_type', true)) {
+            return;
+        }
+
+        $key   = '%' . $wpdb->esc_like('"templateID":');
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- a search inside stored layouts, which no API offers, read once per global widget write.
+        $pages = $wpdb->get_col($wpdb->prepare(
+            "SELECT post_id FROM %i WHERE meta_key = '_elementor_data' AND (meta_value LIKE %s OR meta_value LIKE %s OR meta_value LIKE %s)",
+            $wpdb->postmeta,
+            $key . $template_id . ',%',
+            $key . $template_id . '}%',
+            $key . '"' . $template_id . '"%'
+        ));
+        foreach ($pages as $page) {
+            self::drop((int) $page);
+        }
+    }
+
+    private static function drop(int $post_id): void
+    {
         $render_key = class_exists('\\Elementor\\Core\\Base\\Document')
             ? \Elementor\Core\Base\Document::CACHE_META_KEY
             : self::RENDER_CACHE_META_KEY;
