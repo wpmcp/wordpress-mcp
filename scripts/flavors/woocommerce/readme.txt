@@ -146,6 +146,12 @@ Same safety core, same snapshot engine, scoped to what a WooCommerce store needs
 == Changelog ==
 
 = {{VERSION}} =
+A fix release. WPBakery post grids that the AI edits now reach visitors, and long WP-CLI sessions keep WordPress's REST routes. No content was lost.
+
+* Fixed: WPBakery: post grids that the AI edits or adds, and grids brought back by a revision restore, now reach visitors. WPBakery serves a grid from a stored copy, which was not refreshed.
+* Fixed: in a WP-CLI (stdio) session, rebuilding Elementor CSS could make WordPress's own REST routes answer 404 to call-rest until the session ended. Connections over HTTP were not affected.
+
+= 2.5.0 =
 A rewrite of a whole page can be refused when the content changed since the AI read it, and site backups keep the package files that plugins and themes ship.
 
 * New: get-post and get-page return content_hash. update-post and update-blocks accept it as expected_hash and refuse the write, with nothing changed, when the content changed since the AI read it. It is optional, and compares the content only.
@@ -321,6 +327,9 @@ Admin:
 == Upgrade Notice ==
 
 = {{VERSION}} =
+WPBakery post grids that the AI edits now reach visitors, and long WP-CLI sessions keep WordPress's REST routes.
+
+= 2.5.0 =
 Backups now include the zip, gz, tar and sql files of plugins and themes up to 10 MB; make a new backup after the update. A page rewrite can be refused when the page changed since the AI read it.
 
 = 2.4.2 =
