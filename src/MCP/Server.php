@@ -111,8 +111,11 @@ class Server
         }
 
         // Before tool_names(): reading the abilities registers all of them.
-        if (defined('WP_CLI') && WP_CLI && ! Cli_Mount::mounts()) {
-            return;
+        if (defined('WP_CLI') && WP_CLI) {
+            if (! Cli_Mount::mounts()) {
+                return;
+            }
+            add_action('wp_before_execute_ability', [ Cli_Mount::class, 'keep_rest_routes' ]);
         }
 
         $tools = self::tool_names();
