@@ -23,6 +23,12 @@ if (! defined('ABSPATH')) {
  */
 final class Page_Checks
 {
+    /** Every name a browser takes for UTF-8. */
+    private const UTF8 = ['utf-8', 'utf8', 'unicode-1-1-utf-8', 'unicode11utf8', 'unicode20utf8', 'x-unicode20utf8'];
+
+    /** Verdicts that compared no text. */
+    private const UNCOMPARED = ['no_h1', 'multiple_h1', 'no_title', 'multiple_titles', 'ambiguous_title', 'empty_title'];
+
     /**
      * @param list<array{type:string,value:string,href:?string}> $checks
      * @param string $body      The fetched document, already cut to the size cap.
@@ -54,6 +60,9 @@ final class Page_Checks
         $results = [];
         foreach ($checks as $index => $check) {
             $verdict = null === $page ? null : self::judge($check, $page, $final_url);
+            if (null !== $page && null !== $verdict && ! in_array($verdict['reason'], self::UNCOMPARED, true) && Page_Check_Text::undecided($check['value'], self::compared($check['type'], $page))) {
+                $verdict = self::verdict('inconclusive', 'needs_intl', $verdict['count'], false);
+            }
             if (null !== $doubt && (null === $verdict || ! $verdict['seen'])) {
                 $verdict = ['status' => 'inconclusive', 'reason' => $doubt, 'count' => null];
             }
@@ -88,7 +97,7 @@ final class Page_Checks
         if (1 !== preg_match('#^\s*text/html\s*(?:;|$)#i', $content_type)) {
             return 'not_html';
         }
-        if (! in_array(self::header_charset($content_type), ['', 'utf-8', 'utf8'], true)) {
+        if (! in_array(self::header_charset($content_type), ['', ...self::UTF8], true)) {
             return 'unsupported_charset';
         }
         return '' === trim($body) ? 'empty_response' : null;
@@ -97,7 +106,8 @@ final class Page_Checks
     /** The header's charset decides; without one a browser follows the document, or guesses. */
     private static function misread(Page_Check_Document $page, string $body, string $content_type): bool
     {
-        if ('' !== self::header_charset($content_type)) {
+        if ('' !== self::header_charset($content_type) || str_starts_with($body, "\u{FEFF}")) {
+            // A byte order mark outranks what the document says about itself.
             return false;
         }
         if (1 === preg_match('/^(?:iso-2022|csiso2022|hz-gb|replacement)/', $page->charset)) {
@@ -107,7 +117,18 @@ final class Page_Checks
         if (1 !== preg_match('/[\x80-\xFF]/', $body)) {
             return false;
         }
-        return ! in_array($page->charset, ['utf-8', 'utf8'], true);
+        return ! in_array($page->charset, self::UTF8, true);
+    }
+
+    /** The text of the page a check of this type compares its value with. */
+    private static function compared(string $type, Page_Check_Document $page): string
+    {
+        return match ($type) {
+            'h1_equals'    => implode("\n", $page->h1s),
+            'link_equals'  => implode("\n", array_column($page->links, 'text')),
+            'title_equals' => implode("\n", $page->titles),
+            default        => $page->text,
+        };
     }
 
     private static function header_charset(string $content_type): string

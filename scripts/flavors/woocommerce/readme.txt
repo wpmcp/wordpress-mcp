@@ -146,6 +146,15 @@ Same safety core, same snapshot engine, scoped to what a WooCommerce store needs
 == Changelog ==
 
 = {{VERSION}} =
+A rewrite of a whole page can be refused when the content changed since the AI read it, and site backups keep the package files that plugins and themes ship.
+
+* New: get-post and get-page return content_hash. update-post and update-blocks accept it as expected_hash and refuse the write, with nothing changed, when the content changed since the AI read it. It is optional, and compares the content only.
+* Fixed: site backups left out zip, gz, tar and sql files that belong to a plugin or theme, such as demo content. Each one up to 10 MB is now included; the backup lists the larger ones.
+* Fixed: Avada global elements are shared by several pages. Changing one inside a page also changed the other pages, and undo restored only the page. That edit is now refused, with the name of the shared element to edit instead, and page reads mark global elements.
+* Fixed: ordinary WP-CLI commands no longer load the MCP server, which saves about 32 MB of memory on a site with Elementor. The commands mcp-adapter, mcp-stdio, eval, eval-file and shell still load it.
+* Fixed: a page check that needs PHP's intl extension to compare letters now says so (needs_intl) on a server without it. A Refresh header that only reloads the page, a refresh or base inside a template, an empty base, a byte order mark and the older names for UTF-8 no longer leave a check inconclusive.
+
+= 2.4.2 =
 A fix release. An undo that did not finish is no longer recorded as done, and site backups now include every plugin folder.
 
 * Fixed: site backups left out every folder named cache or upgrade, also inside plugins and themes that need them. They are now included. Make a new backup after the update.
@@ -312,6 +321,9 @@ Admin:
 == Upgrade Notice ==
 
 = {{VERSION}} =
+Backups now include the zip, gz, tar and sql files of plugins and themes up to 10 MB; make a new backup after the update. A page rewrite can be refused when the page changed since the AI read it.
+
+= 2.4.2 =
 An undo that did not finish is no longer recorded as done. Site backups now include plugin folders named cache or upgrade; make a new backup after the update.
 
 = 2.4.1 =

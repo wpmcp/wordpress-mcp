@@ -2,6 +2,8 @@
 
 namespace WPMCP\Tools\Database;
 
+use WPMCP\Safety\Live_Post_Rows;
+
 if (! defined('ABSPATH')) {
     exit;
 }
@@ -52,6 +54,8 @@ class Insert_Row
         // Raw rows cannot be judged by kses (wpmcp-pro#448): checked after the
         // table and store refusals so those keep their specific reason.
         Database_Guard::assert_raw_write_allowed();
+
+        Live_Post_Rows::assert_writable($table, [], $data);
 
         global $wpdb;
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- The tool's purpose is a direct insert into an arbitrary Database_Guard-validated table; wpdb::insert() parameterizes the values and core has no API for arbitrary tables.

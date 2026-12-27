@@ -135,8 +135,9 @@ class Get_Rendered_Html
 
         $checks = null;
         if (null !== $asked) {
-            $refresh = wp_remote_retrieve_header($response, 'refresh');
-            $checks  = Page_Checks::evaluate($asked->checks, $body, $status, $content_type, $hops > 0 || ! in_array($refresh, ['', []], true), $truncated, $final_url);
+            $refresh = (array) wp_remote_retrieve_header($response, 'refresh');
+            $moved   = $hops > 0 || [] !== array_filter($refresh, static fn(mixed $value): bool => is_string($value) && Page_Check_Document::refresh_moves($value));
+            $checks  = Page_Checks::evaluate($asked->checks, $body, $status, $content_type, $moved, $truncated, $final_url);
             if ($asked->only) {
                 // A post's own permalink is public, and on plain permalinks its query
                 // names the post. Any other query string can carry a token.

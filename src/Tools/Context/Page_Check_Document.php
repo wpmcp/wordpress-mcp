@@ -133,9 +133,22 @@ final class Page_Check_Document
         $equiv   = $parser->get_attribute('http-equiv');
         $content = $parser->get_attribute('content');
         return is_string($equiv) && 'refresh' === strtolower(trim($equiv))
-            // A delay, then a separator (; or , or only a space) and an address. A delay alone reloads the same page.
-            && is_string($content) && 1 === preg_match('/^[\t\n\f\r ]*+[\d.]++(?>[\t\n\f\r ]*+[;,]|[\t\n\f\r ])[\t\n\f\r ]*+[^\t\n\f\r ]|url\s*=/i', $content)
+            && is_string($content) && self::refresh_moves($content)
             && ! in_array('NOSCRIPT', $parser->get_breadcrumbs(), true);
+    }
+
+    /** Whether a refresh, from a meta element or the Refresh header, names another address. */
+    public static function refresh_moves(string $content): bool
+    {
+        // A delay, then a separator (; or , or only a space) and an address. A delay alone reloads the same page.
+        return 1 === preg_match('/^[\t\n\f\r ]*+[\d.]++(?>[\t\n\f\r ]*+[;,]|[\t\n\f\r ])[\t\n\f\r ]*+[^\t\n\f\r ]|url\s*=/i', $content);
+    }
+
+    /** Whether this BASE decides where relative links go: an empty address is the page's own. */
+    private static function rebases(\WP_HTML_Processor $parser): bool
+    {
+        $href = $parser->get_attribute('href');
+        return is_string($href) && '' !== trim($href);
     }
 
     private static function charset(\WP_HTML_Processor $parser): string
@@ -210,6 +223,7 @@ final class Page_Check_Document
         $titles   = [];
         $stray    = 0;
         $fallback = false;
+        $inert    = null;
 
         try {
             while ($parser->next_token()) {
@@ -220,9 +234,15 @@ final class Page_Check_Document
                 }
 
                 $name = (string) $parser->get_token_name();
-                if ('BASE' === $name && null !== $parser->get_attribute('href')) {
+                if (null !== $inert && $depth < $inert) {
+                    $inert = null;
+                }
+                if ('TEMPLATE' === $name && null === $inert && ! $parser->is_tag_closer() && ! self::shown($parser, $name)) {
+                    // Nothing in a template that is no shadow root is part of the document.
+                    $inert = $depth;
+                } elseif ('BASE' === $name && null === $inert && self::rebases($parser)) {
                     $based = true;
-                } elseif ('META' === $name) {
+                } elseif ('META' === $name && null === $inert) {
                     $moves   = $moves || self::moves($parser);
                     $charset = '' === $charset ? self::charset($parser) : $charset;
                 } elseif ('NOSCRIPT' === $name) {

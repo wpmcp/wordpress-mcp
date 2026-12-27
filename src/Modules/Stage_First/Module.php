@@ -14,8 +14,9 @@ if (! defined('ABSPATH')) {
 /**
  * Stage-first editing (wpmcp-pro#238, #840): module declaration only. It
  * declares the switch (Opt_In); WPMCP\Tools\Content\Stage_First reads it and
- * the Elementor write paths refuse a published page while it is on. Off by
- * default (owner decision 2026-12-16).
+ * the Elementor write paths refuse a published page while it is on. A second
+ * switch (Opt_In_Posts, wordpress-mcp#1907) covers every write to a published
+ * post or page. Both are off by default (owner decision 2026-12-16).
  */
 #[Module_Declaration(
     id: 'stage-first',

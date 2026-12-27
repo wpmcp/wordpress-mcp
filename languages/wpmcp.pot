@@ -6,7 +6,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-25T16:24:47+00:00\n"
+"POT-Creation-Date: 2026-12-26T04:42:07+00:00\n"
 "Project-Id-Version: WPMCP\n"
 "Report-Msgid-Bugs-To: \n"
 "X-Domain: wpmcp\n"
@@ -3991,7 +3991,7 @@ msgid "Sorry, you are not allowed to do that. The WPMCP identity this connection
 msgstr ""
 
 #: MCP/Discovery_Documents.php:163
-#: MCP/Server.php:126
+#: MCP/Server.php:131
 msgid "AI builds and edits your WordPress site, with a snapshot before each supported write."
 msgstr ""
 
@@ -4002,7 +4002,7 @@ msgid "\"expected_hash\" is required by %1$s: call %2$s first and pass back its 
 msgstr ""
 
 #. translators: 1: Ability name, 2: Exception message.
-#: MCP/Registrar.php:1421
+#: MCP/Registrar.php:1423
 #, php-format
 msgid "Ability \"%1$s\" callback threw an exception: %2$s"
 msgstr ""
@@ -4088,6 +4088,10 @@ msgstr ""
 
 #: Modules/Stage_First/Opt_In.php:27
 msgid "Stage-first editing: Elementor edits to a published page need a stage copy first (duplicate-post stage:true), published with publish_stage"
+msgstr ""
+
+#: Modules/Stage_First/Opt_In_Posts.php:27
+msgid "Stage-first for posts and pages: tools that change a published or scheduled post or page, its status included, need a stage copy first (duplicate-post stage:true). The AI can publish the copy itself (publish_stage). Other post types, WP-CLI, file edits and backup restores are not covered"
 msgstr ""
 
 #: Modules/Variation_Swatches/Opt_In.php:24
@@ -4370,7 +4374,7 @@ msgid "Posts of this type are code the site runs, so the generic tools do not wr
 msgstr ""
 
 #. translators: %s: the title of the post being duplicated.
-#: Tools/Content/Duplicate_Post.php:105
+#: Tools/Content/Duplicate_Post.php:106
 #, php-format
 msgid "%s (copy)"
 msgstr ""

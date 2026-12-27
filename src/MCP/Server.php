@@ -110,6 +110,11 @@ class Server
             return;
         }
 
+        // Before tool_names(): reading the abilities registers all of them.
+        if (defined('WP_CLI') && WP_CLI && ! Cli_Mount::mounts()) {
+            return;
+        }
+
         $tools = self::tool_names();
         if ([] === $tools) {
             // No abilities registered (every one governance-disabled, or the

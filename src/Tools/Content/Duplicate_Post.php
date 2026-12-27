@@ -52,6 +52,7 @@ class Duplicate_Post
         // A copy of a stage is an ordinary post, not a second stage.
         Post_Stage::STAGE_OF_META,
         Post_Stage::STAGE_BASE_META,
+        Stage_Css::META,
     ];
 
     /** The stage link, for callers and tests that look a stage up by meta. */

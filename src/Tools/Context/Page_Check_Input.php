@@ -78,7 +78,7 @@ final class Page_Check_Input
         }
 
         foreach (['chunk', 'offset'] as $key) {
-            if (! in_array($args[ $key ] ?? 0, [0, '0', ''], true)) {
+            if (! in_array($args[ $key ] ?? 0, [0, 0.0, '0', '', false], true)) {
                 throw new \InvalidArgumentException(esc_html(sprintf('checks read the whole page; do not pass %s with them.', $key)));
             }
         }
