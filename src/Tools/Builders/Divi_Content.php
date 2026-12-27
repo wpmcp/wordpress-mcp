@@ -164,7 +164,7 @@ class Divi_Content
         ];
 
         try {
-            $out['tree'] = Divi5_Blocks::tree($content);
+            $out['tree'] = Divi_Globals::mark(Divi5_Blocks::tree($content));
         } catch (\InvalidArgumentException $e) {
             $out['tree']       = [];
             $out['tree_error'] = $e->getMessage();
