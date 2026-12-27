@@ -146,6 +146,11 @@ Same safety core, same snapshot engine, scoped to what a WooCommerce store needs
 == Changelog ==
 
 = {{VERSION}} =
+A fix release. Undo works on a Cornerstone page after someone has viewed it. No content was lost.
+
+* Fixed: a change to a Cornerstone page can be undone after someone has viewed the page. Cornerstone stores the page's generated styles again on a visit, and undo took that for a later edit and refused.
+
+= 2.5.1 =
 A fix release. WPBakery post grids that the AI edits now reach visitors, and long WP-CLI sessions keep WordPress's REST routes. No content was lost.
 
 * Fixed: WPBakery: post grids that the AI edits or adds, and grids brought back by a revision restore, now reach visitors. WPBakery serves a grid from a stored copy, which was not refreshed.
@@ -327,6 +332,9 @@ Admin:
 == Upgrade Notice ==
 
 = {{VERSION}} =
+Undo works on Cornerstone pages after someone has viewed them.
+
+= 2.5.1 =
 WPBakery post grids that the AI edits now reach visitors, and long WP-CLI sessions keep WordPress's REST routes.
 
 = 2.5.0 =
