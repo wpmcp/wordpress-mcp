@@ -142,6 +142,9 @@ final class Conflict_State
         // (opening the editor on one page loads others, wpmcp-pro#284): the
         // prop type migration marker and the global class usage index flag.
         '_elementor_migrations_state_*', '_elementor_global_class_usage_indexed*',
+        // Cornerstone's generated styles: its save deletes them and the next
+        // page view stores them again (wpmcp-pro#1158).
+        '_cs_generated_tss', '_cs_generated_styles',
     ];
 
     /**
@@ -163,6 +166,7 @@ final class Conflict_State
         '_elementor_global_class_usage_indexed', '_elementor_global_class_usage_indexed_preview',
         '_themeisle_gutenberg_block_stylesheet', '_themeisle_gutenberg_block_styles', '_eb_reusable_block_ids',
         '_uag_page_assets', '_uag_css_file_name', '_uag_js_file_name', 'stackable_optimized_css', 'stackable_optimized_css_raw',
+        '_cs_generated_tss', '_cs_generated_styles',
     ];
 
     /**
