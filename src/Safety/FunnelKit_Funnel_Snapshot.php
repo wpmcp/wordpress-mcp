@@ -180,6 +180,74 @@ final class FunnelKit_Funnel_Snapshot
         return null;
     }
 
+    /**
+     * Whether restoring $snapshot would only delete the steps its write added
+     * (wpmcp-pro#1162): the funnel, its meta and every other step are now as
+     * the snapshot holds them, apart from captured steps deleted since, which
+     * the restore does not bring back. False whenever that cannot be told.
+     *
+     * @param array<array-key, mixed> $snapshot
+     */
+    public static function only_removes_its_steps(array $snapshot): bool
+    {
+        $data    = is_array($snapshot['data'] ?? null) ? $snapshot['data'] : [];
+        $effects = is_array($data['effects'] ?? null) ? $data['effects'] : null;
+        $row     = is_array($data['row'] ?? null) ? $data['row'] : null;
+        $id      = is_numeric($snapshot['object_id'] ?? null) ? (int) $snapshot['object_id'] : 0;
+        $current = self::row($id);
+        if (null === $effects || null === $row || null === $current || ! is_array($effects['created_steps'] ?? null)) {
+            return false;
+        }
+        if ([] !== ($effects['removed_steps'] ?? null) || false !== ($effects['funnel_removed'] ?? null)) {
+            return false;
+        }
+
+        $gone = [];
+        foreach (self::captured_posts($data) as $post_id => $entry) {
+            $post = self::post_row($post_id);
+            if (null === $post) {
+                $gone[] = $post_id;
+            } elseif (($entry['post'] ?? null) !== $post || ($entry['meta'] ?? null) !== self::post_meta_rows($post_id)) {
+                return false;
+            }
+        }
+
+        $held             = self::steps_without($row['steps'] ?? null, $gone);
+        $row['steps']     = '';
+        $now              = self::steps_without($current['steps'] ?? null, $effects['created_steps']);
+        $current['steps'] = '';
+
+        return null !== $held && $held === $now && $row === $current && ($data['meta'] ?? null) === self::meta_rows($id);
+    }
+
+    /**
+     * A stored step list without the steps and substeps $ids names, or null
+     * when it cannot be read.
+     *
+     * @param array<array-key, mixed> $ids
+     * @return list<mixed>|null
+     */
+    private static function steps_without(mixed $json, array $ids): ?array
+    {
+        $steps = is_string($json) ? ('' === $json ? [] : json_decode($json, true)) : null;
+        if (! is_array($steps)) {
+            return null;
+        }
+        $keep = static fn (mixed $id): bool => ! is_numeric($id) || ! in_array((int) $id, $ids, true);
+        $out  = [];
+        foreach ($steps as $step) {
+            if (is_array($step) && ! $keep($step['id'] ?? null)) {
+                continue;
+            }
+            if (is_array($step) && is_array($step['substeps'] ?? null)) {
+                $step['substeps'] = array_map(static fn (mixed $subs): mixed => is_array($subs) ? array_values(array_filter($subs, $keep)) : $subs, $step['substeps']);
+            }
+            $out[] = $step;
+        }
+
+        return $out;
+    }
+
     /** Put a funnel back to a 'funnelkit_funnel' snapshot. Returns a warning, or null. */
     public static function restore(array $snapshot): ?string
     {

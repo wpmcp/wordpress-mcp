@@ -494,7 +494,8 @@ final class Rollback_Conflicts
     /**
      * The newest operation on the object older than $oldest that was undone
      * after $oldest was made, or ''. No loss when the object already is as
-     * $oldest found it. The times have a resolution of one second, so an undo
+     * $oldest found it, or is a funnel the undo would only take $oldest's own
+     * steps out of (wpmcp-pro#1162). The times have a resolution of one second, so an undo
      * in the very second $oldest was made is not counted.
      *
      * @param array<array-key, mixed> $oldest
@@ -507,6 +508,9 @@ final class Rollback_Conflicts
             return '';
         }
         try {
+            if (FunnelKit_Funnel_Snapshot::TYPE === $type && FunnelKit_Funnel_Snapshot::only_removes_its_steps($image)) {
+                return '';
+            }
             return self::is_as_found($image, $type, $id) ? '' : $undone;
         } catch (\Throwable $e) {
             return $undone;
