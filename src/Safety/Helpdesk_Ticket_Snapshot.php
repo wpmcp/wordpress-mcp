@@ -349,6 +349,37 @@ final class Helpdesk_Ticket_Snapshot
     // ------------------------------------------------------------ restore
 
     /**
+     * The thread rows, ticket fields, meta keys, reply states and counters
+     * the recorded write changed (Merged_Parts), or null when the snapshot
+     * does not hold both images. Fluent Support's updated_at is left out, as
+     * the restore never puts it back.
+     *
+     * @param array<array-key, mixed> $snapshot
+     * @return array<string, array{string, string}>|null
+     */
+    public static function changed_parts(array $snapshot): ?array
+    {
+        $data   = is_array($snapshot['data'] ?? null) ? $snapshot['data'] : [];
+        $before = $data['before'] ?? null;
+        $after  = $data['after'] ?? null;
+        if (! is_array($before) || ! is_array($after) || true !== ($before['exists'] ?? null) || true !== ($after['exists'] ?? null)) {
+            return null;
+        }
+        $part  = static fn (array $image, string $name): array => is_array($image[ $name ] ?? null) ? $image[ $name ] : [];
+        $parts = [];
+        if ('fluent_support' === ($data['kind'] ?? null)) {
+            $thread = static fn (array $image): array => array_fill_keys(array_filter($part($image, 'conversations'), 'is_int'), true);
+            $parts  = Merged_Parts::diff('ticket:', $part($before, 'ticket'), $part($after, 'ticket'));
+            unset($parts['ticket:updated_at']);
+            return $parts + Merged_Parts::diff('conversation:', $thread($before), $thread($after));
+        }
+        foreach ([ 'post', 'meta', 'children', 'counters' ] as $name) {
+            $parts += Merged_Parts::diff($name . ':', $part($before, $name), $part($after, $name));
+        }
+        return $parts;
+    }
+
+    /**
      * Undo the recorded write. Returns a warning naming what was left as
      * it is, or null.
      *

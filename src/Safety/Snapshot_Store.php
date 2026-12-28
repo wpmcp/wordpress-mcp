@@ -519,6 +519,32 @@ class Snapshot_Store
     }
 
     /**
+     * Every operation undone_since() looks among, newest first, at most $limit.
+     *
+     * @return list<string>
+     */
+    public static function all_undone_since(string $object_type, int|string $object_id, int $before_id, string $since, int $limit): array
+    {
+        $wpdb = $GLOBALS['wpdb'] ?? null;
+        if (! $wpdb instanceof \wpdb || '' === $since) {
+            return [];
+        }
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wpmcp_snapshots is this plugin's own ledger; must see live rows.
+        $ids = $wpdb->get_col($wpdb->prepare(
+            'SELECT operation_id FROM %i WHERE object_type = %s AND %i = %s AND id < %d AND rolled_back_at > %s ORDER BY id DESC LIMIT %d',
+            self::table_name(),
+            $object_type,
+            is_int($object_id) || ctype_digit($object_id) ? 'object_id' : 'object_ref',
+            (string) $object_id,
+            $before_id,
+            $since,
+            $limit
+        ));
+
+        return array_values(array_filter($ids, 'is_string'));
+    }
+
+    /**
      * The before-images of every undone operation on one object.
      *
      * @return list<string>

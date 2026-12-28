@@ -148,6 +148,33 @@ final class FunnelKit_Automations_Snapshot
         return sprintf('FunnelKit %s %d was deleted since the write and was not restored.', $kind, $id);
     }
 
+    /**
+     * The tags, lists or status the recorded write changed (Merged_Parts),
+     * or null when the snapshot does not hold both states.
+     *
+     * @param array<array-key, mixed> $snapshot
+     * @return array<string, array{string, string}>|null
+     */
+    public static function changed_parts(array $snapshot): ?array
+    {
+        $data   = is_array($snapshot['data'] ?? null) ? $snapshot['data'] : [];
+        $before = $data['before'] ?? null;
+        $after  = $data['after'] ?? null;
+        if (! is_array($before) || ! is_array($after)) {
+            return null;
+        }
+        if ('automation' === ($data['kind'] ?? null)) {
+            return Merged_Parts::diff('', $before, $after);
+        }
+        $parts = [];
+        foreach (self::TERM_COLUMNS as $column) {
+            $was    = is_array($before[ $column ] ?? null) ? self::ids($before[ $column ]) : [];
+            $left   = is_array($after[ $column ] ?? null) ? self::ids($after[ $column ]) : [];
+            $parts += Merged_Parts::diff($column . ':', array_fill_keys($was, true), array_fill_keys($left, true));
+        }
+        return $parts;
+    }
+
     // -----------------------------------------------------------------
     // Internals
     // -----------------------------------------------------------------
