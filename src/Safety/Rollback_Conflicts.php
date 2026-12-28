@@ -440,7 +440,9 @@ final class Rollback_Conflicts
      * cannot be known, but the ledger names the later operations on the
      * object: one of another session is a conflict like any other, since the
      * undo would put the older state over it (wordpress-mcp#1913). Those of
-     * the same session are taken back with it, and the undo says so.
+     * the same session are taken back with it, and the undo says so; a type
+     * that takes back only its own write's parts names those it really takes
+     * back (Merged_Parts).
      * An object with no id of its own (0, empty, or the one id every
      * database cleanup shares) names no object two operations have in
      * common, so it stays unchecked.
@@ -463,7 +465,11 @@ final class Rollback_Conflicts
         if (in_array($id, [ 0, '0', '' ], true) || Db_Cleanup_Snapshot::TYPE === $type) {
             return $entry;
         }
-        $undone = self::undone_after($oldest, $type, $id);
+        // A type that takes back only its own write's parts is asked about
+        // those, for every live row: an undone operation that changed other
+        // parts is no conflict, and one in this very set is still one
+        // (wpmcp-pro#1164).
+        $undone = Merged_Parts::brings_back($rows, $type, $id) ?? self::undone_after($oldest, $type, $id);
         if ('' !== $undone) {
             $entry['status']           = 'conflict';
             $entry['current_hash']     = hash('sha256', 'undone:' . $undone);
@@ -477,7 +483,7 @@ final class Rollback_Conflicts
         }
         $ids = array_map(static fn (array $r): string => self::str($r['operation_id'] ?? ''), $later);
         if (self::only_own_session($row, $later)) {
-            $entry['also_takes_back'] = $ids;
+            $entry['also_takes_back'] = Merged_Parts::taken_back($rows, $later) ?? $ids;
             return $entry;
         }
         if (self::later_left_nothing($later, $type, $id)) {

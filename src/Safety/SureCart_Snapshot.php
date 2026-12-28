@@ -143,6 +143,22 @@ final class SureCart_Snapshot
             : null;
     }
 
+    /**
+     * The product fields the recorded edit changed (Merged_Parts), or null
+     * for any other snapshot.
+     *
+     * @param array<array-key, mixed> $snapshot
+     * @return array<string, array{string, string}>|null
+     */
+    public static function changed_parts(array $snapshot): ?array
+    {
+        $data = is_array($snapshot['data'] ?? null) ? $snapshot['data'] : [];
+        if ('product' !== ($data['kind'] ?? null) || ! is_array($data['before'] ?? null) || ! is_array($data['after'] ?? null)) {
+            return null;
+        }
+        return Merged_Parts::diff('', $data['before'], $data['after']);
+    }
+
     private static function restore_product(string $id, array $before, array $after): ?string
     {
         $now = SureCart_Api::call('products', 'find', [ 'id' => $id ]);
