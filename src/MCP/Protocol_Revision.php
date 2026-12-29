@@ -18,8 +18,9 @@ if (! defined('ABSPATH')) {
  * gain resultType, list and read results gain cache hints, and the server
  * identifies itself in result _meta instead of in an initialize result.
  *
- * The WordPress MCP adapter implements 2026-07-28 from 0.7.0 on. The copy
- * WPMCP bundles (0.6.x) predates it, so this class is the one place that
+ * The WordPress MCP adapter implements 2026-07-28 from 0.7.0 on, the
+ * version WPMCP bundles. An older copy that another plugin brings and PHP
+ * loads first predates it, so this class is the one place that
  * knows the revision's rules; the stdio transport and, when the loaded
  * adapter cannot, the HTTP route both answer 2026-07-28 through it.
  */

@@ -11,8 +11,8 @@ if (! defined('ABSPATH')) {
  * (issue #386).
  *
  * The route belongs to the WordPress MCP adapter. Adapter 0.7.0 and later
- * implement 2026-07-28 themselves; the 0.6.x copy WPMCP bundles predates
- * it and would answer a sessionless 2026 request with a missing-session
+ * implement 2026-07-28 themselves; an older copy another plugin brings
+ * predates it and would answer a sessionless 2026 request with a missing-session
  * error. So on this one route:
  *
  *  - server/discover is always answered here, on every adapter version, so
