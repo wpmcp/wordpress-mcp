@@ -31,7 +31,8 @@ if (! defined('ABSPATH')) {
  *  - HEAVY sections are excluded by default and opt-in via the `sections`
  *    param: `global_tokens` (theme/global style tokens the stored content
  *    references) and `responsive_overrides` (per-breakpoint override counts
- *    for builder pages).
+ *    for builder pages; `responsive_detail` adds the overridden setting
+ *    keys per element).
  *  - Every requested name is accounted for in the `sections` block:
  *    `rendered` (produced something), `unknown` (nothing on this build knows
  *    it), `withheld` (not run because the content was withheld) and
@@ -162,6 +163,12 @@ class Get_Page_Snapshot
             array_map('strval', (array) ($args['sections'] ?? [])),
             static fn (string $s): bool => '' !== $s
         )));
+        // The detail lives in the responsive_overrides section, so asking
+        // for it asks for the section too (wpmcp-pro#458).
+        $detail = true === ($args['responsive_detail'] ?? false);
+        if ($detail && ! in_array('responsive_overrides', $all_requested, true)) {
+            $all_requested[] = 'responsive_overrides';
+        }
         $heavy = array_values(array_intersect($all_requested, self::OPT_IN_SECTIONS));
 
         $builder = Builder_Detector::detect($post_id);
@@ -276,8 +283,12 @@ class Get_Page_Snapshot
         foreach ($heavy as $section) {
             $snapshot[$section] = 'global_tokens' === $section
                 ? $this->global_tokens($post, $builder, $locked)
-                : $this->responsive_overrides($post_id, $builder, $locked);
+                : $this->responsive_overrides($post_id, $builder, $locked, $detail);
         }
+        if (is_array($snapshot['responsive_overrides']['elements'] ?? null)) {
+            $snapshot['responsive_overrides']['elements'] = $this->cap($snapshot['responsive_overrides']['elements'], $truncated);
+        }
+        $snapshot['truncated'] = $truncated;
 
         /**
          * Pro overlay seam (issue #81): pro audit tools attach overlay
@@ -850,7 +861,10 @@ class Get_Page_Snapshot
         }
     }
 
-    private function responsive_overrides(int $post_id, string $builder, bool $locked = false): array
+    /**
+     * @return array{supported: bool, breakpoints: array<string, int>, note: string, elements?: list<array{element_id: string, overrides: array<string, list<string>>}>}
+     */
+    private function responsive_overrides(int $post_id, string $builder, bool $locked = false, bool $detail = false): array
     {
         if ($locked) {
             return [
@@ -879,11 +893,71 @@ class Get_Page_Snapshot
         $this->tally_breakpoints($tree, $counts);
         arsort($counts);
 
-        return [
+        $out = [
             'supported'   => true,
             'breakpoints' => $counts,
             'note'        => '',
         ];
+        if ($detail) {
+            $rows = [];
+            $this->collect_overrides($tree, '', '', $rows);
+            $out['elements'] = [];
+            foreach ($rows as $element_id => $overrides) {
+                $out['elements'][] = [ 'element_id' => (string) $element_id, 'overrides' => $overrides ];
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * The setting keys each element overrides, per breakpoint, in document
+     * order (wpmcp-pro#458). A key inside a repeater or a group is named by
+     * its path in the element's settings (`tabs.0.width_mobile`).
+     *
+     * @param array<array-key, mixed>                        $node
+     * @param array<array-key, array<string, list<string>>> $rows element id => breakpoint => keys
+     */
+    private function collect_overrides(array $node, string $element_id, string $path, array &$rows): void
+    {
+        $id = $node['id'] ?? null;
+        // An image or link value has an id too; only an element also has a type.
+        if ((is_string($id) || is_int($id)) && (isset($node['elType']) || isset($node['name']) || is_array($node['data'] ?? null))) {
+            $element_id = (string) $id;
+            $path       = '';
+        }
+        foreach ($node as $key => $value) {
+            $here       = '' === $path ? (string) $key : $path . '.' . $key;
+            $breakpoint = is_string($key) ? self::breakpoint_of($key) : null;
+            if (null !== $breakpoint && '' !== $element_id) {
+                $rows[ $element_id ][ $breakpoint ][] = $this->clip($here, self::MAX_TEXT);
+            }
+            if (is_array($value)) {
+                $this->collect_overrides($value, $element_id, 'settings' === $here ? '' : $here, $rows);
+            }
+        }
+    }
+
+    /** The breakpoint a stored setting key overrides, or null for a plain key. */
+    private static function breakpoint_of(string $key): ?string
+    {
+        // Elementor suffixes the setting key (`padding_tablet`); Bricks
+        // suffixes it after a colon (`_padding:tablet_portrait`). Both
+        // are stored keys, so both are countable, and a Bricks page whose
+        // tally came back empty would be exactly the misleading zero this
+        // section exists to avoid. Breakdance keys each value by breakpoint
+        // inside the property (`breakpoint_phone_portrait`);
+        // `breakpoint_base` is the default, not an override.
+        $patterns = [
+            '/_(mobile|mobile_extra|tablet|tablet_extra|laptop|widescreen)$/',
+            '/:(desktop|tablet_portrait|tablet_landscape|mobile_portrait|mobile_landscape)$/',
+            '/^breakpoint_(tablet_landscape|tablet_portrait|phone_landscape|phone_portrait)$/',
+        ];
+        foreach ($patterns as $pattern) {
+            if (1 === preg_match($pattern, $key, $m)) {
+                return $m[1];
+            }
+        }
+        return null;
     }
 
     /**
@@ -893,20 +967,9 @@ class Get_Page_Snapshot
     private function tally_breakpoints(array $node, array &$counts): void
     {
         foreach ($node as $key => $value) {
-            // Elementor suffixes the setting key (`padding_tablet`); Bricks
-            // suffixes it after a colon (`_padding:tablet_portrait`). Both
-            // are stored keys, so both are countable, and a Bricks page whose
-            // tally came back empty would be exactly the misleading zero this
-            // section exists to avoid.
-            if (is_string($key) && preg_match('/_(mobile|mobile_extra|tablet|tablet_extra|laptop|widescreen)$/', $key, $m)) {
-                $counts[$m[1]] = ($counts[$m[1]] ?? 0) + 1;
-            } elseif (is_string($key) && preg_match('/:(desktop|tablet_portrait|tablet_landscape|mobile_portrait|mobile_landscape)$/', $key, $m)) {
-                $counts[$m[1]] = ($counts[$m[1]] ?? 0) + 1;
-            } elseif (is_string($key) && preg_match('/^breakpoint_(tablet_landscape|tablet_portrait|phone_landscape|phone_portrait)$/', $key, $m)) {
-                // Breakdance keys each value by breakpoint inside the
-                // property (`breakpoint_phone_portrait`); `breakpoint_base`
-                // is the default, not an override.
-                $counts[$m[1]] = ($counts[$m[1]] ?? 0) + 1;
+            $breakpoint = is_string($key) ? self::breakpoint_of($key) : null;
+            if (null !== $breakpoint) {
+                $counts[$breakpoint] = ($counts[$breakpoint] ?? 0) + 1;
             }
             if (is_array($value)) {
                 $this->tally_breakpoints($value, $counts);

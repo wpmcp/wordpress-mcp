@@ -3803,7 +3803,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-page-snapshot',
             'free',
-            'Page digest from stored post_content or Elementor data: structure counts, outline, media and link inventory, builder detection, SEO-lite signals (content_coverage flags builder page gaps). Heavy sections (global_tokens, responsive_overrides) opt-in via sections. Size-capped',
+            'Page digest from stored post_content or Elementor data: structure counts, outline, media and link inventory, builder, SEO-lite signals (content_coverage flags builder page gaps). Opt-in sections: global_tokens, responsive_overrides. Size-capped',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -3817,6 +3817,7 @@ final class Plugin
                         'type'  => 'array',
                         'items' => [ 'type' => 'string' ],
                     ],
+                    'responsive_detail' => [ 'type' => 'boolean' ],
                 ],
                 'required'   => [ 'post_id' ],
             ],
