@@ -310,6 +310,14 @@ No. Nothing here requires registration. Stock image search with Pexels or Unspla
 == Changelog ==
 
 = {{VERSION}} =
+Works with WooCommerce 11.4 and Elementor 4.4.5 without notices, and includes a security update of WordPress's MCP library. No content was lost.
+
+* Fixed: WooCommerce 11.4 no longer shows an admin notice that WPMCP needs an update. WooCommerce asks for version 0.7.2 or later of the MCP Adapter, WordPress's own MCP library, and WPMCP now includes 0.7.4.
+* Fixed: no more deprecation line in the debug log when Elementor 4.4.5 is active.
+* Security: a connection request over 4 KB is refused. Before, a signed-in user could store a very large one in their own user record and block their own AI connections. No data was exposed. The limit comes from an update to the MCP Adapter, and WPMCP also applies it when another plugin loads an older copy.
+* Added: a page snapshot can list which settings each element overrides on tablet and mobile (Elementor and Bricks).
+
+= 2.5.2 =
 A fix release. Undo works on a Cornerstone page after someone has viewed it. No content was lost.
 
 * Fixed: a change to a Cornerstone page can be undone after someone has viewed the page. Cornerstone stores the page's generated styles again on a visit, and undo took that for a later edit and refused.
@@ -528,6 +536,9 @@ Admin:
 == Upgrade Notice ==
 
 = {{VERSION}} =
+Removes the WooCommerce 11.4 notice that WPMCP needs an update, and includes a security update of the MCP library.
+
+= 2.5.2 =
 Undo works on Cornerstone pages after someone has viewed them.
 
 = 2.5.1 =
