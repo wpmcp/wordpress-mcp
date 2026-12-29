@@ -68,8 +68,8 @@ final class Output_Schemas
      * and entries that cannot be read pass through untouched, as in
      * Tool_Exposure, and a DTO that cannot be rebuilt is kept as it was.
      *
-     * The bundled 0.6.x adapter passes DTOs with toArray()/fromArray().
-     * The released 0.7.0 plugin passes immutable schema records and, as a
+     * Adapter 0.6.x passes DTOs with toArray()/fromArray().
+     * Adapter 0.7.0 and later passes immutable schema records and, as a
      * third argument, the schema that builds them (issue #501).
      *
      * @param mixed $tools  Tool DTOs, schema records or arrays.

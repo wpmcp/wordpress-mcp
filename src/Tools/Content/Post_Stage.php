@@ -36,10 +36,13 @@ if (! defined('ABSPATH')) {
  * A stage is never public: the status guard keeps it a draft whatever an
  * edit tool asks for, and its preview is noindex. The only way its content
  * goes live is publish().
+ * @api pro
  */
 class Post_Stage
 {
+    /** @api pro */
     public const STAGE_OF_META   = '_wpmcp_stage_of';
+    /** @api pro */
     public const STAGE_BASE_META = '_wpmcp_stage_base';
 
     /**
@@ -48,6 +51,7 @@ class Post_Stage
      * removed from it, and ignored when deciding whether it changed. The
      * Elementor caches are rebuilt for the original after a publish; the
      * stage's were built for the stage document.
+     * @api pro
      */
     public const KEEP_META = [
         '_edit_lock',
@@ -70,7 +74,11 @@ class Post_Stage
     /** Statuses a stage may be looked up in; a trashed stage is gone. */
     private const LIVE_STAGE_STATUSES = ['draft', 'pending', 'private'];
 
-    /** Hooked from Plugin::boot(). */
+    /**
+     * Hooked from Plugin::boot().
+     *
+     * @api pro
+     */
     public static function register_runtime_hooks(): void
     {
         add_filter('wp_insert_post_data', [self::class, 'keep_stage_unpublished'], 99, 2);
@@ -84,6 +92,7 @@ class Post_Stage
      * @param array<string, mixed> $data
      * @param array<string, mixed> $postarr
      * @return array<string, mixed>
+     * @api pro
      */
     public static function keep_stage_unpublished($data, $postarr)
     {
@@ -100,6 +109,7 @@ class Post_Stage
     /**
      * @param array<string, mixed> $robots
      * @return array<string, mixed>
+     * @api pro
      */
     public static function noindex_stage($robots)
     {
@@ -111,13 +121,21 @@ class Post_Stage
         return $robots;
     }
 
-    /** The original a stage belongs to, or 0 when $post_id is not a stage. */
+    /**
+     * The original a stage belongs to, or 0 when $post_id is not a stage.
+     *
+     * @api pro
+     */
     public static function original_of(int $post_id): int
     {
         return (int) get_post_meta($post_id, self::STAGE_OF_META, true);
     }
 
-    /** The live stage of an original, or 0. */
+    /**
+     * The live stage of an original, or 0.
+     *
+     * @api pro
+     */
     public static function find(\WP_Post $original): int
     {
         $ids = get_posts([
@@ -133,7 +151,11 @@ class Post_Stage
         return [] === $ids ? 0 : (int) $ids[0];
     }
 
-    /** Mark a fresh copy as the stage of $original, remembering what the original looked like. */
+    /**
+     * Mark a fresh copy as the stage of $original, remembering what the original looked like.
+     *
+     * @api pro
+     */
     public static function link(int $stage_id, int $original_id): void
     {
         add_post_meta($stage_id, self::STAGE_OF_META, $original_id, true);
@@ -146,6 +168,7 @@ class Post_Stage
      * excerpt, each taxonomy's terms and each content meta key.
      *
      * @return array<string, string>
+     * @api pro
      */
     public static function fingerprint(int $post_id): array
     {
@@ -173,6 +196,7 @@ class Post_Stage
      *
      * @param array<string, mixed> $args
      * @return array<string, mixed>
+     * @api pro
      */
     public static function publish(int $stage_id, array $args): array
     {
@@ -299,6 +323,7 @@ class Post_Stage
      * ids added and removed and the settings keys changed per element.
      *
      * @return array<string, mixed>
+     * @api pro
      */
     public static function diff(int $stage_id): array
     {
@@ -329,6 +354,7 @@ class Post_Stage
     /**
      * @param array<mixed> $args
      * @return array<string, mixed>
+     * @api pro
      */
     public static function discard(int $stage_id, array $args = []): array
     {
@@ -501,6 +527,7 @@ class Post_Stage
      *
      * @param mixed $value
      * @return mixed
+     * @api pro
      */
     public static function slash($value)
     {

@@ -73,10 +73,20 @@ class Server
 
         add_action('mcp_adapter_init', [self::class, 'create_server']);
 
+        // One step before the adapter's own init, which runs at 15 on a REST
+        // request and at 20 on init under WP-CLI.
+        add_action('rest_api_init', [self::class, 'declare_adapter_version'], 14);
+        if (defined('WP_CLI') && WP_CLI) {
+            add_action('init', [self::class, 'declare_adapter_version'], 19);
+        }
+
         // MCP 2026-07-28 on this route whichever adapter copy mounts it
         // (issue #386): server/discover always, the rest only when the
         // adapter predates the revision.
         Modern_Http_Bridge::register();
+
+        // The session row's size limit, whichever adapter copy runs.
+        Initialize_Size_Limit::register();
 
         // How long the server took, on every response of this route, so a
         // slow handshake through a tunnel can be split into server and
@@ -98,6 +108,23 @@ class Server
         $scope = new Route_Scoped_Mount(true);
         if ($scope->mounts(static fn (): Request_Context => Request_Context::from_globals())) {
             McpAdapter::instance();
+        }
+    }
+
+    /**
+     * Adapter 0.7.0 and later logs a deprecation notice when it starts
+     * without WP_MCP_VERSION, and then defines the constant itself. Defining
+     * it here gives the same value without the notice (wordpress-mcp#1955).
+     * Not at boot: Elementor reads the constant on plugins_loaded to decide
+     * whether to add its own MCP hooks. An older adapter copy that wins the
+     * autoload may have no VERSION and needs nothing.
+     */
+    public static function declare_adapter_version(): void
+    {
+        $version = McpAdapter::class . '::VERSION';
+        if (! defined('WP_MCP_VERSION') && class_exists(McpAdapter::class, false) && defined($version)) {
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- the adapter's own constant.
+            define('WP_MCP_VERSION', constant($version));
         }
     }
 
