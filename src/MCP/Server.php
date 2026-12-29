@@ -85,6 +85,9 @@ class Server
         // adapter predates the revision.
         Modern_Http_Bridge::register();
 
+        // The session row's size limit, whichever adapter copy runs.
+        Initialize_Size_Limit::register();
+
         // How long the server took, on every response of this route, so a
         // slow handshake through a tunnel can be split into server and
         // network time (issue #733).
