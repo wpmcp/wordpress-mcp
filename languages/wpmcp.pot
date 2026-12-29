@@ -6,7 +6,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-27T20:47:40+00:00\n"
+"POT-Creation-Date: 2026-12-29T22:21:52+00:00\n"
 "Project-Id-Version: WPMCP\n"
 "Report-Msgid-Bugs-To: \n"
 "X-Domain: wpmcp\n"
@@ -3991,7 +3991,7 @@ msgid "Sorry, you are not allowed to do that. The WPMCP identity this connection
 msgstr ""
 
 #: MCP/Discovery_Documents.php:163
-#: MCP/Server.php:134
+#: MCP/Server.php:161
 msgid "AI builds and edits your WordPress site, with a snapshot before each supported write."
 msgstr ""
 

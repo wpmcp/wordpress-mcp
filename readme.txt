@@ -4,7 +4,7 @@ Tags: mcp, ai, ai agent, automation, undo
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 2.5.2
+Stable tag: 2.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -189,6 +189,16 @@ Yes. The safety core and the MCP server are free and GPL. Pro adds convenience a
 With "Delete all WPMCP data when the plugin is deleted" on, WPMCP also removes its cached entries from a persistent object cache (Redis, Memcached), where they have no database row. It deletes every entry it can identify from its own stored data: its fixed cache names, the Elementor widget schema cache, the personal data export and erase caches for the privacy requests on the site, and the abandoned plugin checks. It never empties the shared object cache, and with the setting off nothing is removed. Other cache entries are keyed by a URL, a client or a one-time token that nothing stored lists; they hold no credentials and expire on their own. WPMCP asks for a lifetime of seven days at most for anything this version writes (a filter that asked for longer now gets seven days; this includes the OAuth client registration rate limit window, which now has a seven day maximum by design, and a window that is not a positive number uses the default hour), and rate limit counters last one rate limit window; another plugin's filter or the object cache drop-in can still change the expiry the cache actually keeps. Some can hold personal or user-supplied data and keep their short original lifetimes, which this version does not lengthen: the IP addresses and the Amelia customer IDs cached for a privacy request, which are removed only while that request still exists on the site, so a request deleted before the plugin leaves them to expire (one hour); and the copy of a memory form that failed to save, which can include text that was submitted but never stored (ten minutes). Pro chat approvals issued before the deletion stop working, because the key they are signed with is deleted. Entries written by older versions that cannot be identified keep the expiry they were written with.
 
 == Changelog ==
+
+= 2.6.0 =
+WPMCP works with WooCommerce 11.4 and Elementor 4.4.5 without notices, and includes a security update of WordPress's MCP library. Kadence pages edited on a staged copy keep their block ids. No content was lost.
+
+* Fixed: WooCommerce 11.4 no longer shows an admin notice that WPMCP needs an update. WooCommerce asks for version 0.7.2 or later of the MCP Adapter, WordPress's own MCP library, and WPMCP now includes 0.7.4.
+* Fixed: no more deprecation line in the debug log when Elementor 4.4.5 is active.
+* Security: a connection request over 4 KB is refused. Before, a signed-in user could store a very large one in their own user record and block their own AI connections. No data was exposed. The limit comes from an update to the MCP Adapter, and WPMCP also applies it when another plugin loads an older copy.
+* Added: a page snapshot can list which settings each element overrides on tablet and mobile (Elementor and Bricks).
+* Fixed (Pro): Kadence blocks keep their ids when a page is edited on a staged copy and published.
+* Fixed (Pro): two changes to the same FunnelKit contact or automation, support ticket or SureCart product can be undone in either order when they do not touch the same thing. Undoing a session no longer brings back one of these changes that was undone before.
 
 = 2.5.2 =
 A fix release for undo and page builders. Undo works on a Cornerstone page after someone has viewed it, and edits in BeTheme, Cornerstone and Oxygen 6 that visitors would not see are refused. No content was lost.
@@ -1540,6 +1550,9 @@ Admin and tooling:
 * Freemius licensing shows its stock, default-off opt-in screen on activation rather than deciding consent for you. Sites that ran a pre-release build under anonymous mode see that connect screen once after upgrading; Skip dismisses it and the plugin keeps working unchanged. The WordPress.org build ships no licensing SDK at all.
 
 == Upgrade Notice ==
+
+= 2.6.0 =
+Removes the WooCommerce 11.4 notice that WPMCP needs an update, and includes a security update of the MCP library. Kadence blocks keep their ids when a staged page is published.
 
 = 2.5.2 =
 Undo works on Cornerstone pages after someone has viewed them. BeTheme, Cornerstone and Oxygen 6 edits that visitors would not see are refused, and Elementor Pro global widget styles reach every page.
