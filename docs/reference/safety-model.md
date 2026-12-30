@@ -21,7 +21,7 @@ snapshot (before)  ->  apply the change  ->  verify  ->  ok?
 
 ### How much undo history is kept
 
-WPMCP keeps the newest undo points up to a limit; with Pro the history is unlimited. A site can set its own number with the `wpmcp_snapshot_history_limit` filter, and that number wins over both. Site Health and an admin notice warn when the undo history takes more than 500 MB in the database (`wpmcp_snapshot_storage_limit`, in bytes; 0 turns the warning off). The warning never deletes anything.
+WPMCP keeps the newest undo points up to a limit; with Pro the history is unlimited. A site can set its own number with the `wpmcp_snapshot_history_limit` filter, and that number wins over both. Site Health and a notice on the Plugins and Agent History screens warn when the undo history takes more than 500 MB in the database (`wpmcp_snapshot_storage_limit`, in bytes; 0 turns the warning off). The warning never deletes anything.
 
 ### Undo checks for later changes
 

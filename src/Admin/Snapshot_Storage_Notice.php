@@ -13,12 +13,13 @@ if (! defined('ABSPATH')) {
 
 /**
  * Tells a site when its undo history takes a lot of database space
- * (wpmcp-pro#576), in Site Health and in a notice on the Dashboard, the
- * Plugins screen and Agent History. The history is unlimited with Pro, so it
+ * (wpmcp-pro#576), in Site Health and in a notice on the Plugins screen and
+ * Agent History. The history is unlimited with Pro, so it
  * can grow for years. Nothing is deleted: how much to keep is the owner's
  * decision, and the text says how to set it.
  *
  * A dismissed notice returns once the history is half as large again.
+ * Registered in Plugin by name, so this class is not loaded on every request.
  */
 final class Snapshot_Storage_Notice
 {
@@ -29,14 +30,6 @@ final class Snapshot_Storage_Notice
     public const SIZE = 'wpmcp_snapshot_storage_bytes';
 
     private const DEFAULT_LIMIT = 500 * MB_IN_BYTES;
-
-    /** The callbacks self-gate on capability, so registration is safe. */
-    public static function register(): void
-    {
-        add_filter('site_status_tests', [ self::class, 'add_test' ]);
-        add_action('admin_notices', [ self::class, 'render' ]);
-        Management_Access::add_handler('admin_post_' . self::DISMISS_ACTION, [ self::class, 'handle_dismiss' ]);
-    }
 
     /** site_status_tests callback. */
     public static function add_test(mixed $tests): mixed
@@ -68,17 +61,16 @@ final class Snapshot_Storage_Notice
         ];
     }
 
+    /** load-{page} callback of the Plugins screen and Agent History. */
+    public static function on_screen(): void
+    {
+        add_action('admin_notices', [ self::class, 'render' ]);
+    }
+
     /** admin_notices callback. */
     public static function render(): void
     {
-        $screen = function_exists('get_current_screen') ? get_current_screen() : null;
-        self::render_for_screen($screen instanceof \WP_Screen ? $screen->id : '');
-    }
-
-    public static function render_for_screen(string $screen_id): void
-    {
-        // toplevel_page_wpmcp is Agent History.
-        if (! in_array($screen_id, [ 'dashboard', 'plugins', 'toplevel_page_wpmcp' ], true) || ! current_user_can(Management_Access::CAPABILITY)) {
+        if (! current_user_can(Management_Access::CAPABILITY)) {
             return;
         }
         $size = get_transient(self::SIZE);
