@@ -28,6 +28,10 @@
 #   version literal, gitlink equal to the checked-out commit, on pro main or,
 #   for a hotfix tree, on a pro release/* branch).
 #
+# Bundled libraries (over the network with gh and composer): no runtime
+#   library in composer.lock has a published advisory or a newer release
+#   whose notes mention security (bin/check-bundled-security.php).
+#
 # Optional checkouts (checked when present, skipped with a note otherwise):
 #   WPMCP_REGISTRY_JSON   MCP registry server.json
 #                         (default ../outreach/2026-11-11/registry/server.json
@@ -225,6 +229,25 @@ if [ -e pro/.git ]; then
 	fi
 else
 	skip "pro/ not initialised (git submodule update --init pro)"
+fi
+
+section "Bundled libraries (network)"
+if [ -f bin/check-bundled-security.php ] && [ -f composer.lock ]; then
+	bundled=$(php bin/check-bundled-security.php 2>&1) && bundled_rc=0 || bundled_rc=$?
+	while IFS= read -r l; do
+		case "$l" in
+			"FAIL  "*) fail "${l#FAIL  }" ;;
+			*) printf '%s\n' "$l" ;;
+		esac
+	done <<<"$bundled"
+	[ "$bundled_rc" -le 1 ] || fail "bin/check-bundled-security.php stopped with exit $bundled_rc"
+	if audit=$(composer audit --locked --no-dev --abandoned=ignore --format=plain 2>&1); then
+		ok "composer audit: no advisory for a bundled library"
+	else
+		fail "composer audit: $(tr '\n' ' ' <<<"$audit" | cut -c1-300)"
+	fi
+else
+	skip "no composer.lock or bin/check-bundled-security.php"
 fi
 
 PARENT="$(cd "$ROOT/.." && pwd)"
