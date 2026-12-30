@@ -1172,6 +1172,19 @@ class Snapshot_Store
         return null === $count ? 0 : (int) $count;
     }
 
+    /** The database space the undo history takes, in bytes, as the server reports it; 0 when it does not. */
+    public static function storage_bytes(): int
+    {
+        $wpdb = $GLOBALS['wpdb'] ?? null;
+        if (! $wpdb instanceof \wpdb) {
+            return 0;
+        }
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the size of this plugin's own ledger; the caller caches it.
+        $bytes = $wpdb->get_var($wpdb->prepare('SELECT data_length + index_length FROM information_schema.TABLES WHERE table_schema = DATABASE() AND table_name = %s', self::table_name()));
+
+        return is_numeric($bytes) ? (int) $bytes : 0;
+    }
+
     /**
      * Void the undo point of a mutation that did not happen. Safe_Mutation
      * persists the snapshot before it runs the closure, so a closure that
