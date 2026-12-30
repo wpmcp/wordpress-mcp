@@ -5,6 +5,7 @@ namespace WPMCP\Tools;
 use WPMCP\Safety\Rollback_Conflicts;
 use WPMCP\Safety\Rollback_Service;
 use WPMCP\Safety\Snapshot_Store;
+use WPMCP\Safety\Undo_Recovery;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -30,7 +31,9 @@ class Rollback_Operation
             return Rollback_Service::preview_operation($operation_id, Rollback_Conflicts::mode($args['mode'] ?? null), is_string($args['approval_id'] ?? null) ? $args['approval_id'] : '');
         }
 
-        $restored = Rollback_Service::restore_operation($operation_id, Rollback_Conflicts::mode($args['mode'] ?? null), is_string($args['approval_id'] ?? null) ? $args['approval_id'] : '');
+        $restored = Undo_Recovery::wanted(
+            static fn (): bool => Rollback_Service::restore_operation($operation_id, Rollback_Conflicts::mode($args['mode'] ?? null), is_string($args['approval_id'] ?? null) ? $args['approval_id'] : '')
+        );
 
         // The caller may not undo it: another
         // user's operation, or one whose undo takes a capability they lack.
@@ -85,6 +88,8 @@ class Rollback_Operation
         if ([] !== $not_checked) {
             $out['outside_changes_not_checked'] = $not_checked;
         }
+        // An ordinary undo can be undone as well (wpmcp-pro#574).
+        $out      = Undo_Recovery::result($out, $restored);
         $recovery = Rollback_Service::take_recovery();
         if (null !== $recovery) {
             $out['forced']           = true;

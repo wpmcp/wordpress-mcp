@@ -1899,7 +1899,9 @@ class Rollback_Service
             static function () use ($operation_id, $mode, $approval_id): bool {
                 try {
                     $restored = self::restore_operation_locked($operation_id, $mode, $approval_id);
+                    Undo_Recovery::settle();
                 } catch (\Throwable $e) {
+                    Undo_Recovery::settle();
                     $note = self::finish_force('operation', $operation_id, false) ? '' : self::take_failure_note();
                     if ('' !== $note) {
                         // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- plain text for the MCP response.
@@ -2002,6 +2004,7 @@ class Rollback_Service
             self::warn($note);
         }
         self::$not_checked = Rollback_Conflicts::not_checked($entries);
+        Undo_Recovery::save($rows, $entries);
         // Claimed before it is applied, atomically, so two undos racing for
         // the same operation cannot both apply it. Released again when the
         // restore throws, or when a file restore is refused by its own site
@@ -2930,7 +2933,9 @@ class Rollback_Service
             static function () use ($session_id, $mode, $approval_id): int {
                 try {
                     $count = self::restore_session_locked($session_id, $mode, $approval_id);
+                    Undo_Recovery::settle();
                 } catch (\Throwable $e) {
+                    Undo_Recovery::settle();
                     $note = self::finish_force('session', $session_id, false) ? '' : self::take_failure_note();
                     if ('' !== $note) {
                         // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- plain text for the MCP response.
@@ -3112,6 +3117,8 @@ class Rollback_Service
                 count($live)
             ));
         }
+
+        Undo_Recovery::save($live, $entries);
 
         // Pass 1: db_rows snapshots, applied NEWEST-first, every one of them.
         // Unlike the whole-object snapshots below, a db_rows snapshot covers

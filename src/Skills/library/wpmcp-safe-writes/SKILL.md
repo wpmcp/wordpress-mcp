@@ -62,6 +62,11 @@ refused if anything changed again in the meantime. What force overwrote is
 saved first as a `recovery_session`, which can itself be undone. Never ask
 for force on your own initiative.
 
+An ordinary undo returns a `recovery_session_id`. If the undo was a mistake,
+pass it to `wpmcp/rollback-session` to bring the change back; it refuses if
+somebody edited the object since. Objects listed in `recovery_not_saved`
+cannot be brought back that way: say so.
+
 An entry with `status: "unchecked"` was not compared with edits made outside
 WPMCP (its type or its undo point records nothing to compare). Preview first,
 and tell the user that a hand edit since then would be overwritten.
