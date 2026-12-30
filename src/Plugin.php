@@ -968,6 +968,12 @@ final class Plugin
             // #853), on the Dashboard until an administrator dismisses it.
             New_Tools_Notice::register();
             \WPMCP\Admin\Unchecked_Undo_Notice::register(); // central-list-ok: wpmcp-pro#1134
+            // Undo history size (wpmcp-pro#576). The class loads only for Site
+            // Health and on the two screens that show the notice.
+            add_filter('site_status_tests', [\WPMCP\Admin\Snapshot_Storage_Notice::class, 'add_test']); // central-list-ok: wpmcp-pro#576
+            add_action('load-plugins.php', [\WPMCP\Admin\Snapshot_Storage_Notice::class, 'on_screen']); // central-list-ok: wpmcp-pro#576
+            add_action('load-toplevel_page_wpmcp', [\WPMCP\Admin\Snapshot_Storage_Notice::class, 'on_screen']); // central-list-ok: wpmcp-pro#576
+            Management_Access::add_handler('admin_post_wpmcp_dismiss_snapshot_storage', static fn () => \WPMCP\Admin\Snapshot_Storage_Notice::handle_dismiss()); // central-list-ok: wpmcp-pro#576
             // In-admin Pro banner: a dismissible pricing-page link for free
             // installs on the Dashboard, the Plugins list and WPMCP screens
             // (wpmcp-pro internal-docs/docs/superpowers/specs/2026-11-01-pro-upgrade-banner.md).

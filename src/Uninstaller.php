@@ -71,6 +71,7 @@ class Uninstaller
         'wpmcp_oauth_gc_throttle',
         'wpmcp_pro_pricing',
         'wpmcp_site_health_last',
+        'wpmcp_snapshot_storage_bytes',
         'wpmcp_updraftplus_run_lock',
     ];
 

@@ -29,7 +29,9 @@ class Snapshot_History
     public static function register(): void
     {
         if (Gate::is_pro()) {
-            add_filter('wpmcp_snapshot_history_limit', [self::class, 'limit']);
+            // First, so a limit the owner sets wins, also one from a must-use
+            // plugin, which was added before this (wpmcp-pro#576).
+            add_filter('wpmcp_snapshot_history_limit', [self::class, 'limit'], 1);
             if (! get_option(self::SEEN_OPTION)) {
                 update_option(self::SEEN_OPTION, 1, false);
             }

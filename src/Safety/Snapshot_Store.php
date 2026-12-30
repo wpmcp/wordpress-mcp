@@ -420,6 +420,8 @@ class Snapshot_Store
     /**
      * Ledger rows written for the same object after row $after_id and not
      * undone: the later operations an undo of that row would overwrite.
+     * A row that holds what an undo took away is no change to the object, so
+     * it is left out (Undo_Recovery).
      * Newest first, at most $limit, blobs not loaded.
      *
      * @return array<int, array<string, mixed>>
@@ -434,21 +436,23 @@ class Snapshot_Store
         if (is_int($object_id) || ctype_digit($object_id)) {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wpmcp_snapshots is this plugin's own ledger; must see live rows.
             $rows = $wpdb->get_results($wpdb->prepare(
-                'SELECT id, operation_id, session_id, tool_name, user_id, created_at, after_hash FROM %i WHERE object_type = %s AND object_id = %d AND id > %d AND rolled_back_at IS NULL ORDER BY id DESC LIMIT %d',
+                'SELECT id, operation_id, session_id, tool_name, user_id, created_at, after_hash FROM %i WHERE object_type = %s AND object_id = %d AND id > %d AND rolled_back_at IS NULL AND tool_name <> %s ORDER BY id DESC LIMIT %d',
                 self::table_name(),
                 $object_type,
                 (int) $object_id,
                 $after_id,
+                Undo_Recovery::TOOL,
                 $limit
             ), ARRAY_A);
         } else {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wpmcp_snapshots is this plugin's own ledger; must see live rows.
             $rows = $wpdb->get_results($wpdb->prepare(
-                'SELECT id, operation_id, session_id, tool_name, user_id, created_at, after_hash FROM %i WHERE object_type = %s AND object_ref = %s AND id > %d AND rolled_back_at IS NULL ORDER BY id DESC LIMIT %d',
+                'SELECT id, operation_id, session_id, tool_name, user_id, created_at, after_hash FROM %i WHERE object_type = %s AND object_ref = %s AND id > %d AND rolled_back_at IS NULL AND tool_name <> %s ORDER BY id DESC LIMIT %d',
                 self::table_name(),
                 $object_type,
                 $object_id,
                 $after_id,
+                Undo_Recovery::TOOL,
                 $limit
             ), ARRAY_A);
         }
@@ -1166,6 +1170,19 @@ class Snapshot_Store
         $wpdb->suppress_errors($suppressed);
 
         return null === $count ? 0 : (int) $count;
+    }
+
+    /** The database space the undo history takes, in bytes, as the server reports it; 0 when it does not. */
+    public static function storage_bytes(): int
+    {
+        $wpdb = $GLOBALS['wpdb'] ?? null;
+        if (! $wpdb instanceof \wpdb) {
+            return 0;
+        }
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the size of this plugin's own ledger; the caller caches it.
+        $bytes = $wpdb->get_var($wpdb->prepare('SELECT data_length + index_length FROM information_schema.TABLES WHERE table_schema = DATABASE() AND table_name = %s', self::table_name()));
+
+        return is_numeric($bytes) ? (int) $bytes : 0;
     }
 
     /**

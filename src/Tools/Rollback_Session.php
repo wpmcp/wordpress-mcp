@@ -7,6 +7,7 @@ use WPMCP\Safety\Rollback_Conflict;
 use WPMCP\Safety\Rollback_Conflicts;
 use WPMCP\Safety\Rollback_Service;
 use WPMCP\Safety\Session_Id;
+use WPMCP\Safety\Undo_Recovery;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -37,10 +38,10 @@ class Rollback_Session
             // A run-plan run (issue #1134) is undone as one action, with
             // what happened to each of its operations.
             if (Plan_Context::is_run($session_id)) {
-                $plan  = Rollback_Service::restore_plan_run($session_id, $mode, $approval);
+                $plan  = Undo_Recovery::wanted(static fn (): array => Rollback_Service::restore_plan_run($session_id, $mode, $approval));
                 $count = $plan['restored_count'];
             } else {
-                $count = Rollback_Service::restore_session($session_id, $mode, $approval);
+                $count = Undo_Recovery::wanted(static fn (): int => Rollback_Service::restore_session($session_id, $mode, $approval));
             }
         } catch (Rollback_Conflict $e) {
             // An object changed since: refused before anything changed.
@@ -84,6 +85,8 @@ class Rollback_Session
         if ([] !== $not_checked) {
             $out['outside_changes_not_checked'] = $not_checked;
         }
+        // An ordinary undo can be undone as well (wpmcp-pro#574).
+        $out      = Undo_Recovery::result($out, $count > 0);
         $recovery = Rollback_Service::take_recovery();
         if (null !== $recovery) {
             $out['forced']           = true;

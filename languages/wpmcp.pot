@@ -6,7 +6,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-29T22:21:52+00:00\n"
+"POT-Creation-Date: 2026-12-30T12:38:18+00:00\n"
 "Project-Id-Version: WPMCP\n"
 "Report-Msgid-Bugs-To: \n"
 "X-Domain: wpmcp\n"
@@ -87,8 +87,8 @@ msgid "disabled"
 msgstr ""
 
 #: Admin/Ability_Grid_Page.php:445
-#: Plugin.php:1173
-#: Plugin.php:1174
+#: Plugin.php:1179
+#: Plugin.php:1180
 msgctxt "admin menu"
 msgid "Abilities"
 msgstr ""
@@ -300,6 +300,7 @@ msgstr ""
 #: Admin/Connection/Stage_First_Step.php:78
 #: Admin/New_Tools_Notice.php:73
 #: Admin/Redirects_Page.php:128
+#: Admin/Snapshot_Storage_Notice.php:91
 #: Admin/Unchecked_Undo_Notice.php:69
 msgid "Dismiss"
 msgstr ""
@@ -315,8 +316,8 @@ msgid "You are not allowed to export the request log."
 msgstr ""
 
 #: Admin/Audit_Log_Page.php:136
-#: Plugin.php:1136
-#: Plugin.php:1137
+#: Plugin.php:1142
+#: Plugin.php:1143
 msgctxt "admin menu"
 msgid "Audit Log"
 msgstr ""
@@ -1645,8 +1646,8 @@ msgid "You are not allowed to download the connection bundle."
 msgstr ""
 
 #: Admin/Connection_Page.php:727
-#: Plugin.php:1161
-#: Plugin.php:1162
+#: Plugin.php:1167
+#: Plugin.php:1168
 msgctxt "admin menu"
 msgid "Connection"
 msgstr ""
@@ -2191,7 +2192,7 @@ msgid "Connected before access levels existed, so it has full access."
 msgstr ""
 
 #: Admin/Handshake_Settings_Page.php:62
-#: Plugin.php:1148
+#: Plugin.php:1154
 msgid "Handshake Instructions"
 msgstr ""
 
@@ -2448,6 +2449,7 @@ msgid "Review on the Abilities screen"
 msgstr ""
 
 #: Admin/New_Tools_Notice.php:81
+#: Admin/Snapshot_Storage_Notice.php:99
 #: Admin/Unchecked_Undo_Notice.php:77
 msgid "You are not allowed to change WPMCP settings."
 msgstr ""
@@ -2560,7 +2562,7 @@ msgstr ""
 
 #: Admin/Opt_In_Settings_Page.php:48
 #: Admin/Opt_In_Settings_Page.php:160
-#: Plugin.php:1212
+#: Plugin.php:1218
 msgid "Opt-in operations"
 msgstr ""
 
@@ -2822,8 +2824,8 @@ msgid "You are not allowed to dismiss this notice."
 msgstr ""
 
 #: Admin/Redirects_Page.php:32
-#: Plugin.php:1186
-#: Plugin.php:1187
+#: Plugin.php:1192
+#: Plugin.php:1193
 msgctxt "admin menu"
 msgid "Redirects"
 msgstr ""
@@ -2970,7 +2972,7 @@ msgid "The change could not be restored. Reload the page and try again."
 msgstr ""
 
 #: Admin/Skills_Settings_Page.php:52
-#: Plugin.php:1198
+#: Plugin.php:1204
 msgid "Agent Skills"
 msgstr ""
 
@@ -3058,6 +3060,36 @@ msgstr ""
 
 #: Admin/Snapshot_Retention_Notice.php:73
 msgid "You are not allowed to change snapshot retention."
+msgstr ""
+
+#: Admin/Snapshot_Storage_Notice.php:39
+msgid "WPMCP undo history size"
+msgstr ""
+
+#: Admin/Snapshot_Storage_Notice.php:54
+msgid "WPMCP undo history takes a lot of database space"
+msgstr ""
+
+#: Admin/Snapshot_Storage_Notice.php:55
+msgid "WPMCP undo history is a reasonable size"
+msgstr ""
+
+#: Admin/Snapshot_Storage_Notice.php:57
+msgid "Performance"
+msgstr ""
+
+#: Admin/Snapshot_Storage_Notice.php:58
+msgid "WPMCP keeps a copy of what each AI change replaced, so the change can be undone."
+msgstr ""
+
+#: Admin/Snapshot_Storage_Notice.php:88
+msgid "WPMCP: your undo history takes a lot of database space."
+msgstr ""
+
+#. translators: 1: size, such as 612 MB. 2: number of undo points. 3: the name of a WordPress filter.
+#: Admin/Snapshot_Storage_Notice.php:126
+#, php-format
+msgid "It uses %1$s for %2$s undo points. Nothing is deleted for you. To keep fewer, set the number of undo points with the %3$s filter: the oldest ones are then removed at the next AI change, and can no longer be undone."
 msgstr ""
 
 #: Admin/Star_Prompt.php:174
@@ -4018,7 +4050,7 @@ msgid "This MCP endpoint does not accept requests from that web page's origin. D
 msgstr ""
 
 #: Memory/Memory_Store.php:91
-#: Plugin.php:1231
+#: Plugin.php:1237
 msgid "Agent Memory"
 msgstr ""
 
@@ -4105,27 +4137,27 @@ msgid "%1$s: %2$s"
 msgstr ""
 
 #. translators: %s: product name (not translated)
-#: Plugin.php:1055
+#: Plugin.php:1061
 #, php-format
 msgid "Abilities provided by the %s plugin."
 msgstr ""
 
-#: Plugin.php:1149
+#: Plugin.php:1155
 msgctxt "admin menu"
 msgid "Handshake"
 msgstr ""
 
-#: Plugin.php:1199
+#: Plugin.php:1205
 msgctxt "admin menu"
 msgid "Skills"
 msgstr ""
 
-#: Plugin.php:1213
+#: Plugin.php:1219
 msgctxt "admin menu"
 msgid "Opt-in operations"
 msgstr ""
 
-#: Plugin.php:1232
+#: Plugin.php:1238
 msgctxt "admin menu"
 msgid "Memory"
 msgstr ""

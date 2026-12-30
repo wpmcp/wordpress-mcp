@@ -1276,10 +1276,11 @@ final class Rollback_Conflicts
      *
      * @param array<int, array<string, mixed>> $entries
      * @param array<int, string>               $also Further object keys ("type:id") to save.
+     * @param (callable(string): void)|null    $note Told each operation id before it is saved.
      * @return array{session_id: string, operations: array<string, string>} Recovery session, object key => operation_id.
      * @throws Mutation_Failed When a recovery snapshot could not be saved or verified; nothing was restored.
      */
-    public static function save_recovery(array $entries, array $also = []): array
+    public static function save_recovery(array $entries, array $also = [], string $tool = self::RECOVERY_TOOL, ?callable $note = null): array
     {
         $session    = wp_generate_uuid4();
         $operations = [];
@@ -1303,7 +1304,10 @@ final class Rollback_Conflicts
                 }
                 $operation_id = wp_generate_uuid4();
                 $snapshot     = Snapshot::capture($type, $id);
-                Snapshot_Store::save($operation_id, $session, $snapshot, self::RECOVERY_TOOL, hash('sha256', (string) wp_json_encode($entry['operation_ids'] ?? [])));
+                if (null !== $note) {
+                    $note($operation_id);
+                }
+                Snapshot_Store::save($operation_id, $session, $snapshot, $tool, hash('sha256', (string) wp_json_encode($entry['operation_ids'] ?? [])));
                 $stored = Snapshot_Store::get_by_operation($operation_id);
                 if (null === $stored || ! is_array($stored['snapshot'] ?? null) || Snapshot::serialize($stored['snapshot']) !== Snapshot::serialize($snapshot)) {
                     throw new Mutation_Failed(sprintf(

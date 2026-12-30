@@ -310,6 +310,12 @@ No. Nothing here requires registration. Stock image search with Pexels or Unspla
 == Changelog ==
 
 = {{VERSION}} =
+A mistaken undo can now be undone, and the plugin tells you when its undo history takes a lot of database space.
+
+* Added: an undo can be undone. A normal undo first saves the state it replaces and returns a recovery session. If the undo was a mistake, rolling back that session brings the change back, unless somebody edited the item since. File changes, database rows and newly created content are not covered, and the result says so.
+* Added: Site Health and an admin notice say when the undo history takes more than 500 MB in the database. Nothing is deleted for you.
+
+= 2.6.0 =
 Works with WooCommerce 11.4 and Elementor 4.4.5 without notices, and includes a security update of WordPress's MCP library. No content was lost.
 
 * Fixed: WooCommerce 11.4 no longer shows an admin notice that WPMCP needs an update. WooCommerce asks for version 0.7.2 or later of the MCP Adapter, WordPress's own MCP library, and WPMCP now includes 0.7.4.
@@ -536,6 +542,9 @@ Admin:
 == Upgrade Notice ==
 
 = {{VERSION}} =
+A mistaken undo can be undone, and Site Health warns about a very large undo history.
+
+= 2.6.0 =
 Removes the WooCommerce 11.4 notice that WPMCP needs an update, and includes a security update of the MCP library.
 
 = 2.5.2 =
