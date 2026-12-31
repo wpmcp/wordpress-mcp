@@ -244,6 +244,11 @@ class Opt_In_Settings_Page
                 <?php endforeach; ?>
                 </tbody>
             </table>
+            <?php
+            if (! $network) {
+                (new Hidden_Fields_Section())->render();
+            }
+            ?>
         </div>
         <?php
     }

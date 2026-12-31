@@ -5612,7 +5612,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-post-meta',
             'free',
-            'Read a post\'s meta, either the full map or a single key. Protected meta (a leading underscore, or is_protected_meta) is always skipped',
+            'Read a post\'s meta, either the full map or a single key. Hidden fields (protected meta, a leading underscore) are off by default: they are named, not read, until a site administrator opens one in wp-admin',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5629,13 +5629,14 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/set-post-meta',
             'free',
-            'Set a single meta key/value on a post. Refuses protected meta keys (a leading underscore, or is_protected_meta). Undo: rollback-operation',
+            'Set a single meta key/value on a post. Hidden fields (protected meta, a leading underscore) are refused until a site administrator opens one for editing in wp-admin. Undo: rollback-operation',
             [
                 'type'       => 'object',
                 'properties' => [
                     'post_id'    => [ 'type' => 'integer' ],
                     'key'        => [ 'type' => 'string' ],
-                    'value'      => [ 'type' => 'string' ],
+                    // 'string' first: WordPress takes the first type a value fits.
+                    'value'      => [ 'type' => [ 'string', 'integer', 'number', 'boolean', 'array', 'object' ], 'description' => 'The meta value, any JSON type. When the field holds an array, send the complete array.' ],
                     'session_id' => [ 'type' => 'string' ],
                 ],
                 'required'   => [ 'post_id', 'key' ],

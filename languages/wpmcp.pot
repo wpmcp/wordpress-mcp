@@ -6,7 +6,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-30T12:38:18+00:00\n"
+"POT-Creation-Date: 2026-12-31T08:54:46+00:00\n"
 "Project-Id-Version: WPMCP\n"
 "Report-Msgid-Bugs-To: \n"
 "X-Domain: wpmcp\n"
@@ -19,6 +19,7 @@ msgstr ""
 #: Admin/Ability_Grid_Page.php:107
 #: Admin/Connection/Connection_Ajax.php:57
 #: Admin/Connection_Page.php:108
+#: Admin/Hidden_Fields_Section.php:43
 #: Admin/Opt_In_Settings_Page.php:81
 msgid "Security check failed. Reload the page and try again."
 msgstr ""
@@ -919,6 +920,7 @@ msgstr ""
 
 #: Admin/Connection/Check_View.php:338
 #: Admin/Connection_Page.php:1577
+#: Admin/Hidden_Fields_Section.php:212
 #: Admin/OAuth_Consent_Page.php:232
 msgid "Read only"
 msgstr ""
@@ -2204,6 +2206,107 @@ msgstr ""
 msgid "Auto-generated summary (appended for authorized connections)"
 msgstr ""
 
+#: Admin/Hidden_Fields_Section.php:40
+msgid "You are not allowed to change which hidden fields AI may use."
+msgstr ""
+
+#. translators: %s: field name.
+#: Admin/Hidden_Fields_Section.php:52
+#, php-format
+msgid "%s is closed to AI again."
+msgstr ""
+
+#: Admin/Hidden_Fields_Section.php:57
+msgid "Choose whether AI may only read the field or also edit it."
+msgstr ""
+
+#: Admin/Hidden_Fields_Section.php:60
+msgid "Choose a content type that exists on this site."
+msgstr ""
+
+#: Admin/Hidden_Fields_Section.php:63
+msgid "This is not a hidden field (hidden fields start with an underscore), so it needs no opening here."
+msgstr ""
+
+#: Admin/Hidden_Fields_Section.php:70
+msgid "Nothing was changed. Tick the box to confirm you understand what opening a hidden field means."
+msgstr ""
+
+#. translators: 1: field name, 2: post type name.
+#: Admin/Hidden_Fields_Section.php:77
+#, php-format
+msgid "%1$s is now open to AI on %2$s."
+msgstr ""
+
+#: Admin/Hidden_Fields_Section.php:101
+msgid "Hidden fields"
+msgstr ""
+
+#: Admin/Hidden_Fields_Section.php:103
+msgid "Some plugins keep their content in hidden fields. AI cannot use them through the post meta tools until you open a field here, one field on one content type at a time. Open only what a task needs, and close it when you are done. Only an AI connected with an administrator account can use an opened field."
+msgstr ""
+
+#: Admin/Hidden_Fields_Section.php:106
+msgid "Fields that by their name hold passwords or keys, personal or order data, page builder layouts, code or WordPress's own records can never be opened. The separate read-only database query tool, where your site has it, is not limited by this list."
+msgstr ""
+
+#: Admin/Hidden_Fields_Section.php:115
+#: Admin/Hidden_Fields_Section.php:175
+msgid "Content type"
+msgstr ""
+
+#: Admin/Hidden_Fields_Section.php:116
+#: Privacy/Personal_Data.php:625
+msgid "Field"
+msgstr ""
+
+#: Admin/Hidden_Fields_Section.php:117
+#: Admin/Hidden_Fields_Section.php:188
+msgid "AI may"
+msgstr ""
+
+#: Admin/Hidden_Fields_Section.php:125
+msgid "No hidden field is open to AI."
+msgstr ""
+
+#: Admin/Hidden_Fields_Section.php:137
+#: Admin/Opt_In_Settings_Page.php:208
+msgid "set in code"
+msgstr ""
+
+#: Admin/Hidden_Fields_Section.php:144
+msgid "Close"
+msgstr ""
+
+#: Admin/Hidden_Fields_Section.php:157
+msgid "Your account cannot change this list. It takes an administrator who may post unfiltered HTML (on a network, a super admin)."
+msgstr ""
+
+#: Admin/Hidden_Fields_Section.php:170
+msgid "Open a hidden field"
+msgstr ""
+
+#: Admin/Hidden_Fields_Section.php:177
+#: Admin/Upgrade_Page.php:639
+msgid "Choose"
+msgstr ""
+
+#: Admin/Hidden_Fields_Section.php:184
+msgid "Field name, exactly as the AI gave it"
+msgstr ""
+
+#: Admin/Hidden_Fields_Section.php:195
+msgid "I understand that AI will be able to see, or with editing also change, this plugin's internal data, and that a wrong value can break it. Each edit can be undone."
+msgstr ""
+
+#: Admin/Hidden_Fields_Section.php:198
+msgid "Open this field to AI"
+msgstr ""
+
+#: Admin/Hidden_Fields_Section.php:212
+msgid "Read and edit"
+msgstr ""
+
 #. translators: %s: custom field names.
 #: Admin/History/Change_Summary.php:237
 #, php-format
@@ -2616,10 +2719,6 @@ msgstr ""
 
 #: Admin/Opt_In_Settings_Page.php:188
 msgid "Group"
-msgstr ""
-
-#: Admin/Opt_In_Settings_Page.php:208
-msgid "set in code"
 msgstr ""
 
 #: Admin/Opt_In_Settings_Page.php:212
@@ -3245,10 +3344,6 @@ msgstr ""
 
 #: Admin/Upgrade_Page.php:619
 msgid "Lifetime"
-msgstr ""
-
-#: Admin/Upgrade_Page.php:639
-msgid "Choose"
 msgstr ""
 
 #. translators: 1: site count ("10 sites"), 2: billing ("yearly" or "lifetime").
@@ -4349,10 +4444,6 @@ msgstr ""
 msgid "Indexed object"
 msgstr ""
 
-#: Privacy/Personal_Data.php:625
-msgid "Field"
-msgstr ""
-
 #: Privacy/Personal_Data.php:650
 msgid "WPMCP removed search index rows that held the person's email; rebuilding the index copies the content again only if the site content still holds it."
 msgstr ""
@@ -4413,6 +4504,30 @@ msgstr ""
 
 #: Tools/Elementor/Elementor_Template_Data.php:231
 msgid "Untitled template"
+msgstr ""
+
+#: Tools/Meta/Protected_Meta_Access.php:120
+msgid "Field names may hold only letters, digits, underscores, dashes, dots and colons."
+msgstr ""
+
+#: Tools/Meta/Protected_Meta_Access.php:123
+msgid "This is not a valid post type name."
+msgstr ""
+
+#: Tools/Meta/Protected_Meta_Access.php:127
+msgid "Hidden fields of this content type cannot be opened: it holds orders, personal data, code or internal records, or it has no screen in wp-admin."
+msgstr ""
+
+#: Tools/Meta/Protected_Meta_Access.php:134
+msgid "This field belongs to WordPress, WPMCP, a page builder or an order, so it cannot be opened."
+msgstr ""
+
+#: Tools/Meta/Protected_Meta_Access.php:139
+msgid "This field holds code or a page builder layout, so it cannot be opened."
+msgstr ""
+
+#: Tools/Meta/Protected_Meta_Access.php:142
+msgid "The name of this field says it may hold code, a password or key, or somebody's personal or order data, so it cannot be opened."
 msgstr ""
 
 #: Tools/Security/Hardening_Settings.php:199

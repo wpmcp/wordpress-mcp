@@ -15,7 +15,8 @@ if (! defined('ABSPATH')) {
 
 /**
  * Set a single meta key/value on a post. Refuses protected meta keys (a
- * leading underscore, or is_protected_meta()) via the same Content_Guard
+ * leading underscore, or is_protected_meta()) unless the site owner opened
+ * the key for writing (Protected_Meta_Access), via the same Content_Guard
  * check the Content tools already use for create/update-post meta writes,
  * so the refusal rule stays in one place.
  *
@@ -40,6 +41,13 @@ class Set_Post_Meta
         if (! $post) {
             throw new \InvalidArgumentException('Post not found');
         }
+        // update_post_meta() stores a revision's meta on its parent, past every
+        // check below and outside the undo point.
+        $parent = wp_is_post_revision($post);
+        if (false !== $parent) {
+            // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- post ids, integers.
+            throw new \InvalidArgumentException(sprintf('Post %d is a revision of post %d. Meta belongs to the post itself, so use post_id %d. Nothing was written.', $post_id, $parent, $parent));
+        }
         Content_Guard::assert_not_code_store($post);
 
         if (! isset($args['key']) || '' === (string) $args['key']) {
@@ -48,8 +56,13 @@ class Set_Post_Meta
         $key   = (string) $args['key'];
         $value = $args['value'] ?? '';
 
-        $guard = Content_Guard::check_meta([$key => $value]);
-        if (true !== $guard) {
+        $guard  = Content_Guard::check_meta([$key => $value]);
+        $opened = true !== $guard && Protected_Meta_Access::is_protected($key) && null === Protected_Meta_Access::never_allowed($key, $post->post_type);
+        if ($opened && ! Protected_Meta_Access::can_write($key, $post->post_type)) {
+            // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Post_Write_Refused escapes the message it is given.
+            throw new Post_Write_Refused(Protected_Meta_Access::refusal($key, $post->post_type, Protected_Meta_Access::WRITE, $post_id));
+        }
+        if (true !== $guard && ! $opened) {
             // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Content_Guard escapes the key it interpolates; the rest of the message is plugin literal.
             throw new \InvalidArgumentException($guard);
         }
@@ -66,6 +79,14 @@ class Set_Post_Meta
             throw new Post_Write_Refused($refusal);
         }
 
+        if (is_array($value)) {
+            $this->kses->assert_values([ $stored, self::keys($stored) ], [ $value, self::keys($value) ], 'meta value');
+        }
+        $sent = $value;
+        if ($opened) {
+            $value = Protected_Meta_Access::prepare($value, $key, $post);
+        }
+
         $out = Safe_Mutation::run(
             [
                 'object_type' => 'post',
@@ -79,12 +100,32 @@ class Set_Post_Meta
             }
         );
 
+        $now = get_post_meta($post_id, $key, true);
+
         return [
             'post_id'      => $post_id,
             'key'          => $key,
-            'value'        => get_post_meta($post_id, $key, true),
+            'value'        => $opened ? Secret_Options::mask_option($key, $now) : $now,
             'operation_id' => $out['operation_id'],
             'recoverable'  => true,
-        ];
+        ] + ($opened && $value !== $sent ? [
+            'adjusted' => true,
+            'note'     => 'The stored value differs from the one sent: it was converted or cleaned by the owning plugin\'s own rules. Compare "value" with what you meant to save.',
+        ] : []);
+    }
+
+    /**
+     * Every array key of a value, as text: markup can hide there too.
+     *
+     * @return list<string>
+     */
+    private static function keys(mixed $value): array
+    {
+        $keys = [];
+        foreach (is_array($value) ? $value : [] as $key => $item) {
+            array_push($keys, (string) $key, ...self::keys($item));
+        }
+
+        return $keys;
     }
 }
