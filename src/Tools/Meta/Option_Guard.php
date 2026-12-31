@@ -104,6 +104,9 @@ class Option_Guard
         // let an agent grant itself those operations. Only the admin screen
         // writes them.
         'wpmcp_opt_in_groups',
+        // The hidden fields a person opened to AI (wpmcp-pro#1174,
+        // Protected_Meta_Access::OPTION): only the admin screen writes it.
+        'wpmcp_protected_meta_allowlist',
         // Forced-rollback approvals (wpmcp-pro#225, Rollback_Approval):
         // writing one would let an agent approve its own forced rollback.
         'wpmcp_rollback_approval',

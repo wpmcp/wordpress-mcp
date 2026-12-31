@@ -11,6 +11,37 @@ Two error codes mean a feature is switched off, and they ask for different fixes
 
 Before this split every default-off integration op and `woo-write` op answered `operation_disabled`, and some gates had codes of their own (`wpmcp_bridge_disabled`, `js_gate_closed`, `wpmcp_migration_receive_disabled`, `wpmcp_migration_send_disabled`, `wpmcp_memory_disabled`). They all answer `opt_in_required` now.
 
+## Hidden fields
+
+Many plugins keep their content in protected post meta: custom fields whose name starts with an underscore. `get-post-meta` names those fields but does not read them, and `set-post-meta` refuses to write them, both with `opt_in_required`. The answer tells the AI where a person opens the field and links to the form with the field filled in. The link opens nothing by itself.
+
+A site administrator opens a field under **WPMCP > Opt-in operations > Hidden fields**:
+
+- one exact field on one content type, as **Read only** or **Read and edit**, after ticking a box that says what it means;
+- the account needs `manage_options`, WPMCP management access and `unfiltered_html`, so on a network it takes a super admin;
+- each change made on the screen is recorded in the governance audit log, and **Close** takes the access away again.
+
+In code, the same list comes from a filter:
+
+```php
+add_filter('wpmcp_protected_meta_allowlist', function (array $list): array {
+    $list['sffm-navigation']['_sffm_items'] = 'write'; // or 'read'
+    return $list;
+});
+```
+
+Rules that no setting changes:
+
+- WPMCP's settings tools cannot read or write the list.
+- Page builder layouts, WordPress's and WPMCP's own fields, content types that hold orders, bookings or submissions, and fields whose name says they hold code, a credential or personal data are never opened. This goes by names, so look at what a field holds before you open it.
+- Using an opened field takes an administrator account, and an edit also `unfiltered_html`. Values under credential-like names inside a field are masked.
+- An edit keeps the kind of value the field holds (array or single value), refuses PHP serialized text, and saves an undo point first.
+- Other writers, such as `update-post` and imports, still refuse protected keys.
+
+Simple Floating Menu's buttons and settings (`_sffm_items`, `_sffm_config`) go through that plugin's own cleaning. Other plugins can clean or refuse a value with the `wpmcp_protected_meta_value` filter.
+
+The list covers the post meta tools. The read-only `query` tool, where the site has it, reads the database directly and is not limited by it. Switch that tool off on the Abilities screen if you do not want it.
+
 ## Compact tool surface
 
 wpmcp registers up to 413 tools, depending on licence and active plugins. Some MCP clients cap tool counts outright, and all of them pay token cost for every `tools/list`. **Compact mode** collapses the advertised surface to seven tools: `list-tools`, `get-tool-schema`, `call-tool`, the connection basics `get-connection-info` and `get-site-context`, and the read-only `search` and `fetch` (see [Connect ChatGPT](../connect-chatgpt.md)), while every other tool stays reachable through `call-tool`.

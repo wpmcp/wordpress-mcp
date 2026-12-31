@@ -5612,7 +5612,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/get-post-meta',
             'free',
-            'Read a post\'s meta, either the full map or a single key. Protected meta (a leading underscore, or is_protected_meta) is always skipped',
+            'Read post meta, all or one key. Hidden (_) keys are only named until admin opt-in',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -5629,13 +5629,14 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/set-post-meta',
             'free',
-            'Set a single meta key/value on a post. Refuses protected meta keys (a leading underscore, or is_protected_meta). Undo: rollback-operation',
+            'Set post meta. Hidden (_) keys need admin opt-in. Undo: rollback-operation',
             [
                 'type'       => 'object',
                 'properties' => [
                     'post_id'    => [ 'type' => 'integer' ],
                     'key'        => [ 'type' => 'string' ],
-                    'value'      => [ 'type' => 'string' ],
+                    // 'string' first: WordPress takes the first type a value fits. A list in a list passes as an object.
+                    'value'      => [ 'type' => [ 'string', 'integer', 'number', 'boolean', 'array', 'object' ], 'items' => [ 'type' => [ 'string', 'integer', 'number', 'boolean', 'object', 'null' ] ] ],
                     'session_id' => [ 'type' => 'string' ],
                 ],
                 'required'   => [ 'post_id', 'key' ],
