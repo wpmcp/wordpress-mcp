@@ -154,10 +154,11 @@ if (! defined('ABSPATH')) {
  *  - Issue #698 adds the read-only activity log ops (Activity_Log_Pack):
  *    WP Activity Log and Simple History events listed, with IPs and emails
  *    masked, and read one at a time in full.
- *  - Issue #905 adds the read-only email log ops (Email_Log_Pack): WP Mail
+ *  - Issue #905 adds the email log ops (Email_Log_Pack): WP Mail
  *    Logging, Check and Log Email and Email Log emails listed with
  *    recipients masked and no bodies, and read one at a time with the body
- *    cut and one-time links removed. Resend and delete are not part of it.
+ *    cut and one-time links removed. One email can be sent again to its
+ *    original recipients, off until wpmcp_enable_email_resend.
  *  - Issue #708 adds the paid-tier knowledge base and support desk ops:
  *    BetterDocs docs read, created and edited (BetterDocs_Pack), and
  *    Fluent Support and Awesome Support tickets read with customer emails

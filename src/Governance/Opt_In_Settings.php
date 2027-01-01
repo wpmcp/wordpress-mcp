@@ -108,6 +108,7 @@ final class Opt_In_Settings
             'wpmcp_enable_learndash_learner_write' => [ 'owner' => $i . 'LMS_LearnDash.php', 'destructive' => false ],
             'wpmcp_enable_thrive_apprentice_write' => [ 'owner' => $i . 'LMS_Thrive_Apprentice.php', 'destructive' => false ],
             'wpmcp_enable_smtp_write'              => [ 'owner' => $i . 'SMTP_Pack_Support.php', 'destructive' => true ],
+            'wpmcp_enable_email_resend'            => [ 'owner' => $i . 'Email_Log_Resend.php', 'destructive' => true ], // central-list-ok: Email_Log_Pack is a legacy plugin-data pack, not a module.
             'wpmcp_enable_backup_plugin_run'       => [ 'owner' => $i . 'UpdraftPlus_Status.php', 'destructive' => true ],
             'wpmcp_enable_pretty_links_write'      => [ 'owner' => $i . 'Pretty_Links_Pack.php', 'destructive' => false ],
             'wpmcp_enable_instagram_feed_write'    => [ 'owner' => $i . 'Instagram_Feed_Pack.php', 'destructive' => false ],
@@ -262,6 +263,7 @@ final class Opt_In_Settings
             'wpmcp_enable_learndash_learner_write' => __('LearnDash: learner enrolment and progress', 'wpmcp'),
             'wpmcp_enable_thrive_apprentice_write' => __('Thrive Apprentice: course and lesson writes', 'wpmcp'),
             'wpmcp_enable_smtp_write'              => __('SMTP plugins: send a test email', 'wpmcp'),
+            'wpmcp_enable_email_resend'            => __('Email logs (WP Mail Logging, Check and Log Email, Email Log): send a logged email again to the people it first went to, at most 5 an hour. This sends real email, and a sent email cannot be undone', 'wpmcp'), // central-list-ok: Email_Log_Pack is a legacy plugin-data pack, not a module.
             'wpmcp_enable_backup_plugin_run'       => __('Backup plugins (UpdraftPlus, BackWPup): start a backup', 'wpmcp'),
             'wpmcp_enable_pretty_links_write'      => __('Pretty Links: writes', 'wpmcp'),
             'wpmcp_enable_instagram_feed_write'    => __('Instagram Feed: feed settings and cache clears', 'wpmcp'),
