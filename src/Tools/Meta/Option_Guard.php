@@ -118,6 +118,10 @@ class Option_Guard
         // Package_Origin): deleting a record would let an agent activate
         // what it installed without the install-activation opt-in.
         'wpmcp_pkg_origin',
+        // The hourly count of logged emails sent again (wordpress-mcp#1485,
+        // Email_Resend_Limit::OPTION_PREFIX): deleting or rewriting a row
+        // would let an agent send past the limit.
+        'wpmcp_emaillog_resend_',
         // The Pro chat approval signing secret (wpmcp-pro#292,
         // Approval_Gate::SECRET_OPTION). The 'secret' pattern already covers
         // it, but a site trimming the filterable patterns must not make it

@@ -9,9 +9,10 @@ if (! defined('ABSPATH')) {
 }
 
 /**
- * Email logs (issue #905) on the plugin-data pair, free tier, read only, so
- * it adds no top-level tool and writes nothing: the ops answer "did
- * WordPress send it, and if not why".
+ * Email logs (issue #905) on the plugin-data pair, free tier, so it adds no
+ * top-level tool: the reads answer "did WordPress send it, and if not why",
+ * and one write, off by default, sends a logged email again to its original
+ * recipients (Email_Log_Resend). Nothing here changes a log table.
  *
  * Three free plugins on wordpress.org, each with a log table of its own
  * (read in WP Mail Logging 1.17.1, Check and Log Email 2.0.17 and Email Log
@@ -29,8 +30,8 @@ if (! defined('ABSPATH')) {
  *  - Email Log (EMAIL_LOG_FILE): {prefix}email_log with the same columns
  *    as the upgraded Check and Log Email table (to_email, subject,
  *    message, headers, attachments, sent_date, attachment_name,
- *    ip_address, result, error_message). Its resend is a Pro feature of
- *    that plugin and is not part of this slice.
+ *    ip_address, result, error_message). Its own resend is a Pro feature
+ *    of that plugin and is never called; it records no attachments.
  *
  * Ops: emaillog-list-emails (newest first; filters recipient, subject,
  * status, since, until; page_size and offset), emaillog-email-stats (sent
@@ -262,7 +263,24 @@ final class Email_Log_Pack
                 'validate'     => static fn (array $args): ?array => self::get_refusal($args),
                 'handler'      => static fn (array $args): array => self::get_email($args),
             ],
-        ];
+        ] + self::resend()->definitions($base, $source);
+    }
+
+    /** The resend op over this pack's own readers, so it finds exactly the email emaillog-get-email shows. */
+    private static function resend(): Email_Log_Resend
+    {
+        return new Email_Log_Resend(
+            static fn (array $args): ?Logged_Email => self::logged_email($args),
+            static function (array $args): ?array {
+                $refusal = self::get_refusal($args);
+                return null === $refusal ? null : [ 'code' => $refusal['code'], 'message' => $refusal['message'], 'data' => Typed::map($refusal['data']) ];
+            },
+            static function (array $args): string {
+                $source = self::resolve_source($args);
+                return is_string($source) ? $source : '';
+            },
+            new Email_Resend_Limit(static fn (): int => time())
+        );
     }
 
     // ------------------------------------------------------------------
@@ -415,6 +433,36 @@ final class Email_Log_Pack
         // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $select is built with prepare() and fixed fragments.
         $row = $wpdb->get_row($wpdb->prepare("SELECT {$select} FROM %i e WHERE e.%i = %d", self::table($source), $c['id'], $id), ARRAY_A);
         return is_array($row) ? $row : null;
+    }
+
+    /** @param array<string, mixed> $args */
+    private static function logged_email(array $args): ?Logged_Email
+    {
+        $source = self::resolve_source($args);
+        $row    = is_string($source) ? self::row($source, Typed::int($args['id'] ?? null)) : null;
+        if (! is_string($source) || null === $row) {
+            return null;
+        }
+        $cut = self::fills_column($source, 'to', Typed::str($row['recipient'])) || self::fills_column($source, 'body', Typed::str($row['body']));
+
+        return Logged_Email::from_row($row, $cut, 'check-email' === $source);
+    }
+
+    /** Whether a stored value is as long as its column allows, so the database may have cut it. */
+    private static function fills_column(string $source, string $field, string $value): bool
+    {
+        global $wpdb;
+        /** @var \wpdb $wpdb */
+        $limit = $wpdb->get_col_length(self::table($source), self::SOURCES[ $source ]['columns'][ $field ]);
+        if (is_wp_error($limit)) {
+            return true;
+        }
+        if (! is_array($limit)) {
+            return false;
+        }
+        $length = 'byte' === $limit['type'] ? strlen($value) : self::length($value);
+
+        return $length >= Typed::int($limit['length']);
     }
 
     /** @return array<string, mixed> */
