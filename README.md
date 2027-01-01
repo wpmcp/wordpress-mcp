@@ -223,7 +223,7 @@ Then refresh the MCP servers list in Windsurf.
 
 ChatGPT, Codex, VS Code and other clients: see [Supported AI apps](#supported-ai-apps-claude-code-codex-cursor-chatgpt-claude-desktop) below.
 
-> **WPMCP Pro, 10% off for GitHub users:** use code `WPMCPGIT` at [wpmcp-pro.com/pricing](https://wpmcp-pro.com/pricing?coupon=WPMCPGIT&utm_source=github&utm_medium=referral&utm_content=readme)
+> **WPMCP Pro:** plans and prices at [wpmcp-pro.com/pricing](https://wpmcp-pro.com/pricing?utm_source=github&utm_medium=referral&utm_content=readme)
 
 ## What you can do
 

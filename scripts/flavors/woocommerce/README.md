@@ -110,7 +110,7 @@ Snapshots are per-operation undo, not full-site backups. Keep your backup plugin
 
 WPMCP Pro adds page-builder depth (Elementor, Bricks, Divi), more integrations, custom widget and block building and unlimited undo history (this plugin keeps your last 20 undo points). Pro comes from the checkout on the pricing page, not from GitHub releases.
 
-**[See WPMCP Pro plans](https://wpmcp-pro.com/pricing?coupon=WPMCPGIT&utm_source=github&utm_medium=referral&utm_content=woocommerce_readme)** (code `WPMCPGIT` takes 10% off) | [Full plugin repo: wpmcp/wordpress-mcp](https://github.com/wpmcp/wordpress-mcp)
+**[See WPMCP Pro plans](https://wpmcp-pro.com/pricing?utm_source=github&utm_medium=referral&utm_content=woocommerce_readme)** | [Full plugin repo: wpmcp/wordpress-mcp](https://github.com/wpmcp/wordpress-mcp)
 
 ## Privacy
 

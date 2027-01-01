@@ -14,7 +14,7 @@ if (! defined('ABSPATH')) {
  * strongest upgrade trigger after the admin banner, so the refusal names
  * the plan and carries the same offer the banner does
  * (Pro_Banner::current_offer: the dated lifetime offer inside its window,
- * the evergreen coupon outside it), with tool-refusal as the screen
+ * the plain upgrade link outside it), with tool-refusal as the screen
  * (utm_content inside the campaign window, utm_medium outside it, see
  * Admin\Promotions::utm()) so the pricing page can tell the two apart.
  * The copy is one plain sentence pair an AI client can relay verbatim.
@@ -70,7 +70,9 @@ final class Pro_Refusal
      * One sentence with the link, with a leading space: the lifetime offer
      * ("Until <last day>, Pro for unlimited sites is $<price> once, for
      * life, with code <code>: <url>", all from Admin\Promotions) or the
-     * evergreen one ("<lead> at <url> (code X takes N% off).").
+     * plain one ("<lead> at <url>", plus "(code X takes N% off)." while a
+     * coupon runs). The URL ends the plain sentence with no full stop, so a
+     * client never makes the stop part of the link.
      *
      * @param array{kind: string, coupon: string, url: string, percent: int, price: int, ends: int} $offer
      */
@@ -84,6 +86,10 @@ final class Pro_Refusal
                 $offer['coupon'],
                 $offer['url']
             );
+        }
+
+        if ('' === $offer['coupon']) {
+            return sprintf(' %s at %s', $lead, $offer['url']);
         }
 
         return sprintf(' %s at %s (code %s takes %d%% off).', $lead, $offer['url'], $offer['coupon'], $offer['percent']);

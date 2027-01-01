@@ -131,7 +131,7 @@ final class Promotions
     /**
      * The coupon an in-dashboard checkout carries for $code: the offer's
      * `checkout_code` for SALE and LIFETIME_DEAL, any other code (the
-     * banner's evergreen WPMCP20, a filtered one) unchanged.
+     * banner's filtered one) unchanged.
      */
     public static function checkout_code(string $code): string
     {

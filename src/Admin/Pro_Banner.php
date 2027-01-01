@@ -14,8 +14,8 @@ if (! defined('ABSPATH')) {
  *
  * A free install has no path from wp-admin to the pricing page except the
  * licensing SDK's submenu. This notice is that path: it names what Pro keeps
- * and adds, carries a coupon, and links to the public pricing page with the
- * coupon and UTM parameters so the sale can be attributed to this surface.
+ * and adds, and links to the public pricing page with UTM parameters (and a
+ * coupon, when one is running) so the sale can be attributed to this surface.
  *
  * Deliberately narrow, like Announcements:
  *  - users with the management capability only (issue #479), and never while the licence allows premium
@@ -54,9 +54,13 @@ class Pro_Banner
     /** The dismissal that makes the hide permanent for that user. */
     public const MAX_DISMISSALS = 3;
 
-    /** The default offer. The owner confirms the code exists in Freemius before a release. */
-    public const COUPON  = 'WPMCP20';
-    public const PERCENT = 20;
+    /**
+     * The standing discount: none. An empty coupon leaves the code off the
+     * link and the discount out of the copy. Set both only after the owner
+     * confirms the code is active in Freemius.
+     */
+    public const COUPON  = '';
+    public const PERCENT = 0;
 
     public const PRICING_URL = 'https://wpmcp-pro.com/pricing.html';
 
@@ -128,7 +132,8 @@ class Pro_Banner
      * filtering so a changed coupon is always the one the link carries.
      * Every filtered value is sanitized: the coupon to [A-Za-z0-9_-], the
      * percent to 1..99, the URL through esc_url_raw with the pricing page as
-     * the fallback.
+     * the fallback. Without a valid coupon and percent there is no discount:
+     * coupon '' and percent 0.
      *
      * $medium names the surface the link is on: 'admin-banner' for the
      * notice, 'tool-refusal' when a Pro-only tool call is turned down (see
@@ -226,7 +231,9 @@ class Pro_Banner
     /**
      * The evergreen offer after the wpmcp_pro_banner_offer filter, sanitized:
      * the coupon to [A-Za-z0-9_-], the percent to 1..99, the URL through
-     * esc_url_raw with the pricing page as the fallback.
+     * esc_url_raw with the pricing page as the fallback. The coupon and the
+     * percent stand or fall together, so the copy never names a code without
+     * its discount.
      *
      * @return array{coupon: string, percent: int, base: string}
      */
@@ -245,12 +252,9 @@ class Pro_Banner
         $coupon = isset($offer['coupon']) && is_scalar($offer['coupon'])
             ? (string) preg_replace('/[^A-Za-z0-9_-]/', '', sanitize_text_field((string) $offer['coupon']))
             : '';
-        if ('' === $coupon || strlen($coupon) > 32) {
-            $coupon = self::COUPON;
-        }
-
-        $percent = isset($offer['percent']) && is_numeric($offer['percent']) ? (int) $offer['percent'] : self::PERCENT;
-        if ($percent < 1 || $percent > 99) {
+        $percent = isset($offer['percent']) && is_numeric($offer['percent']) ? (int) $offer['percent'] : 0;
+        if ('' === $coupon || strlen($coupon) > 32 || $percent < 1 || $percent > 99) {
+            $coupon  = self::COUPON;
             $percent = self::PERCENT;
         }
 
@@ -274,7 +278,7 @@ class Pro_Banner
             $medium = 'admin-banner';
         }
 
-        return add_query_arg(['coupon' => $coupon] + Promotions::utm(self::clock(), $medium, 'pro-banner'), $base);
+        return add_query_arg(('' !== $coupon ? ['coupon' => $coupon] : []) + Promotions::utm(self::clock(), $medium, 'pro-banner'), $base);
     }
 
     /**
@@ -472,6 +476,7 @@ class Pro_Banner
             </ul>
             <p class="wpmcp-pro-banner__actions">
                 <a class="button button-primary" href="<?php echo esc_url($offer['url']); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e('See Pro pricing', 'wpmcp'); ?></a>
+                <?php if ('' !== $offer['coupon']) : ?>
                 <span>
                     <?php
                     printf(
@@ -482,6 +487,7 @@ class Pro_Banner
                     );
                     ?>
                 </span>
+                <?php endif; ?>
                 <?php $this->render_dismiss_link($dismiss_url); ?>
             </p>
         </div>
