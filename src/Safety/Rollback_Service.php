@@ -5083,7 +5083,7 @@ class Rollback_Service
                 delete_metadata('post', $object_id, $key);
                 foreach ((array) $values as $v) {
                     // add_metadata() unslashes too; slash so the value lands byte-for-byte.
-                    add_metadata('post', $object_id, $key, self::slash_meta_value(maybe_unserialize($v)));
+                    add_metadata('post', $object_id, $key, self::slash_meta_value(is_string($v) ? maybe_unserialize($v) : $v));
                 }
             }
         });

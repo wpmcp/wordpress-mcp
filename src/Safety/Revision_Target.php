@@ -43,7 +43,7 @@ final class Revision_Target
     /**
      * The refusal when a call to a write tool changes a revision, or null.
      *
-     * @param array<string, mixed> $input
+     * @param array<mixed> $input
      */
     public static function call_refusal(Ability $ability, array $input): ?\WP_Error
     {

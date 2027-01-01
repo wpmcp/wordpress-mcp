@@ -545,12 +545,12 @@ class Content_Guard
     /**
      * Whether the input names the post the ability works on.
      *
-     * @param array<string, mixed> $input
+     * @param array<mixed> $input
      */
     private static function names_primary(array $input): bool
     {
         foreach (self::PRIMARY_KEYS as $key) {
-            if (! empty($input[ $key ])) {
+            if ((bool) ($input[ $key ] ?? false)) {
                 return true;
             }
         }
@@ -572,7 +572,7 @@ class Content_Guard
      * key that names a revision on purpose is left out: that revision is put
      * onto its post, not changed.
      *
-     * @param array<string, mixed> $input
+     * @param array<mixed> $input
      * @return list<int>
      */
     public static function changed_post_ids(\WPMCP\MCP\Ability $a, array $input): array
