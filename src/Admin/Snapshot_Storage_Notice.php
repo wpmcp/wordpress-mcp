@@ -16,7 +16,8 @@ if (! defined('ABSPATH')) {
  * (wpmcp-pro#576), in Site Health and in a notice on the Plugins screen and
  * Agent History. The history is unlimited with Pro, so it
  * can grow for years. Nothing is deleted: how much to keep is the owner's
- * decision, and the text says how to set it.
+ * decision, and it links to the screen that deletes old undo points
+ * (Delete_Undo_Points) and names the filter that sets the number kept.
  *
  * A dismissed notice returns once the history is half as large again.
  * Registered in Plugin by name, so this class is not loaded on every request.
@@ -56,7 +57,7 @@ final class Snapshot_Storage_Notice
             'status'      => $over ? 'recommended' : 'good',
             'badge'       => [ 'label' => __('Performance', 'wpmcp'), 'color' => 'blue' ],
             'description' => '<p>' . esc_html($over ? self::text($size) : __('WPMCP keeps a copy of what each AI change replaced, so the change can be undone.', 'wpmcp')) . '</p>',
-            'actions'     => '',
+            'actions'     => $over ? Delete_Undo_Points::link() : '',
             'test'        => 'wpmcp_undo_history_size',
         ];
     }
@@ -84,9 +85,10 @@ final class Snapshot_Storage_Notice
             return;
         }
         printf(
-            '<div class="notice notice-warning"><p><strong>%s</strong> %s</p><p><a class="button" href="%s">%s</a></p></div>',
+            '<div class="notice notice-warning"><p><strong>%s</strong> %s</p><p>%s <a class="button" href="%s">%s</a></p></div>',
             esc_html__('WPMCP: your undo history takes a lot of database space.', 'wpmcp'),
             esc_html(self::text($size)),
+            wp_kses_post(Delete_Undo_Points::link('button button-primary')),
             esc_url(wp_nonce_url(admin_url('admin-post.php?action=' . self::DISMISS_ACTION), self::DISMISS_ACTION)),
             esc_html__('Dismiss', 'wpmcp')
         );
@@ -123,7 +125,7 @@ final class Snapshot_Storage_Notice
     {
         return sprintf(
             /* translators: 1: size, such as 612 MB. 2: number of undo points. 3: the name of a WordPress filter. */
-            __('It uses %1$s for %2$s undo points. Nothing is deleted for you. To keep fewer, set the number of undo points with the %3$s filter: the oldest ones are then removed at the next AI change, and can no longer be undone.', 'wpmcp'),
+            __('It uses %1$s for %2$s undo points. Nothing is deleted for you. You can delete old undo points on the Agent History screen. To always keep fewer, set the number of undo points with the %3$s filter: the oldest ones are then removed at the next AI change, and can no longer be undone.', 'wpmcp'),
             (string) size_format($size),
             number_format_i18n(Snapshot_Store::row_count()),
             'wpmcp_snapshot_history_limit'

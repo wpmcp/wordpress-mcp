@@ -2927,9 +2927,10 @@ class Rollback_Service
     {
         // Every object the session restores is locked, in one deterministic
         // order, while conflicts are rechecked and the session is undone
-        // (wpmcp-pro#225, Object_Lock).
+        // (wpmcp-pro#225, Object_Lock). So is the session itself, so a site
+        // manager deleting old undo points leaves it alone (wpmcp-pro#1172).
         return Object_Lock::hold(
-            Object_Lock::objects_of_rows(Snapshot_Store::list_by_session($session_id)),
+            array_merge([ [ Object_Lock::SESSION, $session_id ] ], Object_Lock::objects_of_rows(Snapshot_Store::list_by_session($session_id))),
             static function () use ($session_id, $mode, $approval_id): int {
                 try {
                     $count = self::restore_session_locked($session_id, $mode, $approval_id);

@@ -974,6 +974,7 @@ final class Plugin
             add_action('load-plugins.php', [\WPMCP\Admin\Snapshot_Storage_Notice::class, 'on_screen']); // central-list-ok: wpmcp-pro#576
             add_action('load-toplevel_page_wpmcp', [\WPMCP\Admin\Snapshot_Storage_Notice::class, 'on_screen']); // central-list-ok: wpmcp-pro#576
             Management_Access::add_handler('admin_post_wpmcp_dismiss_snapshot_storage', static fn () => \WPMCP\Admin\Snapshot_Storage_Notice::handle_dismiss()); // central-list-ok: wpmcp-pro#576
+            Management_Access::add_handler('admin_post_wpmcp_delete_undo_points', static fn () => \WPMCP\Admin\Delete_Undo_Points::handle()); // central-list-ok: wpmcp-pro#1172
             // In-admin Pro banner: a dismissible pricing-page link for free
             // installs on the Dashboard, the Plugins list and WPMCP screens
             // (wpmcp-pro internal-docs/docs/superpowers/specs/2026-11-01-pro-upgrade-banner.md).
