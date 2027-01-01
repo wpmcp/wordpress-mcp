@@ -61,6 +61,8 @@ class Safe_Mutation
         // waits instead of interleaving. External writers take no part.
         $type = is_string($context['object_type'] ?? null) ? $context['object_type'] : '';
         $id   = $context['object_id'] ?? null;
+        // A revision's id would change its parent, outside this undo point.
+        Revision_Target::assert_target($type, $id);
         if (! Conflict_State::supports($type, $id) || ! (is_int($id) || is_string($id))) {
             return self::run_unlocked($context, $mutation, $verify);
         }

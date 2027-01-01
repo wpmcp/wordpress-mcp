@@ -4997,6 +4997,13 @@ class Rollback_Service
         }
 
         $object_id = (int) $snapshot['object_id'];
+        // An earlier version could take an undo point of a revision. Its own
+        // rows go back (add_metadata(), not add_post_meta(), which would
+        // write the revision's meta over the live post's).
+        $revision_of = (int) wp_is_post_revision($object_id);
+        if ($revision_of > 0) {
+            self::warn(sprintf('Post %1$d is a revision of post %2$d. Only the revision was put back: if the change also reached post %2$d itself, check that post by hand.', $object_id, $revision_of));
+        }
         // The parts of the post the undo restores (its restoration
         // footprint, Conflict_State): null restores the whole post, as an
         // undo point without a scope always did.
@@ -5065,7 +5072,7 @@ class Rollback_Service
         $snapshotted_meta = $plan['restore'];
         $purged_keys      = array_values(array_diff(array_map('strval', array_keys($current_meta)), array_map('strval', array_keys($snapshotted_meta))));
         foreach ($purged_keys as $key) {
-            delete_post_meta($object_id, $key);
+            delete_metadata('post', $object_id, $key);
         }
 
         // Restore snapshotted keys/values exactly as captured, without the
@@ -5073,10 +5080,10 @@ class Rollback_Service
         $meta_filters = self::post_meta_save_filters($object_id, array_map('strval', array_keys($snapshotted_meta)));
         Save_Filters::without($meta_filters, static function () use ($object_id, $snapshotted_meta): void {
             foreach ($snapshotted_meta as $key => $values) {
-                delete_post_meta($object_id, $key);
+                delete_metadata('post', $object_id, $key);
                 foreach ((array) $values as $v) {
-                    // add_post_meta() unslashes too; slash so the value lands byte-for-byte.
-                    add_post_meta($object_id, $key, self::slash_meta_value(maybe_unserialize($v)));
+                    // add_metadata() unslashes too; slash so the value lands byte-for-byte.
+                    add_metadata('post', $object_id, $key, self::slash_meta_value(maybe_unserialize($v)));
                 }
             }
         });
