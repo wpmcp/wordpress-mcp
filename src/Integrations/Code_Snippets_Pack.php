@@ -36,11 +36,12 @@ if (! defined('ABSPATH')) {
  *    rollback puts the row back as it was;
  *  - nothing here ever saves a snippet as active, so Code Snippets never
  *    runs its code on our behalf.
- * Only PHP snippets (global, admin, front-end and single-use scopes) are
- * created, activated or given new code. HTML, CSS and JS snippets take
- * update-snippet changes to their name, description, tags and priority
- * only (issue #881), under the same inactive and unlocked checks; a code
- * change on one is refused.
+ * HTML, CSS and JS snippets are created and given new code under the checks
+ * in Code_Snippet_Types instead of the PHP one: the custom code injection
+ * opt-in, unfiltered_html and, for CSS and JS, a licensed Code Snippets Pro
+ * (wpmcp-pro#987, #988, #989). Their name, description, tags and priority
+ * need none of that (issue #881). Only PHP snippets are activated here; a
+ * person switches the others on in Code Snippets.
  *
  * Every write is snapshotted as a 'code_snippet' row image first
  * (Code_Snippet_Snapshot), so rollback-operation restores the row exactly,
@@ -127,26 +128,26 @@ final class Code_Snippets_Pack
             ],
             'code-snippets-create-snippet'     => $base + [
                 'mode'         => 'write',
-                'description'  => 'Create a PHP snippet in Code Snippets, always inactive; code failing the static check is refused. Snapshotted; rollback deletes it',
+                'description'  => 'Create a Code Snippets snippet, always inactive; the scope sets its type (default global, PHP). PHP failing the static check is refused. HTML (*content), CSS (*-css) and JS (*-js) need wpmcp_allow_js_injection and unfiltered_html; CSS and JS also need Code Snippets Pro. Snapshotted; rollback deletes it',
                 'input_schema' => [
                     'type'       => 'object',
                     'properties' => [
                         'name'        => [ 'type' => 'string', 'minLength' => 1, 'maxLength' => 200 ],
                         'code'        => [ 'type' => 'string', 'minLength' => 1 ],
                         'description' => [ 'type' => 'string' ],
-                        'scope'       => [ 'type' => 'string', 'enum' => self::PHP_SCOPES ],
+                        'scope'       => [ 'type' => 'string', 'enum' => array_merge(self::PHP_SCOPES, Code_Snippet_Types::scopes()) ],
                         'tags'        => [ 'type' => 'array', 'items' => [ 'type' => 'string', 'maxLength' => 100 ] ],
                         'priority'    => [ 'type' => 'integer', 'minimum' => 0, 'maximum' => 32767 ],
                     ],
                     'required'   => [ 'name', 'code' ],
                 ],
-                'validate'     => static fn (array $args): ?array => self::access_refusal() ?? self::code_refusal((string) $args['code'], 'create the snippet'),
+                'validate'     => static fn (array $args): ?array => self::access_refusal() ?? self::create_refusal($args),
                 'snapshot'     => static fn (): array => [ 'object_type' => Code_Snippet_Snapshot::TYPE, 'object_id' => 0 ],
                 'handler'      => static fn (array $args, array $context): array => self::create($args, (string) ($context['operation_id'] ?? '')),
             ],
             'code-snippets-update-snippet'     => $base + [
                 'mode'         => 'write',
-                'description'  => 'Change an inactive snippet\'s name, description, tags or priority (any type) or a PHP snippet\'s code; new code must pass the static check. Active snippets are refused (deactivate first). Snapshotted',
+                'description'  => 'Change an inactive snippet\'s name, description, tags, priority or code; new code must pass the same checks as create-snippet for its type. Active snippets are refused (deactivate first). Snapshotted',
                 'input_schema' => [
                     'type'          => 'object',
                     'properties'    => [
@@ -227,7 +228,11 @@ final class Code_Snippets_Pack
         return $out;
     }
 
-    /** A snippet as returned: no code. */
+    /**
+     * A snippet as returned: no code.
+     *
+     * @return array{id: int, name: string, type: string, scope: string, status: string, tags: list<string>, priority: int, locked: bool, modified: string}
+     */
     public static function view(object $snippet): array
     {
         $status = ! empty($snippet->trashed) ? 'trashed' : (! empty($snippet->active) ? 'active' : 'inactive');
@@ -271,8 +276,7 @@ final class Code_Snippets_Pack
         if ('' !== $operation) {
             Snapshot_Store::update_snapshot($operation, Code_Snippet_Snapshot::created($id));
         }
-        $stored = self::find($id);
-        return [ 'snippet' => self::view($stored), 'validation' => Php_Snippet_Validator::validate((string) $stored->code) ];
+        return self::written($id);
     }
 
     private static function update(array $args, string $operation): array
@@ -292,6 +296,12 @@ final class Code_Snippets_Pack
             $snippet->desc = wp_kses_post((string) $args['description']);
         }
         if (isset($args['code'])) {
+            // The type may have changed since validate(), and each type has its own checks.
+            $refusal = self::type_code_refusal(self::view($snippet)['type'], self::text($args, 'code'), 'update the snippet');
+            if (null !== $refusal) {
+                self::void($operation);
+                throw new Operation_Refused($refusal['code'], $refusal['message']);
+            }
             $snippet->code = (string) $args['code'];
         }
         if (isset($args['tags'])) {
@@ -307,10 +317,23 @@ final class Code_Snippets_Pack
             self::void($operation);
             throw new Operation_Refused('write_failed', 'Code Snippets did not save the snippet.');
         }
-        $stored = self::find($id);
-        $out    = [ 'snippet' => self::view($stored) ];
-        if ('php' === (string) $stored->type) {
-            $out['validation'] = Php_Snippet_Validator::validate((string) $stored->code);
+        return self::written($id);
+    }
+
+    /**
+     * What a create or update returns: the stored snippet, and for PHP its static check report.
+     *
+     * @return array<string, mixed>
+     */
+    private static function written(int $id): array
+    {
+        $read = self::get($id);
+        $view = self::view(self::find($id));
+        $out  = [ 'snippet' => $view ];
+        if ('php' === $view['type']) {
+            $out['validation'] = $read['validation'];
+        } else {
+            $out['note'] = 'The snippet is inactive. WPMCP activates PHP snippets only, so a person switches this one on in Code Snippets.';
         }
         return $out;
     }
@@ -358,11 +381,7 @@ final class Code_Snippets_Pack
         if (null !== $refusal) {
             return $refusal;
         }
-        $snippet = self::lookup($id);
-        if (null !== $snippet && ! empty($snippet->locked)) {
-            return [ 'code' => 'snippet_locked', 'message' => sprintf('Snippet %d is locked in Code Snippets.', $id), 'data' => [ 'id' => $id ] ];
-        }
-        return null;
+        return self::locked_refusal($id);
     }
 
     /** The snippet with this id, read through Code Snippets (fresh), or null. */
@@ -421,43 +440,68 @@ final class Code_Snippets_Pack
         return null;
     }
 
-    /** Refusal for a snippet these ops do not write (not PHP, or locked), or null. */
+    /** Refusal for a snippet activate-snippet does not take (not PHP, or locked), or null. */
     public static function writable_refusal(int $id): ?array
     {
+        $type = self::type($id);
+        if ('' !== $type && 'php' !== $type) {
+            return [ 'code' => 'unsupported_snippet_type', 'message' => sprintf('Snippet %d has type "%s"; only PHP snippets are activated here. A person can switch it on in Code Snippets.', $id, $type), 'data' => [ 'id' => $id ] ];
+        }
+        return self::locked_refusal($id);
+    }
+
+    /** The type of the snippet with this id, or '' when there is none. */
+    private static function type(int $id): string
+    {
         $snippet = self::lookup($id);
-        if (null === $snippet) {
-            return null;
-        }
-        if ('php' !== (string) $snippet->type) {
-            return [ 'code' => 'unsupported_snippet_type', 'message' => sprintf('Snippet %d has type "%s"; only PHP snippets are written here.', $id, (string) $snippet->type), 'data' => [ 'id' => $id ] ];
-        }
-        if (! empty($snippet->locked)) {
-            return [ 'code' => 'snippet_locked', 'message' => sprintf('Snippet %d is locked in Code Snippets.', $id), 'data' => [ 'id' => $id ] ];
-        }
-        return null;
+        return null === $snippet ? '' : self::view($snippet)['type'];
+    }
+
+    /** @return array{code: string, message: string, data: array<string, mixed>}|null */
+    private static function locked_refusal(int $id): ?array
+    {
+        $snippet = self::lookup($id);
+        return null !== $snippet && self::view($snippet)['locked']
+            ? [ 'code' => 'snippet_locked', 'message' => sprintf('Snippet %d is locked in Code Snippets.', $id), 'data' => [ 'id' => $id ] ]
+            : null;
     }
 
     /**
-     * Refusal for an update-snippet write (issue #881): a PHP snippet must be
-     * writable; any other type takes only its details (name, description,
-     * tags, priority), so new code on it is refused, as is a locked one.
+     * Refusal for a create-snippet write, or null.
+     *
+     * @param array<array-key, mixed> $args
+     * @return array{code: string, message: string, data: array<string, mixed>}|null
      */
-    private static function details_refusal(int $id, bool $with_code): ?array
+    private static function create_refusal(array $args): ?array
     {
-        $snippet = self::lookup($id);
-        if (null === $snippet || 'php' === (string) $snippet->type) {
-            return self::writable_refusal($id);
+        $scope = self::text($args, 'scope', 'global');
+        // Code Snippets turns a scope it does not know into global, which would make this code PHP.
+        if (! Code_Snippet_Types::known($scope)) {
+            return [ 'code' => 'code_snippets_unsupported', 'message' => sprintf('This Code Snippets version has no "%s" scope.', $scope), 'data' => [ 'scope' => $scope ] ];
         }
-        if ($with_code) {
-            return [ 'code' => 'unsupported_snippet_type', 'message' => sprintf('Snippet %d has type "%s"; code is the PHP-only field, so drop code to change its name, description, tags or priority.', $id, (string) $snippet->type), 'data' => [ 'id' => $id, 'field' => 'code' ] ];
-        }
-        if (! empty($snippet->locked)) {
-            return [ 'code' => 'snippet_locked', 'message' => sprintf('Snippet %d is locked in Code Snippets.', $id), 'data' => [ 'id' => $id ] ];
-        }
-        return null;
+        return self::type_code_refusal(Code_Snippet_Types::of($scope), self::text($args, 'code'), 'create the snippet');
     }
 
-    /** Refusal when PHP code is too large or fails the static check, or null. */
+    /**
+     * Refusal for code of this snippet type, or null: each type has its own checks.
+     *
+     * @return array{code: string, message: string, data: array<string, mixed>}|null
+     */
+    private static function type_code_refusal(string $type, string $code, string $what): ?array
+    {
+        if ('php' === $type) {
+            return self::code_refusal($code, $what);
+        }
+        return Code_Snippet_Types::covers($type)
+            ? Code_Snippet_Types::refusal($type, $code, $what)
+            : [ 'code' => 'unsupported_snippet_type', 'message' => sprintf('Refusing to %s: the code of a "%s" snippet is not written here.', $what, $type), 'data' => [ 'field' => 'code' ] ];
+    }
+
+    /**
+     * Refusal when PHP code is too large or fails the static check, or null.
+     *
+     * @return array{code: string, message: string, data: array<string, mixed>}|null
+     */
     public static function code_refusal(string $code, string $what): ?array
     {
         if (strlen($code) > Php_Snippet_Store::max_code_bytes()) {
@@ -479,9 +523,20 @@ final class Code_Snippets_Pack
         $id = (int) $args['id'];
         return self::access_refusal()
             ?? self::missing_refusal($id)
-            ?? self::details_refusal($id, isset($args['code']))
+            ?? self::locked_refusal($id)
             ?? self::state_refusal($id, false)
-            ?? (isset($args['code']) ? self::code_refusal((string) $args['code'], 'update the snippet') : null);
+            ?? (isset($args['code']) ? self::type_code_refusal(self::type($id), self::text($args, 'code'), 'update the snippet') : null);
+    }
+
+    /**
+     * A text argument; the input schema has already checked its type.
+     *
+     * @param array<array-key, mixed> $args
+     */
+    private static function text(array $args, string $key, string $default = ''): string
+    {
+        $value = $args[ $key ] ?? null;
+        return is_string($value) ? $value : $default;
     }
 
     /** Void this operation's undo point: the write it guarded did not happen. */
