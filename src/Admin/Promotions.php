@@ -9,135 +9,111 @@ if (! defined('ABSPATH')) {
 }
 
 /**
- * The dated Pro offers, defined once.
+ * The dated Pro offer, defined once. None is configured.
  *
- * Every surface that mentions a running offer (the Pro banner, the Pro-only
- * tool refusal and the upgrade page) reads its codes, its window and its
- * quoted prices from here, so a sale is one edit and every surface switches
- * on and off at the same second.
+ * Every surface that can mention an offer (the Pro banner, the Pro-only tool
+ * refusal and the upgrade page) reads its codes, its window and its quoted
+ * prices from OFFER, so an offer is one edit and every surface switches on
+ * and off at the same second. With no offer, each shows list prices only.
  *
- * Source of truth for the terms: the Freemius coupons themselves, mirrored by
- * wpmcp-marketing src/consts.ts (SALE and DECEMBER_OFFER). The owner confirms
- * each coupon exists in Freemius, with the same code, discount and end date,
- * before a release ships it. Dates are UTC instants and both ends are
- * inclusive. The Pro banner (Pro_Banner::CAMPAIGN) and the Pro-only tool
- * refusal read the same constants, so all three switch on the same second.
+ * To run one, set OFFER to an array of the Offer shape below. Create its
+ * coupons in Freemius first, with the same code, discount and end date: they
+ * are the source of truth. Dates are UTC instants, both ends inclusive.
  *
- * In-dashboard checkouts (the upgrade page's plan cards, which open
- * Freemius Checkout straight from wp-admin) carry each offer's
- * `checkout_code` instead of its public code: a Freemius coupon with the same
- * terms that only those links use. Freemius echoes nothing else from a
- * checkout back in its webhook, so the code is how the wpmcp-pro.com purchase
- * tracker tells a wp-admin purchase from a website checkout and never joins
- * it to a website visitor's session.
- *
- * Links from wp-admin to wpmcp-pro.com take their utm_* values from utm(), so
- * every surface is attributed the same way during the campaign.
+ * - `sale`: a percent off the first payment of every plan.
+ * - `lifetime`: a fixed amount (`list_price` less `price`, whole US dollars)
+ *   off one card, which wins over `sale` there. `annual_price` is the yearly
+ *   plan for the same sites, which the banner compares it with. `licenses` 0
+ *   means unlimited. The banner quotes these prices; the upgrade page takes
+ *   the amount off the live list price.
+ * - `checkout_code`: a second coupon with the same terms that only
+ *   in-dashboard checkouts use. Freemius echoes nothing else back, so it is
+ *   how the website's purchase tracker tells a wp-admin purchase from a
+ *   website checkout.
+ * - `utm_campaign`: on links to wpmcp-pro.com inside the window (utm()).
  *
  * The off-directory flavors strip this file with the upgrade page
  * (scripts/flavors/wporg/policy.php).
+ *
+ * @phpstan-type Offer array{starts_at: string, ends_at: string, utm_campaign: string, sale: array{code: string, checkout_code: string, percent: int}, lifetime: array{code: string, checkout_code: string, price: int, list_price: int, annual_price: int, cycle: string, licenses: int}}
  */
 final class Promotions
 {
-    /** The December campaign window, both offers: first and last second, UTC. */
-    public const STARTS_AT = '2026-12-02T00:00:00Z';
-    public const ENDS_AT   = '2026-12-31T23:59:59Z';
+    /** @var Offer|null The offer, or null for none. */
+    private const OFFER = null;
 
-    /** utm_campaign on links to wpmcp-pro.com inside the campaign window. */
-    public const UTM_CAMPAIGN = 'yearend2026';
+    /** @var Offer|null Test seam: a made-up offer. Guarded by WPMCP_TESTING. */
+    private static ?array $offer_for_tests = null;
 
-    /**
-     * A percent off the first payment of every Pro plan, annual and
-     * lifetime alike (Freemius coupon 123195). `checkout_code` is the same
-     * offer for in-dashboard checkouts (Freemius coupon 123260).
-     */
-    public const SALE = [
-        'code'          => 'YEAREND20',
-        'checkout_code' => 'YEAREND20WP',
-        'percent'       => 20,
-        'starts_at'     => self::STARTS_AT,
-        'ends_at'       => self::ENDS_AT,
-    ];
+    /** @param Offer|null $offer */
+    public static function set_offer_for_tests(?array $offer): void
+    {
+        if (! defined('WPMCP_TESTING') || true !== constant('WPMCP_TESTING')) {
+            return;
+        }
+        self::$offer_for_tests = $offer;
+    }
 
     /**
-     * A fixed amount off one card: the lifetime licence for unlimited sites
-     * (Freemius coupon 120232, `list_price` - `price` US dollars off;
-     * `checkout_code` is the same offer for in-dashboard checkouts, Freemius
-     * coupon 123261).
-     * `annual_price` is the yearly plan for the same sites, which the banner
-     * compares it with. Where it overlaps SALE it wins on its card, as the
-     * bigger discount. `licenses` 0 means unlimited, as Freemius sends null
-     * for it.
-     *
-     * The banner, which loads nothing from Freemius on every admin screen,
-     * quotes these whole-dollar prices; the upgrade page loads the live list
-     * price and takes the coupon's amount off it, so it always shows what
-     * the checkout will charge.
-     */
-    public const LIFETIME_DEAL = [
-        'code'          => 'LIFETIME199',
-        'checkout_code' => 'LIFETIME199WP',
-        'price'         => 199,
-        'list_price'    => 298,
-        'annual_price'  => 149,
-        'cycle'         => 'lifetime',
-        'licenses'      => 0,
-        'starts_at'     => self::STARTS_AT,
-        'ends_at'       => self::ENDS_AT,
-    ];
-
-    /**
-     * SALE with its window as timestamps, while $now is inside it.
+     * The sale with its window as timestamps, while $now is inside it.
      *
      * @return array{code: string, percent: int, starts: int, ends: int}|null
      */
     public static function sale(int $now): ?array
     {
-        $window = self::window(self::SALE['starts_at'], self::SALE['ends_at']);
-        if (null === $window || $now < $window[0] || $now > $window[1]) {
+        $running = self::running($now);
+        if (null === $running) {
             return null;
         }
 
         return [
-            'code'    => self::SALE['code'],
-            'percent' => self::SALE['percent'],
-            'starts'  => $window[0],
-            'ends'    => $window[1],
+            'code'    => $running['offer']['sale']['code'],
+            'percent' => $running['offer']['sale']['percent'],
+            'starts'  => $running['starts'],
+            'ends'    => $running['ends'],
         ];
     }
 
     /**
-     * LIFETIME_DEAL with its window as timestamps, while $now is inside it.
+     * The lifetime deal with its window as timestamps, while $now is inside it.
      *
-     * @return array{code: string, amount_off: int, cycle: string, licenses: int, starts: int, ends: int}|null
+     * @return array{code: string, amount_off: int, price: int, list_price: int, annual_price: int, cycle: string, licenses: int, starts: int, ends: int}|null
      */
     public static function lifetime_deal(int $now): ?array
     {
-        $window = self::window(self::LIFETIME_DEAL['starts_at'], self::LIFETIME_DEAL['ends_at']);
-        if (null === $window || $now < $window[0] || $now > $window[1]) {
+        $running = self::running($now);
+        if (null === $running) {
             return null;
         }
+        $deal = $running['offer']['lifetime'];
 
         return [
-            'code'       => self::LIFETIME_DEAL['code'],
-            'amount_off' => self::LIFETIME_DEAL['list_price'] - self::LIFETIME_DEAL['price'],
-            'cycle'      => self::LIFETIME_DEAL['cycle'],
-            'licenses'   => self::LIFETIME_DEAL['licenses'],
-            'starts'     => $window[0],
-            'ends'       => $window[1],
+            'code'         => $deal['code'],
+            'amount_off'   => $deal['list_price'] - $deal['price'],
+            'price'        => $deal['price'],
+            'list_price'   => $deal['list_price'],
+            'annual_price' => $deal['annual_price'],
+            'cycle'        => $deal['cycle'],
+            'licenses'     => $deal['licenses'],
+            'starts'       => $running['starts'],
+            'ends'         => $running['ends'],
         ];
     }
 
     /**
      * The coupon an in-dashboard checkout carries for $code: the offer's
-     * `checkout_code` for SALE and LIFETIME_DEAL, any other code (the
-     * banner's filtered one) unchanged.
+     * `checkout_code` for its own codes, any other code (the banner's
+     * filtered one) unchanged.
      */
     public static function checkout_code(string $code): string
     {
-        foreach ([self::SALE, self::LIFETIME_DEAL] as $offer) {
-            if (0 === strcasecmp($code, $offer['code'])) {
-                return $offer['checkout_code'];
+        $offer = self::offer();
+        if (null === $offer) {
+            return $code;
+        }
+        foreach ([$offer['sale'], $offer['lifetime']] as $coupon) {
+            if (0 === strcasecmp($code, $coupon['code'])) {
+                return $coupon['checkout_code'];
             }
         }
 
@@ -147,24 +123,24 @@ final class Promotions
     /**
      * The utm_* values for a link from wp-admin to wpmcp-pro.com.
      *
-     * Inside the campaign window: source wp-admin, medium plugin, campaign
-     * UTM_CAMPAIGN and the screen as utm_content, so every wp-admin surface
-     * reports as one channel with the screen as its detail. Outside it, the
-     * values these links always carried: source plugin, the screen as the
-     * medium, $campaign (the surface's own campaign name).
+     * While an offer runs: source wp-admin, medium plugin, the offer's
+     * campaign and the screen as utm_content, so every wp-admin surface
+     * reports as one channel with the screen as its detail. Otherwise:
+     * source plugin, the screen as the medium, $campaign (the surface's own
+     * campaign name).
      *
      * @param string $screen   The surface: admin-banner, tool-refusal, upgrade-page, plugins-list, freemius-menu.
-     * @param string $campaign utm_campaign outside the window.
+     * @param string $campaign utm_campaign while no offer runs.
      * @return array<string, string>
      */
     public static function utm(int $now, string $screen, string $campaign): array
     {
-        $window = self::window(self::STARTS_AT, self::ENDS_AT);
-        if (null !== $window && $now >= $window[0] && $now <= $window[1]) {
+        $running = self::running($now);
+        if (null !== $running) {
             return [
                 'utm_source'   => 'wp-admin',
                 'utm_medium'   => 'plugin',
-                'utm_campaign' => self::UTM_CAMPAIGN,
+                'utm_campaign' => $running['offer']['utm_campaign'],
                 'utm_content'  => $screen,
             ];
         }
@@ -172,12 +148,22 @@ final class Promotions
         return ['utm_source' => 'plugin', 'utm_medium' => $screen, 'utm_campaign' => $campaign];
     }
 
-    /** @return array{0: int, 1: int}|null The window as UTC timestamps, or null when a date does not parse. */
-    private static function window(string $starts_at, string $ends_at): ?array
+    /** @return Offer|null */
+    private static function offer(): ?array
     {
-        $start = strtotime($starts_at);
-        $end   = strtotime($ends_at);
+        return null !== self::$offer_for_tests ? self::$offer_for_tests : self::OFFER;
+    }
 
-        return false === $start || false === $end || $end < $start ? null : [$start, $end];
+    /** @return array{offer: Offer, starts: int, ends: int}|null The offer while $now is inside its window; null also when a date does not parse. */
+    private static function running(int $now): ?array
+    {
+        $offer = self::offer();
+        if (null === $offer) {
+            return null;
+        }
+        $starts = strtotime($offer['starts_at']);
+        $ends   = strtotime($offer['ends_at']);
+
+        return false === $starts || false === $ends || $now < $starts || $now > $ends ? null : ['offer' => $offer, 'starts' => $starts, 'ends' => $ends];
     }
 }

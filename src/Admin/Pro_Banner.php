@@ -30,7 +30,7 @@ if (! defined('ABSPATH')) {
  * Elementor or Bricks site reads what Pro adds for that builder. Only the
  * copy changes; the screens, the coupon and the dismiss rules do not.
  *
- * A dated offer (CAMPAIGN) replaces the evergreen copy inside its window:
+ * A dated offer (Promotions; none is configured) replaces the evergreen copy inside its window:
  * the banner leads with a lifetime deal and its own coupon, and outside the
  * window it falls back by itself to the evergreen offer. A user who
  * snoozed the evergreen banner before the window opened sees the dated
@@ -63,33 +63,6 @@ class Pro_Banner
     public const PERCENT = 0;
 
     public const PRICING_URL = 'https://wpmcp-pro.com/pricing.html';
-
-    /**
-     * The dated offer, as the banner reads it.
-     *
-     * Inside starts_at to ends_at (UTC, both inclusive) the banner leads
-     * with the lifetime deal: `coupon` takes the lifetime price for
-     * unlimited sites from `list_price` to `price`, compared with
-     * `annual_price`, the yearly plan for the same sites. A secondary link
-     * carries `sale_coupon` (`sale_percent` off the first payment of any
-     * plan). Prices are whole US dollars.
-     *
-     * Every value comes from Admin\Promotions, the one place the campaign's
-     * codes, window and quoted prices are written, so this banner, the
-     * Pro-only tool refusal (which reads current_offer()) and the upgrade
-     * page switch on the same second.
-     */
-    public const CAMPAIGN = [
-        'starts_at'    => Promotions::LIFETIME_DEAL['starts_at'],
-        'ends_at'      => Promotions::LIFETIME_DEAL['ends_at'],
-        'coupon'       => Promotions::LIFETIME_DEAL['code'],
-        'price'        => Promotions::LIFETIME_DEAL['price'],
-        'list_price'   => Promotions::LIFETIME_DEAL['list_price'],
-        'annual_price' => Promotions::LIFETIME_DEAL['annual_price'],
-        'sale_coupon'  => Promotions::SALE['code'],
-        'sale_percent' => Promotions::SALE['percent'],
-        'anchor'       => Promotions::LIFETIME_DEAL['cycle'],
-    ];
 
     /** Exact screen ids the banner renders on, before the filter. */
     private const SCREENS = ['dashboard', 'plugins', 'toplevel_page_wpmcp'];
@@ -160,7 +133,7 @@ class Pro_Banner
      * offer inside its window (kind 'lifetime', `price` in whole dollars,
      * `ends` its last second), else the filtered evergreen offer (kind
      * 'percent'). Both come from campaign() and offer(), so the window is
-     * defined once, in CAMPAIGN.
+     * defined once, in Promotions.
      *
      * @return array{kind: string, coupon: string, url: string, percent: int, price: int, ends: int}
      */
@@ -200,32 +173,25 @@ class Pro_Banner
      */
     public static function campaign(string $medium = 'admin-banner'): ?array
     {
-        $window = self::campaign_window();
-        if (null === $window) {
+        $deal = Promotions::lifetime_deal(self::clock());
+        $sale = Promotions::sale(self::clock());
+        if (null === $deal || null === $sale) {
             return null;
         }
 
         $base = self::filtered_offer()['base'];
 
         return [
-            'coupon'       => self::CAMPAIGN['coupon'],
-            'price'        => self::CAMPAIGN['price'],
-            'list_price'   => self::CAMPAIGN['list_price'],
-            'annual_price' => self::CAMPAIGN['annual_price'],
-            'sale_coupon'  => self::CAMPAIGN['sale_coupon'],
-            'sale_percent' => self::CAMPAIGN['sale_percent'],
-            'ends'         => $window[1],
-            'url'          => self::link($base, self::CAMPAIGN['coupon'], $medium) . '#' . rawurlencode(self::CAMPAIGN['anchor']),
-            'sale_url'     => self::link($base, self::CAMPAIGN['sale_coupon'], $medium),
+            'coupon'       => $deal['code'],
+            'price'        => $deal['price'],
+            'list_price'   => $deal['list_price'],
+            'annual_price' => $deal['annual_price'],
+            'sale_coupon'  => $sale['code'],
+            'sale_percent' => $sale['percent'],
+            'ends'         => $deal['ends'],
+            'url'          => self::link($base, $deal['code'], $medium) . '#' . rawurlencode($deal['cycle']),
+            'sale_url'     => self::link($base, $sale['code'], $medium),
         ];
-    }
-
-    /** @return array{0: int, 1: int}|null The deal's window as UTC timestamps while the clock is inside it, else null. */
-    private static function campaign_window(): ?array
-    {
-        $deal = Promotions::lifetime_deal(self::clock());
-
-        return null === $deal ? null : [$deal['starts'], $deal['ends']];
     }
 
     /**
@@ -411,8 +377,8 @@ class Pro_Banner
         // A snooze from before the dated offer opened does not cover it: the
         // user dismissed a different offer. Their next dismissal is dated
         // inside the window, so after one showing the normal rules apply.
-        $window = null !== self::campaign() ? self::campaign_window() : null;
-        if (null !== $window && $state['dismissed_at'] < $window[0]) {
+        $deal = Promotions::lifetime_deal(self::clock());
+        if (null !== $deal && $state['dismissed_at'] < $deal['starts']) {
             return false;
         }
 
@@ -496,7 +462,7 @@ class Pro_Banner
 
     /**
      * The dated offer: a lifetime deal that leads, with the yearly sale code
-     * as a secondary link. The math comes from CAMPAIGN: the saving is list
+     * as a secondary link. The math comes from Promotions: the saving is list
      * price less offer price, and the years compared are the smallest whole
      * number of yearly payments that costs more than the offer.
      *

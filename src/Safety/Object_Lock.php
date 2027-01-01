@@ -42,6 +42,9 @@ final class Object_Lock
     /** Seconds a write waits for another WPMCP write of the same object. */
     public const WAIT = 10;
 
+    /** The object type under which a session undo locks its session id, so its undo points are not deleted while it runs. */
+    public const SESSION = 'undo_session';
+
     /** @var array<string, int> Lock name => how many nested holds this request has. */
     private static array $held = [];
 
@@ -79,10 +82,11 @@ final class Object_Lock
      * lock this call took is released again before Object_Locked is thrown.
      *
      * @param array<int, array{0: string, 1: int|string}> $objects
+     * @param int|null $wait Seconds to wait for each lock; null for the site's own wait.
      * @return array<int, string> The names taken, for release().
      * @throws Object_Locked
      */
-    public static function acquire(array $objects): array
+    public static function acquire(array $objects, ?int $wait = null): array
     {
         $db    = self::db();
         $names = [];
@@ -91,9 +95,11 @@ final class Object_Lock
         }
         ksort($names, SORT_STRING);
 
-        $wait_filtered = apply_filters('wpmcp_object_lock_wait', self::WAIT);
-        $wait          = max(0, is_numeric($wait_filtered) ? (int) $wait_filtered : self::WAIT);
-        $taken         = [];
+        if (null === $wait) {
+            $wait_filtered = apply_filters('wpmcp_object_lock_wait', self::WAIT);
+            $wait          = max(0, is_numeric($wait_filtered) ? (int) $wait_filtered : self::WAIT);
+        }
+        $taken = [];
         foreach ($names as $name => $object) {
             if (isset(self::$held[ $name ])) {
                 ++self::$held[ $name ];

@@ -516,6 +516,48 @@
 	font-size: 13px;
 }
 
+/* Delete old undo points. */
+
+.wpmcp-history__purge {
+	max-width: 70ch;
+	margin: 40px 0 0;
+	padding: 24px 0 0;
+	border-top: 1px solid var(--wpmcp-line);
+	scroll-margin-top: 46px;
+}
+
+.wpmcp-history__purge:focus-visible {
+	outline: 2px solid var(--wpmcp-teal);
+	outline-offset: 6px;
+}
+
+.wpmcp-history .wpmcp-history__purge h2,
+.wpmcp-history .wpmcp-history__purge h3 {
+	margin: 0 0 8px;
+	color: var(--wpmcp-ink);
+	font-size: 16px;
+	font-weight: 600;
+}
+
+.wpmcp-history .wpmcp-history__purge label {
+	color: var(--wpmcp-ink);
+	font-weight: 500;
+}
+
+.wpmcp-history__purge-preview {
+	margin-top: 18px;
+	padding: 18px 20px;
+	background: #fff;
+	border: 1px solid var(--wpmcp-line);
+	border-radius: 16px;
+}
+
+.wpmcp-history .button.wpmcp-history__purge-delete {
+	margin-right: 10px;
+	border-color: #a11a2e;
+	color: #a11a2e;
+}
+
 /* Narrow screens. */
 
 @media (max-width: 960px) {

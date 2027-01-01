@@ -1356,8 +1356,43 @@ class Snapshot_Store
         }
     }
 
-    /** @param array<string, int> $counts session_id => rows about to be deleted */
-    private static function record_pruned_sessions(array $counts): void
+    /**
+     * After undo points were deleted by age: a session with none left keeps
+     * only its mark in the filter, which still explains an empty rollback. Its
+     * exact count goes, since a connection that comes back writes under the
+     * same session id, and those new undo points must stay usable. A session
+     * with some left keeps its count, less what is left.
+     *
+     * @param non-empty-list<string> $session_ids
+     */
+    public static function settle_pruned_sessions(array $session_ids): void
+    {
+        $map = get_option(self::PRUNED_SESSIONS_OPTION, []);
+        if (! is_array($map)) {
+            return;
+        }
+        $wpdb = self::db();
+        $left = [];
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- wpmcp_snapshots is this plugin's own ledger; one %s per session, all bound on this line.
+        $rows = $wpdb->get_results((string) $wpdb->prepare('SELECT session_id, COUNT(*) AS n FROM %i WHERE session_id IN (' . implode(', ', array_fill(0, count($session_ids), '%s')) . ') GROUP BY session_id', array_merge([ self::table_name() ], $session_ids)), ARRAY_A);
+        foreach (is_array($rows) ? $rows : [] as $row) {
+            if (is_string($row['session_id'] ?? null) && is_numeric($row['n'] ?? null)) {
+                $left[ $row['session_id'] ] = (int) $row['n'];
+            }
+        }
+        foreach ($session_ids as $session_id) {
+            $count = is_numeric($map[ $session_id ] ?? null) ? (int) $map[ $session_id ] : 0;
+            if (isset($left[ $session_id ]) && $count > $left[ $session_id ]) {
+                $map[ $session_id ] = $count - $left[ $session_id ];
+            } else {
+                unset($map[ $session_id ]);
+            }
+        }
+        update_option(self::PRUNED_SESSIONS_OPTION, $map, false);
+    }
+
+    /** @param array<array-key, int> $counts session_id => rows about to be deleted */
+    public static function record_pruned_sessions(array $counts): void
     {
         if ([] === $counts) {
             return;
@@ -1472,7 +1507,7 @@ class Snapshot_Store
      * caller names no session. Their rows are ordinary single writes and are
      * pruned one by one, exactly as the flat cap always did.
      */
-    private const LOOSE_SESSIONS = [ '', 'default' ];
+    public const LOOSE_SESSIONS = [ '', 'default' ];
 
     /**
      * Whether a session id is the catch-all rather than one named run.
@@ -1582,7 +1617,7 @@ class Snapshot_Store
      * never names an Elementor tool class, since not every release flavor
      * ships one (the flavor class guard).
      */
-    private const LINKED_GROUP_TYPE = 'elementor_global_classes';
+    public const LINKED_GROUP_TYPE = 'elementor_global_classes';
     private const LINKED_GROUP_KEY  = 'linked_operations';
 
     /**
@@ -1840,6 +1875,29 @@ class Snapshot_Store
     }
 
     /**
+     * The operations a stored undo point links into one undo group: the page
+     * undo points of a global class write, or the other half of a theme
+     * switch. None for any other row, or one that cannot be read.
+     *
+     * @return list<string>
+     */
+    public static function linked_operation_ids(string $blob): array
+    {
+        try {
+            $snapshot = Snapshot::unserialize($blob);
+        } catch (\RuntimeException $e) {
+            return [];
+        }
+        $data = is_array($snapshot['data'] ?? null) ? $snapshot['data'] : [];
+        $ids  = [ Theme_Switch_Snapshot::partner_id($snapshot) ];
+        if (self::LINKED_GROUP_TYPE === ($snapshot['object_type'] ?? null)) {
+            $ids = is_array($data[ self::LINKED_GROUP_KEY ] ?? null) ? $data[ self::LINKED_GROUP_KEY ] : [];
+        }
+
+        return array_values(array_filter($ids, static fn (mixed $id): bool => is_string($id) && '' !== $id));
+    }
+
+    /**
      * The linked undo groups among the catch-all rows (wpmcp-pro#915), each
      * as its live row ids, two or more. A global class write's row lists
      * its page undo points (saved before it, so it is the group's newest
@@ -1875,18 +1933,7 @@ class Snapshot_Store
         /** @var array<int, list<string>> $links */
         $links = [];
         foreach ($heads as $head) {
-            try {
-                $snapshot = Snapshot::unserialize($head['before_blob'] ?? '');
-            } catch (\RuntimeException $e) {
-                continue;
-            }
-            $data = is_array($snapshot['data'] ?? null) ? $snapshot['data'] : [];
-            if (self::LINKED_GROUP_TYPE === ($snapshot['object_type'] ?? null)) {
-                $ids = is_array($data[ self::LINKED_GROUP_KEY ] ?? null) ? $data[ self::LINKED_GROUP_KEY ] : [];
-            } else {
-                $ids = [ Theme_Switch_Snapshot::partner_id($snapshot) ];
-            }
-            $ids = array_values(array_filter($ids, static fn (mixed $id): bool => is_string($id) && '' !== $id));
+            $ids = self::linked_operation_ids($head['before_blob'] ?? '');
             if ([] !== $ids) {
                 $links[ (int) ($head['id'] ?? 0) ] = $ids;
             }
