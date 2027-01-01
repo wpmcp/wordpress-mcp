@@ -346,7 +346,7 @@ final class Upgrade_Page
      * payment method) or trial=paid ($card).
      *
      * The coupon goes out as its in-dashboard alias
-     * (Promotions::checkout_code(): YEAREND20WP, LIFETIME199WP), the marker
+     * (Promotions::checkout_code()), the marker
      * that keeps the website's purchase tracker from joining this purchase
      * to a website visitor's session. The page itself shows the public code.
      *
@@ -547,7 +547,7 @@ final class Upgrade_Page
         ?>
         <section class="wpmcp-upgrade__offer" aria-labelledby="wpmcp-upgrade-offer-title">
             <?php if (null !== $deal) : ?>
-                <p class="wpmcp-upgrade__eyebrow" id="wpmcp-upgrade-offer-title"><?php esc_html_e('December offer', 'wpmcp'); ?></p>
+                <p class="wpmcp-upgrade__eyebrow" id="wpmcp-upgrade-offer-title"><?php esc_html_e('Limited-time offer', 'wpmcp'); ?></p>
                 <p class="wpmcp-upgrade__offer-line">
                     <?php
                     if (null !== $deal['price']) {
@@ -577,7 +577,7 @@ final class Upgrade_Page
                     ?>
                 </p>
                 <?php if (null !== $deal['checkout']) : ?>
-                    <p><?php $this->print_checkout_link($deal['checkout'], __('Get the lifetime offer', 'wpmcp'), __('Get the December offer: unlimited sites, lifetime licence', 'wpmcp'), true); ?></p>
+                    <p><?php $this->print_checkout_link($deal['checkout'], __('Get the lifetime offer', 'wpmcp'), __('Get the limited-time offer: unlimited sites, lifetime licence', 'wpmcp'), true); ?></p>
                 <?php endif; ?>
             <?php endif; ?>
             <?php if (null !== $sale) : ?>
@@ -586,9 +586,9 @@ final class Upgrade_Page
                     printf(
                         null !== $deal
                             /* translators: 1: coupon code, 2: percent off, 3: end date and time in UTC. */
-                            ? esc_html__('Year-end sale: code %1$s takes %2$d%% off the first payment of every other plan. Ends %3$s.', 'wpmcp')
+                            ? esc_html__('Sale: code %1$s takes %2$d%% off the first payment of every other plan. Ends %3$s.', 'wpmcp')
                             /* translators: 1: coupon code, 2: percent off, 3: end date and time in UTC. */
-                            : esc_html__('Year-end sale: code %1$s takes %2$d%% off the first payment of every plan. Ends %3$s.', 'wpmcp'),
+                            : esc_html__('Sale: code %1$s takes %2$d%% off the first payment of every plan. Ends %3$s.', 'wpmcp'),
                         '<code>' . esc_html($sale['code']) . '</code>',
                         absint($sale['percent']),
                         esc_html(self::ends_label($sale['ends']))
@@ -630,7 +630,7 @@ final class Upgrade_Page
                             <?php foreach ($card['cycles'] as $cycle => $offer) : ?>
                                 <div class="wpmcp-upgrade__cycle wpmcp-upgrade__cycle--<?php echo esc_attr($cycle); ?>">
                                     <?php if ($offer['deal']) : ?>
-                                        <span class="wpmcp-upgrade__badge"><?php esc_html_e('December offer', 'wpmcp'); ?></span>
+                                        <span class="wpmcp-upgrade__badge"><?php esc_html_e('Limited-time offer', 'wpmcp'); ?></span>
                                     <?php endif; ?>
                                     <?php $this->print_price($offer, $cycle, $currency); ?>
                                     <?php
