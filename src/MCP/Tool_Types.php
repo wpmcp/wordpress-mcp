@@ -47,13 +47,14 @@ final class Tool_Types
      */
     public static function for_abilities(array $abilities): string
     {
-        $tools = [];
+        $tools   = [];
+        $catalog = Output_Schemas::catalog();
         foreach ($abilities as $ability) {
             $tools[] = [
                 'name'          => $ability->name,
                 'description'   => $ability->description,
                 'input_schema'  => Wire_Schema::input($ability->input_schema),
-                'output_schema' => Output_Schemas::for_ability($ability->name),
+                'output_schema' => $catalog[ $ability->name ] ?? Output_Schemas::OBJECT,
             ];
         }
 
