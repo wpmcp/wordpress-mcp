@@ -6424,6 +6424,12 @@
                     "required": 1,
                     "return": "string"
                 },
+                "storage_bytes": {
+                    "static": true,
+                    "params": [],
+                    "required": 0,
+                    "return": "int"
+                },
                 "table_name": {
                     "static": true,
                     "params": [],
@@ -11745,6 +11751,63 @@
                 }
             }
         },
+        "WPMCP\\Tools\\Compose\\Build_Page": {
+            "kind": "class",
+            "constants": [
+                "LARGE_PAGE_ELEMENTS",
+                "MENU_ABILITY",
+                "WIDGET_SETTINGS_FILTER"
+            ],
+            "methods": {
+                "__construct": {
+                    "static": false,
+                    "params": [
+                        {
+                            "name": "kses",
+                            "type": "WPMCP\\Safety\\Kses_Safety",
+                            "default": "\\WPMCP\\Safety\\Kses_Safety::__set_state(array(\n))"
+                        },
+                        {
+                            "name": "created_media",
+                            "type": "array",
+                            "default": "array (\n)"
+                        }
+                    ],
+                    "required": 0,
+                    "return": null
+                },
+                "handle": {
+                    "static": false,
+                    "params": [
+                        {
+                            "name": "args",
+                            "type": "array"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "array"
+                }
+            }
+        },
+        "WPMCP\\Tools\\Compose\\Build_Page_Ability": {
+            "kind": "class",
+            "constants": [
+                "FILTER"
+            ],
+            "methods": {
+                "extended": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "ability",
+                            "type": "WPMCP\\MCP\\Ability"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "WPMCP\\MCP\\Ability"
+                }
+            }
+        },
         "WPMCP\\Tools\\Compose\\Page_Composers": {
             "kind": "class",
             "constants": [
@@ -11778,6 +11841,28 @@
                     "params": [],
                     "required": 0,
                     "return": "WPMCP\\Tools\\Compose\\Page_Composers"
+                }
+            }
+        },
+        "WPMCP\\Tools\\Compose\\Page_Spec": {
+            "kind": "class",
+            "constants": [
+                "MAX_BYTES",
+                "MAX_DEPTH",
+                "MAX_NODES",
+                "MAX_SECTIONS"
+            ],
+            "methods": {
+                "validate": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "raw",
+                            "type": null
+                        }
+                    ],
+                    "required": 1,
+                    "return": "array"
                 }
             }
         },

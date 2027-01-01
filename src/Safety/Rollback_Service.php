@@ -2262,6 +2262,9 @@ class Rollback_Service
         $ids = Post_Creation_Snapshot::OBJECT_TYPE === ($snapshot['object_type'] ?? '')
             ? Post_Creation_Snapshot::post_ids($snapshot)
             : [ $snapshot['object_id'] ?? 0 ];
+        if (Page_Build_Undo::TYPE === ($snapshot['object_type'] ?? '')) {
+            $ids = array_merge($ids, Page_Build_Undo::media_ids($snapshot));
+        }
         return array_values(array_map(static fn (mixed $id): int => self::int_of($id), $ids));
     }
 
@@ -5555,7 +5558,7 @@ class Rollback_Service
      * (recorded after the mutation, since the ids cannot exist before it),
      * so its restore is a deletion: the created page's pre-operation state
      * was nonexistence. The menu items placed by the build go first, then
-     * the page itself - force-deleted, matching how resurrect() treats
+     * the page itself and the images imported for it - force-deleted, matching how resurrect() treats
      * force-deletion as the true inverse of creation.
      *
      * The page is only deleted if it is still the page the build created
@@ -5601,11 +5604,14 @@ class Rollback_Service
             }
         }
 
-        if (null === $current) {
-            return; // Already gone; nothing left to undo.
-        }
-
-        if (wp_delete_post($post_id, true) instanceof \WP_Post) {
+        // The page goes first: an undo that leaves it in place leaves its
+        // images too (wpmcp-pro#902).
+        if (null === $current || wp_delete_post($post_id, true) instanceof \WP_Post) {
+            foreach (Page_Build_Undo::media_ids($snapshot) as $media_id) {
+                if (! wp_delete_attachment($media_id, true) instanceof \WP_Post) {
+                    self::warn("Image {$media_id} imported for page {$post_id} could not be deleted; it was left in the Media Library.");
+                }
+            }
             return;
         }
         self::$creation_untouched = true;

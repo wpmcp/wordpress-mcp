@@ -22,7 +22,7 @@ if (! defined('ABSPATH')) {
  * User creations are not here: they refuse any changed account by
  * themselves (User_Creation_Snapshot), as do FunnelKit's funnels
  * (FunnelKit_Funnel_Snapshot). Page_Build_Undo checks the page build-page
- * made; the menu items it placed are checked here.
+ * made; the menu items it placed and the images imported for it are checked here.
  */
 final class Creation_Targets
 {
@@ -207,7 +207,8 @@ final class Creation_Targets
             return self::posts($snapshot, $id);
         }
         if (Page_Build_Undo::TYPE === $type) {
-            return self::menu_items($snapshot);
+            $media = array_map(static fn (int $media_id): array => [ 'post', $media_id ], Page_Build_Undo::media_ids($snapshot));
+            return array_merge(self::menu_items($snapshot), $media);
         }
         if (Menu_Creation_Snapshot::OBJECT_TYPE === $type) {
             $menu = get_term($id, 'nav_menu');

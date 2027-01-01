@@ -61,8 +61,15 @@ if (! defined('ABSPATH')) {
  */
 class Build_Page
 {
-    public function __construct(private readonly Kses_Safety $kses = new Kses_Safety())
-    {
+    /**
+     * @param list<int> $created_media Attachments server-side code imported for this page, so the
+     *                                 undo of the build deletes them too (wpmcp-pro#902). Never
+     *                                 read from a tool call: an undo deletes what is listed here.
+     */
+    public function __construct(
+        private readonly Kses_Safety $kses = new Kses_Safety(),
+        private readonly array $created_media = []
+    ) {
     }
 
     /** Element count above which a one-shot page build is worth a warning (issue #137). */
@@ -706,7 +713,7 @@ class Build_Page
             [
                 'object_type' => Page_Build_Undo::TYPE,
                 'object_id'   => $post_id,
-                'data'        => Page_Build_Undo::data($post_id, $menu_item_ids),
+                'data'        => Page_Build_Undo::data($post_id, $menu_item_ids, true, $this->created_media),
             ],
             'build-page',
             hash('sha256', (string) wp_json_encode($args))
