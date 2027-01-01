@@ -151,7 +151,7 @@ final class Promotions
     /** @return Offer|null */
     private static function offer(): ?array
     {
-        return self::$offer_for_tests ?? self::OFFER;
+        return null !== self::$offer_for_tests ? self::$offer_for_tests : self::OFFER;
     }
 
     /** @return array{offer: Offer, starts: int, ends: int}|null The offer while $now is inside its window; null also when a date does not parse. */

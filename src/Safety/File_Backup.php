@@ -305,7 +305,7 @@ class File_Backup
     /**
      * Everything inside $dir. Links are listed, never followed.
      *
-     * @param \RecursiveIteratorIterator::* $mode
+     * @param 0|1|2 $mode LEAVES_ONLY, SELF_FIRST or CHILD_FIRST.
      * @return \Generator<int, \SplFileInfo>
      */
     private static function entries(string $dir, int $mode): \Generator

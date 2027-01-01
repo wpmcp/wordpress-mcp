@@ -86,10 +86,11 @@ final class Old_Undo_Points_Size
                 continue;
             }
             $names[] = $entry->getFilename();
-            if (Old_Undo_Points::PAGE === count($names)) {
-                yield $names;
-                $names = [];
+            if (count($names) < Old_Undo_Points::PAGE) {
+                continue;
             }
+            yield $names;
+            $names = [];
         }
         if ([] === $names) {
             return;
