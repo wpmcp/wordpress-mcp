@@ -421,6 +421,9 @@ class Content_Guard
      */
     private const READS_REVISIONS = ['wpmcp/list-revisions'];
 
+    /** Keys that name a revision on purpose. */
+    private const REVISION_KEYS = ['revision_id', 'from_revision_id', 'to_revision_id'];
+
     /** Keys that name the post an ability works on, when present. */
     private const PRIMARY_KEYS = ['post_id', 'post_ids', 'id', 'ids', 'page_id'];
 
@@ -501,22 +504,13 @@ class Content_Guard
             'delete' => 'delete_post',
         ][ $a->operation ] ?? 'edit_post';
 
-        $has_primary = false;
-        foreach (self::PRIMARY_KEYS as $key) {
-            if (! empty($input[ $key ])) {
-                $has_primary = true;
-                break;
-            }
-        }
+        $has_primary = self::names_primary($input);
 
         foreach (self::post_id_keys($a->domain) as $key) {
             if (! array_key_exists($key, $input)) {
                 continue;
             }
-            $read_only = in_array($key, self::REFERENCE_KEYS, true)
-                || ($has_primary && in_array($key, self::SECONDARY_KEYS, true))
-                || in_array($key, $a->read_keys, true);
-            $key_cap = $read_only ? 'read_post' : $write_cap;
+            $key_cap = self::is_only_read($a, $key, $has_primary) ? 'read_post' : $write_cap;
             if ('read_post' === $key_cap && in_array($key, self::PRIMARY_KEYS, true) && in_array($a->name, self::READS_REVISIONS, true)) {
                 $key_cap = 'edit_post';
             }
@@ -546,6 +540,62 @@ class Content_Guard
         }
 
         return self::input_names_unreadable_type($input) ? 'private-post' : null;
+    }
+
+    /**
+     * Whether the input names the post the ability works on.
+     *
+     * @param array<mixed> $input
+     */
+    private static function names_primary(array $input): bool
+    {
+        foreach (self::PRIMARY_KEYS as $key) {
+            if ((bool) ($input[ $key ] ?? false)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether a write ability only reads the post this key names. */
+    private static function is_only_read(\WPMCP\MCP\Ability $a, string $key, bool $has_primary): bool
+    {
+        return in_array($key, self::REFERENCE_KEYS, true)
+            || ($has_primary && in_array($key, self::SECONDARY_KEYS, true))
+            || in_array($key, $a->read_keys, true);
+    }
+
+    /**
+     * The posts a call to a write ability changes, as far as its input names
+     * them: the keys input_denial() asks edit_post or delete_post for, and
+     * the posts its operation writes inside its args (Ability::$objects). A
+     * key that names a revision on purpose is left out: that revision is put
+     * onto its post, not changed.
+     *
+     * @param array<mixed> $input
+     * @return list<int>
+     */
+    public static function changed_post_ids(\WPMCP\MCP\Ability $a, array $input): array
+    {
+        $ids         = [];
+        $has_primary = self::names_primary($input);
+        foreach (array_diff(self::post_id_keys($a->domain), self::REVISION_KEYS) as $key) {
+            if (! isset($input[ $key ]) || self::is_only_read($a, $key, $has_primary)) {
+                continue;
+            }
+            foreach ((array) $input[ $key ] as $value) {
+                if (is_numeric($value)) {
+                    $ids[] = (int) $value;
+                }
+            }
+        }
+        foreach (null === $a->objects ? [] : (array) ($a->objects)($input) as $object) {
+            if (is_array($object) && 'post' === ($object['type'] ?? '') && 'read' !== ($object['access'] ?? 'read') && is_numeric($object['id'] ?? null)) {
+                $ids[] = (int) $object['id'];
+            }
+        }
+
+        return $ids;
     }
 
     /**

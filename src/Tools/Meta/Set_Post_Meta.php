@@ -4,6 +4,7 @@ namespace WPMCP\Tools\Meta;
 
 use WPMCP\Safety\Kses_Safety;
 use WPMCP\Safety\Post_Write_Refused;
+use WPMCP\Safety\Revision_Target;
 use WPMCP\Safety\Safe_Mutation;
 use WPMCP\Tools\Builders\Builder_Meta_Keys;
 use WPMCP\Tools\Content\Code_Posts;
@@ -41,12 +42,10 @@ class Set_Post_Meta
         if (! $post) {
             throw new \InvalidArgumentException('Post not found');
         }
-        // update_post_meta() stores a revision's meta on its parent, past every
-        // check below and outside the undo point.
-        $parent = wp_is_post_revision($post);
-        if (false !== $parent) {
-            // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- post ids, integers.
-            throw new \InvalidArgumentException(sprintf('Post %d is a revision of post %d. Meta belongs to the post itself, so use post_id %d. Nothing was written.', $post_id, $parent, $parent));
+        // Before the checks below, which would look at the revision.
+        $revision = Revision_Target::refusal($post_id);
+        if (null !== $revision) {
+            throw new \InvalidArgumentException(esc_html($revision->get_error_message()));
         }
         Content_Guard::assert_not_code_store($post);
 
