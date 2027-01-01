@@ -979,6 +979,9 @@ final class Plugin
             // (wpmcp-pro internal-docs/docs/superpowers/specs/2026-11-01-pro-upgrade-banner.md).
             Pro_Banner::register();
             \WPMCP\Admin\Upgrade_Page::register(); // WPMCP > Upgrade: Pro plans and prices, in place of the licensing SDK's pricing screen.
+            add_action('admin_menu', static function (): void {
+                add_action('load-' . add_submenu_page('wpmcp', self::page_title(_x('Prompts', 'admin menu', 'wpmcp')), _x('Prompts', 'admin menu', 'wpmcp'), Management_Access::CAPABILITY, 'wpmcp-prompts', [\WPMCP\Prompts\Prompts_Page::class, 'render']), [\WPMCP\Prompts\Prompts_Page::class, 'on_load']); // central-list-ok: the class loads on its own screen only
+            }, 11); // central-list-ok: wpmcp-pro#10
             // GitHub star prompt: once, on the History and Connection screens,
             // after the 3rd agent write or the first rollback, never beside
             // the Pro banner and never with a Pro licence.

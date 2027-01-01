@@ -1219,6 +1219,15 @@ $plugin_edits[] = [
 // The upgrade page (src/Admin/Upgrade_Page.php) leaves with the banner, so
 // its one registration line goes too.
 $plugin_edits[] = ["            \\WPMCP\\Admin\\Upgrade_Page::register(); // WPMCP > Upgrade: Pro plans and prices, in place of the licensing SDK's pricing screen.\n", '', 1]; // central-list-ok: the upgrade page is paid-tier like Pro_Banner
+// The Prompts screen (src/Prompts) lists locked prompts, so its
+// menu entry leaves with it.
+$plugin_edits[] = [ // central-list-ok: as above
+    "            add_action('admin_menu', static function (): void {\n" // central-list-ok: an admin screen with locked entries, not an integration
+        . "                add_action('load-' . add_submenu_page('wpmcp', self::page_title(_x('Prompts', 'admin menu', 'wpmcp')), _x('Prompts', 'admin menu', 'wpmcp'), Management_Access::CAPABILITY, 'wpmcp-prompts', [\\WPMCP\\Prompts\\Prompts_Page::class, 'render']), [\\WPMCP\\Prompts\\Prompts_Page::class, 'on_load']); // central-list-ok: the class loads on its own screen only\n" // central-list-ok: as above
+        . "            }, 11); // central-list-ok: wpmcp-pro#10\n", // central-list-ok: as above
+    '', // central-list-ok: as above
+    1, // central-list-ok: as above
+]; // central-list-ok: as above
 $plugin_edits[] = [
     "            // GitHub star prompt: once, on the History and Connection screens,\n"
         . "            // after the 3rd agent write or the first rollback, never beside\n"

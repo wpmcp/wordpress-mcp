@@ -135,7 +135,7 @@ foreach ($wpmcp_targets as $wpmcp_file => $wpmcp_list) {
     $wpmcp_tokens = PhpToken::tokenize($wpmcp_code);
     $wpmcp_edits  = []; // token index of the statement start => true
     foreach ($wpmcp_list as [ $kind, $name, $from, $to ]) {
-        $keyword = [ 'class' => [ T_CLASS, T_INTERFACE, T_TRAIT, T_ENUM ], 'function' => [ T_FUNCTION ], 'const' => [ T_CONST ] ][ $kind ];
+        $keyword = [ 'class' => [ T_CLASS, T_INTERFACE, T_TRAIT, T_ENUM ], 'function' => [ T_FUNCTION ], 'const' => [ T_CONST, T_CASE ] ][ $kind ];
         $found   = null;
         foreach ($wpmcp_tokens as $i => $t) {
             if (! $t->is($keyword) || $t->line < $from || $t->line > $to) {
