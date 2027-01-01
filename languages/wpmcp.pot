@@ -6,7 +6,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T09:38:40+00:00\n"
+"POT-Creation-Date: 2027-01-01T20:45:32+00:00\n"
 "Project-Id-Version: WPMCP\n"
 "Report-Msgid-Bugs-To: \n"
 "X-Domain: wpmcp\n"
@@ -2767,55 +2767,55 @@ msgstr ""
 msgid "You must be logged in to approve AI actions."
 msgstr ""
 
-#: Admin/Pro_Banner.php:303
+#: Admin/Pro_Banner.php:307
 msgid "Elementor detected: WPMCP Pro adds deep Elementor editing, building sections and templates, and unlimited undo history."
 msgstr ""
 
-#: Admin/Pro_Banner.php:305
+#: Admin/Pro_Banner.php:309
 msgid "Bricks detected: WPMCP Pro reads and edits Bricks pages and their design system, with unlimited undo history."
 msgstr ""
 
-#: Admin/Pro_Banner.php:307
+#: Admin/Pro_Banner.php:311
 msgid "Divi detected: WPMCP Pro edits Divi pages, element by element on Divi 5, plus Divi Library and Theme Builder layouts, with unlimited undo history."
 msgstr ""
 
-#: Admin/Pro_Banner.php:309
+#: Admin/Pro_Banner.php:313
 msgid "WPBakery detected: WPMCP Pro edits WPBakery pages and saved templates, with unlimited undo history."
 msgstr ""
 
-#: Admin/Pro_Banner.php:311
+#: Admin/Pro_Banner.php:315
 msgid "Beaver Builder detected: WPMCP Pro reads and edits Beaver Builder pages, with unlimited undo history."
 msgstr ""
 
-#: Admin/Pro_Banner.php:313
+#: Admin/Pro_Banner.php:317
 msgid "Breakdance detected: WPMCP Pro reads and edits Breakdance pages and their design system, with unlimited undo history."
 msgstr ""
 
-#: Admin/Pro_Banner.php:315
+#: Admin/Pro_Banner.php:319
 msgid "Oxygen detected: WPMCP Pro edits Oxygen 6 pages, templates and Components, with unlimited undo history."
 msgstr ""
 
-#: Admin/Pro_Banner.php:317
+#: Admin/Pro_Banner.php:321
 msgid "Oxygen detected: WPMCP Pro reads and edits Oxygen Classic pages, with unlimited undo history."
 msgstr ""
 
-#: Admin/Pro_Banner.php:319
+#: Admin/Pro_Banner.php:323
 msgid "Avada detected: WPMCP Pro edits Avada pages, its library, global colors and typography, with unlimited undo history."
 msgstr ""
 
-#: Admin/Pro_Banner.php:321
+#: Admin/Pro_Banner.php:325
 msgid "Thrive Architect detected: WPMCP Pro edits Thrive Architect pages, templates and global styles, with unlimited undo history."
 msgstr ""
 
-#: Admin/Pro_Banner.php:323
+#: Admin/Pro_Banner.php:327
 msgid "BeTheme detected: WPMCP Pro edits BeBuilder sections and items and adds from BeBuilder templates, with unlimited undo history."
 msgstr ""
 
-#: Admin/Pro_Banner.php:325
+#: Admin/Pro_Banner.php:329
 msgid "Flatsome detected: WPMCP Pro edits UX Builder pages, UX Blocks and theme options, with unlimited undo history."
 msgstr ""
 
-#: Admin/Pro_Banner.php:461
+#: Admin/Pro_Banner.php:465
 #: Admin/Upgrade_Page.php:112
 #: Admin/Upgrade_Page.php:485
 #: Admin/Upgrade_Page.php:529
@@ -2823,63 +2823,63 @@ msgstr ""
 msgid "WPMCP Pro"
 msgstr ""
 
-#: Admin/Pro_Banner.php:462
+#: Admin/Pro_Banner.php:466
 msgid "Pro keeps every snapshot, and builds Elementor pages too."
 msgstr ""
 
-#: Admin/Pro_Banner.php:464
+#: Admin/Pro_Banner.php:468
 msgid "Unlimited snapshot history while your licence is active"
 msgstr ""
 
-#: Admin/Pro_Banner.php:466
+#: Admin/Pro_Banner.php:470
 msgid "Deep Elementor editing and page building"
 msgstr ""
 
-#: Admin/Pro_Banner.php:468
+#: Admin/Pro_Banner.php:472
 msgid "Editing for Elementor, Bricks, Divi and other page builders"
 msgstr ""
 
-#: Admin/Pro_Banner.php:470
+#: Admin/Pro_Banner.php:474
 msgid "Custom widget and block builders, forms adapter pack"
 msgstr ""
 
-#: Admin/Pro_Banner.php:471
+#: Admin/Pro_Banner.php:475
 msgid "WPMCP Cloud sync and priority support"
 msgstr ""
 
-#: Admin/Pro_Banner.php:474
+#: Admin/Pro_Banner.php:478
 msgid "See Pro pricing"
 msgstr ""
 
 #. translators: 1: coupon code, 2: percent off.
-#: Admin/Pro_Banner.php:479
+#: Admin/Pro_Banner.php:484
 #, php-format
 msgid "Code %1$s takes %2$d%% off at checkout."
 msgstr ""
 
-#: Admin/Pro_Banner.php:501
+#: Admin/Pro_Banner.php:507
 msgctxt "offer end date"
 msgid "M j"
 msgstr ""
 
 #. translators: %s: last day of the offer, as a short date such as "Jan 5".
-#: Admin/Pro_Banner.php:518
+#: Admin/Pro_Banner.php:524
 #, php-format
 msgid "WPMCP Pro lifetime offer, until %s"
 msgstr ""
 
 #. translators: 1: offer price, 2: usual price, both with the currency sign.
-#: Admin/Pro_Banner.php:525
+#: Admin/Pro_Banner.php:531
 #, php-format
 msgid "WPMCP Pro on unlimited sites, for life: %1$s once instead of %2$s"
 msgstr ""
 
-#: Admin/Pro_Banner.php:533
+#: Admin/Pro_Banner.php:539
 msgid "Pay once and never renew: every Pro update, on every site you run."
 msgstr ""
 
 #. translators: 1: number of years, 2: yearly price of the Unlimited plan with the currency sign.
-#: Admin/Pro_Banner.php:537
+#: Admin/Pro_Banner.php:543
 #, php-format
 msgid "It costs less than %1$d year of the Unlimited annual plan (%2$s a year)."
 msgid_plural "It costs less than %1$d years of the Unlimited annual plan (%2$s a year)."
@@ -2887,36 +2887,36 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: amount saved with the currency sign.
-#: Admin/Pro_Banner.php:550
+#: Admin/Pro_Banner.php:556
 #, php-format
 msgid "You save %s today."
 msgstr ""
 
 #. translators: %s: offer price with the currency sign.
-#: Admin/Pro_Banner.php:560
+#: Admin/Pro_Banner.php:566
 #, php-format
 msgid "Get lifetime for %s"
 msgstr ""
 
 #. translators: 1: coupon code, 2: percent off.
-#: Admin/Pro_Banner.php:567
+#: Admin/Pro_Banner.php:573
 #, php-format
 msgid "Prefer a yearly plan? Code %1$s takes %2$d%% off your first year."
 msgstr ""
 
-#: Admin/Pro_Banner.php:586
+#: Admin/Pro_Banner.php:592
 #: Admin/Star_Prompt.php:180
 msgid "Do not show this again"
 msgstr ""
 
 #. translators: %d: number of days the banner stays hidden.
-#: Admin/Pro_Banner.php:590
+#: Admin/Pro_Banner.php:596
 #, php-format
 msgid "Hide for %d days"
 msgstr ""
 
-#: Admin/Pro_Banner.php:617
-#: Admin/Pro_Banner.php:619
+#: Admin/Pro_Banner.php:623
+#: Admin/Pro_Banner.php:625
 #: Admin/Star_Prompt.php:204
 #: Admin/Star_Prompt.php:206
 msgid "You are not allowed to dismiss this notice."

@@ -4,7 +4,7 @@ Tags: mcp, ai, ai agent, automation, undo
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 2.8.0
+Stable tag: 2.9.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -189,6 +189,12 @@ Yes. The safety core and the MCP server are free and GPL. Pro adds convenience a
 With "Delete all WPMCP data when the plugin is deleted" on, WPMCP also removes its cached entries from a persistent object cache (Redis, Memcached), where they have no database row. It deletes every entry it can identify from its own stored data: its fixed cache names, the Elementor widget schema cache, the personal data export and erase caches for the privacy requests on the site, and the abandoned plugin checks. It never empties the shared object cache, and with the setting off nothing is removed. Other cache entries are keyed by a URL, a client or a one-time token that nothing stored lists; they hold no credentials and expire on their own. WPMCP asks for a lifetime of seven days at most for anything this version writes (a filter that asked for longer now gets seven days; this includes the OAuth client registration rate limit window, which now has a seven day maximum by design, and a window that is not a positive number uses the default hour), and rate limit counters last one rate limit window; another plugin's filter or the object cache drop-in can still change the expiry the cache actually keeps. Some can hold personal or user-supplied data and keep their short original lifetimes, which this version does not lengthen: the IP addresses and the Amelia customer IDs cached for a privacy request, which are removed only while that request still exists on the site, so a request deleted before the plugin leaves them to expire (one hour); and the copy of a memory form that failed to save, which can include text that was submitted but never stored (ten minutes). Pro chat approvals issued before the deletion stop working, because the key they are signed with is deleted. Entries written by older versions that cannot be identified keep the expiry they were written with.
 
 == Changelog ==
+
+= 2.9.0 =
+WPMCP no longer advertises discount codes. Pro is sold at the prices on the pricing page.
+
+* Changed: the WPMCP Pro banner in wp-admin and the answer an AI gives when you ask for a Pro tool no longer name a discount code. The code they named has ended. The link to the plans stays.
+* Changed: for developers, the wpmcp_pro_banner_offer filter now starts with no coupon. A coupon and its percent are used only when both are valid.
 
 = 2.8.0 =
 Some plugins keep their content in hidden custom fields. You can now open one such field to your AI, on one content type, for reading or for editing. Everything stays closed until you do.
@@ -472,10 +478,10 @@ Usage and the safety speed limit:
 
 Upgrade page and offers (free plugin only):
 
-* Purchases started in wp-admin (the upgrade banner, the Pro-only refusals and the WPMCP > Upgrade page) are now credited to wp-admin instead of being mixed up with website visits. The in-dashboard checkout applies the December codes through their wp-admin versions (YEAREND20WP for YEAREND20, LIFETIME199WP for LIFETIME199, with the same discount and end date), while the page still shows the public codes. Links from wp-admin to wpmcp-pro.com carry only the campaign name and the screen they came from (#1345).
+* Purchases started in wp-admin (the upgrade banner, the Pro-only refusals and the WPMCP > Upgrade page) are now credited to wp-admin instead of being mixed up with website visits. Links from wp-admin to wpmcp-pro.com carry only the campaign name and the screen they came from (#1345).
 
 = 2.0.3 =
-Clear reconnect messages for AI apps, bad-argument refusals that say what to change, and a new Upgrade page with the December Pro offers.
+Clear reconnect messages for AI apps, bad-argument refusals that say what to change, and a new Upgrade page.
 
 Connections:
 
@@ -485,10 +491,9 @@ Refusals:
 
 * A refusal for a bad argument (invalid_args) now carries the standard refusal details, with the reason input_invalid and an action that names the argument to change (#1292).
 
-Upgrade page and December offers (free plugin only):
+Upgrade page (free plugin only):
 
-* New WPMCP > Upgrade page: the WPMCP Pro plans with prices loaded from Freemius, a Yearly / Lifetime switch and the current offer. The upgrade banner and the Upgrade links of the licensing menu and the Plugins screen now open it. It reads only the public price list and sends nothing about your site (see External services).
-* Until December 31, 23:59:59 UTC, the upgrade banner and the Pro-only refusals offer WPMCP Pro on unlimited sites for life at $199 once with code LIFETIME199, and 20% off the first year of a yearly plan with code YEAREND20. After that they switch back to the WPMCP20 offer by themselves.
+* New WPMCP > Upgrade page: the WPMCP Pro plans with prices loaded from Freemius and a Yearly / Lifetime switch. The upgrade banner and the Upgrade links of the licensing menu and the Plugins screen now open it. It reads only the public price list and sends nothing about your site (see External services).
 
 = 2.0.2 =
 Fixes from the 2.0.1 test pass: tighter write safety, clearer refusals, and integration and admin fixes.
@@ -1568,6 +1573,9 @@ Admin and tooling:
 
 == Upgrade Notice ==
 
+= 2.9.0 =
+The discount code in the WPMCP Pro banner has ended and is no longer shown. Nothing else changes.
+
 = 2.8.0 =
 Hidden plugin fields can be opened to AI, one field at a time, by a site administrator. Nothing is open after the update.
 
@@ -1617,7 +1625,7 @@ Fixes: activating a plugin with an old Composer autoloader no longer takes the s
 Clearer rate limit refusals: they say how long to wait and how an administrator raises the safety speed limit (120 actions a minute by default). Purchases started from the WPMCP > Upgrade page are credited correctly.
 
 = 2.0.3 =
-Some AI apps may need to reconnect once: a connection the site removed, blocked or no longer knows is refused, and the message names your Connection page and MCP address. New WPMCP > Upgrade page with the December Pro offers.
+Some AI apps may need to reconnect once: a connection the site removed, blocked or no longer knows is refused, and the message names your Connection page and MCP address. New WPMCP > Upgrade page.
 
 = 2.0.2 =
 Fixes from the 2.0.1 test pass. Write tools now refuse arguments they do not declare (find-broken-links and reindex-search take post_types, not post_type), and Modern Events Calendar get-event returns all_day as true or false.
