@@ -6,7 +6,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2027-01-01T20:45:32+00:00\n"
+"POT-Creation-Date: 2027-01-01T23:50:01+00:00\n"
 "Project-Id-Version: WPMCP\n"
 "Report-Msgid-Bugs-To: \n"
 "X-Domain: wpmcp\n"
@@ -88,8 +88,8 @@ msgid "disabled"
 msgstr ""
 
 #: Admin/Ability_Grid_Page.php:445
-#: Plugin.php:1179
 #: Plugin.php:1180
+#: Plugin.php:1181
 msgctxt "admin menu"
 msgid "Abilities"
 msgstr ""
@@ -301,7 +301,7 @@ msgstr ""
 #: Admin/Connection/Stage_First_Step.php:78
 #: Admin/New_Tools_Notice.php:73
 #: Admin/Redirects_Page.php:128
-#: Admin/Snapshot_Storage_Notice.php:91
+#: Admin/Snapshot_Storage_Notice.php:93
 #: Admin/Unchecked_Undo_Notice.php:69
 msgid "Dismiss"
 msgstr ""
@@ -317,8 +317,8 @@ msgid "You are not allowed to export the request log."
 msgstr ""
 
 #: Admin/Audit_Log_Page.php:136
-#: Plugin.php:1142
 #: Plugin.php:1143
+#: Plugin.php:1144
 msgctxt "admin menu"
 msgid "Audit Log"
 msgstr ""
@@ -375,8 +375,8 @@ msgstr[1] ""
 
 #: Admin/Audit_Log_Page.php:242
 #: Admin/Audit_Log_Page.php:373
-#: Admin/History_Page.php:359
-#: Admin/History_Page.php:394
+#: Admin/History_Page.php:361
+#: Admin/History_Page.php:396
 msgid "Restore"
 msgstr ""
 
@@ -385,7 +385,7 @@ msgstr ""
 #. translators: %s: date and time the change was undone.
 #: Admin/Audit_Log_Page.php:247
 #: Admin/History_Page.php:60
-#: Admin/History_Page.php:371
+#: Admin/History_Page.php:373
 #, php-format
 msgid "Undone %s"
 msgstr ""
@@ -1648,8 +1648,8 @@ msgid "You are not allowed to download the connection bundle."
 msgstr ""
 
 #: Admin/Connection_Page.php:727
-#: Plugin.php:1167
 #: Plugin.php:1168
+#: Plugin.php:1169
 msgctxt "admin menu"
 msgid "Connection"
 msgstr ""
@@ -2193,8 +2193,123 @@ msgstr ""
 msgid "Connected before access levels existed, so it has full access."
 msgstr ""
 
+#: Admin/Delete_Undo_Points.php:53
+#: Admin/Delete_Undo_Points.php:65
+msgid "Delete old undo points"
+msgstr ""
+
+#: Admin/Delete_Undo_Points.php:69
+msgid "WPMCP keeps a copy of what each AI change replaced, so the change can be undone. Deleting old copies frees space. The changes themselves stay on your site, but they can no longer be undone."
+msgstr ""
+
+#: Admin/Delete_Undo_Points.php:70
+msgid "Changes made in one session are deleted together, counted from the newest one, so a session with a newer change is kept whole. Nothing here is deleted by itself, and AI has no tool for it."
+msgstr ""
+
+#: Admin/Delete_Undo_Points.php:84
+msgid "Delete undo points older than this many days"
+msgstr ""
+
+#: Admin/Delete_Undo_Points.php:92
+msgid "Show what would be deleted"
+msgstr ""
+
+#. translators: %d: the largest number of days.
+#: Admin/Delete_Undo_Points.php:95
+#, php-format
+msgid "Enter a whole number of days from 1 to %d."
+msgstr ""
+
+#. translators: %s: number of days.
+#: Admin/Delete_Undo_Points.php:110
+#, php-format
+msgid "There are no undo points older than %s day to delete."
+msgid_plural "There are no undo points older than %s days to delete."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: number of undo points, 2: date and time.
+#: Admin/Delete_Undo_Points.php:116
+#, php-format
+msgid "%1$s undo point from before %2$s"
+msgid_plural "%1$s undo points from before %2$s"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Admin/Delete_Undo_Points.php:121
+msgid "Once deleted, this change can no longer be undone. This cannot be reversed."
+msgid_plural "Once deleted, these changes can no longer be undone. This cannot be reversed."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: number of undo points.
+#: Admin/Delete_Undo_Points.php:129
+#, php-format
+msgid "Permanently delete %s undo point"
+msgid_plural "Permanently delete %s undo points"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Admin/Delete_Undo_Points.php:131
+msgid "Cancel, keep them"
+msgstr ""
+
+#: Admin/Delete_Undo_Points.php:139
+#, php-format
+msgid "Space they use: about %1$s (%2$s in the database, %3$s of backup files)."
+msgstr ""
+
+#: Admin/Delete_Undo_Points.php:141
+#, php-format
+msgid "Space they use: at least %1$s (%2$s in the database, %3$s of backup files). There are too many to measure them all."
+msgstr ""
+
+#. translators: %s: number of undo points.
+#: Admin/Delete_Undo_Points.php:159
+#, php-format
+msgid "%s undo point was deleted."
+msgid_plural "%s undo points were deleted."
+msgstr[0] ""
+msgstr[1] ""
+
+#: Admin/Delete_Undo_Points.php:160
+msgid "The database may take up to a day to report the smaller size."
+msgstr ""
+
+#. translators: %s: number of undo points.
+#: Admin/Delete_Undo_Points.php:165
+#, php-format
+msgid "%s undo point was deleted so far."
+msgid_plural "%s undo points were deleted so far."
+msgstr[0] ""
+msgstr[1] ""
+
+#: Admin/Delete_Undo_Points.php:166
+msgid "The rest is shown below. Delete again to go on. Any that an undo is using right now are kept until it ends."
+msgstr ""
+
+#: Admin/Delete_Undo_Points.php:170
+msgid "Nothing was deleted: the undo history changed after you looked. Check the new numbers below."
+msgstr ""
+
+#: Admin/Delete_Undo_Points.php:174
+msgid "Nothing was deleted: a background job is running and needs its undo points. Try again when it has finished."
+msgstr ""
+
+#: Admin/Delete_Undo_Points.php:178
+msgid "The database refused the deletion before it was finished. What is left is shown below."
+msgstr ""
+
+#. translators: 1: number of folders, 2: folder name.
+#: Admin/Delete_Undo_Points.php:187
+#, php-format
+msgid "%1$s backup folder could not be deleted. Remove it by hand from %2$s in your uploads folder."
+msgid_plural "%1$s backup folders could not be deleted. Remove them by hand from %2$s in your uploads folder."
+msgstr[0] ""
+msgstr[1] ""
+
 #: Admin/Handshake_Settings_Page.php:62
-#: Plugin.php:1154
+#: Plugin.php:1155
 msgid "Handshake Instructions"
 msgstr ""
 
@@ -2315,88 +2430,88 @@ msgid_plural "Custom fields changed: %s"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Admin/History_Page.php:94
+#: Admin/History_Page.php:95
 msgid "No changes match this filter."
 msgstr ""
 
 #. translators: %d: number of changes shown.
-#: Admin/History_Page.php:100
+#: Admin/History_Page.php:101
 #, php-format
 msgid "This screen shows the latest %d changes."
 msgstr ""
 
-#: Admin/History_Page.php:102
+#: Admin/History_Page.php:103
 msgid "See the full record in the Audit Log"
 msgstr ""
 
-#: Admin/History_Page.php:117
+#: Admin/History_Page.php:119
 msgid "Agent history"
 msgstr ""
 
-#: Admin/History_Page.php:118
+#: Admin/History_Page.php:120
 msgid "Related screens"
 msgstr ""
 
-#: Admin/History_Page.php:119
+#: Admin/History_Page.php:121
 msgid "Audit Log"
 msgstr ""
 
-#: Admin/History_Page.php:120
+#: Admin/History_Page.php:122
 msgid "Connection"
 msgstr ""
 
-#: Admin/History_Page.php:123
+#: Admin/History_Page.php:125
 msgid "Every change an AI app makes to this site through WPMCP is listed here, newest first: what it changed, where, and who it acted for. WPMCP keeps a copy of each item before changing it, so Restore puts that item back the way it was before the change."
 msgstr ""
 
-#: Admin/History_Page.php:131
+#: Admin/History_Page.php:133
 msgid "No changes yet"
 msgstr ""
 
-#: Admin/History_Page.php:132
+#: Admin/History_Page.php:134
 msgid "When an AI app connected to this site edits a page, a setting or a menu, the change appears here with a way to undo it."
 msgstr ""
 
-#: Admin/History_Page.php:133
+#: Admin/History_Page.php:135
 msgid "Connect an AI app"
 msgstr ""
 
-#: Admin/History_Page.php:157
+#: Admin/History_Page.php:159
 #, php-format
 msgid "%1$d changes in total. The latest %2$d are below; %3$d of them can be restored."
 msgstr ""
 
-#: Admin/History_Page.php:159
+#: Admin/History_Page.php:161
 #, php-format
 msgid "%1$d change; %2$d can be restored."
 msgid_plural "%1$d changes; %2$d can be restored."
 msgstr[0] ""
 msgstr[1] ""
 
-#: Admin/History_Page.php:162
+#: Admin/History_Page.php:164
 msgid "Show"
 msgstr ""
 
-#: Admin/History_Page.php:164
+#: Admin/History_Page.php:166
 msgid "All"
 msgstr ""
 
-#: Admin/History_Page.php:165
+#: Admin/History_Page.php:167
 msgid "Can be restored"
 msgstr ""
 
-#: Admin/History_Page.php:166
-#: Admin/History_Page.php:369
-#: Admin/History_Page.php:397
+#: Admin/History_Page.php:168
+#: Admin/History_Page.php:371
+#: Admin/History_Page.php:399
 msgid "Undone"
 msgstr ""
 
-#: Admin/History_Page.php:202
+#: Admin/History_Page.php:204
 msgid "Ran a plan"
 msgstr ""
 
 #. translators: %d: number of changes the plan run made.
-#: Admin/History_Page.php:204
+#: Admin/History_Page.php:206
 #, php-format
 msgid "%d step"
 msgid_plural "%d steps"
@@ -2404,68 +2519,68 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of edits folded into this entry.
-#: Admin/History_Page.php:211
+#: Admin/History_Page.php:213
 #, php-format
 msgid "%d edit"
 msgid_plural "%d edits"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Admin/History_Page.php:234
+#: Admin/History_Page.php:236
 msgid "No visible difference recorded"
 msgstr ""
 
-#: Admin/History_Page.php:285
+#: Admin/History_Page.php:287
 msgid "(no title)"
 msgstr ""
 
-#: Admin/History_Page.php:295
+#: Admin/History_Page.php:297
 msgid "View"
 msgstr ""
 
 #. translators: %d: post id.
-#: Admin/History_Page.php:301
+#: Admin/History_Page.php:303
 msgid "Post"
 msgstr ""
 
-#: Admin/History_Page.php:301
+#: Admin/History_Page.php:303
 #, php-format
 msgid "#%d (no longer exists)"
 msgstr ""
 
-#: Admin/History_Page.php:306
+#: Admin/History_Page.php:308
 msgid "Setting"
 msgstr ""
 
 #. translators: %s: the WordPress user the AI app acted as.
-#: Admin/History_Page.php:340
+#: Admin/History_Page.php:342
 #, php-format
 msgid "As %s"
 msgstr ""
 
 #. translators: %s: the AI app's name.
-#: Admin/History_Page.php:344
+#: Admin/History_Page.php:346
 #, php-format
 msgid "Through %s"
 msgstr ""
 
-#: Admin/History_Page.php:346
+#: Admin/History_Page.php:348
 msgid "The WPMCP tool the app called"
 msgstr ""
 
-#: Admin/History_Page.php:358
+#: Admin/History_Page.php:360
 msgid "Put this item back the way it was before this change"
 msgstr ""
 
-#: Admin/History_Page.php:393
+#: Admin/History_Page.php:395
 msgid "Undo every change this plan made, newest first"
 msgstr ""
 
-#: Admin/History_Page.php:559
+#: Admin/History_Page.php:561
 msgid "Today"
 msgstr ""
 
-#: Admin/History_Page.php:559
+#: Admin/History_Page.php:561
 msgid "Yesterday"
 msgstr ""
 
@@ -2552,7 +2667,7 @@ msgid "Review on the Abilities screen"
 msgstr ""
 
 #: Admin/New_Tools_Notice.php:81
-#: Admin/Snapshot_Storage_Notice.php:99
+#: Admin/Snapshot_Storage_Notice.php:101
 #: Admin/Unchecked_Undo_Notice.php:77
 msgid "You are not allowed to change WPMCP settings."
 msgstr ""
@@ -2665,7 +2780,7 @@ msgstr ""
 
 #: Admin/Opt_In_Settings_Page.php:48
 #: Admin/Opt_In_Settings_Page.php:160
-#: Plugin.php:1218
+#: Plugin.php:1219
 msgid "Opt-in operations"
 msgstr ""
 
@@ -2767,55 +2882,55 @@ msgstr ""
 msgid "You must be logged in to approve AI actions."
 msgstr ""
 
-#: Admin/Pro_Banner.php:307
+#: Admin/Pro_Banner.php:273
 msgid "Elementor detected: WPMCP Pro adds deep Elementor editing, building sections and templates, and unlimited undo history."
 msgstr ""
 
-#: Admin/Pro_Banner.php:309
+#: Admin/Pro_Banner.php:275
 msgid "Bricks detected: WPMCP Pro reads and edits Bricks pages and their design system, with unlimited undo history."
 msgstr ""
 
-#: Admin/Pro_Banner.php:311
+#: Admin/Pro_Banner.php:277
 msgid "Divi detected: WPMCP Pro edits Divi pages, element by element on Divi 5, plus Divi Library and Theme Builder layouts, with unlimited undo history."
 msgstr ""
 
-#: Admin/Pro_Banner.php:313
+#: Admin/Pro_Banner.php:279
 msgid "WPBakery detected: WPMCP Pro edits WPBakery pages and saved templates, with unlimited undo history."
 msgstr ""
 
-#: Admin/Pro_Banner.php:315
+#: Admin/Pro_Banner.php:281
 msgid "Beaver Builder detected: WPMCP Pro reads and edits Beaver Builder pages, with unlimited undo history."
 msgstr ""
 
-#: Admin/Pro_Banner.php:317
+#: Admin/Pro_Banner.php:283
 msgid "Breakdance detected: WPMCP Pro reads and edits Breakdance pages and their design system, with unlimited undo history."
 msgstr ""
 
-#: Admin/Pro_Banner.php:319
+#: Admin/Pro_Banner.php:285
 msgid "Oxygen detected: WPMCP Pro edits Oxygen 6 pages, templates and Components, with unlimited undo history."
 msgstr ""
 
-#: Admin/Pro_Banner.php:321
+#: Admin/Pro_Banner.php:287
 msgid "Oxygen detected: WPMCP Pro reads and edits Oxygen Classic pages, with unlimited undo history."
 msgstr ""
 
-#: Admin/Pro_Banner.php:323
+#: Admin/Pro_Banner.php:289
 msgid "Avada detected: WPMCP Pro edits Avada pages, its library, global colors and typography, with unlimited undo history."
 msgstr ""
 
-#: Admin/Pro_Banner.php:325
+#: Admin/Pro_Banner.php:291
 msgid "Thrive Architect detected: WPMCP Pro edits Thrive Architect pages, templates and global styles, with unlimited undo history."
 msgstr ""
 
-#: Admin/Pro_Banner.php:327
+#: Admin/Pro_Banner.php:293
 msgid "BeTheme detected: WPMCP Pro edits BeBuilder sections and items and adds from BeBuilder templates, with unlimited undo history."
 msgstr ""
 
-#: Admin/Pro_Banner.php:329
+#: Admin/Pro_Banner.php:295
 msgid "Flatsome detected: WPMCP Pro edits UX Builder pages, UX Blocks and theme options, with unlimited undo history."
 msgstr ""
 
-#: Admin/Pro_Banner.php:465
+#: Admin/Pro_Banner.php:431
 #: Admin/Upgrade_Page.php:112
 #: Admin/Upgrade_Page.php:485
 #: Admin/Upgrade_Page.php:529
@@ -2823,63 +2938,63 @@ msgstr ""
 msgid "WPMCP Pro"
 msgstr ""
 
-#: Admin/Pro_Banner.php:466
+#: Admin/Pro_Banner.php:432
 msgid "Pro keeps every snapshot, and builds Elementor pages too."
 msgstr ""
 
-#: Admin/Pro_Banner.php:468
+#: Admin/Pro_Banner.php:434
 msgid "Unlimited snapshot history while your licence is active"
 msgstr ""
 
-#: Admin/Pro_Banner.php:470
+#: Admin/Pro_Banner.php:436
 msgid "Deep Elementor editing and page building"
 msgstr ""
 
-#: Admin/Pro_Banner.php:472
+#: Admin/Pro_Banner.php:438
 msgid "Editing for Elementor, Bricks, Divi and other page builders"
 msgstr ""
 
-#: Admin/Pro_Banner.php:474
+#: Admin/Pro_Banner.php:440
 msgid "Custom widget and block builders, forms adapter pack"
 msgstr ""
 
-#: Admin/Pro_Banner.php:475
+#: Admin/Pro_Banner.php:441
 msgid "WPMCP Cloud sync and priority support"
 msgstr ""
 
-#: Admin/Pro_Banner.php:478
+#: Admin/Pro_Banner.php:444
 msgid "See Pro pricing"
 msgstr ""
 
 #. translators: 1: coupon code, 2: percent off.
-#: Admin/Pro_Banner.php:484
+#: Admin/Pro_Banner.php:450
 #, php-format
 msgid "Code %1$s takes %2$d%% off at checkout."
 msgstr ""
 
-#: Admin/Pro_Banner.php:507
+#: Admin/Pro_Banner.php:473
 msgctxt "offer end date"
 msgid "M j"
 msgstr ""
 
 #. translators: %s: last day of the offer, as a short date such as "Jan 5".
-#: Admin/Pro_Banner.php:524
+#: Admin/Pro_Banner.php:490
 #, php-format
 msgid "WPMCP Pro lifetime offer, until %s"
 msgstr ""
 
 #. translators: 1: offer price, 2: usual price, both with the currency sign.
-#: Admin/Pro_Banner.php:531
+#: Admin/Pro_Banner.php:497
 #, php-format
 msgid "WPMCP Pro on unlimited sites, for life: %1$s once instead of %2$s"
 msgstr ""
 
-#: Admin/Pro_Banner.php:539
+#: Admin/Pro_Banner.php:505
 msgid "Pay once and never renew: every Pro update, on every site you run."
 msgstr ""
 
 #. translators: 1: number of years, 2: yearly price of the Unlimited plan with the currency sign.
-#: Admin/Pro_Banner.php:543
+#: Admin/Pro_Banner.php:509
 #, php-format
 msgid "It costs less than %1$d year of the Unlimited annual plan (%2$s a year)."
 msgid_plural "It costs less than %1$d years of the Unlimited annual plan (%2$s a year)."
@@ -2887,44 +3002,44 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: amount saved with the currency sign.
-#: Admin/Pro_Banner.php:556
+#: Admin/Pro_Banner.php:522
 #, php-format
 msgid "You save %s today."
 msgstr ""
 
 #. translators: %s: offer price with the currency sign.
-#: Admin/Pro_Banner.php:566
+#: Admin/Pro_Banner.php:532
 #, php-format
 msgid "Get lifetime for %s"
 msgstr ""
 
 #. translators: 1: coupon code, 2: percent off.
-#: Admin/Pro_Banner.php:573
+#: Admin/Pro_Banner.php:539
 #, php-format
 msgid "Prefer a yearly plan? Code %1$s takes %2$d%% off your first year."
 msgstr ""
 
-#: Admin/Pro_Banner.php:592
+#: Admin/Pro_Banner.php:558
 #: Admin/Star_Prompt.php:180
 msgid "Do not show this again"
 msgstr ""
 
 #. translators: %d: number of days the banner stays hidden.
-#: Admin/Pro_Banner.php:596
+#: Admin/Pro_Banner.php:562
 #, php-format
 msgid "Hide for %d days"
 msgstr ""
 
-#: Admin/Pro_Banner.php:623
-#: Admin/Pro_Banner.php:625
+#: Admin/Pro_Banner.php:589
+#: Admin/Pro_Banner.php:591
 #: Admin/Star_Prompt.php:204
 #: Admin/Star_Prompt.php:206
 msgid "You are not allowed to dismiss this notice."
 msgstr ""
 
 #: Admin/Redirects_Page.php:32
-#: Plugin.php:1192
 #: Plugin.php:1193
+#: Plugin.php:1194
 msgctxt "admin menu"
 msgid "Redirects"
 msgstr ""
@@ -3071,7 +3186,7 @@ msgid "The change could not be restored. Reload the page and try again."
 msgstr ""
 
 #: Admin/Skills_Settings_Page.php:52
-#: Plugin.php:1204
+#: Plugin.php:1205
 msgid "Agent Skills"
 msgstr ""
 
@@ -3161,34 +3276,34 @@ msgstr ""
 msgid "You are not allowed to change snapshot retention."
 msgstr ""
 
-#: Admin/Snapshot_Storage_Notice.php:39
+#: Admin/Snapshot_Storage_Notice.php:40
 msgid "WPMCP undo history size"
 msgstr ""
 
-#: Admin/Snapshot_Storage_Notice.php:54
+#: Admin/Snapshot_Storage_Notice.php:55
 msgid "WPMCP undo history takes a lot of database space"
 msgstr ""
 
-#: Admin/Snapshot_Storage_Notice.php:55
+#: Admin/Snapshot_Storage_Notice.php:56
 msgid "WPMCP undo history is a reasonable size"
 msgstr ""
 
-#: Admin/Snapshot_Storage_Notice.php:57
+#: Admin/Snapshot_Storage_Notice.php:58
 msgid "Performance"
 msgstr ""
 
-#: Admin/Snapshot_Storage_Notice.php:58
+#: Admin/Snapshot_Storage_Notice.php:59
 msgid "WPMCP keeps a copy of what each AI change replaced, so the change can be undone."
 msgstr ""
 
-#: Admin/Snapshot_Storage_Notice.php:88
+#: Admin/Snapshot_Storage_Notice.php:89
 msgid "WPMCP: your undo history takes a lot of database space."
 msgstr ""
 
 #. translators: 1: size, such as 612 MB. 2: number of undo points. 3: the name of a WordPress filter.
-#: Admin/Snapshot_Storage_Notice.php:126
+#: Admin/Snapshot_Storage_Notice.php:128
 #, php-format
-msgid "It uses %1$s for %2$s undo points. Nothing is deleted for you. To keep fewer, set the number of undo points with the %3$s filter: the oldest ones are then removed at the next AI change, and can no longer be undone."
+msgid "It uses %1$s for %2$s undo points. Nothing is deleted for you. You can delete old undo points on the Agent History screen. To always keep fewer, set the number of undo points with the %3$s filter: the oldest ones are then removed at the next AI change, and can no longer be undone."
 msgstr ""
 
 #: Admin/Star_Prompt.php:174
@@ -3287,7 +3402,7 @@ msgstr ""
 
 #: Admin/Upgrade_Page.php:550
 #: Admin/Upgrade_Page.php:633
-msgid "December offer"
+msgid "Limited-time offer"
 msgstr ""
 
 #. translators: 1: offer price, 2: list price (struck through).
@@ -3313,17 +3428,17 @@ msgid "Get the lifetime offer"
 msgstr ""
 
 #: Admin/Upgrade_Page.php:580
-msgid "Get the December offer: unlimited sites, lifetime licence"
+msgid "Get the limited-time offer: unlimited sites, lifetime licence"
 msgstr ""
 
 #: Admin/Upgrade_Page.php:589
 #, php-format
-msgid "Year-end sale: code %1$s takes %2$d%% off the first payment of every other plan. Ends %3$s."
+msgid "Sale: code %1$s takes %2$d%% off the first payment of every other plan. Ends %3$s."
 msgstr ""
 
 #: Admin/Upgrade_Page.php:591
 #, php-format
-msgid "Year-end sale: code %1$s takes %2$d%% off the first payment of every plan. Ends %3$s."
+msgid "Sale: code %1$s takes %2$d%% off the first payment of every plan. Ends %3$s."
 msgstr ""
 
 #: Admin/Upgrade_Page.php:597
@@ -3745,371 +3860,375 @@ msgstr ""
 msgid "This looks like a staging site. Copy it from your licensed live site instead of activating a license here, so it does not use one of your sites."
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:232
+#: Governance/Opt_In_Settings.php:233
 msgid "WooCommerce: destructive operations (delete, cancel, refund)"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:233
+#: Governance/Opt_In_Settings.php:234
 msgid "MemberPress: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:234
+#: Governance/Opt_In_Settings.php:235
 msgid "GamiPress: points, achievement and rank writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:235
+#: Governance/Opt_In_Settings.php:236
 msgid "Thrive Optimize: traffic splits, stopping tests and picking winners"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:236
+#: Governance/Opt_In_Settings.php:237
 msgid "Form plugins: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:237
+#: Governance/Opt_In_Settings.php:238
 msgid "WS Form: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:238
+#: Governance/Opt_In_Settings.php:239
 msgid "Everest Forms: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:239
+#: Governance/Opt_In_Settings.php:240
 msgid "Elementor Pro forms: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:240
+#: Governance/Opt_In_Settings.php:241
 msgid "Themes: settings, layouts and child themes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:241
+#: Governance/Opt_In_Settings.php:242
 msgid "Rank Math: redirect writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:242
+#: Governance/Opt_In_Settings.php:243
 msgid "ACF: field and field group writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:243
+#: Governance/Opt_In_Settings.php:244
 msgid "Meta Box: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:244
+#: Governance/Opt_In_Settings.php:245
 msgid "JetEngine: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:245
+#: Governance/Opt_In_Settings.php:246
 msgid "JetElements: switch widget modules on or off site-wide"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:246
+#: Governance/Opt_In_Settings.php:247
 msgid "Pods: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:247
+#: Governance/Opt_In_Settings.php:248
 msgid "Core site settings: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:248
+#: Governance/Opt_In_Settings.php:249
 msgid "Block patterns: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:249
+#: Governance/Opt_In_Settings.php:250
 msgid "Font Library: install and delete fonts"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:250
+#: Governance/Opt_In_Settings.php:251
 msgid "Cache plugin settings: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:251
+#: Governance/Opt_In_Settings.php:252
 msgid "Maintenance and coming soon mode"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:252
+#: Governance/Opt_In_Settings.php:253
 msgid "Redux Framework: options panel writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:253
+#: Governance/Opt_In_Settings.php:254
 msgid "WPS Hide Login: change the login URL"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:254
+#: Governance/Opt_In_Settings.php:255
 msgid "Cookie consent banners: banner text writes and a Complianz scan restart"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:255
+#: Governance/Opt_In_Settings.php:256
 msgid "Action Scheduler: run and cancel actions"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:256
+#: Governance/Opt_In_Settings.php:257
 msgid "CRM: send email"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:257
+#: Governance/Opt_In_Settings.php:258
 msgid "CRM: contact, list, tag and campaign draft writes, test sends, automations"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:258
+#: Governance/Opt_In_Settings.php:259
 msgid "Amelia: bookings, customers, services and settings"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:259
+#: Governance/Opt_In_Settings.php:260
 msgid "FunnelKit Automations: contact tags and lists, automation status"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:260
+#: Governance/Opt_In_Settings.php:261
 msgid "Helpdesk: ticket writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:261
+#: Governance/Opt_In_Settings.php:262
 msgid "Bookly, Simply Schedule Appointments, BookingPress and LatePoint: cancel bookings"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:262
+#: Governance/Opt_In_Settings.php:263
 msgid "LearnDash: learner enrolment and progress"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:263
+#: Governance/Opt_In_Settings.php:264
 msgid "Thrive Apprentice: course and lesson writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:264
+#: Governance/Opt_In_Settings.php:265
 msgid "SMTP plugins: send a test email"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:265
-msgid "Backup plugins (UpdraftPlus, BackWPup): start a backup"
-msgstr ""
-
 #: Governance/Opt_In_Settings.php:266
-msgid "Pretty Links: writes"
+msgid "Email logs (WP Mail Logging, Check and Log Email, Email Log): send a logged email again to the people it first went to, at most 5 an hour. This sends real email, and a sent email cannot be undone"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:267
-msgid "Instagram Feed: feed settings and cache clears"
+msgid "Backup plugins (UpdraftPlus, BackWPup): start a backup"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:268
-msgid "ThirstyAffiliates: writes"
+msgid "Pretty Links: writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:269
-msgid "Site Reviews: writes"
+msgid "Instagram Feed: feed settings and cache clears"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:270
-msgid "Thrive Ovation: testimonial writes"
+msgid "ThirstyAffiliates: writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:271
-msgid "PublishPress Planner and Future: status changes and scheduled changes"
+msgid "Site Reviews: writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:272
-msgid "wpForo: close, open and move topics"
+msgid "Thrive Ovation: testimonial writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:273
-msgid "Asgaros Forum: post, moderate, move and delete"
+msgid "PublishPress Planner and Future: status changes and scheduled changes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:274
-msgid "Privacy requests: export and erase personal data"
+msgid "wpForo: close, open and move topics"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:275
-msgid "Kadence Blocks and Spectra: plugin settings writes"
+msgid "Asgaros Forum: post, moderate, move and delete"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:276
-msgid "Otter Blocks: settings writes"
+msgid "Privacy requests: export and erase personal data"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:277
-msgid "Restrict Content: membership level changes"
+msgid "Kadence Blocks and Spectra: plugin settings writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:278
-msgid "Ultimate Member: member role changes"
+msgid "Otter Blocks: settings writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:279
-msgid "Easy Digital Downloads: download and discount writes"
+msgid "Restrict Content: membership level changes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:280
-msgid "GTranslate: language settings writes"
+msgid "Ultimate Member: member role changes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:281
-msgid "Easy Table of Contents: settings and per-post flags"
+msgid "Easy Digital Downloads: download and discount writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:282
-msgid "SureCart: product edits and coupon creates"
+msgid "GTranslate: language settings writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:283
-msgid "Polylang: theme and plugin string translations"
+msgid "Easy Table of Contents: settings and per-post flags"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:284
-msgid "CartFlows: flow, step and checkout product writes"
+msgid "SureCart: product edits and coupon creates"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:285
-msgid "Advanced Ads: writes"
+msgid "Polylang: theme and plugin string translations"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:286
-msgid "WP Go Maps and WP Store Locator: marker and store writes"
+msgid "CartFlows: flow, step and checkout product writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:287
-msgid "Max Mega Menu: writes"
+msgid "Advanced Ads: writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:288
-msgid "Discount Rules for WooCommerce: pricing rule writes"
+msgid "WP Go Maps and WP Store Locator: marker and store writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:289
-msgid "Popup Builder: writes"
+msgid "Max Mega Menu: writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:290
-msgid "WPFunnels: funnel and checkout product writes"
+msgid "Discount Rules for WooCommerce: pricing rule writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:291
-msgid "Thrive Automator: turn automations on and off"
+msgid "Popup Builder: writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:292
-msgid "Thrive Leads: form and display rule writes"
+msgid "WPFunnels: funnel and checkout product writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:293
-msgid "WP Job Manager, GeoDirectory and Directorist: listing writes"
+msgid "Thrive Automator: turn automations on and off"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:294
-msgid "Jetpack CRM: contact writes"
+msgid "Thrive Leads: form and display rule writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:295
-msgid "Popup Maker: writes"
+msgid "WP Job Manager, GeoDirectory and Directorist: listing writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:296
-msgid "OptinMonster: switch campaigns on or off"
+msgid "Jetpack CRM: contact writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:297
-msgid "Events Manager: event writes"
+msgid "Popup Maker: writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:298
-msgid "The Events Calendar: event, venue and organizer writes"
+msgid "OptinMonster: switch campaigns on or off"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:299
-msgid "Modern Events Calendar: event, location and organizer writes"
+msgid "Events Manager: event writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:300
-msgid "Image optimization plugins: optimize an image"
+msgid "The Events Calendar: event, venue and organizer writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:301
-msgid "wpDataTables and Ninja Tables: cell and row writes"
+msgid "Modern Events Calendar: event, location and organizer writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:302
-msgid "FooGallery: writes"
+msgid "Image optimization plugins: optimize an image"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:303
-msgid "FileBird: folder writes"
+msgid "wpDataTables and Ninja Tables: cell and row writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:304
-msgid "JetFormBuilder: entry read state and delete"
+msgid "FooGallery: writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:305
-msgid "Kadence Blocks forms: email notification changes"
+msgid "FileBird: folder writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:306
-msgid "Jetpack Forms: response status, read state and delete"
+msgid "JetFormBuilder: entry read state and delete"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:307
-msgid "Newsletter: contact writes"
+msgid "Kadence Blocks forms: email notification changes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:308
-msgid "WPCode: snippet and global script writes"
+msgid "Jetpack Forms: response status, read state and delete"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:309
-msgid "Loco Translate: .po string edits and .mo compiles"
+msgid "Newsletter: contact writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:310
-msgid "GiveWP: donation form and donation status writes"
+msgid "WPCode: snippet and global script writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:311
-msgid "Search plugins (Relevanssi, FiboSearch): settings writes"
+msgid "Loco Translate: .po string edits and .mo compiles"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:312
-msgid "Klaviyo and Kit: signup and form settings writes"
+msgid "GiveWP: donation form and donation status writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:313
-msgid "Tracking plugins (GTM4WP, Microsoft Clarity): ID and event settings writes"
+msgid "Search plugins (Relevanssi, FiboSearch): settings writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:314
-msgid "Search and replace (Better Search Replace, Search Regex): run a database search and replace"
+msgid "Klaviyo and Kit: signup and form settings writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:315
-msgid "Thrive Ultimatum: campaign writes"
+msgid "Tracking plugins (GTM4WP, Microsoft Clarity): ID and event settings writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:316
-msgid "Custom Post Type UI and MB Custom Post Types: post type and taxonomy writes"
+msgid "Search and replace (Better Search Replace, Search Regex): run a database search and replace"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:317
-msgid "Security hardening settings: writes"
+msgid "Thrive Ultimatum: campaign writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:318
-msgid "Checkout Field Editor: checkout field writes"
+msgid "Custom Post Type UI and MB Custom Post Types: post type and taxonomy writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:319
-msgid "Paid Memberships Pro: level, member and discount code writes"
+msgid "Security hardening settings: writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:320
-msgid "Plugins and themes: activate on install, and activate ones the AI installed (runs their code at once; undo cannot take back what it did)"
+msgid "Checkout Field Editor: checkout field writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:321
-msgid "Cron: run any scheduled hook now, and schedule hooks the site does not already have (a hook that ran cannot be undone)"
+msgid "Paid Memberships Pro: level, member and discount code writes"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:322
-msgid "Google Site Kit: reports through dashboard sharing, for users who have not connected Site Kit to Google themselves"
+msgid "Plugins and themes: activate on install, and activate ones the AI installed (runs their code at once; undo cannot take back what it did)"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:323
+msgid "Cron: run any scheduled hook now, and schedule hooks the site does not already have (a hook that ran cannot be undone)"
+msgstr ""
+
+#: Governance/Opt_In_Settings.php:324
+msgid "Google Site Kit: reports through dashboard sharing, for users who have not connected Site Kit to Google themselves"
+msgstr ""
+
+#: Governance/Opt_In_Settings.php:325
 msgid "Undo of a user change: also restore their login sessions and application passwords, bringing back ones revoked after the change"
 msgstr ""
 
@@ -4129,7 +4248,7 @@ msgid "\"expected_hash\" is required by %1$s: call %2$s first and pass back its 
 msgstr ""
 
 #. translators: 1: Ability name, 2: Exception message.
-#: MCP/Registrar.php:1423
+#: MCP/Registrar.php:1430
 #, php-format
 msgid "Ability \"%1$s\" callback threw an exception: %2$s"
 msgstr ""
@@ -4145,7 +4264,7 @@ msgid "This MCP endpoint does not accept requests from that web page's origin. D
 msgstr ""
 
 #: Memory/Memory_Store.php:91
-#: Plugin.php:1237
+#: Plugin.php:1238
 msgid "Agent Memory"
 msgstr ""
 
@@ -4232,27 +4351,27 @@ msgid "%1$s: %2$s"
 msgstr ""
 
 #. translators: %s: product name (not translated)
-#: Plugin.php:1061
+#: Plugin.php:1062
 #, php-format
 msgid "Abilities provided by the %s plugin."
 msgstr ""
 
-#: Plugin.php:1155
+#: Plugin.php:1156
 msgctxt "admin menu"
 msgid "Handshake"
 msgstr ""
 
-#: Plugin.php:1205
+#: Plugin.php:1206
 msgctxt "admin menu"
 msgid "Skills"
 msgstr ""
 
-#: Plugin.php:1219
+#: Plugin.php:1220
 msgctxt "admin menu"
 msgid "Opt-in operations"
 msgstr ""
 
-#: Plugin.php:1238
+#: Plugin.php:1239
 msgctxt "admin menu"
 msgid "Memory"
 msgstr ""
