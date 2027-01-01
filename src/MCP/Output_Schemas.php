@@ -58,7 +58,7 @@ final class Output_Schemas
      */
     public static function for_ability(string $ability_name): array
     {
-        return self::detailed()[ $ability_name ] ?? self::OBJECT;
+        return self::catalog()[ $ability_name ] ?? self::OBJECT;
     }
 
     /**
@@ -88,28 +88,31 @@ final class Output_Schemas
             $ours[ Tool_Exposure::tool_name($ability->name) ] = $ability;
         }
 
+        $catalog = self::catalog();
         foreach ($tools as $i => $tool) {
-            $tools[ $i ] = self::with_schema($tool, $ours, $schema);
+            $tools[ $i ] = self::with_schema($tool, $ours, $catalog, $schema);
         }
 
         return $tools;
     }
 
     /**
-     * @param mixed                $tool
-     * @param array<string,Ability> $ours   Tool name => ability.
-     * @param mixed                 $schema The adapter's selected schema, if passed.
+     * One entry of the list, in whichever form the adapter passes it.
+     *
+     * @param array<string,Ability>             $ours    Tool name => ability.
+     * @param array<string,array<string,mixed>> $catalog catalog(), read once for the whole list.
+     * @param mixed                             $schema  The adapter's selected schema, if passed.
      * @return mixed
      */
-    private static function with_schema($tool, array $ours, $schema = null)
+    private static function with_schema(mixed $tool, array $ours, array $catalog, mixed $schema = null): mixed
     {
         if (is_array($tool)) {
             $name = isset($tool['name']) && is_string($tool['name']) ? $tool['name'] : null;
-            return null !== $name && isset($ours[ $name ]) ? self::decorate($tool, $ours[ $name ]) : $tool;
+            return null !== $name && isset($ours[ $name ]) ? self::decorate($tool, $ours[ $name ], $catalog) : $tool;
         }
 
         if (is_object($tool) && ! method_exists($tool, 'toArray') && $tool instanceof \JsonSerializable) {
-            return self::record_with_schema($tool, $ours, $schema);
+            return self::record_with_schema($tool, $ours, $catalog, $schema);
         }
 
         if (! is_object($tool) || ! method_exists($tool, 'getName') || ! method_exists($tool, 'toArray') || ! method_exists($tool, 'fromArray')) {
@@ -129,7 +132,7 @@ final class Output_Schemas
             if (! is_array($data)) {
                 return $tool;
             }
-            $decorated = self::decorate($data, $ours[ $name ]);
+            $decorated = self::decorate($data, $ours[ $name ], $catalog);
             if ($decorated === $data) {
                 return $tool;
             }
@@ -147,12 +150,16 @@ final class Output_Schemas
      * projected like every other record. Anything that cannot be read or
      * rebuilt is kept as it was.
      *
-     * @param \JsonSerializable     $tool
-     * @param array<string,Ability> $ours   Tool name => ability.
-     * @param mixed                 $schema The adapter's selected schema.
+     * The record's own values are handed back to the schema as they are:
+     * only what is added here is converted. Sending each whole record
+     * through JSON text and back changed nothing and took time (issue #1957).
+     *
+     * @param array<string,Ability>             $ours    Tool name => ability.
+     * @param array<string,array<string,mixed>> $catalog catalog(), read once for the whole list.
+     * @param mixed                             $schema  The adapter's selected schema.
      * @return mixed
      */
-    private static function record_with_schema(\JsonSerializable $tool, array $ours, $schema)
+    private static function record_with_schema(\JsonSerializable $tool, array $ours, array $catalog, mixed $schema): mixed
     {
         if (! method_exists($tool, 'getName') || ! is_object($schema) || ! method_exists($schema, 'fromJson')) {
             return $tool;
@@ -164,35 +171,42 @@ final class Output_Schemas
                 return $tool;
             }
 
-            // Round-tripped as objects, so an empty properties map stays {}.
-            $data = json_decode((string) wp_json_encode($tool));
+            // A copy with the schemas as objects, so an empty properties map
+            // stays {}. Cloned, so a record that hands out its own values
+            // is not written to either.
+            $data = $tool->jsonSerialize();
             if (! $data instanceof \stdClass) {
                 return $tool;
             }
+            $data = clone $data;
 
-            // Only the flat fields go through the array form; the schemas
-            // stay objects. outputSchema is not one of them: it is set as
-            // an object here, and only when the record has none.
+            // Only the fields Tool_Annotations reads go through the array
+            // form. It asks of annotations only whether there are any.
             $flat = [];
-            foreach ([ 'description', 'annotations', '_meta' ] as $key) {
+            foreach ([ 'description', 'annotations' ] as $key) {
                 if (isset($data->$key)) {
-                    $flat[ $key ] = json_decode((string) wp_json_encode($data->$key), true);
+                    $flat[ $key ] = $data->$key;
                 }
+            }
+            if (isset($data->_meta)) {
+                $flat['_meta'] = json_decode((string) wp_json_encode($data->_meta), true);
             }
             $decorated = Tool_Annotations::apply($flat, $ours[ $name ]);
             $changed   = $decorated !== $flat;
             foreach ($decorated as $key => $value) {
-                $data->$key = json_decode((string) wp_json_encode($value));
+                $data->$key = is_array($value) ? self::json_value($value) : $value;
             }
             if (! isset($data->outputSchema)) {
-                $data->outputSchema = json_decode((string) wp_json_encode(self::for_ability($ours[ $name ]->name)));
+                $data->outputSchema = self::json_value($catalog[ $ours[ $name ]->name ] ?? self::OBJECT);
                 $changed            = true;
             }
             if (! $changed) {
                 return $tool;
             }
 
-            return $schema->fromJson(get_class($tool), (string) wp_json_encode($data));
+            return method_exists($schema, 'fromValue')
+                ? $schema->fromValue(get_class($tool), $data)
+                : $schema->fromJson(get_class($tool), (string) wp_json_encode($data));
         } catch (\Throwable $e) {
             // A foreign or changed record must never be able to break tools/list.
             return $tool;
@@ -200,23 +214,42 @@ final class Output_Schemas
     }
 
     /**
+     * An array as the decoded JSON value a schema record is built from, with
+     * its maps as objects.
+     *
+     * @param array<array-key,mixed> $value
+     */
+    private static function json_value(array $value): mixed
+    {
+        return json_decode((string) wp_json_encode($value));
+    }
+
+    /**
      * One array tool entry with its outputSchema (unless it has one) and
      * the Tool_Annotations additions.
      *
-     * @param array<string,mixed> $tool
-     * @return array<string,mixed>
+     * @param array<array-key,mixed>            $tool
+     * @param array<string,array<string,mixed>> $catalog catalog(), read once for the whole list.
+     * @return array<array-key,mixed>
      */
-    private static function decorate(array $tool, Ability $ability): array
+    private static function decorate(array $tool, Ability $ability, array $catalog): array
     {
         if (! isset($tool['outputSchema'])) {
-            $tool['outputSchema'] = self::for_ability($ability->name);
+            $tool['outputSchema'] = $catalog[ $ability->name ] ?? self::OBJECT;
         }
 
         return Tool_Annotations::apply($tool, $ability);
     }
 
-    /** @return array<string, array<string,mixed>> ability name => detailed schema. */
-    private static function detailed(): array
+    /**
+     * Every detailed contract, by ability name; a tool that is not in it has
+     * the OBJECT contract. Each call builds all of them, so code that walks
+     * the whole tool list reads this once instead of calling for_ability()
+     * for each tool (issue #1957).
+     *
+     * @return array<string,array<string,mixed>>
+     */
+    public static function catalog(): array
     {
         $handle = [
             'type'       => 'object',

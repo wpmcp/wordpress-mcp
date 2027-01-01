@@ -539,7 +539,8 @@ final class Stdio_Transport implements Tool_Call_Handler
             return [];
         }
 
-        $tools = [];
+        $tools   = [];
+        $catalog = Output_Schemas::catalog();
         foreach (wp_get_abilities() as $key => $ability) {
             $name = is_object($ability) && method_exists($ability, 'get_name')
                 ? $ability->get_name()
@@ -564,7 +565,7 @@ final class Stdio_Transport implements Tool_Call_Handler
                         : []
                 ),
                 // Issue #387; see Output_Schemas for why these live at the wire.
-                'outputSchema' => Wire_Schema::schema(Output_Schemas::for_ability($name)),
+                'outputSchema' => Wire_Schema::schema($catalog[ $name ] ?? Output_Schemas::OBJECT),
             ];
             // Annotations and the requirement note (issue #630), as on HTTP.
             $registered = Plugin::instance()->registrar()->get($name);
