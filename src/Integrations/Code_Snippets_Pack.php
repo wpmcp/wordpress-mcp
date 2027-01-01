@@ -128,7 +128,7 @@ final class Code_Snippets_Pack
             ],
             'code-snippets-create-snippet'     => $base + [
                 'mode'         => 'write',
-                'description'  => 'Create a Code Snippets snippet, always inactive; the scope sets its type (default global, PHP). PHP failing the static check is refused. HTML (*content), CSS (*-css) and JS (*-js) need wpmcp_allow_js_injection and unfiltered_html; CSS and JS also need Code Snippets Pro. Snapshotted; rollback deletes it',
+                'description'  => 'Create a Code Snippets snippet, always inactive; scope sets its type (default global, PHP). PHP must pass the static check. HTML (*content), CSS (*-css) and JS (*-js) need wpmcp_allow_js_injection and unfiltered_html; CSS and JS also need Code Snippets Pro. Snapshotted; rollback deletes it',
                 'input_schema' => [
                     'type'       => 'object',
                     'properties' => [

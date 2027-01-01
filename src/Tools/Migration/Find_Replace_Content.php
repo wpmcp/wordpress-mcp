@@ -61,6 +61,10 @@ if (! defined('ABSPATH')) {
  * run, skip the posts the same replacement already changed in that session;
  * a different replacement in the same session is a new pass (issue #693).
  *
+ * builders:["elementor"] is a pass of its own over Elementor's layouts
+ * (Elementor_Find_Replace): text settings only, applied page by page with
+ * the hashes its dry run returned.
+ *
  * Every refusal (empty search, protected meta, unsafe regex, a truncated
  * scan, too many posts without confirm:true) happens before the first write.
  */
@@ -160,6 +164,11 @@ class Find_Replace_Content
         // The dry run joins the session too, so a preview of a resumed pass
         // counts only the posts the rerun would still change (#693).
         $joined = $this->joins_session($args);
+        if ($this->wants_elementor($args)) {
+            $scope = new Elementor_Page_Scope($post_types, $statuses, $post_ids, $joined);
+            return [ 'dry_run' => $dry_run, 'builder' => 'elementor', 'regex' => $this->regex, 'case_sensitive' => $case ]
+                + $this->elementor_pass($scope, $args, $dry_run, $confirm, $max_matches);
+        }
         $backtrack = ini_get('pcre.backtrack_limit');
         if ($this->regex) {
             // phpcs:ignore WordPress.PHP.IniSet.Risky -- lowered (never raised) for the duration of one caller-supplied regex pass and restored below.
@@ -241,6 +250,67 @@ class Find_Replace_Content
         }
 
         return $out;
+    }
+
+    /**
+     * Whether this call is the Elementor pass, builders:["elementor"]
+     * (wpmcp-pro#982). It searches Elementor layouts only, so each page keeps
+     * one undo point; fields and meta_keys belong to the normal pass.
+     *
+     * @param array<array-key, mixed> $args
+     */
+    private function wants_elementor(array $args): bool
+    {
+        $builders = (array) ($args['builders'] ?? []);
+        if ([] === $builders) {
+            return false;
+        }
+        if (['elementor'] !== array_values(array_unique($builders, SORT_REGULAR))) {
+            throw new \InvalidArgumentException('builders takes only ["elementor"].');
+        }
+        if ([] !== (array) ($args['fields'] ?? []) || [] !== (array) ($args['meta_keys'] ?? [])) {
+            throw new \InvalidArgumentException('builders searches Elementor layouts only; use a separate call, without builders, for fields or meta_keys.');
+        }
+        return true;
+    }
+
+    /**
+     * @param array<array-key, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function elementor_pass(Elementor_Page_Scope $scope, array $args, bool $dry_run, bool $confirm, int $max_matches): array
+    {
+        $replace = function (string $text): array {
+            $snippets = [];
+            [$new, $count] = $this->replace_text($text, $snippets);
+            return [$new, $count, $snippets[0] ?? ''];
+        };
+        $pass   = new Elementor_Find_Replace($replace, $this->replacement() + ['builder' => 'elementor'], $this->kses);
+        $hashes = [];
+        foreach ((array) ($args['hashes'] ?? []) as $post_id => $hash) {
+            if (is_int($post_id) && 0 < $post_id && is_string($hash)) {
+                $hashes[ $post_id ] = $hash;
+            }
+        }
+        if (! $dry_run && [] === $hashes) {
+            throw new \InvalidArgumentException('Run the dry run first, then pass its hashes to apply it.');
+        }
+
+        $backtrack = ini_get('pcre.backtrack_limit');
+        if ($this->regex) {
+            // phpcs:ignore WordPress.PHP.IniSet.Risky -- lowered (never raised) for the duration of one caller-supplied regex pass and restored below.
+            ini_set('pcre.backtrack_limit', (string) self::REGEX_BACKTRACK_LIMIT);
+        }
+        try {
+            return $dry_run
+                ? $pass->preview($scope, $max_matches, $this->time_budget('scan'))
+                : $pass->apply($scope, $hashes, $confirm, $this->time_budget('apply'));
+        } finally {
+            if ($this->regex && false !== $backtrack) {
+                // phpcs:ignore WordPress.PHP.IniSet.Risky -- restores the value read above.
+                ini_set('pcre.backtrack_limit', $backtrack);
+            }
+        }
     }
 
     /**
