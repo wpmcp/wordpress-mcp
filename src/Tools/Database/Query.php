@@ -16,8 +16,8 @@ if (! defined('ABSPATH')) {
  * and reads of WPMCP's snapshot ledger by
  * Database_Guard::guard_internal_store_read() (raw undo copies).
  * Every guard follows views, stored functions and copies of a table
- * (Sql_Reach). Values of hidden meta (Hidden_Meta_Guard) and customer data in
- * the order tables (Personal_Order_Columns) are refused unless a site
+ * (Sql_Reach). Values of hidden meta (Hidden_Meta_Guard) and personal data
+ * of customers and comment authors (Private_Columns) are refused unless a site
  * administrator opted in.
  * On multisite, a caller without manage_network_options may only reference
  * the current site's tables (Database_Guard::guard_query_scope()). For the
@@ -44,8 +44,9 @@ class Query
 
         // What the query reaches through views, functions and copied tables.
         $reach = Sql_Reach::of($sql);
-        if (! $reach->is_known) {
-            throw new \RuntimeException('The query did not run: it could not be read, or it uses a database view or function whose definition cannot be checked.');
+        if (null !== $reach->problem) {
+            // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- sent as text in a tool answer, where entities would garble the name it quotes.
+            throw new \RuntimeException($reach->problem);
         }
 
         $user_table_read = Database_Guard::check_user_table_read($reach);
@@ -80,8 +81,8 @@ class Query
         // Hidden post, order, term and comment meta stays closed unless a
         // person opted in (wpmcp-pro#1176, #1185).
         Hidden_Meta_Guard::assert_query_allowed($sql, $reach);
-        // So do customer names, emails and addresses in the order tables (wpmcp-pro#1194).
-        Personal_Order_Columns::assert_query_allowed($reach);
+        // So do columns that name a person (wpmcp-pro#1194); keys are never shown.
+        Private_Columns::assert_query_allowed($reach);
 
         global $wpdb;
 
@@ -115,7 +116,7 @@ class Query
         // A select of the value column alone has no option_name to match the
         // secret registry against, so its cells get the key-name heuristic
         // (issue #865). Registered options were refused before the query ran.
-        if (Database_Guard::reads_option_value($sql, array_keys($reach->tables('options')))) {
+        if (Database_Guard::reads_option_value($sql, array_keys($reach->tables('options', 'sitemeta')))) {
             $rows = Database_Guard::mask_option_value_cells($rows);
         }
 

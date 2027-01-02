@@ -48,8 +48,9 @@ posts they describe. The site looks fine and is quietly wrong.
   in. Use the order, sales report, product, term, comment, SEO, media and page
   builder tools for those, or `wpmcp/get-post-meta` for a field a person opened.
   Other fields work in a plain lookup: `WHERE m.meta_key = 'subtitle'`.
-- Customer names, emails and addresses in the WooCommerce order tables need the
-  same opt-in. Name each column you need (`status`, `total_amount`), not `*`.
+- Names, emails, addresses and IP addresses of customers and comment authors
+  need the same opt-in. Name each column you need (`status`, `total_amount`),
+  not `*`. WooCommerce REST API keys are never shown.
 
 ## Writes
 

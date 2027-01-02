@@ -639,7 +639,7 @@ return [
         'src/Tools/Database/Delete_Rows.php',
         'src/Tools/Database/Hidden_Meta_Guard.php',
         'src/Tools/Database/Hidden_Meta_Tables.php',
-        'src/Tools/Database/Personal_Order_Columns.php',
+        'src/Tools/Database/Private_Columns.php',
         'src/Tools/Database/Sql_Wildcards.php',
         'src/Tools/Filesystem/Read_File.php',
         'src/Tools/Filesystem/List_Directory.php',

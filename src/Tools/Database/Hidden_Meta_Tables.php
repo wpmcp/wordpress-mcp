@@ -76,7 +76,7 @@ final class Hidden_Meta_Tables
     public static function kind_of(string $name): ?string
     {
         foreach (self::KINDS as $kind => $about) {
-            if (false !== stripos($name, $about['table'])) {
+            if (str_contains(strtolower($name), $about['table'])) {
                 return $kind;
             }
         }

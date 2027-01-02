@@ -45,9 +45,15 @@ The list covers the post meta tools only. The read-only `query` tool, where the 
 - a plain lookup by name of fields that are not hidden, also joined to posts: `SELECT p.ID, m.meta_value FROM wp_posts p JOIN wp_postmeta m ON m.post_id = p.ID WHERE m.meta_key = 'subtitle'`
 - field names, counts and `EXISTS (SELECT 1 ...)` that leave `meta_value` out
 
-The same switch covers the columns of the WooCommerce order tables that name a person: names, emails, phone numbers, addresses, notes and IP addresses. Totals, dates, status, customer ids, state and country stay readable when the query names each column instead of using `*`. Use `get-order`, `list-orders` and `get-sales-report` for the rest.
+The same switch covers the columns that name a person:
 
-All of this also applies to reads through a database view or stored function, and to copies of these tables.
+- in the WooCommerce order, address and customer tables: names, emails, phone numbers, addresses, notes and IP addresses
+- in the WooCommerce session and download permission tables: what a session holds, and the email and order key of a download
+- in comments: the author's email, IP address and browser
+
+Counts, totals, dates, status, ids, state and country stay readable when the query names each column instead of using `*`. Use `get-order`, `list-orders`, `get-sales-report`, `get-comment` and `list-comments` for the rest. The keys of the WooCommerce REST API are never shown, and no switch opens them.
+
+All of this also applies to reads through a database view or stored function, and to copies of these tables. A part of such a table is recognised when a column name says what it holds, such as `billing_email`. A part with only general names, such as `id` and `email`, cannot be told from a table of another plugin and stays readable.
 
 To let AI read every hidden field through the database and change set tools, a site administrator switches on the group "Database and change set tools: let AI read the values of every hidden field of posts, orders, terms and comments" under **WPMCP > Opt-in operations**, or a developer returns true from the `wpmcp_enable_query_hidden_meta` filter. It is off by default, AI cannot switch it on, and it also opens fields the list above can never open. `update-rows`, `delete-rows` and the search and replace dry run hide the same values in what they show. `get-change-set` masks them with `include_objects`, and refuses `raw` while the change set carries one; featured images, page layouts and fields you opened are not affected.
 

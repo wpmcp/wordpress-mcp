@@ -19,58 +19,60 @@ final class Stored_Sql
     /**
      * The definitions of the views and stored functions $sql names, and of
      * those they name in turn, however deep, with the procedures a function
-     * calls. Null when one of them cannot be checked, because the site's
-     * database user may not see its text or the text cannot be read.
+     * calls.
      *
-     * @return list<string>|null
+     * @return list<string>
+     * @throws Unclear_Sql When one of them cannot be read, or a list is not given.
      */
-    public static function reached_by(string $sql): ?array
+    public static function reached_by(string $sql, Sql_Catalog $catalog): array
     {
-        /** @var \wpdb $wpdb */
-        global $wpdb;
-
         $tokens = Database_Guard::lex_tokens($sql, false, true);
         if (null !== $tokens && self::only_describes($tokens)) {
             return [];
         }
-        $own    = constant('DB_NAME');
-        $own    = is_string($own) ? $own : '';
-        $bodies = self::definitions($own);
-        if (null === $bodies) {
-            return null;
-        }
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the live schema list; a view may sit in, or read from, another database.
-        $schemas = array_diff(array_filter($wpdb->get_col('SHOW DATABASES'), 'is_string'), [ $own ], Database_Guard::SYSTEM_SCHEMAS);
+        $schemas = array_values(array_diff($catalog->other_schemas(), Database_Guard::SYSTEM_SCHEMAS));
+        $open    = [ Sql_Catalog::own() ];
         $queue   = [ $sql ];
         $reached = [];
+        $done    = [];
         while ([] !== $queue) {
-            $identifiers = Database_Guard::sql_identifiers(array_pop($queue));
-            if (null === $identifiers) {
-                return null;
-            }
-            foreach ($schemas as $at => $schema) {
-                if (in_array(strtolower($schema), $identifiers, true)) {
-                    $more = self::definitions($schema);
-                    if (null === $more) {
-                        return null;
+            $identifiers = self::identifiers(array_pop($queue));
+            $named       = array_merge([], ...array_values(Sql_Names::resolve($identifiers, $schemas)));
+            $open        = array_values(array_unique(array_merge($open, $named)));
+            foreach ($open as $schema) {
+                $bodies = $catalog->definitions($schema);
+                foreach (array_merge([], ...array_values(Sql_Names::resolve($identifiers, array_map('strval', array_keys($bodies))))) as $name) {
+                    if (isset($done[ $schema ][ $name ])) {
+                        continue;
                     }
-                    foreach ($more as $name => $texts) {
-                        $bodies[ $name ] = array_merge($bodies[ $name ] ?? [], $texts);
+                    $done[ $schema ][ $name ] = true;
+                    if (in_array('', $bodies[ $name ], true)) {
+                        // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- caught by Sql_Reach and sent as text in a tool answer.
+                        throw new Unclear_Sql(sprintf('The query did not run: it uses "%s", a database view or function whose definition the site\'s database user may not see, so its contents cannot be checked. No opt-in covers that. Query the tables themselves, or ask the person who runs the database: for a view, give this user the SHOW VIEW privilege; for a function, create it again as this user.', $name));
                     }
-                    unset($schemas[ $at ]);
+                    array_push($queue, ...$bodies[ $name ]);
+                    array_push($reached, ...$bodies[ $name ]);
                 }
-            }
-            foreach (array_intersect_key($bodies, array_flip(array_map(static fn (string $name): string => 'n:' . $name, $identifiers))) as $name => $texts) {
-                if (in_array('', $texts, true)) {
-                    return null;
-                }
-                array_push($queue, ...$texts);
-                array_push($reached, ...$texts);
-                unset($bodies[ $name ]);
             }
         }
 
         return $reached;
+    }
+
+    /**
+     * Database_Guard::sql_identifiers(), or an Unclear_Sql.
+     *
+     * @return list<string>
+     * @throws Unclear_Sql
+     */
+    public static function identifiers(string $sql): array
+    {
+        $identifiers = Database_Guard::sql_identifiers($sql);
+        if (null === $identifiers) {
+            throw new Unclear_Sql('The query did not run: it, or a view or function it uses, could not be read. Check that every quote and comment is closed.');
+        }
+
+        return array_values($identifiers);
     }
 
     /** Whether a validated table name of this site's database is a view, or the server does not say. */
@@ -87,6 +89,7 @@ final class Stored_Sql
 
     /**
      * SHOW, or DESCRIBE/EXPLAIN of a table: answers with the structure only.
+     * Not when it has a condition, which can call a function.
      *
      * @param array<int, array{0: string, 1: string}> $tokens
      */
@@ -97,45 +100,11 @@ final class Stored_Sql
             return false;
         }
         foreach ($tokens as [ $type, $value ]) {
-            if ('c' === $type || ('id' === $type && (str_contains($value, 'select') || in_array($value, [ 'with', 'values' ], true) || ('table' === $value && 'show' !== $first[1])))) {
+            if ('c' === $type || [ 'p', '(' ] === [ $type, $value ] || ('id' === $type && (str_contains($value, 'select') || in_array($value, [ 'with', 'values', 'where', 'insert', 'replace', 'update', 'delete' ], true) || ('table' === $value && 'show' !== $first[1])))) {
                 return false;
             }
         }
 
         return true;
-    }
-
-    /**
-     * The views and routines of one database: 'n:' and the lower case name
-     * (so that no name becomes a numeric key) => definitions
-     * ('' for one the database user may not see). Null when the server does
-     * not list them.
-     *
-     * @return array<string, list<string>>|null
-     */
-    private static function definitions(string $schema): ?array
-    {
-        /** @var \wpdb $wpdb */
-        global $wpdb;
-
-        $bodies = [];
-        $lists  = [
-            $wpdb->prepare('SELECT TABLE_NAME AS name, VIEW_DEFINITION AS body FROM information_schema.VIEWS WHERE TABLE_SCHEMA = %s', $schema),
-            $wpdb->prepare('SELECT ROUTINE_NAME AS name, ROUTINE_DEFINITION AS body FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = %s', $schema),
-        ];
-        foreach ($lists as $list) {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- prepared above; a cached list could miss a new view.
-            $rows = $wpdb->get_results($list, ARRAY_A);
-            if ('' !== $wpdb->last_error) {
-                return null;
-            }
-            foreach ((array) $rows as $row) {
-                if (is_string($row['name'] ?? null)) {
-                    $bodies[ 'n:' . strtolower($row['name']) ][] = is_string($row['body'] ?? null) ? $row['body'] : '';
-                }
-            }
-        }
-
-        return $bodies;
     }
 }

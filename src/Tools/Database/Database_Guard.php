@@ -428,7 +428,7 @@ class Database_Guard
     public static function check_user_table_read(Sql_Reach $reach): bool|\WP_Error
     {
         $sql = $reach->sql;
-        if ($reach->is_known && [] === $reach->tables('users', 'usermeta') && ! $reach->any([ self::class, 'sql_mentions_user_tables' ])) {
+        if (null === $reach->problem && [] === $reach->tables('users', 'usermeta') && ! $reach->any([ self::class, 'sql_mentions_user_tables' ])) {
             return false;
         }
 
@@ -473,20 +473,21 @@ class Database_Guard
                 continue;
             }
 
-            foreach (self::SECRET_USER_COLUMNS as $column) {
-                if (array_key_exists($column, $row)) {
-                    $rows[ $index ][ $column ] = self::SECRET_MASK;
+            // The server names a column the way the query spells it.
+            $secret = self::SECRET_USER_COLUMNS;
+            foreach ($row as $column => $value) {
+                if (is_scalar($value) && Sql_Names::alike(Sql_Names::lower((string) $column), 'meta_key') && in_array(strtolower((string) $value), $meta_keys, true)) {
+                    $secret[] = 'meta_value';
                 }
             }
-
-            if (
-                isset($row['meta_key'])
-                && in_array(strtolower((string) $row['meta_key']), $meta_keys, true)
-                && array_key_exists('meta_value', $row)
-            ) {
-                // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- masking a meta_value column in already-fetched result rows, not building a meta query.
-                $rows[ $index ]['meta_value'] = self::SECRET_MASK;
+            foreach (array_keys($row) as $column) {
+                foreach ($secret as $name) {
+                    if (Sql_Names::alike(Sql_Names::lower((string) $column), $name)) {
+                        $row[ $column ] = self::SECRET_MASK;
+                    }
+                }
             }
+            $rows[ $index ] = $row;
         }
 
         return $rows;
@@ -930,7 +931,7 @@ class Database_Guard
         $identifiers = [];
         foreach ([ $sql, ...$reach->stored ] as $text) {
             $named = self::sql_identifiers($text);
-            if (null === $named || ! $reach->is_known) {
+            if (null === $named || null !== $reach->problem) {
                 return new \WP_Error('query_scope_unverified', 'The query, or a view or function it uses, could not be parsed to confirm it stays inside this site, so it was refused.');
             }
             array_push($identifiers, ...$named);
@@ -938,11 +939,15 @@ class Database_Guard
 
         global $wpdb;
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the live table list decides which names are real tables; a cached list could miss a new network table.
-        $tables = array_map('strtolower', array_map('strval', (array) $wpdb->get_col('SHOW TABLES')));
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the live schema list, so a query cannot reach another database on the same server.
-        $schemas = array_map('strtolower', array_map('strval', (array) $wpdb->get_col('SHOW DATABASES')));
-        $schemas = array_diff(array_unique(array_merge($schemas, self::SYSTEM_SCHEMAS)), [strtolower((string) DB_NAME)]);
+        // The live lists, so a query cannot reach a new network table or
+        // another database on the same server.
+        try {
+            $tables  = array_map([ Sql_Names::class, 'lower' ], $reach->catalog->tables(Sql_Catalog::own()));
+            $schemas = array_map([ Sql_Names::class, 'lower' ], $reach->catalog->other_schemas());
+        } catch (Unclear_Sql $e) {
+            return new \WP_Error('query_scope_unverified', $e->getMessage());
+        }
+        $schemas = array_diff(array_unique(array_merge($schemas, self::SYSTEM_SCHEMAS)), [ Sql_Names::lower(Sql_Catalog::own()) ]);
 
         $base_prefix = strtolower((string) $wpdb->base_prefix);
         $globals     = self::network_tables();
@@ -1063,13 +1068,13 @@ class Database_Guard
                     return null;
                 }
                 if ("'" !== $c) {
-                    $out[] = strtolower($content);
+                    $out[] = Sql_Names::lower($content);
                 }
                 continue;
             }
 
             if (preg_match('/[0-9A-Za-z_$\x80-\xFF]+/A', $sql, $match, 0, $i)) {
-                $out[] = strtolower($match[0]);
+                $out[] = Sql_Names::lower($match[0]);
                 $i    += strlen($match[0]);
                 continue;
             }
@@ -1085,7 +1090,7 @@ class Database_Guard
     {
         if (preg_match_all('/[0-9A-Za-z_$\x80-\xFF]+/', $text, $matches)) {
             foreach ($matches[0] as $word) {
-                $out[] = strtolower($word);
+                $out[] = Sql_Names::lower($word);
             }
         }
     }
@@ -1189,7 +1194,7 @@ class Database_Guard
      */
     public static function check_internal_store_read(Sql_Reach $reach): bool|\WP_Error
     {
-        if ($reach->is_known && [] === $reach->tables('ledger') && ! $reach->any(static fn (string $text): bool => self::names_internal_store($text))) {
+        if (null === $reach->problem && [] === $reach->tables('ledger') && ! $reach->any(static fn (string $text): bool => self::names_internal_store($text))) {
             return true;
         }
 
@@ -1254,7 +1259,7 @@ class Database_Guard
     public static function check_option_value_read(Sql_Reach $reach): bool|\WP_Error
     {
         $sql = $reach->sql;
-        $copies  = array_keys($reach->tables('options'));
+        $copies  = array_keys($reach->tables('options', 'sitemeta'));
         $reads   = false;
         foreach ([false, true] as $no_backslash_escapes) {
             foreach ([true, false] as $strict_double_dash) {
@@ -1268,7 +1273,7 @@ class Database_Guard
         }
 
         // Every statement, plain lookup or not: the column list can call a function.
-        if (! $reach->is_known || [] !== array_filter($reach->stored, static fn (string $text): bool => self::stored_sql_reads_option_value($text, $copies))) {
+        if (null !== $reach->problem || [] !== array_filter($reach->stored, static fn (string $text): bool => self::stored_sql_reads_option_value($text, $copies))) {
             return new \WP_Error(
                 'option_value_read_blocked',
                 'The query did not run: it uses a database view or function that can read option values, or whose definition '
@@ -1576,12 +1581,12 @@ class Database_Guard
                 if (! $closed) {
                     return null;
                 }
-                $out[] = "'" === $c ? [ 's', $content ] : [ 'id', strtolower($content) ];
+                $out[] = "'" === $c ? [ 's', $content ] : [ 'id', Sql_Names::lower($content) ];
                 continue;
             }
 
             if (preg_match('/[0-9A-Za-z_$\x80-\xFF]+/A', $sql, $match, 0, $i)) {
-                $out[] = [ 'id', strtolower($match[0]) ];
+                $out[] = [ 'id', Sql_Names::lower($match[0]) ];
                 $i    += strlen($match[0]);
                 continue;
             }
@@ -1695,8 +1700,8 @@ class Database_Guard
         if (Stored_Sql::is_view($table)) {
             return sprintf('Refusing to write to "%s": it is a database view, so the change could not be undone. Write to the table behind it.', $table);
         }
-        if (Table_Copies::is_credential_copy($table, Table_Copies::kind_of($table))) {
-            return sprintf('Refusing to write to "%s": it is a copy of the users, usermeta or snapshot ledger table, which hold credentials.', $table);
+        if (Table_Copies::is_credential_copy($table, Table_Copies::kinds_of_table($table))) {
+            return sprintf('Refusing to write to "%s": it is a copy of the users, usermeta, network options or snapshot ledger table, which hold credentials.', $table);
         }
 
         return null;

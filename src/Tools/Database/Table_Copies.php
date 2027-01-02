@@ -11,117 +11,126 @@ if (! defined('ABSPATH')) {
 /**
  * Recognises the tables the database tools keep closed by their columns, so
  * that a copy a migration or backup left behind is treated like the table
- * itself, whatever it is called (wpmcp-pro#1193).
+ * itself, whatever it is called (wpmcp-pro#1193). A part whose columns have
+ * only general names cannot be told from a table of another plugin.
  */
 final class Table_Copies
 {
     /**
-     * Per kind: columns a table must all have, others of which it must have
-     * some, and how many. At least three together, so that a table of another
-     * plugin that shares one or two names is not taken for a copy.
+     * Per kind, sets of columns: a table with every column of one set holds
+     * that kind of data, whatever else it holds. One column is enough when its
+     * name says what it is, so that part of a table is recognised as well.
+     * Names other plugins use for data of their own, such as email or
+     * user_agent, never stand alone.
      */
     private const SIGNATURES = [
-        'options'    => [ [ 'option_name', 'option_value' ], [ 'option_id', 'autoload' ], 1 ],
-        'users'      => [ [ 'user_pass' ], [ 'user_login', 'user_nicename', 'user_email', 'user_url', 'user_registered', 'user_activation_key', 'user_status', 'display_name' ], 2 ],
-        'usermeta'   => [ [ 'umeta_id', 'user_id', 'meta_key', 'meta_value' ], [], 0 ],
-        'ledger'     => [ [ 'operation_id', 'args_hash', 'before_blob' ], [], 0 ],
-        'post'       => [ [ 'meta_id', 'post_id', 'meta_key', 'meta_value' ], [], 0 ],
-        'order'      => [ [ 'id', 'order_id', 'meta_key', 'meta_value' ], [], 0 ],
-        'order_item' => [ [ 'meta_id', 'order_item_id', 'meta_key', 'meta_value' ], [], 0 ],
-        'term'       => [ [ 'meta_id', 'term_id', 'meta_key', 'meta_value' ], [], 0 ],
-        'comment'    => [ [ 'meta_id', 'comment_id', 'meta_key', 'meta_value' ], [], 0 ],
-        'orders'     => [ [ 'billing_email' ], [ 'ip_address', 'user_agent', 'customer_note' ], 2 ],
-        'addresses'  => [ [ 'address_type', 'address_1' ], [ 'first_name', 'last_name', 'postcode', 'email', 'phone' ], 1 ],
-        'customers'  => [ [ 'customer_id', 'username', 'email' ], [ 'first_name', 'last_name', 'postcode', 'city' ], 1 ],
+        'options'    => [ [ 'option_name', 'option_value', 'option_id' ], [ 'option_name', 'option_value', 'autoload' ] ],
+        'sitemeta'   => [ [ 'meta_id', 'site_id', 'meta_key', 'meta_value' ] ],
+        'users'      => [ [ 'user_pass' ], [ 'user_activation_key' ] ],
+        'usermeta'   => [ [ 'umeta_id', 'user_id', 'meta_key', 'meta_value' ] ],
+        'ledger'     => [ [ 'before_blob' ] ],
+        'post'       => [ [ 'meta_id', 'post_id', 'meta_key', 'meta_value' ] ],
+        'order'      => [ [ 'id', 'order_id', 'meta_key', 'meta_value' ] ],
+        'order_item' => [ [ 'meta_id', 'order_item_id', 'meta_key', 'meta_value' ] ],
+        'term'       => [ [ 'meta_id', 'term_id', 'meta_key', 'meta_value' ] ],
+        'comment'    => [ [ 'meta_id', 'comment_id', 'meta_key', 'meta_value' ] ],
+        'orders'     => [ [ 'billing_email' ], [ 'customer_note' ] ],
+        'addresses'  => [ [ 'address_type', 'address_1' ], [ 'order_id', 'address_1' ] ],
+        'customers'  => [ [ 'customer_id', 'username', 'email', 'first_name' ], [ 'customer_id', 'username', 'email', 'last_name' ], [ 'customer_id', 'username', 'email', 'postcode' ], [ 'customer_id', 'username', 'email', 'city' ] ],
+        'sessions'   => [ [ 'session_value' ] ],
+        'downloads'  => [ [ 'user_email', 'download_id' ], [ 'user_email', 'order_key' ], [ 'user_email', 'permission_id' ] ],
+        'comments'   => [ [ 'comment_author_email' ], [ 'comment_author_ip' ], [ 'comment_agent' ] ],
+        'api_keys'   => [ [ 'consumer_secret' ], [ 'consumer_key' ] ],
+    ];
+
+    /** Columns that say what a table is only when it has no others. */
+    private const ONLY = [
+        'options'    => [ 'option_name', 'option_value' ],
+        'sitemeta'   => [ 'site_id', 'meta_key', 'meta_value' ],
+        'usermeta'   => [ 'user_id', 'meta_key', 'meta_value' ],
+        'post'       => [ 'post_id', 'meta_key', 'meta_value' ],
+        'order'      => [ 'order_id', 'meta_key', 'meta_value' ],
+        'order_item' => [ 'order_item_id', 'meta_key', 'meta_value' ],
+        'term'       => [ 'term_id', 'meta_key', 'meta_value' ],
+        'comment'    => [ 'comment_id', 'meta_key', 'meta_value' ],
     ];
 
     /**
-     * The closed kinds of table these statements name, by lower case table
-     * name, the live tables included. Null when the server does not tell.
+     * The closed kinds of the tables these names stand for, by the name as
+     * given, the live tables included.
      *
-     * @return array<string, string>|null
+     * @param list<string> $identifiers In lower case.
+     * @return array<string, list<string>>
+     * @throws Unclear_Sql
      */
-    public static function named_in(string ...$statements): ?array
+    public static function named_in(array $identifiers, Sql_Catalog $catalog): array
     {
-        /** @var \wpdb $wpdb */
-        global $wpdb;
+        $schemas = array_diff($catalog->other_schemas(), Database_Guard::SYSTEM_SCHEMAS);
+        $found   = [];
+        foreach ([ Sql_Catalog::own(), ...array_merge([], ...array_values(Sql_Names::resolve($identifiers, array_values($schemas)))) ] as $schema) {
+            $named = Sql_Names::resolve($identifiers, $catalog->tables($schema));
+            $kinds = self::kinds($schema, array_values(array_unique(array_merge([], ...array_values($named)))));
+            foreach ($named as $identifier => $tables) {
+                foreach ($tables as $table) {
+                    // Listed, but without columns: nothing tells what it holds.
+                    $more = $kinds[ Sql_Names::lower($table) ] ?? throw Sql_Catalog::not_listed();
 
-        $identifiers = [];
-        foreach ($statements as $sql) {
-            $found = Database_Guard::sql_identifiers($sql);
-            if (null === $found) {
-                return null;
+                    $found[ $identifier ] = array_values(array_unique(array_merge($found[ $identifier ] ?? [], $more)));
+                }
             }
-            $identifiers += array_fill_keys($found, true);
         }
 
-        $own = constant('DB_NAME');
-        $own = is_string($own) ? $own : '';
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the live schema list; a copy may sit in another database.
-        $others = array_filter($wpdb->get_col('SHOW DATABASES'), static fn (mixed $name): bool => is_string($name) && $name !== $own && isset($identifiers[ strtolower($name) ]));
-        $kinds  = [];
-        foreach ([ $own, ...array_diff($others, Database_Guard::SYSTEM_SCHEMAS) ] as $schema) {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the live table list; a cached one could miss a new copy.
-            $tables = $wpdb->get_col($wpdb->prepare('SHOW TABLES FROM %i', $schema));
-            if ('' !== $wpdb->last_error) {
-                return null;
-            }
-            $found = self::kinds($schema, array_values(array_filter($tables, static fn (mixed $name): bool => is_string($name) && isset($identifiers[ strtolower($name) ]))));
-            if (null === $found) {
-                return null;
-            }
-            $kinds += $found;
-        }
-
-        return $kinds;
+        return array_filter($found);
     }
 
     /**
-     * The closed kind of a validated table of this site's database, or null.
+     * The closed kinds of a validated table of this site's database.
      *
+     * @return list<string>
      * @throws \RuntimeException When the server does not tell its columns.
      */
-    public static function kind_of(string $table): ?string
+    public static function kinds_of_table(string $table): array
     {
-        return self::kinds_of([ $table ])[ strtolower($table) ] ?? null;
+        return self::kinds_of([ $table ])[ Sql_Names::lower($table) ] ?? [];
     }
 
     /**
-     * kind_of() for several tables at once, by lower case name.
+     * kinds_of_table() for several tables at once, by lower case name.
      *
      * @param list<string> $tables
-     * @return array<string, string>
+     * @return array<string, list<string>>
      * @throws \RuntimeException When the server does not tell their columns.
      */
     public static function kinds_of(array $tables): array
     {
-        $own   = constant('DB_NAME');
-        $kinds = self::kinds(is_string($own) ? $own : '', $tables);
-        if (null === $kinds) {
+        try {
+            return self::kinds(Sql_Catalog::own(), $tables);
+        } catch (Unclear_Sql) {
             throw new \RuntimeException('The columns of the table could not be read, so nothing was done.');
         }
-
-        return $kinds;
     }
 
     /**
-     * Whether $table, of this kind, is a copy of a table that holds
-     * credentials. The live users tables are Database_Guard::is_protected()'s
-     * to decide.
+     * Whether $table, of these kinds, is a copy of a table that holds
+     * credentials. The live users and network tables are
+     * Database_Guard::is_protected()'s to decide.
+     *
+     * @param list<string> $kinds
      */
-    public static function is_credential_copy(string $table, ?string $kind): bool
+    public static function is_credential_copy(string $table, array $kinds): bool
     {
         /** @var \wpdb $wpdb */
         global $wpdb;
 
-        return in_array($kind, [ 'users', 'usermeta', 'ledger' ], true) && ! in_array(strtolower($table), [ strtolower($wpdb->users), strtolower($wpdb->usermeta) ], true);
+        return [] !== array_intersect($kinds, [ 'users', 'usermeta', 'sitemeta', 'ledger' ]) && ! in_array(strtolower($table), array_map('strtolower', [ $wpdb->users, $wpdb->usermeta, (string) $wpdb->sitemeta ]), true);
     }
 
     /**
      * @param list<string> $tables Names as the server lists them.
-     * @return array<string, string>|null
+     * @return array<string, list<string>> By lower case name.
+     * @throws Unclear_Sql
      */
-    private static function kinds(string $schema, array $tables): ?array
+    private static function kinds(string $schema, array $tables): array
     {
         /** @var \wpdb $wpdb */
         global $wpdb;
@@ -135,27 +144,39 @@ final class Table_Copies
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- the live columns; prepared on the line above.
         $rows = $wpdb->get_results($sql, ARRAY_A);
         if ('' !== $wpdb->last_error) {
-            return null;
+            throw Sql_Catalog::not_listed();
         }
         $columns = [];
         foreach ((array) $rows as $row) {
             if (is_string($row['name'] ?? null) && is_string($row['col'] ?? null)) {
-                $columns[ strtolower($row['name']) ][] = strtolower($row['col']);
+                $columns[ Sql_Names::lower($row['name']) ][] = strtolower($row['col']);
             }
         }
 
-        return array_filter(array_map([ self::class, 'match' ], $columns), 'is_string');
+        return array_map([ self::class, 'match' ], $columns);
     }
 
-    /** @param list<string> $columns In lower case. */
-    private static function match(array $columns): ?string
+    /**
+     * @param list<string> $columns In lower case.
+     * @return list<string>
+     */
+    private static function match(array $columns): array
     {
-        foreach (self::SIGNATURES as $kind => [ $all, $some, $least ]) {
-            if ([] === array_diff($all, $columns) && count(array_intersect($some, $columns)) >= $least) {
-                return $kind;
+        $kinds = [];
+        foreach (self::SIGNATURES as $kind => $sets) {
+            $only = self::ONLY[ $kind ] ?? null;
+            if (null !== $only && [] === array_diff($only, $columns) && [] === array_diff($columns, $only)) {
+                $kinds[] = $kind;
+                continue;
+            }
+            foreach ($sets as $set) {
+                if ([] === array_diff($set, $columns)) {
+                    $kinds[] = $kind;
+                    break;
+                }
             }
         }
 
-        return null;
+        return $kinds;
     }
 }

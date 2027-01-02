@@ -16,7 +16,8 @@ use WPMCP\Tools\Content\Content_Guard;
 use WPMCP\Tools\CustomCode\Custom_Js_Guard;
 use WPMCP\Tools\Database\Database_Guard;
 use WPMCP\Tools\Database\Hidden_Meta_Guard;
-use WPMCP\Tools\Database\Personal_Order_Columns;
+use WPMCP\Tools\Database\Private_Columns;
+use WPMCP\Tools\Database\Sql_Names;
 use WPMCP\Tools\Database\Table_Copies;
 use WPMCP\Tools\Meta\Secret_Options;
 
@@ -285,15 +286,19 @@ final class Search_Replace_Pack
         if (is_wp_error($table)) {
             return self::refusal('unknown_table', sprintf('"%s" is not a table on this site.', $name), [ 'table' => $name ]);
         }
-        $why = self::unwritable_reason($table, Table_Copies::kind_of($table));
+        $why = self::unwritable_reason($table, Table_Copies::kinds_of_table($table));
         if (null === $why) {
             return null;
         }
         return self::refusal('table_refused', sprintf('Refusing to search and replace in "%s": %s.', $table, $why), [ 'table' => (string) $table ]);
     }
 
-    /** Why a run may not write a resolved table, or null. $kind is what Table_Copies takes it for. */
-    private static function unwritable_reason(string $table, ?string $kind): ?string
+    /**
+     * Why a run may not write a resolved table, or null.
+     *
+     * @param list<string> $kinds What Table_Copies takes it for.
+     */
+    private static function unwritable_reason(string $table, array $kinds): ?string
     {
         global $wpdb;
 
@@ -311,8 +316,8 @@ final class Search_Replace_Pack
         if (Database_Guard::is_protected($table)) {
             return 'it is protected (users, user meta and network options are never rewritten)';
         }
-        if (Table_Copies::is_credential_copy($table, $kind)) {
-            return 'it is a copy of the users, usermeta or snapshot ledger table, which hold credentials';
+        if (Table_Copies::is_credential_copy($table, $kinds)) {
+            return 'it is a copy of the users, usermeta, network options or snapshot ledger table, which hold credentials';
         }
         if (Database_Guard::is_code_snippets_table($table) && ! Php_Snippet_Guard::is_enabled()) {
             return 'it holds Code Snippets code the site runs, and PHP execution is off (WPMCP_ALLOW_PHP_EXEC or the wpmcp_allow_php_exec filter)';
@@ -417,7 +422,7 @@ final class Search_Replace_Pack
         $kinds  = Table_Copies::kinds_of(array_map(static fn (array $row): string => Typed::str($row['Name'] ?? ''), $page));
         foreach ($page as $row) {
             $name = Typed::str($row['Name'] ?? '');
-            $why  = self::unwritable_reason($name, $kinds[ strtolower($name) ] ?? null);
+            $why  = self::unwritable_reason($name, $kinds[ Sql_Names::lower($name) ] ?? []);
             $item = [
                 'name'          => $name,
                 'rows_estimate' => Typed::int($row['Rows'] ?? 0),
@@ -540,10 +545,11 @@ final class Search_Replace_Pack
         foreach ((array) $args['tables'] as $name) {
             $table   = (string) Database_Guard::scoped_table((string) $name);
             $pk      = Database_Guard::primary_key($table);
-            $closed  = Personal_Order_Columns::closed_columns(Typed::str($table));
+            $closed  = Private_Columns::closed_columns(Typed::str($table));
+            $keys    = Private_Columns::keys_of(Typed::str($table));
             $columns = self::text_columns($table, $pk);
             $columns = array_values(array_udiff($columns, $closed, 'strcasecmp'));
-            $report  = [ 'table' => $table, 'primary_key' => $pk, 'rows' => [], 'matches' => 0, 'skipped' => [], 'excluded' => 0, 'holds_options' => self::holds_options($columns), 'holds_personal' => [] !== $closed ];
+            $report  = [ 'table' => $table, 'primary_key' => $pk, 'rows' => [], 'matches' => 0, 'skipped' => [], 'excluded' => 0, 'holds_options' => self::holds_options($columns), 'holds_personal' => $closed !== $keys, 'holds_keys' => [] !== $keys ];
 
             $budget = $limit - $out['rows'];
             $found  = [] === $columns ? [] : self::candidate_rows($table, $columns, $search, $budget + 1);
@@ -815,7 +821,7 @@ final class Search_Replace_Pack
      * words whatever they hold, so they confirm no guess.
      *
      * @param array<string, mixed> $scan
-     * @return array{hidden_fields?: string, secret_options?: string, personal_fields?: string}
+     * @return array{hidden_fields?: string, secret_options?: string, personal_fields?: string, secret_fields?: string}
      */
     private static function hidden_note(array $scan): array
     {
@@ -829,8 +835,11 @@ final class Search_Replace_Pack
         if (in_array(true, array_column($reports, 'holds_options'), true)) {
             $notes['secret_options'] = 'Options that hold passwords, keys or tokens, and the settings of WPMCP itself, were not searched and a run does not change them, whatever else they hold. This cannot be switched on. For a new site address use rewrite-site-urls.';
         }
+        if (in_array(true, array_column($reports, 'holds_keys'), true)) {
+            $notes['secret_fields'] = 'The keys of the WooCommerce REST API are never searched or changed.';
+        }
         if (in_array(true, array_column($reports, 'holds_personal'), true)) {
-            $notes['personal_fields'] = 'Customer names, emails, addresses, notes and IP addresses in the WooCommerce order tables were not searched and a run does not change them. A site administrator can switch them on under WPMCP > Opt-in operations (' . Hidden_Meta_Guard::FILTER . ').';
+            $notes['personal_fields'] = 'Names, emails, addresses, notes and IP addresses of customers and comment authors were not searched and a run does not change them. A site administrator can switch them on under WPMCP > Opt-in operations (' . Hidden_Meta_Guard::FILTER . ').';
         }
 
         return $notes;

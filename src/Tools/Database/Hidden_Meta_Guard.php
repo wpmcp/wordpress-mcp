@@ -76,7 +76,7 @@ final class Hidden_Meta_Guard
         $reach ??= Sql_Reach::of($sql);
         $copies  = $reach->tables(...Hidden_Meta_Tables::kinds());
         $reads   = static fn (string $text): bool => self::stored_sql_reads_values($text, $copies);
-        if (! $reach->is_known || [] !== array_filter($reach->stored, $reads)) {
+        if (null !== $reach->problem || [] !== array_filter($reach->stored, $reads)) {
             $kinds = self::kinds_in($copies, $sql, ...$reach->stored);
             self::refuse('The query did not run: it uses a database view or function that can read hidden %s fields (names that start with an underscore), or whose definition cannot be checked.', $kinds);
         }
@@ -514,9 +514,7 @@ final class Hidden_Meta_Guard
     /** The kind of meta a validated table holds, known by its name or its columns, or null. */
     private static function kind_of(string $table): ?string
     {
-        $kind = Hidden_Meta_Tables::kind_of($table) ?? Table_Copies::kind_of($table);
-
-        return in_array($kind, Hidden_Meta_Tables::kinds(), true) ? $kind : null;
+        return Hidden_Meta_Tables::kind_of($table) ?? array_values(array_intersect(Table_Copies::kinds_of_table($table), Hidden_Meta_Tables::kinds()))[0] ?? null;
     }
 
     /**
