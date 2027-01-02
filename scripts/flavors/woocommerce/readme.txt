@@ -150,7 +150,7 @@ Undo fixes: returning connections and images that are used elsewhere.
 
 * Fixed: a connection that comes back after its old undo points were cleared can undo its new changes again.
 * Fixed: undoing an import keeps an image that is used elsewhere on the site, and tells you where.
-* Fixed: find-unused-media reports an error when its search fails. Before, it could list an image as unused.
+* Changed: find-unused-media looks in many more places, lists images it is not sure about separately, and reports an error when its search fails.
 * Fixed: an empty _meta added by another plugin no longer breaks a tool's entry in the tool list.
 
 = 2.11.0 =
