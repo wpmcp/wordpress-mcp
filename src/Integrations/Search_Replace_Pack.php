@@ -64,7 +64,8 @@ if (! defined('ABSPATH')) {
  * own tables, tables without a primary key (a row could not be restored),
  * other sites' tables, primary key columns, the posts guid column, the salt
  * and key options, active_plugins, WPMCP's own options, and the rows of WPMCP's
- * private stores (agent memory, chats). A serialized value holding an
+ * private stores (agent memory, chats). Hidden post meta fields are not
+ * searched until a site administrator opts in (Hidden_Meta_Guard). A serialized value holding an
  * object, and JSON that would no longer decode, are skipped and reported.
  * Search is literal (no regex), never empty and never equal to replace.
  *
@@ -647,11 +648,18 @@ final class Search_Replace_Pack
         global $wpdb;
 
         $like   = '%' . $wpdb->esc_like($search) . '%';
-        $where  = implode(' OR ', array_fill(0, count($columns), '%i LIKE %s'));
+        $where  = '(' . implode(' OR ', array_fill(0, count($columns), '%i LIKE %s')) . ')';
         $values = [ $table ];
         foreach ($columns as $column) {
             $values[] = $column;
             $values[] = $like;
+        }
+        // Left out here, so that no count or limit tells a guess at a hidden
+        // value was right (wpmcp-pro#1176).
+        $hidden = in_array('meta_key', $columns, true) ? Hidden_Meta_Guard::hidden_names($table) : [];
+        if ([] !== $hidden) {
+            $where .= ' AND (meta_key IS NULL OR BINARY meta_key NOT IN (' . implode(', ', array_fill(0, count($hidden), '%s')) . '))';
+            array_push($values, ...$hidden);
         }
         $pk    = Database_Guard::primary_key($table);
         $order = implode(', ', array_fill(0, count($pk), '%i'));
@@ -660,7 +668,7 @@ final class Search_Replace_Pack
         }
         $values[] = max(1, $limit);
 
-        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- assembled only from literal '%i LIKE %s' and '%i' fragments; every identifier and value is bound through $values.
+        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- assembled only from literal '%i LIKE %s', '%i' and '%s' fragments; every identifier and value is bound through $values.
         $sql = $wpdb->prepare('SELECT * FROM %i WHERE ' . $where . ' ORDER BY ' . $order . ' LIMIT %d', $values);
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- reads the live rows a search and replace would change; $sql is prepared on the line above.
         $rows = $wpdb->get_results($sql, ARRAY_A);
@@ -753,26 +761,24 @@ final class Search_Replace_Pack
     }
 
     /**
-     * The samples with nothing shown of a hidden post meta field
-     * (wpmcp-pro#1176). Each scanned row gives one sample, in order.
+     * Says that hidden post meta fields were left out. The same words
+     * whatever they hold, so they confirm no guess.
      *
-     * @param array<string, mixed>             $report
-     * @param array<int, array<string, mixed>> $samples
-     * @return array<int, array<string, mixed>>
+     * @param array<string, mixed> $scan
+     * @return array{hidden_fields?: string}
      */
-    private static function without_hidden(array $report, array $samples): array
+    private static function hidden_note(array $scan): array
     {
-        $table = is_string($report['table'] ?? null) ? $report['table'] : '';
-        $rows  = is_array($report['rows'] ?? null) ? $report['rows'] : [];
-        foreach ($samples as $i => $sample) {
-            $row = is_array($rows[ $i ] ?? null) ? ($rows[ $i ]['row'] ?? null) : null;
-            if (! is_array($row) || Hidden_Meta_Guard::hides_row($table, $row)) {
-                $samples[ $i ] = [ 'before' => Hidden_Meta_Guard::MASK, 'after' => Hidden_Meta_Guard::MASK ] + $sample;
+        $tables = is_array($scan['tables'] ?? null) ? array_column($scan['tables'], 'table') : [];
+        foreach ($tables as $table) {
+            if (is_string($table) && Hidden_Meta_Guard::hides_row($table, [ 'meta_key' => '_hidden' ])) { // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- a made-up row, not a query.
+                return [ 'hidden_fields' => 'Hidden post meta fields (names that start with an underscore, such as page builder layouts and product data) were not searched and a run does not change them. A site administrator can switch them on under WPMCP > Opt-in operations (' . Hidden_Meta_Guard::FILTER . '). For Elementor pages use find-replace-content with builders, and for a new site address rewrite-site-urls.' ];
             }
         }
 
-        return $samples;
+        return [];
     }
+
 
     private static function dry_run(array $args): array
     {
@@ -795,7 +801,6 @@ final class Search_Replace_Pack
                     break;
                 }
             }
-            $samples   = self::without_hidden($report, $samples);
             $tables[]  = [
                 'table'         => $report['table'],
                 'rows'          => count($report['rows']),
@@ -818,7 +823,7 @@ final class Search_Replace_Pack
             'excluded_rows'  => $excluded,
             'truncated'      => $scan['truncated'],
             'masked'         => true,
-        ];
+        ] + self::hidden_note($scan);
 
         $limit = self::limit_reason($scan);
         if (null !== $limit) {
@@ -914,7 +919,7 @@ final class Search_Replace_Pack
                 'rows_changed' => $rows_changed,
                 'failed'       => $failed,
                 'note'         => 'rollback-session with this session_id restores every changed row.',
-            ],
+            ] + self::hidden_note($scan),
             'operation_ids' => $ids,
         ];
     }

@@ -23,7 +23,8 @@ if (! defined('ABSPATH')) {
  *
  * Code widgets, global widgets (their text lives in the template) and
  * settings filled by a dynamic tag are left alone. Every place outside text
- * settings that would have matched is reported in `skipped`.
+ * settings that would have matched is reported in `skipped`, and so are
+ * matches inside the markup of a text (Markup_Ranges).
  */
 final class Elementor_Text_Replacer
 {
@@ -34,6 +35,8 @@ final class Elementor_Text_Replacer
     private const GLOBAL = 'Global widget: its text lives in its template, so change it there.';
     private const DYNAMIC = 'Filled by a dynamic tag, so the stored text is not what the page shows.';
     private const NOT_TEXT = 'Not visible text (a link, id, class, style or other setting).';
+
+    private const IN_MARKUP = 'Inside an HTML tag, style or shortcode of this text (a link, an image, a class), so it was left alone. To change an address, search for the address itself.';
 
     private const CODE_WIDGETS = [ 'html', 'shortcode', 'code-highlight', 'wp-widget-custom_html' ];
 
@@ -77,7 +80,7 @@ final class Elementor_Text_Replacer
 
     private string $widget = '';
 
-    /** @param \Closure(string): array{string, int, string} $replace Text in; the new text, the match count and a snippet out. */
+    /** @param \Closure(string, bool=): array{string, int, string, int} $replace Text, and whether to keep its markup, in; the new text, the match count, a snippet and the matches kept out. */
     public function __construct(private readonly \Closure $replace, private readonly Elementor_Host $host = new Elementor_Host())
     {
     }
@@ -218,7 +221,10 @@ final class Elementor_Text_Replacer
 
     private function replaced(string $text, string $path): string
     {
-        [$new, $count, $snippet] = ($this->replace)($text);
+        [$new, $count, $snippet, $kept] = ($this->replace)($text, true);
+        if (0 < $kept) {
+            $this->report($path, self::IN_MARKUP);
+        }
         if (0 === $count || $new === $text) {
             return $text;
         }
@@ -239,6 +245,11 @@ final class Elementor_Text_Replacer
         if (! is_string($value) || 0 === ($this->replace)($value)[1]) {
             return;
         }
+        $this->report($path, $reason);
+    }
+
+    private function report(string $path, string $reason): void
+    {
         ++$this->skipped_total;
         if (count($this->skipped) < self::MAX_SKIPPED) {
             $this->skipped[] = [ 'element_id' => $this->element, 'widget' => $this->widget, 'setting' => $path, 'reason' => $reason ];

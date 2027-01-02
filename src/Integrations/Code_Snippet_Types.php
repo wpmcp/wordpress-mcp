@@ -93,7 +93,7 @@ final class Code_Snippet_Types
         );
     }
 
-    /** Whether Code Snippets itself reports an active Pro license. */
+    /** Whether Code Snippets reports that its paid edition is active, which is what runs these types. */
     private static function licensed(): bool
     {
         $plugin    = function_exists('Code_Snippets\code_snippets') ? \Code_Snippets\code_snippets() : null;

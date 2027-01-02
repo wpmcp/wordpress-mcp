@@ -40,7 +40,7 @@ final class Elementor_Find_Replace
     private readonly Elementor_Text_Replacer $replacer;
 
     /**
-     * @param \Closure(string): array{string, int, string} $replace     Text in; the new text, the match count and a snippet out.
+     * @param \Closure(string, bool=): array{string, int, string, int} $replace As Elementor_Text_Replacer takes it.
      * @param array<string, mixed>                          $replacement What makes two calls the same replacement.
      */
     public function __construct(\Closure $replace, private readonly array $replacement, private readonly Kses_Safety $kses)
@@ -111,7 +111,7 @@ final class Elementor_Find_Replace
             'skipped'          => $skipped,
             'skipped_unlisted' => $unlisted,
             'hashes'           => (object) $hashes,
-            'note'             => sprintf('Nothing was changed. To apply, repeat the call with dry_run:false and these hashes; a page edited since is skipped, and %d pages change per call. Only Elementor pages and their visible text are covered.', self::MAX_PAGES),
+            'note'             => sprintf('Nothing was changed. To apply, repeat the call with dry_run:false and these hashes; a page edited since is skipped, and %d pages change per call. Only the visible text of Elementor pages is covered: links, images and tags inside rich text change only when the search is itself an address or names a tag.', self::MAX_PAGES),
         ];
     }
 
@@ -228,6 +228,10 @@ final class Elementor_Find_Replace
             // Someone else wrote the page after this write: the undo point stays.
             return [ 'failed', [ 'reason' => $e->getMessage(), 'operation_id' => $operation_id ] ];
         } catch (Mutation_Failed $e) {
+            // A write that failed after the layout was saved keeps its undo point.
+            if (null !== $this->stale($post_id, $hash) && null !== Snapshot_Store::id_for_operation($operation_id)) {
+                return [ 'failed', [ 'reason' => $e->getMessage() . ' The page is changed; undo it with this operation_id.', 'operation_id' => $operation_id ] ];
+            }
             // Nothing stands of the write, so its undo point goes too.
             Snapshot_Store::delete_operation($operation_id);
             return [ 'failed', [ 'reason' => $e->getMessage() ] ];

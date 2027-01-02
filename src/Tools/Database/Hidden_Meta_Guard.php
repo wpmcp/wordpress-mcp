@@ -96,7 +96,7 @@ final class Hidden_Meta_Guard
         global $wpdb;
 
         return new Opt_In_Required($what, self::FILTER, '', sprintf(
-            'AI cannot switch this on, so ask the person you work for. Without it, use get-post-meta, which also reads the fields a person opened under Hidden fields; product, SEO and page builder fields have their own read tools. query still reads other fields in a plain lookup by name, such as SELECT p.ID, m.meta_value FROM %1$s p JOIN %2$s m ON m.post_id = p.ID WHERE m.meta_key = \'subtitle\', and field names, counts and EXISTS (SELECT 1 ...) that leave meta_value out.',
+            'AI cannot switch this on, so ask the person you work for. Without it, use get-post-meta, which also reads the fields a person opened under Hidden fields; product, SEO and page builder fields have their own read tools. query still reads other fields in a plain lookup by name, such as SELECT p.ID, m.meta_value FROM %1$s p JOIN %2$s m ON m.post_id = p.ID WHERE m.meta_key = \'subtitle\' (single quotes, not double), and field names, counts and EXISTS (SELECT 1 ...) that leave meta_value out.',
             $wpdb->posts,
             $wpdb->postmeta
         ));
@@ -628,6 +628,25 @@ final class Hidden_Meta_Guard
     }
 
     /**
+     * The stored names of $table whose values are hidden now.
+     *
+     * @return list<string>
+     */
+    public static function hidden_names(string $table): array
+    {
+        /** @var \wpdb $wpdb */
+        global $wpdb;
+
+        if (! self::is_postmeta_name($table) || self::is_enabled()) {
+            return [];
+        }
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the live names decide what is hidden.
+        $names = $wpdb->get_col($wpdb->prepare('SELECT DISTINCT BINARY meta_key FROM %i WHERE meta_key IS NOT NULL', $table));
+
+        return array_values(array_filter($names, static fn (mixed $name): bool => is_string($name) && self::is_hidden($name)));
+    }
+
+    /**
      * $rows of $table with the hidden values masked.
      *
      * @param array<int, mixed> $rows
@@ -648,7 +667,8 @@ final class Hidden_Meta_Guard
     /**
      * Refuse a raw row write that would tell a hidden value: one that selects
      * rows by meta_value (the affected count confirms a guess), or one that
-     * gives a hidden field a name query may read.
+     * gives a hidden field another name. A name that is hidden here as well
+     * can still be one another tool shows, such as an image's alt text.
      *
      * @param array<array-key, mixed> $where
      * @param array<array-key, mixed> $data
@@ -669,12 +689,12 @@ final class Hidden_Meta_Guard
             throw self::refusal('Nothing was written: selecting post meta rows by meta_value could reveal the value of a hidden field. Select them by meta_id, or add the meta_key of a field that is not hidden.');
         }
         $new = $data['meta_key'] ?? null;
-        if (null === $new || (is_string($new) && self::is_hidden($new)) || $open) {
+        if (null === $new || $open) {
             return;
         }
-        $hidden = array_filter($rows, static fn (mixed $row): bool => is_array($row) && self::hides_row($table, $row));
+        $hidden = array_filter($rows, static fn (mixed $row): bool => is_array($row) && ($row['meta_key'] ?? null) !== $new && self::hides_row($table, $row));
         if ([] !== $hidden || count($rows) >= Database_Guard::BEFORE_IMAGE_CAP) {
-            throw self::refusal('Nothing was written: renaming a hidden post meta field to a name that is not hidden would open its value.');
+            throw self::refusal('Nothing was written: renaming a hidden post meta field could open its value through a tool that shows the new name.');
         }
     }
 }

@@ -225,7 +225,7 @@ class Find_Replace_Content
                 $writes = $plan['writes'];
                 $result = $this->apply_post($post_id, $writes, $session_id);
                 if (isset($result['error'])) {
-                    $failed[] = ['post_id' => (int) $post_id, 'reason' => $result['error']];
+                    $failed[] = ['post_id' => $post_id, 'reason' => $result['error']] + (isset($result['operation_id']) ? ['operation_id' => $result['operation_id']] : []);
                     continue;
                 }
                 $applied[] = ['post_id' => (int) $post_id, 'operation_id' => $result['operation_id']];
@@ -280,10 +280,12 @@ class Find_Replace_Content
      */
     private function elementor_pass(Elementor_Page_Scope $scope, array $args, bool $dry_run, bool $confirm, int $max_matches): array
     {
-        $replace = function (string $text): array {
+        $search  = is_string($args['search'] ?? null) ? $args['search'] : '';
+        $markup  = Markup_Ranges::is_wanted_by($search);
+        $replace = function (string $text, bool $visible_only = false) use ($markup): array {
             $snippets = [];
-            [$new, $count] = $this->replace_text($text, $snippets);
-            return [$new, $count, $snippets[0] ?? ''];
+            [$new, $count, $inside] = $this->replace_text($text, $snippets, $visible_only && ! $markup ? Markup_Ranges::of($text) : null);
+            return [$new, $count, $snippets[0] ?? '', $inside];
         };
         $pass   = new Elementor_Find_Replace($replace, $this->replacement() + ['builder' => 'elementor'], $this->kses);
         $hashes = [];
@@ -724,13 +726,16 @@ class Find_Replace_Content
     /**
      * Replace every match in one string, collecting context snippets.
      *
+     * With $keep, matches that touch one of its ranges stay as they are and
+     * are counted apart.
+     *
      * @param array<int, string> $snippets
-     * @return array{0: string, 1: int}
+     * @return array{0: string, 1: int, 2: int} the new text, matches replaced, matches kept
      */
-    private function replace_text(string $text, array &$snippets): array
+    private function replace_text(string $text, array &$snippets, ?Markup_Ranges $keep = null): array
     {
         if ('' === $text) {
-            return [$text, 0];
+            return [$text, 0, 0];
         }
 
         $pattern = $this->pattern;
@@ -745,12 +750,17 @@ class Find_Replace_Content
             throw new \RuntimeException('The search pattern failed while scanning (' . esc_html(preg_last_error_msg()) . '); nothing was written. Simplify the pattern or narrow the scope.');
         }
         if (0 === $count) {
-            return [$text, 0];
+            return [$text, 0, 0];
         }
 
+        $kept = [];
         foreach ($found[0] as [$match, $offset]) {
+            if (null !== $keep && $keep->overlap($offset, strlen($match))) {
+                $kept[ $offset ] = true;
+                continue;
+            }
             if (count($snippets) >= self::SNIPPETS_MAX) {
-                break;
+                continue;
             }
             $start      = max(0, $offset - self::SNIPPET_PAD);
             $length     = strlen($match) + ($offset - $start) + self::SNIPPET_PAD;
@@ -758,7 +768,17 @@ class Find_Replace_Content
             $snippets[] = function_exists('mb_scrub') ? mb_scrub($snippet, 'UTF-8') : $snippet;
         }
 
-        if ($this->regex) {
+        if ([] !== $kept) {
+            $new = '';
+            $at  = 0;
+            preg_match_all($pattern, $text, $sets, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+            foreach ($sets as $set) {
+                [$match, $offset] = $set[0];
+                $new             .= substr($text, $at, $offset - $at) . (isset($kept[ $offset ]) ? $match : $this->replacement_for(array_column($set, 0)));
+                $at               = $offset + strlen($match);
+            }
+            $new .= substr($text, $at);
+        } elseif ($this->regex) {
             $new = preg_replace($pattern, $this->replace, $text);
         } else {
             $literal = $this->replace;
@@ -768,7 +788,25 @@ class Find_Replace_Content
             throw new \RuntimeException('The search pattern failed while replacing; nothing was written.');
         }
 
-        return [$new, $count];
+        return [$new, $count - count($kept), count($kept)];
+    }
+
+    /**
+     * What preg_replace() would put in place of one match.
+     *
+     * @param list<string> $groups The match and its groups.
+     */
+    private function replacement_for(array $groups): string
+    {
+        if (! $this->regex) {
+            return $this->replace;
+        }
+
+        return (string) preg_replace_callback(
+            '/\\\\([\\\\$])|(?:\\\\|\$)(\d{1,2})|\$\{(\d{1,2})\}/',
+            static fn (array $ref): string => '' !== $ref[1] ? $ref[1] : ($groups[ (int) ($ref[3] ?? $ref[2]) ] ?? ''),
+            $this->replace
+        );
     }
 
     private function is_json(string $value): bool
@@ -952,6 +990,33 @@ class Find_Replace_Content
     }
 
     /**
+     * Whether any part of a failed write is in the database.
+     *
+     * @param array{post: array<string, array{from: string, to: string}>, meta: array<int, array{from: string, to: string}>} $writes
+     */
+    private function write_stands(int $post_id, array $writes): bool
+    {
+        /** @var \wpdb $wpdb */
+        global $wpdb;
+
+        clean_post_cache($post_id);
+        $stored = get_post($post_id, ARRAY_A);
+        foreach ($writes['post'] as $column => $w) {
+            if (is_array($stored) && $w['to'] !== $w['from'] && ($stored[ $column ] ?? null) === $w['to']) {
+                return true;
+            }
+        }
+        foreach ($writes['meta'] as $meta_id => $w) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the raw stored bytes decide.
+            if ($w['to'] !== $w['from'] && $wpdb->get_var($wpdb->prepare('SELECT meta_value FROM %i WHERE meta_id = %d', $wpdb->postmeta, $meta_id)) === $w['to']) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Write one post's planned changes under its own snapshot.
      *
      * @param array{post: array<string, array{from: string, to: string}>, meta: array<int, array{from: string, to: string}>} $writes
@@ -1048,6 +1113,9 @@ class Find_Replace_Content
                 }
             );
         } catch (Mutation_Failed $e) {
+            if ($this->write_stands($post_id, $writes) && null !== Snapshot_Store::id_for_operation($operation_id)) {
+                return ['error' => $e->getMessage() . ' Part of the change is stored; undo it with this operation_id.', 'operation_id' => $operation_id];
+            }
             // The undo point describes a write that did not stand; leaving
             // it restorable would let a later rollback clobber newer edits.
             Snapshot_Store::delete_operation($operation_id);

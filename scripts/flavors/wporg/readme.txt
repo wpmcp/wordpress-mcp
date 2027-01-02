@@ -312,10 +312,11 @@ No. Nothing here requires registration. Stock image search with Pexels or Unspla
 = {{VERSION}} =
 Text changes inside Elementor pages, and stricter rules for hidden fields.
 
-* Changed, may affect you: the query tool no longer reads the values of hidden fields of posts (names that start with an underscore) unless a site administrator switches that on under WPMCP > Opt-in operations. This includes WooCommerce prices, stock and SKUs and SEO fields: the product and SEO tools still read those. Field names, counts and lookups of other fields work as before. update-rows, delete-rows and the search and replace dry run hide the same values.
+* Changed, may affect you: the query tool no longer reads the values of hidden fields of posts (names that start with an underscore) unless a site administrator switches that on under WPMCP > Opt-in operations. This includes WooCommerce prices, stock and SKUs and SEO fields: the product and SEO tools still read those. Field names, counts and lookups of other fields work as before. update-rows and delete-rows hide the same values, and the database search and replace leaves these fields out and says so.
 * Changed: get-change-set hides the same values. Returning a whole change set for another site is refused while it carries such a field, until an administrator switches it on or opens the field. Page layouts, featured images and other fields are not affected, and applying a change set from its file works as before.
 * Fixed: the query tool's check on option values also covers a few unusual ways to write the same read.
-* Added: find-replace-content can change visible text inside Elementor pages. It shows every match first, skips pages edited since, and one undo takes back the whole run.
+* Added: find-replace-content can change visible text inside Elementor pages. It shows every match first, leaves links and images inside the text alone, skips pages edited since, and one undo takes back the whole run.
+* Fixed: when the database fails in the middle of a find and replace, the changed page keeps its undo point.
 * Added: Code Snippets: AI can create and edit HTML snippets, and CSS and JavaScript snippets with Code Snippets Pro. Off until you allow script code, always created inactive, with undo. Undo also restores a snippet's own switches and refreshes its generated files.
 
 = 2.10.0 =
