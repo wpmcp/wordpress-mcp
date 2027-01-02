@@ -40,7 +40,12 @@ Rules that no setting changes:
 
 Simple Floating Menu's buttons and settings (`_sffm_items`, `_sffm_config`) go through that plugin's own cleaning. Other plugins can clean or refuse a value with the `wpmcp_protected_meta_value` filter.
 
-The list covers the post meta tools. The read-only `query` tool, where the site has it, reads the database directly and is not limited by it. Switch that tool off on the Abilities screen if you do not want it.
+The list covers the post meta tools only. The read-only `query` tool, where the site has it, never reads the value of a hidden field, opened or not, and refuses SQL that could reveal one. These still work:
+
+- a plain lookup by name of fields that are not hidden, also joined to posts: `SELECT p.ID, m.meta_value FROM wp_posts p JOIN wp_postmeta m ON m.post_id = p.ID WHERE m.meta_key = 'subtitle'`
+- field names, counts and `EXISTS (SELECT 1 ...)` that leave `meta_value` out
+
+To let AI read every hidden field through the database and change set tools, a site administrator switches on the group "Database and change set tools: let AI read the values of every hidden field of posts" under **WPMCP > Opt-in operations**, or a developer returns true from the `wpmcp_enable_query_hidden_meta` filter. It is off by default, AI cannot switch it on, and it also opens fields the list above can never open. `update-rows`, `delete-rows` and the search and replace dry run hide the same values in what they show. `get-change-set` masks them with `include_objects`, and refuses `raw` while the change set carries one; featured images, page layouts and fields you opened are not affected.
 
 ## Compact tool surface
 

@@ -4,7 +4,7 @@ Tags: mcp, ai, ai agent, automation, undo
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 2.10.0
+Stable tag: 2.11.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -189,6 +189,18 @@ Yes. The safety core and the MCP server are free and GPL. Pro adds convenience a
 With "Delete all WPMCP data when the plugin is deleted" on, WPMCP also removes its cached entries from a persistent object cache (Redis, Memcached), where they have no database row. It deletes every entry it can identify from its own stored data: its fixed cache names, the Elementor widget schema cache, the personal data export and erase caches for the privacy requests on the site, and the abandoned plugin checks. It never empties the shared object cache, and with the setting off nothing is removed. Other cache entries are keyed by a URL, a client or a one-time token that nothing stored lists; they hold no credentials and expire on their own. WPMCP asks for a lifetime of seven days at most for anything this version writes (a filter that asked for longer now gets seven days; this includes the OAuth client registration rate limit window, which now has a seven day maximum by design, and a window that is not a positive number uses the default hour), and rate limit counters last one rate limit window; another plugin's filter or the object cache drop-in can still change the expiry the cache actually keeps. Some can hold personal or user-supplied data and keep their short original lifetimes, which this version does not lengthen: the IP addresses and the Amelia customer IDs cached for a privacy request, which are removed only while that request still exists on the site, so a request deleted before the plugin leaves them to expire (one hour); and the copy of a memory form that failed to save, which can include text that was submitted but never stored (ten minutes). Pro chat approvals issued before the deletion stop working, because the key they are signed with is deleted. Entries written by older versions that cannot be identified keep the expiry they were written with.
 
 == Changelog ==
+
+= 2.11.0 =
+Starter pages and ready-made prompts, text changes inside Elementor pages, and stricter rules for hidden fields.
+
+* Changed, may affect you: the query tool no longer reads the values of hidden fields of posts (names that start with an underscore) unless a site administrator switches that on under WPMCP > Opt-in operations. This includes WooCommerce prices, stock and SKUs and SEO fields: the product and SEO tools still read those. Field names, counts and lookups of other fields work as before. update-rows and delete-rows hide the same values, and the database search and replace leaves these fields out and says so.
+* Changed: get-change-set hides the same values. Returning a whole change set for another site is refused while it carries such a field, until an administrator switches it on or opens the field. Page layouts, featured images and other fields are not affected, and applying a change set from its file works as before.
+* Fixed: the query tool's check on option values also covers a few unusual ways to write the same read.
+* Added: WPMCP > Prompts, a screen with ready-made prompts. Fill in your details, copy, and paste into your AI app. Five are free, and WPMCP Pro has 30 more and can open one in its Chat box.
+* Added (Pro): twelve starter pages for small businesses, from bakery to law firm, as drafts in the block editor or Elementor. Ask your AI for one, or use WPMCP > Templates. Nothing about your business is made up, and one undo removes the page with its menu item and imported images.
+* Added: find-replace-content can change visible text inside Elementor pages. It shows every match first, leaves links and images inside the text alone, skips pages edited since, and one undo takes back the whole run.
+* Fixed: when the database fails in the middle of a find and replace, the changed page keeps its undo point.
+* Added: Code Snippets: AI can create and edit HTML snippets, and CSS and JavaScript snippets with Code Snippets Pro. Off until you allow script code, always created inactive, with undo. Undo also restores a snippet's own switches and refreshes its generated files.
 
 = 2.10.0 =
 Fixes a bug where a change aimed at a post revision could reach the live post, and adds three things: resending a logged email, deleting old undo points, and faster tool lists.
@@ -1584,6 +1596,9 @@ Admin and tooling:
 * Freemius licensing shows its stock, default-off opt-in screen on activation rather than deciding consent for you. Sites that ran a pre-release build under anonymous mode see that connect screen once after upgrading; Skip dismisses it and the plugin keeps working unchanged. The WordPress.org build ships no licensing SDK at all.
 
 == Upgrade Notice ==
+
+= 2.11.0 =
+The query tool no longer reads hidden fields of posts, such as WooCommerce prices, until an administrator allows it under WPMCP > Opt-in operations.
 
 = 2.10.0 =
 Fixes a bug where a change aimed at a post revision could reach the live post outside the undo point. Updating is recommended.

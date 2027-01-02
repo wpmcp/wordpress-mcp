@@ -1,0 +1,159 @@
+/*
+ * WPMCP Prompts screen (admin.php?page=wpmcp-prompts), loaded on that screen
+ * only. Same tokens as the History screen.
+ */
+
+.wpmcp-prompts {
+	--wpmcp-teal: #0a7286;
+	--wpmcp-ink: #13212c;
+	--wpmcp-slate: #55636f;
+	--wpmcp-line: #dce3e8;
+	--wpmcp-mist: #f3f6f8;
+	--wpmcp-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+	max-width: 960px;
+}
+
+.wpmcp-prompts__lead {
+	max-width: 70ch;
+	font-size: 14px;
+}
+
+.wpmcp-prompts__note {
+	margin: 16px 0;
+	padding: 4px 16px;
+	background: #fff;
+	border: 1px solid var(--wpmcp-line);
+	border-left: 4px solid var(--wpmcp-teal);
+}
+
+.wpmcp-prompts__nav ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 20px;
+	margin: 16px 0;
+}
+
+.wpmcp-prompts h2 {
+	margin: 28px 0 12px;
+	scroll-margin-top: 48px;
+}
+
+.wpmcp-prompts__card {
+	margin: 0 0 8px;
+	background: #fff;
+	border: 1px solid var(--wpmcp-line);
+	border-radius: 8px;
+}
+
+.wpmcp-prompts__card.is-locked {
+	padding: 14px 16px;
+	background: var(--wpmcp-mist);
+}
+
+.wpmcp-prompts__card.is-locked p {
+	margin: 4px 0 0;
+	color: var(--wpmcp-slate);
+}
+
+.wpmcp-prompts__card summary {
+	padding: 14px 16px;
+	cursor: pointer;
+}
+
+.wpmcp-prompts__card summary:focus-visible {
+	border-radius: 8px;
+	outline: 2px solid var(--wpmcp-teal);
+	outline-offset: 2px;
+}
+
+.wpmcp-prompts__card h3 {
+	display: inline;
+	margin: 0;
+	color: var(--wpmcp-ink);
+	font-size: 14px;
+}
+
+.wpmcp-prompts__summary {
+	display: block;
+	margin: 4px 0 0 16px;
+	color: var(--wpmcp-slate);
+}
+
+.wpmcp-prompts__badge {
+	display: inline-block;
+	margin-left: 6px;
+	padding: 1px 8px;
+	background: #fff;
+	border: 1px solid var(--wpmcp-line);
+	border-radius: 999px;
+	color: var(--wpmcp-slate);
+	font-size: 12px;
+}
+
+.wpmcp-prompts__badge.is-free,
+.wpmcp-prompts__badge.is-active {
+	border-color: #0f7a4d;
+	color: #0f7a4d;
+}
+
+.wpmcp-prompts__badge.is-missing {
+	border-color: #8a4b00;
+	color: #8a4b00;
+}
+
+.wpmcp-prompts__body {
+	padding: 4px 16px 16px;
+	border-top: 1px solid var(--wpmcp-line);
+}
+
+.wpmcp-prompts__warning {
+	color: #8a4b00;
+}
+
+.wpmcp-prompts__field {
+	margin: 12px 0;
+}
+
+.wpmcp-prompts__field label {
+	display: block;
+	margin-bottom: 4px;
+	font-weight: 600;
+}
+
+.wpmcp-prompts__optional {
+	color: var(--wpmcp-slate);
+	font-weight: 400;
+}
+
+.wpmcp-prompts__field .regular-text {
+	width: 100%;
+	max-width: 480px;
+}
+
+.wpmcp-prompts__field [aria-invalid="true"] {
+	border-color: #b32d2e;
+}
+
+.wpmcp-prompts__error,
+.wpmcp-prompts__status.is-error {
+	color: #b32d2e;
+}
+
+.wpmcp-prompts__text {
+	max-height: 320px;
+	overflow: auto;
+	margin: 0;
+	padding: 12px 14px;
+	background: var(--wpmcp-mist);
+	border: 1px solid var(--wpmcp-line);
+	font-family: var(--wpmcp-mono);
+	font-size: 12.5px;
+	line-height: 1.55;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+
+.wpmcp-prompts__status {
+	min-height: 1.5em;
+}

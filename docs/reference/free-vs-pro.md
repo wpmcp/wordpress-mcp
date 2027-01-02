@@ -14,6 +14,7 @@ Each line is a shipped Pro feature (in 2.2.2); the tool names are the Pro tiers 
 | --- | --- | --- |
 | In-admin AI chat | WPMCP > Chat: chat with your own Anthropic API key (stored encrypted per user); every write shows an approval card first | Pro |
 | Brand kits | `list-brand-kits`, `get-brand-kit`, `apply-brand-kit`, `rollback-brand-kit`: palette, typography and logo applied to the active Elementor kit in one undoable operation, previewed before it writes | Pro |
+| Starter pages | `build-page` with `template`: twelve starter pages for small businesses, built as drafts in the block editor or Elementor, removed by one undo. WPMCP > Templates does the same without an AI client. See [starter templates](../starter-templates.md) | Pro |
 | SEO and accessibility audits with fixes | `analyze-seo`, `analyze-accessibility`, `check-contrast`, `fix-color-contrast`, `add-alt-text-from-context` | Pro |
 | Custom widget and block builders | `create-custom-widget`, `generate-widget`, `compile-custom-widget` (Elementor widgets); `create-custom-block` and the other custom block tools (blocks) | Pro |
 | WPMCP Cloud | `cloud-connect`, `cloud-push-assets` and `cloud-pull-assets` (back up custom widget and block specs and reuse them on other sites), `cloud-sync-settings`, `cloud-push-settings`, `cloud-apply-settings`; needs a WPMCP Cloud connection | Pro |

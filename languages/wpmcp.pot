@@ -6,7 +6,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2027-01-01T23:50:01+00:00\n"
+"POT-Creation-Date: 2027-01-02T02:54:08+00:00\n"
 "Project-Id-Version: WPMCP\n"
 "Report-Msgid-Bugs-To: \n"
 "X-Domain: wpmcp\n"
@@ -88,8 +88,8 @@ msgid "disabled"
 msgstr ""
 
 #: Admin/Ability_Grid_Page.php:445
-#: Plugin.php:1180
-#: Plugin.php:1181
+#: Plugin.php:1183
+#: Plugin.php:1184
 msgctxt "admin menu"
 msgid "Abilities"
 msgstr ""
@@ -317,8 +317,8 @@ msgid "You are not allowed to export the request log."
 msgstr ""
 
 #: Admin/Audit_Log_Page.php:136
-#: Plugin.php:1143
-#: Plugin.php:1144
+#: Plugin.php:1146
+#: Plugin.php:1147
 msgctxt "admin menu"
 msgid "Audit Log"
 msgstr ""
@@ -1648,8 +1648,8 @@ msgid "You are not allowed to download the connection bundle."
 msgstr ""
 
 #: Admin/Connection_Page.php:727
-#: Plugin.php:1168
-#: Plugin.php:1169
+#: Plugin.php:1171
+#: Plugin.php:1172
 msgctxt "admin menu"
 msgid "Connection"
 msgstr ""
@@ -2309,7 +2309,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: Admin/Handshake_Settings_Page.php:62
-#: Plugin.php:1155
+#: Plugin.php:1158
 msgid "Handshake Instructions"
 msgstr ""
 
@@ -2362,7 +2362,7 @@ msgid "Some plugins keep their content in hidden fields. AI cannot use them thro
 msgstr ""
 
 #: Admin/Hidden_Fields_Section.php:106
-msgid "Fields that by their name hold passwords or keys, personal or order data, page builder layouts, code or WordPress's own records can never be opened. The separate read-only database query tool, where your site has it, is not limited by this list."
+msgid "Fields that by their name hold passwords or keys, personal or order data, page builder layouts, code or WordPress's own records can never be opened. The database query tool, where your site has it, does not read hidden fields, opened or not, unless you switch on its own group in the list above."
 msgstr ""
 
 #: Admin/Hidden_Fields_Section.php:115
@@ -2780,7 +2780,7 @@ msgstr ""
 
 #: Admin/Opt_In_Settings_Page.php:48
 #: Admin/Opt_In_Settings_Page.php:160
-#: Plugin.php:1219
+#: Plugin.php:1222
 msgid "Opt-in operations"
 msgstr ""
 
@@ -3038,8 +3038,8 @@ msgid "You are not allowed to dismiss this notice."
 msgstr ""
 
 #: Admin/Redirects_Page.php:32
-#: Plugin.php:1193
-#: Plugin.php:1194
+#: Plugin.php:1196
+#: Plugin.php:1197
 msgctxt "admin menu"
 msgid "Redirects"
 msgstr ""
@@ -3186,7 +3186,7 @@ msgid "The change could not be restored. Reload the page and try again."
 msgstr ""
 
 #: Admin/Skills_Settings_Page.php:52
-#: Plugin.php:1205
+#: Plugin.php:1208
 msgid "Agent Skills"
 msgstr ""
 
@@ -3860,375 +3860,379 @@ msgstr ""
 msgid "This looks like a staging site. Copy it from your licensed live site instead of activating a license here, so it does not use one of your sites."
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:233
+#: Governance/Opt_In_Settings.php:234
 msgid "WooCommerce: destructive operations (delete, cancel, refund)"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:234
+#: Governance/Opt_In_Settings.php:235
 msgid "MemberPress: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:235
+#: Governance/Opt_In_Settings.php:236
 msgid "GamiPress: points, achievement and rank writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:236
+#: Governance/Opt_In_Settings.php:237
 msgid "Thrive Optimize: traffic splits, stopping tests and picking winners"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:237
+#: Governance/Opt_In_Settings.php:238
 msgid "Form plugins: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:238
+#: Governance/Opt_In_Settings.php:239
 msgid "WS Form: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:239
+#: Governance/Opt_In_Settings.php:240
 msgid "Everest Forms: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:240
+#: Governance/Opt_In_Settings.php:241
 msgid "Elementor Pro forms: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:241
+#: Governance/Opt_In_Settings.php:242
 msgid "Themes: settings, layouts and child themes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:242
+#: Governance/Opt_In_Settings.php:243
 msgid "Rank Math: redirect writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:243
+#: Governance/Opt_In_Settings.php:244
 msgid "ACF: field and field group writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:244
+#: Governance/Opt_In_Settings.php:245
 msgid "Meta Box: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:245
+#: Governance/Opt_In_Settings.php:246
 msgid "JetEngine: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:246
+#: Governance/Opt_In_Settings.php:247
 msgid "JetElements: switch widget modules on or off site-wide"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:247
+#: Governance/Opt_In_Settings.php:248
 msgid "Pods: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:248
+#: Governance/Opt_In_Settings.php:249
 msgid "Core site settings: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:249
+#: Governance/Opt_In_Settings.php:250
 msgid "Block patterns: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:250
+#: Governance/Opt_In_Settings.php:251
 msgid "Font Library: install and delete fonts"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:251
+#: Governance/Opt_In_Settings.php:252
 msgid "Cache plugin settings: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:252
+#: Governance/Opt_In_Settings.php:253
 msgid "Maintenance and coming soon mode"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:253
+#: Governance/Opt_In_Settings.php:254
 msgid "Redux Framework: options panel writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:254
+#: Governance/Opt_In_Settings.php:255
 msgid "WPS Hide Login: change the login URL"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:255
+#: Governance/Opt_In_Settings.php:256
 msgid "Cookie consent banners: banner text writes and a Complianz scan restart"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:256
+#: Governance/Opt_In_Settings.php:257
 msgid "Action Scheduler: run and cancel actions"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:257
+#: Governance/Opt_In_Settings.php:258
 msgid "CRM: send email"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:258
+#: Governance/Opt_In_Settings.php:259
 msgid "CRM: contact, list, tag and campaign draft writes, test sends, automations"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:259
+#: Governance/Opt_In_Settings.php:260
 msgid "Amelia: bookings, customers, services and settings"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:260
+#: Governance/Opt_In_Settings.php:261
 msgid "FunnelKit Automations: contact tags and lists, automation status"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:261
+#: Governance/Opt_In_Settings.php:262
 msgid "Helpdesk: ticket writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:262
+#: Governance/Opt_In_Settings.php:263
 msgid "Bookly, Simply Schedule Appointments, BookingPress and LatePoint: cancel bookings"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:263
+#: Governance/Opt_In_Settings.php:264
 msgid "LearnDash: learner enrolment and progress"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:264
+#: Governance/Opt_In_Settings.php:265
 msgid "Thrive Apprentice: course and lesson writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:265
+#: Governance/Opt_In_Settings.php:266
 msgid "SMTP plugins: send a test email"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:266
+#: Governance/Opt_In_Settings.php:267
 msgid "Email logs (WP Mail Logging, Check and Log Email, Email Log): send a logged email again to the people it first went to, at most 5 an hour. This sends real email, and a sent email cannot be undone"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:267
+#: Governance/Opt_In_Settings.php:268
 msgid "Backup plugins (UpdraftPlus, BackWPup): start a backup"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:268
+#: Governance/Opt_In_Settings.php:269
 msgid "Pretty Links: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:269
+#: Governance/Opt_In_Settings.php:270
 msgid "Instagram Feed: feed settings and cache clears"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:270
+#: Governance/Opt_In_Settings.php:271
 msgid "ThirstyAffiliates: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:271
+#: Governance/Opt_In_Settings.php:272
 msgid "Site Reviews: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:272
+#: Governance/Opt_In_Settings.php:273
 msgid "Thrive Ovation: testimonial writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:273
+#: Governance/Opt_In_Settings.php:274
 msgid "PublishPress Planner and Future: status changes and scheduled changes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:274
+#: Governance/Opt_In_Settings.php:275
 msgid "wpForo: close, open and move topics"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:275
+#: Governance/Opt_In_Settings.php:276
 msgid "Asgaros Forum: post, moderate, move and delete"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:276
+#: Governance/Opt_In_Settings.php:277
 msgid "Privacy requests: export and erase personal data"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:277
+#: Governance/Opt_In_Settings.php:278
 msgid "Kadence Blocks and Spectra: plugin settings writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:278
+#: Governance/Opt_In_Settings.php:279
 msgid "Otter Blocks: settings writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:279
+#: Governance/Opt_In_Settings.php:280
 msgid "Restrict Content: membership level changes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:280
+#: Governance/Opt_In_Settings.php:281
 msgid "Ultimate Member: member role changes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:281
+#: Governance/Opt_In_Settings.php:282
 msgid "Easy Digital Downloads: download and discount writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:282
+#: Governance/Opt_In_Settings.php:283
 msgid "GTranslate: language settings writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:283
+#: Governance/Opt_In_Settings.php:284
 msgid "Easy Table of Contents: settings and per-post flags"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:284
+#: Governance/Opt_In_Settings.php:285
 msgid "SureCart: product edits and coupon creates"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:285
+#: Governance/Opt_In_Settings.php:286
 msgid "Polylang: theme and plugin string translations"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:286
+#: Governance/Opt_In_Settings.php:287
 msgid "CartFlows: flow, step and checkout product writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:287
+#: Governance/Opt_In_Settings.php:288
 msgid "Advanced Ads: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:288
+#: Governance/Opt_In_Settings.php:289
 msgid "WP Go Maps and WP Store Locator: marker and store writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:289
+#: Governance/Opt_In_Settings.php:290
 msgid "Max Mega Menu: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:290
+#: Governance/Opt_In_Settings.php:291
 msgid "Discount Rules for WooCommerce: pricing rule writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:291
+#: Governance/Opt_In_Settings.php:292
 msgid "Popup Builder: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:292
+#: Governance/Opt_In_Settings.php:293
 msgid "WPFunnels: funnel and checkout product writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:293
+#: Governance/Opt_In_Settings.php:294
 msgid "Thrive Automator: turn automations on and off"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:294
+#: Governance/Opt_In_Settings.php:295
 msgid "Thrive Leads: form and display rule writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:295
+#: Governance/Opt_In_Settings.php:296
 msgid "WP Job Manager, GeoDirectory and Directorist: listing writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:296
+#: Governance/Opt_In_Settings.php:297
 msgid "Jetpack CRM: contact writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:297
+#: Governance/Opt_In_Settings.php:298
 msgid "Popup Maker: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:298
+#: Governance/Opt_In_Settings.php:299
 msgid "OptinMonster: switch campaigns on or off"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:299
+#: Governance/Opt_In_Settings.php:300
 msgid "Events Manager: event writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:300
+#: Governance/Opt_In_Settings.php:301
 msgid "The Events Calendar: event, venue and organizer writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:301
+#: Governance/Opt_In_Settings.php:302
 msgid "Modern Events Calendar: event, location and organizer writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:302
+#: Governance/Opt_In_Settings.php:303
 msgid "Image optimization plugins: optimize an image"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:303
+#: Governance/Opt_In_Settings.php:304
 msgid "wpDataTables and Ninja Tables: cell and row writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:304
+#: Governance/Opt_In_Settings.php:305
 msgid "FooGallery: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:305
+#: Governance/Opt_In_Settings.php:306
 msgid "FileBird: folder writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:306
+#: Governance/Opt_In_Settings.php:307
 msgid "JetFormBuilder: entry read state and delete"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:307
+#: Governance/Opt_In_Settings.php:308
 msgid "Kadence Blocks forms: email notification changes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:308
+#: Governance/Opt_In_Settings.php:309
 msgid "Jetpack Forms: response status, read state and delete"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:309
+#: Governance/Opt_In_Settings.php:310
 msgid "Newsletter: contact writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:310
+#: Governance/Opt_In_Settings.php:311
 msgid "WPCode: snippet and global script writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:311
+#: Governance/Opt_In_Settings.php:312
 msgid "Loco Translate: .po string edits and .mo compiles"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:312
+#: Governance/Opt_In_Settings.php:313
 msgid "GiveWP: donation form and donation status writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:313
+#: Governance/Opt_In_Settings.php:314
 msgid "Search plugins (Relevanssi, FiboSearch): settings writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:314
+#: Governance/Opt_In_Settings.php:315
 msgid "Klaviyo and Kit: signup and form settings writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:315
+#: Governance/Opt_In_Settings.php:316
 msgid "Tracking plugins (GTM4WP, Microsoft Clarity): ID and event settings writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:316
+#: Governance/Opt_In_Settings.php:317
 msgid "Search and replace (Better Search Replace, Search Regex): run a database search and replace"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:317
+#: Governance/Opt_In_Settings.php:318
 msgid "Thrive Ultimatum: campaign writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:318
+#: Governance/Opt_In_Settings.php:319
 msgid "Custom Post Type UI and MB Custom Post Types: post type and taxonomy writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:319
+#: Governance/Opt_In_Settings.php:320
 msgid "Security hardening settings: writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:320
+#: Governance/Opt_In_Settings.php:321
 msgid "Checkout Field Editor: checkout field writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:321
+#: Governance/Opt_In_Settings.php:322
 msgid "Paid Memberships Pro: level, member and discount code writes"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:322
+#: Governance/Opt_In_Settings.php:323
 msgid "Plugins and themes: activate on install, and activate ones the AI installed (runs their code at once; undo cannot take back what it did)"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:323
+#: Governance/Opt_In_Settings.php:324
 msgid "Cron: run any scheduled hook now, and schedule hooks the site does not already have (a hook that ran cannot be undone)"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:324
+#: Governance/Opt_In_Settings.php:325
+msgid "Database and change set tools: let AI read the values of every hidden field of posts, also fields the Hidden fields list can never open, such as order data, page layouts and stored keys"
+msgstr ""
+
+#: Governance/Opt_In_Settings.php:326
 msgid "Google Site Kit: reports through dashboard sharing, for users who have not connected Site Kit to Google themselves"
 msgstr ""
 
-#: Governance/Opt_In_Settings.php:325
+#: Governance/Opt_In_Settings.php:327
 msgid "Undo of a user change: also restore their login sessions and application passwords, bringing back ones revoked after the change"
 msgstr ""
 
@@ -4264,7 +4268,7 @@ msgid "This MCP endpoint does not accept requests from that web page's origin. D
 msgstr ""
 
 #: Memory/Memory_Store.php:91
-#: Plugin.php:1238
+#: Plugin.php:1241
 msgid "Agent Memory"
 msgstr ""
 
@@ -4350,28 +4354,34 @@ msgstr ""
 msgid "%1$s: %2$s"
 msgstr ""
 
+#: Plugin.php:984
+#: Prompts/Prompts_Page.php:99
+msgctxt "admin menu"
+msgid "Prompts"
+msgstr ""
+
 #. translators: %s: product name (not translated)
-#: Plugin.php:1062
+#: Plugin.php:1065
 #, php-format
 msgid "Abilities provided by the %s plugin."
 msgstr ""
 
-#: Plugin.php:1156
+#: Plugin.php:1159
 msgctxt "admin menu"
 msgid "Handshake"
 msgstr ""
 
-#: Plugin.php:1206
+#: Plugin.php:1209
 msgctxt "admin menu"
 msgid "Skills"
 msgstr ""
 
-#: Plugin.php:1220
+#: Plugin.php:1223
 msgctxt "admin menu"
 msgid "Opt-in operations"
 msgstr ""
 
-#: Plugin.php:1239
+#: Plugin.php:1242
 msgctxt "admin menu"
 msgid "Memory"
 msgstr ""
@@ -4591,6 +4601,507 @@ msgstr ""
 
 #: Pro/Chat/Conversation_Store.php:314
 msgid "Conversations with the AI chat in wp-admin."
+msgstr ""
+
+#: Prompts/Plugin_Need.php:32
+msgid "an SEO plugin, such as Yoast SEO or Rank Math"
+msgstr ""
+
+#: Prompts/Plugin_Need.php:34
+msgid "Polylang or WPML"
+msgstr ""
+
+#: Prompts/Prompts_Page.php:76
+msgid "Prompt copied. Paste it into your AI app."
+msgstr ""
+
+#: Prompts/Prompts_Page.php:77
+msgid "Your browser did not allow copying. The prompt is selected: press Ctrl+C, or Cmd+C on a Mac."
+msgstr ""
+
+#. translators: %s: names of the empty fields, separated by commas.
+#: Prompts/Prompts_Page.php:79
+#, php-format
+msgid "Not copied yet. Fill in: %s"
+msgstr ""
+
+#. translators: %s: names of the empty fields, separated by commas.
+#: Prompts/Prompts_Page.php:81
+#, php-format
+msgid "Not opened yet. Fill in: %s"
+msgstr ""
+
+#: Prompts/Prompts_Page.php:82
+msgid "This detail is needed."
+msgstr ""
+
+#: Prompts/Prompts_Page.php:83
+msgid "Your browser did not allow passing the prompt on. Copy it and paste it into the chat."
+msgstr ""
+
+#: Prompts/Prompts_Page.php:101
+msgid "Pick a job, fill in your details, copy the prompt and paste it into the AI app you connected to this site. Every prompt ends with a check and tells you how to undo the work."
+msgstr ""
+
+#: Prompts/Prompts_Page.php:102
+msgid "What you type here stays in your browser until you paste it somewhere."
+msgstr ""
+
+#: Prompts/Prompts_Page.php:134
+msgid "Prompt groups"
+msgstr ""
+
+#: Prompts/Prompts_Page.php:146
+msgid "Your Pro licence is active, but this is the free plugin file. Install the WPMCP Pro file from your account to open the locked prompts."
+msgstr ""
+
+#. translators: %d: number of locked prompts.
+#: Prompts/Prompts_Page.php:151
+#, php-format
+msgid "%d more prompt comes with WPMCP Pro. The ones marked Free sample are yours to use now."
+msgid_plural "%d more prompts come with WPMCP Pro. The ones marked Free sample are yours to use now."
+msgstr[0] ""
+msgstr[1] ""
+
+#: Prompts/Prompts_Page.php:154
+msgid "See WPMCP Pro"
+msgstr ""
+
+#: Prompts/Prompts_Page.php:160
+msgctxt "badge on a locked prompt"
+msgid "Pro"
+msgstr ""
+
+#: Prompts/Prompts_Page.php:171
+msgid "Free sample"
+msgstr ""
+
+#. translators: %s: a plugin, or a kind of plugin with examples.
+#: Prompts/Prompts_Page.php:184
+#, php-format
+msgid "This prompt needs %s. Activate it before you use the prompt."
+msgstr ""
+
+#: Prompts/Prompts_Page.php:194
+msgid "Copy prompt"
+msgstr ""
+
+#: Prompts/Prompts_Page.php:197
+msgid "Open in Chat"
+msgstr ""
+
+#. translators: %s: plugin name.
+#: Prompts/Prompts_Page.php:211
+#, php-format
+msgid "%s: active"
+msgstr ""
+
+#. translators: %s: a plugin, or a kind of plugin with examples.
+#: Prompts/Prompts_Page.php:218
+#, php-format
+msgid "Not active: %s"
+msgstr ""
+
+#: Prompts/Prompts_Page.php:234
+msgid "(optional)"
+msgstr ""
+
+#. translators: %s: an example value.
+#: Prompts/Prompts_Page.php:252
+#, php-format
+msgid "Example: %s"
+msgstr ""
+
+#: Prompts/Prompts_Page.php:267
+msgid "The prompt"
+msgstr ""
+
+#: Prompts/Prompt_Group.php:23
+msgid "Business pages"
+msgstr ""
+
+#: Prompts/Prompt_Group.php:24
+msgid "Site tasks: SEO and content"
+msgstr ""
+
+#: Prompts/Prompt_Group.php:25
+msgid "Site tasks: WooCommerce"
+msgstr ""
+
+#: Prompts/Prompt_Group.php:26
+msgid "Site tasks: translation and images"
+msgstr ""
+
+#: Prompts/Prompt_Group.php:27
+msgid "Site tasks: security and site health"
+msgstr ""
+
+#: Prompts/Prompt_List.php:29
+msgid "Rewrite the top of your homepage"
+msgstr ""
+
+#: Prompts/Prompt_List.php:29
+msgid "New heading, short text and button for the first section. You approve the text first."
+msgstr ""
+
+#: Prompts/Prompt_List.php:30
+msgid "Landing page for one offer"
+msgstr ""
+
+#: Prompts/Prompt_List.php:30
+msgid "A draft page with benefits, questions and answers, and one clear button."
+msgstr ""
+
+#: Prompts/Prompt_List.php:31
+msgid "Dental clinic homepage"
+msgstr ""
+
+#: Prompts/Prompt_List.php:31
+msgid "Treatments, first visit, opening hours and a call button."
+msgstr ""
+
+#: Prompts/Prompt_List.php:32
+msgid "Bakery or cafe homepage"
+msgstr ""
+
+#: Prompts/Prompt_List.php:32
+msgid "What you bake, opening hours, how to order and how to find you."
+msgstr ""
+
+#: Prompts/Prompt_List.php:33
+msgid "Restaurant homepage"
+msgstr ""
+
+#: Prompts/Prompt_List.php:33
+msgid "The food, sample dishes, hours and how to book a table."
+msgstr ""
+
+#: Prompts/Prompt_List.php:34
+msgid "Plumber or home repair page"
+msgstr ""
+
+#: Prompts/Prompt_List.php:34
+msgid "Jobs you do, areas you cover, how a visit works and a call button."
+msgstr ""
+
+#: Prompts/Prompt_List.php:35
+msgid "Law firm homepage"
+msgstr ""
+
+#: Prompts/Prompt_List.php:35
+msgid "Areas of practice, the first meeting and contact, without promises of results."
+msgstr ""
+
+#: Prompts/Prompt_List.php:36
+msgid "Hair or beauty salon page"
+msgstr ""
+
+#: Prompts/Prompt_List.php:36
+msgid "Services with prices, the team, hours and booking."
+msgstr ""
+
+#: Prompts/Prompt_List.php:37
+msgid "Gym or personal trainer page"
+msgstr ""
+
+#: Prompts/Prompt_List.php:37
+msgid "Classes or coaching, who it suits, prices and a first session."
+msgstr ""
+
+#: Prompts/Prompt_List.php:38
+msgid "Accountant or bookkeeper page"
+msgstr ""
+
+#: Prompts/Prompt_List.php:38
+msgid "Services, who you work with, how you start and contact."
+msgstr ""
+
+#: Prompts/Prompt_List.php:39
+msgid "Local shop page"
+msgstr ""
+
+#: Prompts/Prompt_List.php:39
+msgid "What you sell, why people come, hours and directions."
+msgstr ""
+
+#: Prompts/Prompt_List.php:40
+msgid "Event or conference page"
+msgstr ""
+
+#: Prompts/Prompt_List.php:40
+msgid "Date, place, programme, speakers and tickets."
+msgstr ""
+
+#: Prompts/Prompt_List.php:50
+msgid "Fix weak SEO titles"
+msgstr ""
+
+#: Prompts/Prompt_List.php:50
+msgid "Finds missing, repeated and too long titles, and fixes the ones you approve."
+msgstr ""
+
+#: Prompts/Prompt_List.php:51
+msgid "Change a campaign page and check it"
+msgstr ""
+
+#: Prompts/Prompt_List.php:51
+msgid "Swaps the old offer for the new one, then checks what visitors get."
+msgstr ""
+
+#: Prompts/Prompt_List.php:52
+msgid "Write missing meta descriptions"
+msgstr ""
+
+#: Prompts/Prompt_List.php:52
+msgid "One short description for each page that has none."
+msgstr ""
+
+#: Prompts/Prompt_List.php:53
+msgid "Replace a phrase across the site"
+msgstr ""
+
+#: Prompts/Prompt_List.php:53
+msgid "An old phone number, name or address, changed everywhere after a preview."
+msgstr ""
+
+#: Prompts/Prompt_List.php:54
+msgid "Find and fix broken links"
+msgstr ""
+
+#: Prompts/Prompt_List.php:54
+msgid "Lists dead links inside your site and fixes the ones you approve."
+msgstr ""
+
+#: Prompts/Prompt_List.php:55
+msgid "Link to forgotten posts"
+msgstr ""
+
+#: Prompts/Prompt_List.php:55
+msgid "Finds posts nothing links to and adds links from related posts."
+msgstr ""
+
+#: Prompts/Prompt_List.php:56
+msgid "Refresh an old article"
+msgstr ""
+
+#: Prompts/Prompt_List.php:56
+msgid "Updates a hidden copy. The live article changes only when you say so."
+msgstr ""
+
+#: Prompts/Prompt_List.php:66
+msgid "Change prices in one category"
+msgstr ""
+
+#: Prompts/Prompt_List.php:66
+msgid "Shows old and new prices first, then changes them in one batch."
+msgstr ""
+
+#: Prompts/Prompt_List.php:67
+msgid "Book in a stock delivery"
+msgstr ""
+
+#: Prompts/Prompt_List.php:67
+msgid "Adds what arrived to the stock numbers of the matching products."
+msgstr ""
+
+#: Prompts/Prompt_List.php:68
+msgid "Write missing product descriptions"
+msgstr ""
+
+#: Prompts/Prompt_List.php:68
+msgid "Uses only facts the product already has, and lists what it does not know."
+msgstr ""
+
+#: Prompts/Prompt_List.php:69
+msgid "End a sale"
+msgstr ""
+
+#: Prompts/Prompt_List.php:69
+msgid "Removes the sale price from a category and leaves the regular price."
+msgstr ""
+
+#: Prompts/Prompt_List.php:70
+msgid "Add new products as drafts"
+msgstr ""
+
+#: Prompts/Prompt_List.php:70
+msgid "Turns your list into draft products for you to check and publish."
+msgstr ""
+
+#: Prompts/Prompt_List.php:71
+msgid "Sales report in plain words"
+msgstr ""
+
+#: Prompts/Prompt_List.php:71
+msgid "Compares two periods, top products, open orders and low stock."
+msgstr ""
+
+#: Prompts/Prompt_List.php:81
+msgid "Find pages without a translation"
+msgstr ""
+
+#: Prompts/Prompt_List.php:81
+msgid "A list of what is missing in each language."
+msgstr ""
+
+#: Prompts/Prompt_List.php:82
+msgid "Translate one page"
+msgstr ""
+
+#: Prompts/Prompt_List.php:82
+msgid "A linked draft in the other language, with the same layout."
+msgstr ""
+
+#: Prompts/Prompt_List.php:83
+msgid "Describe images in the Media Library"
+msgstr ""
+
+#: Prompts/Prompt_List.php:83
+msgid "Writes missing alt text for the images you approve."
+msgstr ""
+
+#: Prompts/Prompt_List.php:84
+msgid "Fix image descriptions on one page"
+msgstr ""
+
+#: Prompts/Prompt_List.php:84
+msgid "Adds missing alt text on the page and scans it again."
+msgstr ""
+
+#: Prompts/Prompt_List.php:85
+msgid "Find images nothing uses"
+msgstr ""
+
+#: Prompts/Prompt_List.php:85
+msgid "A list with sizes. Nothing is deleted."
+msgstr ""
+
+#: Prompts/Prompt_List.php:95
+msgid "Security check in plain words"
+msgstr ""
+
+#: Prompts/Prompt_List.php:95
+msgid "Scans the site and ranks what to fix first."
+msgstr ""
+
+#: Prompts/Prompt_List.php:96
+msgid "Monthly site check"
+msgstr ""
+
+#: Prompts/Prompt_List.php:96
+msgid "Site Health, waiting updates, scheduled tasks and recent errors."
+msgstr ""
+
+#: Prompts/Prompt_List.php:97
+msgid "Update plugins with a way back"
+msgstr ""
+
+#: Prompts/Prompt_List.php:97
+msgid "Backs up first, updates a few at a time and checks the site."
+msgstr ""
+
+#: Prompts/Prompt_List.php:98
+msgid "Review who can get in"
+msgstr ""
+
+#: Prompts/Prompt_List.php:98
+msgid "Lists administrators and their application passwords."
+msgstr ""
+
+#: Prompts/Prompt_List.php:99
+msgid "Speed check"
+msgstr ""
+
+#: Prompts/Prompt_List.php:99
+msgid "Ranks what slows the site down, then clears the caches if you agree."
+msgstr ""
+
+#: Prompts/Sample_Prompts.php:46
+msgid "What you offer, and to whom"
+msgstr ""
+
+#: Prompts/Sample_Prompts.php:46
+msgid "Wedding cakes for couples in Leeds"
+msgstr ""
+
+#: Prompts/Sample_Prompts.php:47
+msgid "Button link"
+msgstr ""
+
+#: Prompts/Sample_Prompts.php:67
+msgid "The offer"
+msgstr ""
+
+#: Prompts/Sample_Prompts.php:67
+msgid "Free boiler check in October"
+msgstr ""
+
+#: Prompts/Sample_Prompts.php:68
+msgid "Who it is for"
+msgstr ""
+
+#: Prompts/Sample_Prompts.php:68
+msgid "Home owners in Bristol"
+msgstr ""
+
+#: Prompts/Sample_Prompts.php:69
+msgid "Button text and link"
+msgstr ""
+
+#: Prompts/Sample_Prompts.php:70
+msgid "Facts to use"
+msgstr ""
+
+#: Prompts/Sample_Prompts.php:70
+msgid "Prices, dates, conditions"
+msgstr ""
+
+#: Prompts/Sample_Prompts.php:89
+msgid "Name at the end of each title"
+msgstr ""
+
+#: Prompts/Sample_Prompts.php:109
+msgid "Page name or address"
+msgstr ""
+
+#: Prompts/Sample_Prompts.php:110
+msgid "Old text"
+msgstr ""
+
+#: Prompts/Sample_Prompts.php:111
+msgid "New text"
+msgstr ""
+
+#: Prompts/Sample_Prompts.php:112
+msgid "Button text and new link"
+msgstr ""
+
+#: Prompts/Sample_Prompts.php:132
+msgid "Product category"
+msgstr ""
+
+#: Prompts/Sample_Prompts.php:133
+msgid "What should change"
+msgstr ""
+
+#: Prompts/Sample_Prompts.php:133
+msgid "Sale price 15% below the regular price, rounded to .99"
+msgstr ""
+
+#: Prompts/Undo_Level.php:49
+msgid "Changes nothing"
+msgstr ""
+
+#: Prompts/Undo_Level.php:50
+msgid "Can be undone"
+msgstr ""
+
+#: Prompts/Undo_Level.php:51
+msgid "Partly undoable"
+msgstr ""
+
+#: Prompts/Undo_Level.php:52
+msgid "Cannot be undone"
 msgstr ""
 
 #. translators: %s: the backup folder path.

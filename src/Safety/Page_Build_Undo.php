@@ -46,6 +46,9 @@ final class Page_Build_Undo
     /** The snapshot data key of the page's fingerprint when the build was done. */
     public const FINGERPRINT_KEY = 'page_fingerprint';
 
+    /** The snapshot data key of the attachments the build imported: list of id and post_date_gmt. */
+    public const MEDIA_KEY = 'created_media';
+
     /** The page is the one the build created, and nothing shows it changed. */
     public const SAME = 'same';
 
@@ -67,9 +70,10 @@ final class Page_Build_Undo
      * a fingerprint would not hold what the build left.
      *
      * @param array<array-key, mixed> $menu_item_ids
+     * @param list<int>               $created_media Attachments imported for this page, deleted by its undo.
      * @return array<string, mixed>
      */
-    public static function data(int $post_id, array $menu_item_ids, bool $fingerprint = true): array
+    public static function data(int $post_id, array $menu_item_ids, bool $fingerprint = true, array $created_media = []): array
     {
         clean_post_cache($post_id);
         $post = get_post($post_id);
@@ -79,10 +83,40 @@ final class Page_Build_Undo
             'post_date_gmt' => $post instanceof \WP_Post ? $post->post_date_gmt : null,
             'menu_item_ids' => array_values(array_map(static fn (mixed $id): int => is_numeric($id) ? (int) $id : 0, $menu_item_ids)),
         ];
+        foreach ($created_media as $media_id) {
+            $media = get_post($media_id);
+            if ($media instanceof \WP_Post && 'attachment' === $media->post_type) {
+                $data[ self::MEDIA_KEY ][] = [ 'id' => $media_id, 'post_date_gmt' => $media->post_date_gmt ];
+            }
+        }
         if ($fingerprint && $post instanceof \WP_Post) {
             $data[ self::FINGERPRINT_KEY ] = Conflict_State::fingerprint('post', $post_id);
         }
         return $data;
+    }
+
+    /**
+     * The attachments the build imported that are still the ones it
+     * imported: a post that reclaimed an id, or is no attachment, is not one.
+     *
+     * @param array<array-key, mixed> $snapshot
+     * @return list<int>
+     */
+    public static function media_ids(array $snapshot): array
+    {
+        $data = is_array($snapshot['data'] ?? null) ? $snapshot['data'] : [];
+        $ids  = [];
+        foreach (is_array($data[ self::MEDIA_KEY ] ?? null) ? $data[ self::MEDIA_KEY ] : [] as $entry) {
+            if (! is_array($entry) || ! is_numeric($entry['id'] ?? null) || (int) $entry['id'] <= 0) {
+                continue;
+            }
+            $id   = (int) $entry['id'];
+            $post = get_post($id);
+            if ($post instanceof \WP_Post && 'attachment' === $post->post_type && ($entry['post_date_gmt'] ?? null) === $post->post_date_gmt) {
+                $ids[] = $id;
+            }
+        }
+        return $ids;
     }
 
     /**

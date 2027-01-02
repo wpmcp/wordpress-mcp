@@ -980,6 +980,9 @@ final class Plugin
             // (wpmcp-pro internal-docs/docs/superpowers/specs/2026-11-01-pro-upgrade-banner.md).
             Pro_Banner::register();
             \WPMCP\Admin\Upgrade_Page::register(); // WPMCP > Upgrade: Pro plans and prices, in place of the licensing SDK's pricing screen.
+            add_action('admin_menu', static function (): void {
+                add_action('load-' . add_submenu_page('wpmcp', self::page_title(_x('Prompts', 'admin menu', 'wpmcp')), _x('Prompts', 'admin menu', 'wpmcp'), Management_Access::CAPABILITY, 'wpmcp-prompts', [\WPMCP\Prompts\Prompts_Page::class, 'render']), [\WPMCP\Prompts\Prompts_Page::class, 'on_load']); // central-list-ok: the class loads on its own screen only
+            }, 11); // central-list-ok: wpmcp-pro#10
             // GitHub star prompt: once, on the History and Connection screens,
             // after the 3rd agent write or the first rollback, never beside
             // the Pro banner and never with a Pro licence.
@@ -2548,7 +2551,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/query',
             'free',
-            'Run a read-only SQL query (SELECT/SHOW/DESCRIBE/EXPLAIN/WITH). Writes, DDL, stacked statements and file-access SQL are rejected. users/usermeta reads are blocked (wpmcp_db_allow_user_table_reads filter opts in, with secrets masked). Capped',
+            'Run a read-only SQL query (SELECT/SHOW/DESCRIBE/EXPLAIN/WITH). Writes, DDL, stacked statements and file-access SQL are rejected. users/usermeta (wpmcp_db_allow_user_table_reads) and hidden post meta values are blocked until a person opts in. Capped',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -4958,7 +4961,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/find-replace-content',
             'free',
-            'Serialization-safe find and replace in post content, titles, excerpts or meta. dry_run (default) previews; apply returns a rollback-session id; over 10 posts needs confirm:true',
+            'Replace text in posts, meta or (builders) Elementor. dry_run by default; undo: rollback-session',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -4977,6 +4980,8 @@ final class Plugin
                     'max_matches'    => [ 'type' => 'integer' ],
                     'dry_run'        => [ 'type' => 'boolean' ],
                     'confirm'        => [ 'type' => 'boolean' ],
+                    'builders'       => [ 'type' => 'array', 'items' => [ 'type' => 'string' ] ], // central-list-ok: wpmcp-pro#982 an option of this tool
+                    'hashes'         => [ 'type' => 'object' ], // central-list-ok: wpmcp-pro#984 an option of this tool
                     'session_id'     => [ 'type' => 'string' ], // central-list-ok: #1255 the handler records it
                 ],
                 'required'   => [ 'search', 'replace' ],
@@ -6518,7 +6523,7 @@ final class Plugin
             'required'    => [ 'type' ],
         ];
 
-        $registrar->register(new Ability(
+        $registrar->register(\WPMCP\Tools\Compose\Build_Page_Ability::extended(new Ability(
             'wpmcp/build-page',
             'free',
             'Compose a page from ONE spec: title, a recursive sections/blocks tree, media (existing attachment ids), optional menu placement. One atomic operation: the spec is validated (node-path errors, bounded size/nodes/depth) before any write, a mid-build failure removes everything it created, and rollback-operation on the returned operation_id removes the page and its menu placement. dialect "gutenberg" (default, free) builds block markup; "elementor" (PRO, needs Elementor) an _elementor_data element tree. dry_run=true validates and composes WITHOUT writing, reporting element counts, nesting depth, markup size, unknown widget types, coerced atomic props and every referential problem at once',
@@ -6559,7 +6564,7 @@ final class Plugin
             'edit_posts',
             'content',
             'create'
-        ));
+        )));
     }
 
     private function register_menu_abilities(Registrar $registrar): void
