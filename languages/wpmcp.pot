@@ -6,7 +6,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2027-01-02T05:36:04+00:00\n"
+"POT-Creation-Date: 2027-01-02T07:06:15+00:00\n"
 "Project-Id-Version: WPMCP\n"
 "Report-Msgid-Bugs-To: \n"
 "X-Domain: wpmcp\n"
@@ -4225,7 +4225,7 @@ msgid "Cron: run any scheduled hook now, and schedule hooks the site does not al
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:325
-msgid "Database and change set tools: let AI read the values of every hidden field of posts, orders, terms and comments, also fields the Hidden fields list can never open, such as order data, page layouts and stored keys, and customer names, emails and addresses in the WooCommerce order tables"
+msgid "Database and change set tools: let AI read the values of every hidden field of posts, orders, terms and comments, also fields the Hidden fields list can never open, such as order data, page layouts and stored keys, and names, emails, addresses and IP addresses of customers and comment authors"
 msgstr ""
 
 #: Governance/Opt_In_Settings.php:326
