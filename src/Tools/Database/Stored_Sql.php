@@ -40,18 +40,22 @@ final class Stored_Sql
             $named       = array_merge([], ...array_values(Sql_Names::resolve($identifiers, $schemas)));
             $open        = array_values(array_unique(array_merge($open, $named)));
             foreach ($open as $schema) {
-                $bodies = $catalog->definitions($schema);
-                foreach (array_merge([], ...array_values(Sql_Names::resolve($identifiers, array_map('strval', array_keys($bodies))))) as $name) {
+                $views  = $catalog->views($schema);
+                $bodies = array_intersect_key($views, array_flip(array_merge([], ...array_values(Sql_Names::resolve($identifiers, array_map('strval', array_keys($views)))))));
+                foreach ($catalog->routines_named($schema, $identifiers) as $name => $texts) {
+                    $bodies[ $name ] = array_merge($bodies[ $name ] ?? [], $texts);
+                }
+                foreach ($bodies as $name => $texts) {
                     if (isset($done[ $schema ][ $name ])) {
                         continue;
                     }
                     $done[ $schema ][ $name ] = true;
-                    if (in_array('', $bodies[ $name ], true)) {
+                    if (in_array('', $texts, true)) {
                         // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- caught by Sql_Reach and sent as text in a tool answer.
                         throw new Unclear_Sql(sprintf('The query did not run: it uses "%s", a database view or function whose definition the site\'s database user may not see, so its contents cannot be checked. No opt-in covers that. Query the tables themselves, or ask the person who runs the database: for a view, give this user the SHOW VIEW privilege; for a function, create it again as this user.', $name));
                     }
-                    array_push($queue, ...$bodies[ $name ]);
-                    array_push($reached, ...$bodies[ $name ]);
+                    array_push($queue, ...$texts);
+                    array_push($reached, ...$texts);
                 }
             }
         }

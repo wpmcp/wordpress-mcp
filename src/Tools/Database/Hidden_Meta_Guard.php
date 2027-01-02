@@ -165,14 +165,11 @@ final class Hidden_Meta_Guard
         if ([] === array_filter($words, static fn (string $word): bool => isset($copies[ $word ]) || Hidden_Meta_Tables::is_meta_table($word)) || Stored_Sql::only_describes($tokens)) {
             return false;
         }
-        if (in_array('meta_value', $words, true)) {
+        // No server measured reads an accented column name as the plain one; an older one might.
+        if (in_array('meta_value', array_map('remove_accents', $words), true)) {
             return true;
         }
-        foreach ($code as $i => [ $type, $value ]) {
-            // The server may match column names without regard to accents.
-            if ('id' === $type && 1 === preg_match('/[\x80-\xFF]/', $value)) {
-                return true;
-            }
+        foreach (array_keys($code) as $i) {
             if (Database_Guard::reads_unnamed_columns($code, $i) || (Database_Guard::is_wildcard($code, $i) && ! Sql_Wildcards::only_from($code, $i, [ Hidden_Meta_Tables::class, 'is_parent_table' ]))) {
                 return true;
             }
@@ -213,7 +210,7 @@ final class Hidden_Meta_Guard
             return null;
         }
         foreach ($tokens as [ $type, $value ]) {
-            if (('p' === $type && in_array($value, [ '@', ':', '{', '}', ';' ], true)) || ('id' === $type && 1 === preg_match('/[\x80-\xFF]/', $value))) {
+            if ('p' === $type && in_array($value, [ '@', ':', '{', '}', ';' ], true)) {
                 return null;
             }
         }
@@ -257,7 +254,7 @@ final class Hidden_Meta_Guard
         $reserved = array_merge([ 'select', 'from', 'as' ], self::CLAUSES, self::NOT_PLAIN, self::OPERATORS, self::UNSAFE_CONDITION_WORDS);
         preg_match_all('/`([^`]*)`?/', $sql, $quoted);
         foreach ($quoted[1] as $name) {
-            if (1 !== preg_match('/^[A-Za-z0-9_$]+$/D', $name) || in_array(strtolower($name), $reserved, true)) {
+            if (1 !== preg_match('/^[A-Za-z0-9_$\x80-\xFF]+$/D', $name) || in_array(strtolower($name), $reserved, true)) {
                 return null;
             }
         }
