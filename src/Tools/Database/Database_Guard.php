@@ -476,13 +476,13 @@ class Database_Guard
             // The server names a column the way the query spells it.
             $secret = self::SECRET_USER_COLUMNS;
             foreach ($row as $column => $value) {
-                if (is_scalar($value) && Sql_Names::alike(Sql_Names::lower((string) $column), 'meta_key') && in_array(strtolower((string) $value), $meta_keys, true)) {
+                if (is_scalar($value) && Sql_Names::same((string) $column, 'meta_key') && in_array(strtolower((string) $value), $meta_keys, true)) {
                     $secret[] = 'meta_value';
                 }
             }
             foreach (array_keys($row) as $column) {
                 foreach ($secret as $name) {
-                    if (Sql_Names::alike(Sql_Names::lower((string) $column), $name)) {
+                    if (Sql_Names::same((string) $column, $name)) {
                         $row[ $column ] = self::SECRET_MASK;
                     }
                 }
@@ -1453,7 +1453,7 @@ class Database_Guard
     private static function is_plain_option_lookup(string $sql, array $copies): bool
     {
         $name    = "'[A-Za-z0-9_.:\\-]+'";
-        $pattern = '/^\s*SELECT\s+(?<cols>[A-Za-z0-9_`.,()*+\-\s]+?)\s+FROM\s+`?(?<table>[A-Za-z0-9_$]+)`?'
+        $pattern = '/^\s*SELECT\s+(?<cols>[A-Za-z0-9_`.,()*+\-\s\x80-\xFF]+?)\s+FROM\s+`?(?<table>[A-Za-z0-9_$]+)`?'
             . '(?:\s+(?:AS\s+)?`?(?<alias>[A-Za-z_][A-Za-z0-9_]*)`?)?'
             . '\s+WHERE\s+(?:`?[A-Za-z_][A-Za-z0-9_]*`?\.)?`?(?:option_name|meta_key)`?\s*'
             . '(?:=\s*(?<one>' . $name . ')|IN\s*\((?<list>\s*' . $name . '(?:\s*,\s*' . $name . ')*\s*)\))'

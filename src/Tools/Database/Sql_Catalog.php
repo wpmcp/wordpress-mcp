@@ -19,7 +19,10 @@ final class Sql_Catalog
     private array $tables = [];
 
     /** @var array<string, array<string, list<string>>> */
-    private array $definitions = [];
+    private array $views = [];
+
+    /** @var array<string, array<string, list<string>>> */
+    private array $routines = [];
 
     /** @var list<string>|null */
     private ?array $schemas = null;
@@ -62,54 +65,85 @@ final class Sql_Catalog
     }
 
     /**
-     * The views and routines of one database: name => definitions, '' for
-     * one this database user may not see.
+     * The views of one database: name => definition, '' for one this
+     * database user may not see.
      *
      * @return array<string, list<string>>
      * @throws Unclear_Sql
      */
-    public function definitions(string $schema): array
+    public function views(string $schema): array
     {
         /** @var \wpdb $wpdb */
         global $wpdb;
 
-        if (isset($this->definitions[ $schema ])) {
-            return $this->definitions[ $schema ];
-        }
-        $bodies = [];
-        $lists  = [
-            $wpdb->prepare('SELECT TABLE_NAME AS name, VIEW_DEFINITION AS body FROM information_schema.VIEWS WHERE TABLE_SCHEMA = %s', $schema),
-            $wpdb->prepare('SELECT ROUTINE_NAME AS name, ROUTINE_DEFINITION AS body FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = %s', $schema),
-        ];
-        foreach ($lists as $list) {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- prepared above; a cached list could miss a new view.
-            $rows = $wpdb->get_results($list, ARRAY_A);
-            if ('' !== $wpdb->last_error) {
-                throw self::not_listed();
-            }
-            foreach ((array) $rows as $row) {
-                if (is_string($row['name'] ?? null)) {
-                    $bodies[ $row['name'] ][] = is_string($row['body'] ?? null) ? $row['body'] : '';
-                }
-            }
-        }
-
-        return $this->definitions[ $schema ] = $bodies;
+        return $this->views[ $schema ] ??= $this->bodies((string) $wpdb->prepare('SELECT TABLE_NAME AS name, VIEW_DEFINITION AS body FROM information_schema.VIEWS WHERE TABLE_SCHEMA = %s', $schema));
     }
 
     /**
-     * Every name the lists asked for so far hold.
+     * The functions and procedures of one database that $identifiers can
+     * call, as views() gives them.
      *
-     * @return list<string>
+     * The server compares these names, unlike those of tables, without regard
+     * to accents, also in scripts this class knows nothing of. Measured as in
+     * Sql_Names: 492 characters from U+00C0 to U+1EF9 stand for a plain
+     * letter there, the same ones on both servers. So when a name is not
+     * plain, the server is asked which ones match.
+     *
+     * @param list<string> $identifiers In lower case.
+     * @return array<string, list<string>>
+     * @throws Unclear_Sql
      */
-    public function names(): array
+    public function routines_named(string $schema, array $identifiers): array
     {
-        return array_map('strval', array_merge($this->schemas ?? [], ...array_values($this->tables), ...array_map('array_keys', array_values($this->definitions))));
+        /** @var \wpdb $wpdb */
+        global $wpdb;
+
+        $this->routines[ $schema ] ??= $this->bodies((string) $wpdb->prepare('SELECT ROUTINE_NAME AS name, ROUTINE_DEFINITION AS body FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = %s', $schema));
+
+        $routines = $this->routines[ $schema ];
+        $names    = array_map('strval', array_keys($routines));
+        $called   = array_merge([], ...array_values(Sql_Names::resolve($identifiers, $names)));
+        // A routine has at most 64 letters. A longer "name" is a quoted text.
+        $asked = array_values(array_filter($identifiers, static fn (string $name): bool => strlen($name) <= 256));
+        $odd   = [] !== array_filter([ ...$names, ...$asked ], static fn (string $name): bool => ! Sql_Names::is_ascii($name));
+        if ($odd && [] !== $names && [] !== $asked) {
+            $marks = implode(', ', array_fill(0, count($asked), '%s'));
+            // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $marks is a run of %s; every name is bound.
+            $sql = (string) $wpdb->prepare("SELECT ROUTINE_NAME FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = %s AND ROUTINE_NAME IN ({$marks})", $schema, ...$asked);
+            array_push($called, ...$this->column($sql));
+        }
+
+        return array_intersect_key($routines, array_flip($called));
     }
 
     public static function not_listed(): Unclear_Sql
     {
         return new Unclear_Sql('The query did not run: the database did not list its tables, views or functions, so what the query reads cannot be checked. Try again. If it stays, ask the person who runs the database whether the site\'s database user may read information_schema.');
+    }
+
+    /**
+     * @param string $sql A prepared list of name and body.
+     * @return array<string, list<string>>
+     * @throws Unclear_Sql
+     */
+    private function bodies(string $sql): array
+    {
+        /** @var \wpdb $wpdb */
+        global $wpdb;
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- prepared by the callers; a cached list could miss a new view.
+        $rows = $wpdb->get_results($sql, ARRAY_A);
+        if ('' !== $wpdb->last_error) {
+            throw self::not_listed();
+        }
+        $bodies = [];
+        foreach ((array) $rows as $row) {
+            if (is_string($row['name'] ?? null)) {
+                $bodies[ $row['name'] ][] = is_string($row['body'] ?? null) ? $row['body'] : '';
+            }
+        }
+
+        return $bodies;
     }
 
     /**

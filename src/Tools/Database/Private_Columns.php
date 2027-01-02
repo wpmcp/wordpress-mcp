@@ -137,8 +137,8 @@ final class Private_Columns
      */
     public static function assert_row_write_allowed(string $table, array $where): void
     {
-        $columns = array_map(static fn (int|string $column): string => Sql_Names::lower(trim((string) $column)), array_keys($where));
-        $names   = static fn (array $closed): bool => [] !== array_filter($columns, static fn (string $column): bool => [] !== array_filter($closed, static fn (string $one): bool => Sql_Names::alike($column, $one)));
+        $columns = array_map(static fn (int|string $column): string => trim((string) $column), array_keys($where));
+        $names   = static fn (array $closed): bool => [] !== array_filter($columns, static fn (string $column): bool => [] !== array_filter($closed, static fn (string $one): bool => Sql_Names::same($column, $one)));
         if ($names(self::keys_of($table))) {
             self::refuse_key('Nothing was written: selecting rows by a key could confirm a guess at it. Select them by their id.');
         }
@@ -213,9 +213,8 @@ final class Private_Columns
         $code = Database_Guard::without_comments($tokens);
         // "<table> FOR SYSTEM_TIME ALL o" puts a word between the table and its alias.
         $safe = static fn (string $name): bool => 'all' !== $name && ! isset($closed[ $name ]);
-        foreach ($code as $i => [ $type, $value ]) {
-            // The server may match column names without regard to accents.
-            if (('id' === $type && 1 === preg_match('/[\x80-\xFF]/', $value)) || Database_Guard::reads_unnamed_columns($code, $i)) {
+        foreach (array_keys($code) as $i) {
+            if (Database_Guard::reads_unnamed_columns($code, $i)) {
                 return true;
             }
             if (Database_Guard::is_wildcard($code, $i) && (isset($closed[ $code[ $i - 2 ][1] ?? '' ]) || ! Sql_Wildcards::only_from($code, $i, $safe))) {

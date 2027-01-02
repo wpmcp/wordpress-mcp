@@ -16,7 +16,7 @@ if (! defined('ABSPATH')) {
 final class Sql_Reach
 {
     /**
-     * @param list<string>                $stored  What the views and functions run, see Stored_Sql.
+     * @param list<string>                $stored  What the views and functions run, see Stored_Sql, and each text in plain letters when that differs.
      * @param array<string, list<string>> $tables  Table name as written, in lower case => kinds, see Table_Copies.
      * @param string|null                 $problem Why the statement cannot be judged: for every guard a reason to refuse.
      */
@@ -36,15 +36,17 @@ final class Sql_Reach
             $stored      = Stored_Sql::reached_by($sql, $catalog);
             $identifiers = [];
             foreach ([ $sql, ...$stored ] as $text) {
-                array_push($identifiers, ...Stored_Sql::identifiers($text));
+                $named = Stored_Sql::identifiers($text);
+                array_push($identifiers, ...$named);
+                // A name with a letter the server folds is judged as the plain name as well.
+                $plain = array_map([ Sql_Names::class, 'plain' ], $named);
+                if ($plain === $named) {
+                    continue;
+                }
+                $stored[] = Sql_Names::plain($text);
+                array_push($identifiers, ...$plain);
             }
-            $identifiers = array_values(array_unique($identifiers));
-            $tables      = Table_Copies::named_in($identifiers, $catalog);
-            $unclear     = Sql_Names::unclear($identifiers, $catalog->names());
-            if (null !== $unclear) {
-                // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- caught by Sql_Reach and sent as text in a tool answer.
-                throw new Unclear_Sql(sprintf('The query did not run: the name "%s" has a letter the database can read as another one. Write it with plain letters (a to z), or exactly as the database lists it.', $unclear));
-            }
+            $tables = Table_Copies::named_in(array_values(array_unique($identifiers)), $catalog);
         } catch (Unclear_Sql $e) {
             return new self($sql, [], [], $catalog, $e->getMessage());
         }
