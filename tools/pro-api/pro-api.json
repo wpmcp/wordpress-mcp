@@ -4060,6 +4060,251 @@
                 }
             }
         },
+        "WPMCP\\Prompts\\Plugin_Need": {
+            "kind": "enum",
+            "constants": [
+                "Multilingual",
+                "Seo",
+                "WooCommerce"
+            ],
+            "methods": {
+                "active_plugin": {
+                    "static": false,
+                    "params": [],
+                    "required": 0,
+                    "return": "?string"
+                },
+                "cases": {
+                    "static": true,
+                    "params": [],
+                    "required": 0,
+                    "return": "array"
+                },
+                "files": {
+                    "static": false,
+                    "params": [],
+                    "required": 0,
+                    "return": "array"
+                },
+                "from": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "value",
+                            "type": "string|int"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "static"
+                },
+                "label": {
+                    "static": false,
+                    "params": [],
+                    "required": 0,
+                    "return": "string"
+                },
+                "tryFrom": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "value",
+                            "type": "string|int"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "?static"
+                }
+            }
+        },
+        "WPMCP\\Prompts\\Prompt_Body": {
+            "kind": "class",
+            "constants": [],
+            "methods": {
+                "__construct": {
+                    "static": false,
+                    "params": [
+                        {
+                            "name": "intro",
+                            "type": "string"
+                        },
+                        {
+                            "name": "steps",
+                            "type": "array"
+                        },
+                        {
+                            "name": "check",
+                            "type": "string"
+                        },
+                        {
+                            "name": "undo",
+                            "type": "string"
+                        },
+                        {
+                            "name": "undo_level",
+                            "type": "WPMCP\\Prompts\\Undo_Level"
+                        },
+                        {
+                            "name": "tools",
+                            "type": "array"
+                        },
+                        {
+                            "name": "fields",
+                            "type": "array",
+                            "default": "array (\n)"
+                        },
+                        {
+                            "name": "needs",
+                            "type": "array",
+                            "default": "array (\n)"
+                        },
+                        {
+                            "name": "session",
+                            "type": "string",
+                            "default": "''"
+                        }
+                    ],
+                    "required": 6,
+                    "return": null
+                },
+                "text": {
+                    "static": false,
+                    "params": [],
+                    "required": 0,
+                    "return": "string"
+                }
+            }
+        },
+        "WPMCP\\Prompts\\Prompt_Field": {
+            "kind": "class",
+            "constants": [
+                "MAX_LENGTH",
+                "MAX_LENGTH_MULTILINE"
+            ],
+            "methods": {
+                "__construct": {
+                    "static": false,
+                    "params": [
+                        {
+                            "name": "name",
+                            "type": "string"
+                        },
+                        {
+                            "name": "label",
+                            "type": "string"
+                        },
+                        {
+                            "name": "example",
+                            "type": "string",
+                            "default": "''"
+                        },
+                        {
+                            "name": "if_empty",
+                            "type": "string",
+                            "default": "''"
+                        },
+                        {
+                            "name": "multiline",
+                            "type": "bool",
+                            "default": "false"
+                        }
+                    ],
+                    "required": 2,
+                    "return": null
+                },
+                "max_length": {
+                    "static": false,
+                    "params": [],
+                    "required": 0,
+                    "return": "int"
+                },
+                "required": {
+                    "static": false,
+                    "params": [],
+                    "required": 0,
+                    "return": "bool"
+                },
+                "token": {
+                    "static": false,
+                    "params": [],
+                    "required": 0,
+                    "return": "string"
+                }
+            }
+        },
+        "WPMCP\\Prompts\\Prompts_Page": {
+            "kind": "class",
+            "constants": [
+                "CHAT_STORAGE_KEY",
+                "CHAT_URL_FILTER",
+                "HANDLE",
+                "SLUG"
+            ],
+            "methods": {
+                "enqueue": {
+                    "static": true,
+                    "params": [],
+                    "required": 0,
+                    "return": "void"
+                },
+                "on_load": {
+                    "static": true,
+                    "params": [],
+                    "required": 0,
+                    "return": "void"
+                },
+                "render": {
+                    "static": true,
+                    "params": [],
+                    "required": 0,
+                    "return": "void"
+                }
+            }
+        },
+        "WPMCP\\Prompts\\Undo_Level": {
+            "kind": "enum",
+            "constants": [
+                "Full",
+                "None",
+                "Partial",
+                "Read_Only"
+            ],
+            "methods": {
+                "cases": {
+                    "static": true,
+                    "params": [],
+                    "required": 0,
+                    "return": "array"
+                },
+                "from": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "value",
+                            "type": "string|int"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "static"
+                },
+                "label": {
+                    "static": false,
+                    "params": [],
+                    "required": 0,
+                    "return": "string"
+                },
+                "tryFrom": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "value",
+                            "type": "string|int"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "?static"
+                }
+            }
+        },
         "WPMCP\\Safety\\Code_Fields": {
             "kind": "interface",
             "constants": [],
@@ -6423,6 +6668,12 @@
                     ],
                     "required": 1,
                     "return": "string"
+                },
+                "storage_bytes": {
+                    "static": true,
+                    "params": [],
+                    "required": 0,
+                    "return": "int"
                 },
                 "table_name": {
                     "static": true,

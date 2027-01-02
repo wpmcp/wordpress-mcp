@@ -54,6 +54,9 @@ return [
         'src/Admin/Upgrade_Page.php', // central-list-ok: the upgrade page leaves with the paid tier, like Pro_Banner
         'src/Admin/Pro_Pricing.php', // central-list-ok: the upgrade page leaves with the paid tier, like Pro_Banner
         'src/Admin/Promotions.php', // central-list-ok: the upgrade page leaves with the paid tier, like Pro_Banner
+        // The Prompts screen lists prompts that need the paid tier, and its
+        // free samples name tools a narrowed build may not have.
+        'src/Prompts', // central-list-ok: an admin screen with locked entries, not an integration
         // Update checks against GitHub releases for free installs of the
         // self-hosted build. A directory plugin is updated by WordPress.org
         // and nothing else (guideline 8), and the WooCommerce flavor shares
