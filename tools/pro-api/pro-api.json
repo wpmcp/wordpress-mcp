@@ -6167,7 +6167,10 @@
                 "DEFAULT_HISTORY_LIMIT",
                 "HISTORY_FLOOR_OPTION",
                 "LEGACY_FLOOR_OPTION",
+                "LINKED_GROUP_KEY",
+                "LINKED_GROUP_TOOL",
                 "LINKED_GROUP_TYPE",
+                "LINKED_GROUP_TYPES",
                 "LOOSE_SESSIONS",
                 "OBJECT_REF_MAX",
                 "PRUNED_SESSIONS_OPTION",
@@ -12920,6 +12923,50 @@
                     "required": 2,
                     "return": "array"
                 },
+                "check_internal_store_read": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "reach",
+                            "type": "WPMCP\\Tools\\Database\\Sql_Reach"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "WP_Error|bool"
+                },
+                "check_option_value_read": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "reach",
+                            "type": "WPMCP\\Tools\\Database\\Sql_Reach"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "WP_Error|bool"
+                },
+                "check_query_scope": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "reach",
+                            "type": "WPMCP\\Tools\\Database\\Sql_Reach"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "WP_Error|bool"
+                },
+                "check_user_table_read": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "reach",
+                            "type": "WPMCP\\Tools\\Database\\Sql_Reach"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "WP_Error|bool"
+                },
                 "code_rows_refusal": {
                     "static": true,
                     "params": [
@@ -13221,6 +13268,11 @@
                         {
                             "name": "sql",
                             "type": "string"
+                        },
+                        {
+                            "name": "copies",
+                            "type": "array",
+                            "default": "array (\n)"
                         }
                     ],
                     "required": 1,
@@ -15849,6 +15901,17 @@
                     "return": "bool"
                 },
                 "is_plain_name": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "name",
+                            "type": "string"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "bool"
+                },
+                "is_secret_name": {
                     "static": true,
                     "params": [
                         {
