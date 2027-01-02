@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace WPMCP\Safety;
 
+use WPMCP\Tools\Media\Media_Use;
 use WPMCP\Tools\Media\Media_Uses;
 
 if (! defined('ABSPATH')) {
@@ -22,8 +23,6 @@ if (! defined('ABSPATH')) {
  * One instance serves one undo: the time limit is for all its files
  * together, so the undo of many imports on a large site still ends. The
  * files it did not get to stay.
- *
- * @phpstan-import-type Mentions from Media_Uses
  */
 final class Imported_Media
 {
@@ -32,11 +31,11 @@ final class Imported_Media
 
     private readonly Media_Uses $uses;
 
-    /** @var array<int, true> The files the rows in $mentions were searched for. */
+    /** @var array<int, true> The files $found is about. */
     private array $searched = [];
 
-    /** @var Mentions|null Null when that search did not finish. */
-    private ?array $mentions = null;
+    /** @var array<int, list<Media_Use>>|null Null when that search did not finish. */
+    private ?array $found = null;
 
     public function __construct(\wpdb $db)
     {
@@ -68,10 +67,10 @@ final class Imported_Media
         }
         $this->searched = array_fill_keys($media_ids, true);
         try {
-            $this->mentions = $this->uses->mentions($media_ids);
+            $this->found = $this->uses->search($media_ids, true);
         } catch (\RuntimeException $e) {
             unset($e);
-            $this->mentions = null;
+            $this->found = null;
         }
     }
 
@@ -85,7 +84,7 @@ final class Imported_Media
     {
         $this->search([ $media_id ]);
         try {
-            $use = null === $this->mentions ? false : $this->uses->first($media_id, $undone, $this->mentions);
+            $use = null === $this->found ? false : $this->uses->first($media_id, $undone, $this->found);
         } catch (\RuntimeException $e) {
             unset($e);
             $use = false;

@@ -57,6 +57,13 @@ final class Secret_Options
     public const KEY_PATTERN = '/(api[_-]?key|secret|passw(or)?d|token|license[_-]?key)/i';
 
     /**
+     * Words one of which is in every text KEY_PATTERN matches, for a search
+     * in the database. MySQL 8 gives up on a regular expression over a long
+     * value (regexp_time_limit), and on the whole query with it.
+     */
+    private const KEY_WORDS = [ 'apikey', 'api_key', 'api-key', 'secret', 'passw', 'token', 'licensekey', 'license_key', 'license-key' ];
+
+    /**
      * An option's value with credentials masked: a payment gateway's
      * settings through Gateway_Secrets, then the registry and the heuristic.
      *
@@ -176,7 +183,7 @@ final class Secret_Options
         $error = $wpdb->last_error;
         $found = array_filter($names, [ self::class, 'is_credential_name' ]);
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- as above, for the values that may hold a key KEY_PATTERN names.
-        $rows = $wpdb->get_results($wpdb->prepare('SELECT BINARY option_name AS name, option_value AS value FROM %i WHERE LOWER(option_value) REGEXP %s', $table, trim(self::KEY_PATTERN, '/i')), ARRAY_A);
+        $rows = $wpdb->get_results($wpdb->prepare('SELECT BINARY option_name AS name, option_value AS value FROM %i WHERE ' . implode(' OR ', array_fill(0, count(self::KEY_WORDS), 'LOWER(option_value) LIKE %s')), $table, ...array_map(static fn (string $word): string => '%' . $wpdb->esc_like($word) . '%', self::KEY_WORDS)), ARRAY_A);
         if ('' !== $error . $wpdb->last_error) {
             return null;
         }

@@ -59,7 +59,8 @@ final class Media_Places
      */
     public static function all(\wpdb $db): array
     {
-        $posts  = "INNER JOIN {$db->posts} p ON p.ID = t.";
+        // STRAIGHT_JOIN: the searched table is read in the order of its key, page by page.
+        $posts  = "STRAIGHT_JOIN {$db->posts} p ON p.ID = t.";
         $places = [
             'posts'       => new Media_Place("{$db->posts} t", 't.ID', 't.ID', [ 't.post_content', 't.post_excerpt', 't.post_content_filtered' ], 'the content or short description of post %d', "t.post_type <> 'revision'", 't.ID'),
             'postmeta'    => new Media_Place("{$db->postmeta} t {$posts}post_id", 't.meta_id', 't.post_id', [ 't.meta_value' ], 'the custom fields or builder data of post %d', "p.post_type <> 'revision' AND t.meta_key NOT IN (" . self::OWN_META . ')', 't.post_id', 't.meta_key', self::NUMBER_META),
@@ -67,7 +68,7 @@ final class Media_Places
             // The groups of a multilingual plugin hold ids of translated media: not a use.
             'terms'       => new Media_Place("{$db->term_taxonomy} t", 't.term_taxonomy_id', 't.term_id', [ 't.description' ], 'the description of category or term %d', "t.taxonomy NOT IN ('post_translations', 'term_translations')"),
             'comments'    => new Media_Place("{$db->comments} t", 't.comment_ID', 't.comment_ID', [ 't.comment_content' ], 'comment %d', post: 't.comment_post_ID'),
-            'commentmeta' => new Media_Place("{$db->commentmeta} t INNER JOIN {$db->comments} c ON c.comment_ID = t.comment_id", 't.meta_id', 't.comment_id', [ 't.meta_value' ], 'a field of comment %d', post: 'c.comment_post_ID', name: 't.meta_key', numbers: [ 'rating', 'verified', '\_wp\_trash\_meta\_%' ]),
+            'commentmeta' => new Media_Place("{$db->commentmeta} t STRAIGHT_JOIN {$db->comments} c ON c.comment_ID = t.comment_id", 't.meta_id', 't.comment_id', [ 't.meta_value' ], 'a field of comment %d', post: 'c.comment_post_ID', name: 't.meta_key', numbers: [ 'rating', 'verified', '\_wp\_trash\_meta\_%' ]),
             'options'     => new Media_Place("{$db->options} t", 't.option_id', 't.option_id', [ 't.option_value' ], 'the site settings or widgets', "t.option_name NOT LIKE '\\_transient\\_%' AND t.option_name NOT LIKE '\\_site\\_transient\\_%' AND t.option_name NOT IN (" . self::OWN_OPTIONS . ')', null, 't.option_name', self::NUMBER_OPTIONS),
             'usermeta'    => new Media_Place("{$db->usermeta} t", 't.umeta_id', 't.user_id', [ 't.meta_value' ], 'the profile of user %d', "t.meta_key <> 'session_tokens'", name: 't.meta_key', numbers: [ '%user\_level', '%user-settings-time', '%capabilities', 'managenav%', 'meta-box%', 'screen\_layout%' ]),
             'links'       => new Media_Place("{$db->links} t", 't.link_id', 't.link_id', [ 't.link_url', 't.link_image', 't.link_description', 't.link_notes', 't.link_rss' ], 'link %d'),

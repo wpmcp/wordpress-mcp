@@ -98,7 +98,7 @@ class Find_Unused_Media
         $batch = (array) $wpdb->get_results($wpdb->prepare("SELECT ID, post_title, post_mime_type, post_date, post_parent FROM %i WHERE post_type = 'attachment' AND post_status IN ('inherit', 'private') AND ID > %d{$mime_sql}", array_merge([ $wpdb->posts, $cursor ], $mime_args)) . $readable . $wpdb->prepare(' ORDER BY ID ASC LIMIT %d', $per_page));
 
         $uses     = new Media_Uses($wpdb);
-        $mentions = [];
+        $found    = [];
 
         $items         = [];
         $maybe         = [];
@@ -115,7 +115,7 @@ class Find_Unused_Media
             }
             if (0 === $index % self::SEARCHED_TOGETHER) {
                 // One read of each table for these files together; the budget is checked between two.
-                $mentions = $uses->mentions(array_map(static fn (mixed $next): int => is_numeric($next) ? (int) $next : 0, array_slice(array_column($batch, 'ID'), $index, self::SEARCHED_TOGETHER)));
+                $found = $uses->search(array_map(static fn (mixed $next): int => is_numeric($next) ? (int) $next : 0, array_slice(array_column($batch, 'ID'), $index, self::SEARCHED_TOGETHER)));
             }
 
             $id      = (int) $row->ID;
@@ -124,7 +124,7 @@ class Find_Unused_Media
 
             $stems  = $uses->path_stems($id);
             $checks = $stems ? self::CHECKS : array_values(array_diff(self::CHECKS, [ 'post_content_url', 'post_meta_url' ]));
-            $use    = $uses->first($id, [], $mentions);
+            $use    = $uses->first($id, [], $found);
             $used   = null !== $use && $use->sure;
 
             if ($with_un && 0 === (int) $row->post_parent) {

@@ -16,10 +16,11 @@ if (! defined('ABSPATH')) {
 final class Media_Use
 {
     /**
-     * @param string $place Where, in words.
-     * @param bool   $sure  False for a number or a file name that may mean something else.
+     * @param string   $place Where, in words.
+     * @param bool     $sure  False for a number or a file name that may mean something else.
+     * @param int|null $post  The post the place belongs to, if any.
      */
-    public function __construct(public readonly string $place, public readonly bool $sure)
+    public function __construct(public readonly string $place, public readonly bool $sure, public readonly ?int $post = null)
     {
     }
 }
