@@ -526,7 +526,7 @@ final class Hidden_Meta_Guard
      */
     public static function hides_row(string $table, array $row): bool
     {
-        return is_string($row['meta_key'] ?? null) && ! self::is_enabled() && self::hides_key(self::kind_of($table), $row['meta_key']);
+        return ! self::is_enabled() && self::hides_key(self::kind_of($table), $row['meta_key'] ?? null);
     }
 
     private static function hides_key(?string $kind, mixed $key): bool

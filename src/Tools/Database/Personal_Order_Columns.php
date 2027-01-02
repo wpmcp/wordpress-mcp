@@ -64,15 +64,19 @@ final class Personal_Order_Columns
     {
         $closed = self::closed_columns($table);
 
-        return [] === $closed ? $rows : array_map(static function (mixed $row) use ($closed): mixed {
-            foreach (is_array($row) ? $row : [] as $column => $value) {
+        foreach ([] === $closed ? [] : $rows as $index => $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            foreach ($row as $column => $value) {
                 if (null !== $value && '' !== $value && in_array(strtolower((string) $column), $closed, true)) {
                     $row[ $column ] = Hidden_Meta_Guard::MASK;
                 }
             }
+            $rows[ $index ] = $row;
+        }
 
-            return $row;
-        }, $rows);
+        return $rows;
     }
 
     /**
@@ -136,12 +140,14 @@ final class Personal_Order_Columns
             return true;
         }
         $code = Database_Guard::without_comments($tokens);
+        // "<table> FOR SYSTEM_TIME ALL o" puts a word between the table and its alias.
+        $safe = static fn (string $name): bool => 'all' !== $name && ! isset($tables[ $name ]);
         foreach ($code as $i => [ $type, $value ]) {
             // The server may match column names without regard to accents.
             if (('id' === $type && 1 === preg_match('/[\x80-\xFF]/', $value)) || Database_Guard::reads_unnamed_columns($code, $i)) {
                 return true;
             }
-            if (Database_Guard::is_wildcard($code, $i) && (isset($tables[ $code[ $i - 2 ][1] ?? '' ]) || ! Sql_Wildcards::only_from($code, $i, static fn (string $name): bool => ! isset($tables[ $name ])))) {
+            if (Database_Guard::is_wildcard($code, $i) && (isset($tables[ $code[ $i - 2 ][1] ?? '' ]) || ! Sql_Wildcards::only_from($code, $i, $safe))) {
                 return true;
             }
         }

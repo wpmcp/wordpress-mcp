@@ -419,7 +419,7 @@ class Database_Guard
      * @return bool|\WP_Error
      * @api pro
      */
-    public static function guard_user_table_read(string $sql, ?Sql_Reach $reach = null)
+    public static function guard_user_table_read(string $sql, ?Sql_Reach $reach = null): bool|\WP_Error
     {
         $reach ??= Sql_Reach::of($sql);
         if ($reach->is_known && [] === $reach->tables('users', 'usermeta') && ! $reach->any([ self::class, 'sql_mentions_user_tables' ])) {
@@ -896,7 +896,7 @@ class Database_Guard
      * @return true|\WP_Error
      * @api pro
      */
-    public static function guard_query_scope(string $sql, ?Sql_Reach $reach = null)
+    public static function guard_query_scope(string $sql, ?Sql_Reach $reach = null): bool|\WP_Error
     {
         if (! self::scope_restricted()) {
             return true;
@@ -1161,7 +1161,7 @@ class Database_Guard
      * @return true|\WP_Error
      * @api pro
      */
-    public static function guard_internal_store_read(string $sql, ?Sql_Reach $reach = null)
+    public static function guard_internal_store_read(string $sql, ?Sql_Reach $reach = null): bool|\WP_Error
     {
         $reach ??= Sql_Reach::of($sql);
         if ($reach->is_known && [] === $reach->tables('ledger') && ! $reach->any(static fn (string $text): bool => self::names_internal_store($text))) {
@@ -1216,7 +1216,7 @@ class Database_Guard
      * @return true|\WP_Error
      * @api pro
      */
-    public static function guard_option_value_read(string $sql, ?Sql_Reach $reach = null)
+    public static function guard_option_value_read(string $sql, ?Sql_Reach $reach = null): bool|\WP_Error
     {
         $reach ??= Sql_Reach::of($sql);
         $copies  = array_keys($reach->tables('options'));
@@ -1651,22 +1651,16 @@ class Database_Guard
     }
 
     /**
-     * Why a raw row write may not run on a view, whose rows have no undo and
-     * can belong to any table under other names (wpmcp-pro#1192), or on a copy
-     * of the users tables or the snapshot ledger, since the write shows the
-     * rows it replaced (wpmcp-pro#1193).
+     * Why a raw row write may not run on a view, whose rows have no undo, or
+     * on a copy of the users tables or the snapshot ledger, since the write
+     * shows the rows it replaced (wpmcp-pro#1192, #1193).
      */
     private static function closed_table_refusal(string $table): ?string
     {
-        /** @var \wpdb $wpdb */
-        global $wpdb;
-
         if (Stored_Sql::is_view($table)) {
             return sprintf('Refusing to write to "%s": it is a database view, so the change could not be undone. Write to the table behind it.', $table);
         }
-        // The live tables are is_protected()'s to decide.
-        $live = in_array(strtolower($table), [ strtolower($wpdb->users), strtolower($wpdb->usermeta) ], true);
-        if (! $live && in_array(Table_Copies::kind_of($table), [ 'users', 'usermeta', 'ledger' ], true)) {
+        if (Table_Copies::is_credential_copy($table, Table_Copies::kind_of($table))) {
             return sprintf('Refusing to write to "%s": it is a copy of the users, usermeta or snapshot ledger table, which hold credentials.', $table);
         }
 

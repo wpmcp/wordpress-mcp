@@ -173,16 +173,14 @@ final class Secret_Options
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the live names decide which rows stay closed.
         $names = array_filter($wpdb->get_col($wpdb->prepare('SELECT DISTINCT BINARY option_name FROM %i', $table)), 'is_string');
-        if ('' !== $wpdb->last_error) {
-            return null;
-        }
+        $error = $wpdb->last_error;
         $found = array_filter($names, [ self::class, 'is_credential_name' ]);
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- as above, for the values that may hold a key KEY_PATTERN names.
         $rows = $wpdb->get_results($wpdb->prepare('SELECT BINARY option_name AS name, option_value AS value FROM %i WHERE LOWER(option_value) REGEXP %s', $table, trim(self::KEY_PATTERN, '/i')), ARRAY_A);
-        if (! is_array($rows) || '' !== $wpdb->last_error) {
+        if ('' !== $error . $wpdb->last_error) {
             return null;
         }
-        foreach ($rows as $row) {
+        foreach ((array) $rows as $row) {
             [ 'name' => $name, 'value' => $value ] = $row;
             if (is_string($name) && is_string($value) && self::mask_registered($name, $value) !== $value) {
                 $found[] = $name;

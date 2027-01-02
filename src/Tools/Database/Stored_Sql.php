@@ -73,14 +73,16 @@ final class Stored_Sql
         return $reached;
     }
 
-    /** Whether a validated table name of this site's database is a view. */
+    /** Whether a validated table name of this site's database is a view, or the server does not say. */
     public static function is_view(string $table): bool
     {
         /** @var \wpdb $wpdb */
         global $wpdb;
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the live schema, asked right before a write.
-        return 'VIEW' === $wpdb->get_var($wpdb->prepare('SELECT TABLE_TYPE FROM information_schema.TABLES WHERE TABLE_SCHEMA = %s AND TABLE_NAME = %s', constant('DB_NAME'), $table));
+        $type = $wpdb->get_var($wpdb->prepare('SELECT TABLE_TYPE FROM information_schema.TABLES WHERE TABLE_SCHEMA = %s AND TABLE_NAME = %s', constant('DB_NAME'), $table));
+
+        return 'VIEW' === $type || '' !== $wpdb->last_error;
     }
 
     /**
@@ -124,11 +126,11 @@ final class Stored_Sql
         foreach ($lists as $list) {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- prepared above; a cached list could miss a new view.
             $rows = $wpdb->get_results($list, ARRAY_A);
-            if (! is_array($rows) || '' !== $wpdb->last_error) {
+            if ('' !== $wpdb->last_error) {
                 return null;
             }
-            foreach ($rows as $row) {
-                if (is_array($row) && is_string($row['name'] ?? null)) {
+            foreach ((array) $rows as $row) {
+                if (is_string($row['name'] ?? null)) {
                     $bodies[ 'n:' . strtolower($row['name']) ][] = is_string($row['body'] ?? null) ? $row['body'] : '';
                 }
             }

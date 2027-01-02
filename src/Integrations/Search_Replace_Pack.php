@@ -285,7 +285,7 @@ final class Search_Replace_Pack
         if (is_wp_error($table)) {
             return self::refusal('unknown_table', sprintf('"%s" is not a table on this site.', $name), [ 'table' => $name ]);
         }
-        $why = self::unwritable_reason((string) $table, Table_Copies::kind_of((string) $table));
+        $why = self::unwritable_reason($table, Table_Copies::kind_of($table));
         if (null === $why) {
             return null;
         }
@@ -311,8 +311,7 @@ final class Search_Replace_Pack
         if (Database_Guard::is_protected($table)) {
             return 'it is protected (users, user meta and network options are never rewritten)';
         }
-        $live = in_array(strtolower($table), [ strtolower((string) $wpdb->users), strtolower((string) $wpdb->usermeta) ], true);
-        if (! $live && in_array($kind, [ 'users', 'usermeta', 'ledger' ], true)) {
+        if (Table_Copies::is_credential_copy($table, $kind)) {
             return 'it is a copy of the users, usermeta or snapshot ledger table, which hold credentials';
         }
         if (Database_Guard::is_code_snippets_table($table) && ! Php_Snippet_Guard::is_enabled()) {
@@ -541,8 +540,9 @@ final class Search_Replace_Pack
         foreach ((array) $args['tables'] as $name) {
             $table   = (string) Database_Guard::scoped_table((string) $name);
             $pk      = Database_Guard::primary_key($table);
-            $closed  = Personal_Order_Columns::closed_columns($table);
-            $columns = array_values(array_filter(self::text_columns($table, $pk), static fn (string $column): bool => ! in_array(strtolower($column), $closed, true)));
+            $closed  = Personal_Order_Columns::closed_columns(Typed::str($table));
+            $columns = self::text_columns($table, $pk);
+            $columns = array_values(array_udiff($columns, $closed, 'strcasecmp'));
             $report  = [ 'table' => $table, 'primary_key' => $pk, 'rows' => [], 'matches' => 0, 'skipped' => [], 'excluded' => 0, 'holds_options' => self::holds_options($columns), 'holds_personal' => [] !== $closed ];
 
             $budget = $limit - $out['rows'];

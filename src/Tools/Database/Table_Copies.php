@@ -105,6 +105,19 @@ final class Table_Copies
     }
 
     /**
+     * Whether $table, of this kind, is a copy of a table that holds
+     * credentials. The live users tables are Database_Guard::is_protected()'s
+     * to decide.
+     */
+    public static function is_credential_copy(string $table, ?string $kind): bool
+    {
+        /** @var \wpdb $wpdb */
+        global $wpdb;
+
+        return in_array($kind, [ 'users', 'usermeta', 'ledger' ], true) && ! in_array(strtolower($table), [ strtolower($wpdb->users), strtolower($wpdb->usermeta) ], true);
+    }
+
+    /**
      * @param list<string> $tables Names as the server lists them.
      * @return array<string, string>|null
      */
@@ -121,12 +134,12 @@ final class Table_Copies
         $sql = (string) $wpdb->prepare("SELECT TABLE_NAME AS name, COLUMN_NAME AS col FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = %s AND TABLE_NAME IN ({$marks})", $schema, ...$tables);
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- the live columns; prepared on the line above.
         $rows = $wpdb->get_results($sql, ARRAY_A);
-        if (! is_array($rows) || '' !== $wpdb->last_error) {
+        if ('' !== $wpdb->last_error) {
             return null;
         }
         $columns = [];
-        foreach ($rows as $row) {
-            if (is_array($row) && is_string($row['name'] ?? null) && is_string($row['col'] ?? null)) {
+        foreach ((array) $rows as $row) {
+            if (is_string($row['name'] ?? null) && is_string($row['col'] ?? null)) {
                 $columns[ strtolower($row['name']) ][] = strtolower($row['col']);
             }
         }
