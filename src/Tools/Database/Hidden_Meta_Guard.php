@@ -76,7 +76,7 @@ final class Hidden_Meta_Guard
         $stored = Stored_Sql::reached_by($sql);
         if (null === $stored || [] !== array_filter($stored, [ self::class, 'stored_sql_reads_values' ])) {
             $kinds = self::kinds_in($sql, ...($stored ?? []));
-            throw self::refusal(sprintf('The query did not run: it uses a database view or function that can read hidden %s fields (names that start with an underscore), or whose definition cannot be checked.', Hidden_Meta_Tables::label($kinds)), $kinds);
+            self::refuse('The query did not run: it uses a database view or function that can read hidden %s fields (names that start with an underscore), or whose definition cannot be checked.', $kinds);
         }
         if (! self::reads_values($sql)) {
             return;
@@ -84,20 +84,25 @@ final class Hidden_Meta_Guard
         $names = self::looked_up_names($sql);
         if (null === $names) {
             $kinds = self::kinds_in($sql);
-            throw self::refusal(sprintf('The query did not run: it could read or reveal the values of hidden %s fields (names that start with an underscore).', Hidden_Meta_Tables::label($kinds)), $kinds);
+            self::refuse('The query did not run: it could read or reveal the values of hidden %s fields (names that start with an underscore).', $kinds);
         }
         foreach ($names as $table => $keys) {
             if (self::any_hidden($table, $keys)) {
                 $kinds = self::kinds_in($table);
-                throw self::refusal(sprintf('The query did not run: it reads the value of a hidden %s field (a name that starts with an underscore, or a field that holds code).', Hidden_Meta_Tables::label($kinds)), $kinds);
+                self::refuse('The query did not run: it reads the value of a hidden %s field (a name that starts with an underscore, or a field that holds code).', $kinds);
             }
         }
     }
 
-    /** @param list<string> $kinds The kinds of meta it is about, see Hidden_Meta_Tables. */
-    private static function refusal(string $what, array $kinds): Opt_In_Required
+    /**
+     * @param string       $what  What did not happen and why, with %s for the kinds of meta.
+     * @param list<string> $kinds The kinds of meta it is about, see Hidden_Meta_Tables.
+     * @throws Opt_In_Required Always.
+     */
+    private static function refuse(string $what, array $kinds): never
     {
-        return new Opt_In_Required($what, self::FILTER, '', 'AI cannot switch this on, so ask the person you work for. Without it: ' . Hidden_Meta_Tables::advice($kinds));
+        // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- fixed words and this site's table names, sent as text in a tool answer, where entities would garble the SQL example.
+        throw new Opt_In_Required(sprintf($what, Hidden_Meta_Tables::label($kinds)), self::FILTER, '', 'AI cannot switch this on, so ask the person you work for. Without it: ' . Hidden_Meta_Tables::advice($kinds));
     }
 
     /**
@@ -590,14 +595,13 @@ final class Hidden_Meta_Guard
         if (null === $kind || self::is_enabled()) {
             return;
         }
-        $label = Hidden_Meta_Tables::label([ $kind ]);
         $where = array_change_key_case($where);
         $data  = array_change_key_case($data);
         $key   = $where['meta_key'] ?? null;
         $open  = is_string($key) && ! self::any_hidden($table, [ $key ]);
         $plain = [] === preg_grep('/[^a-z0-9_]/', array_map('strval', array_keys($where + $data)));
         if (! $open && (! $plain || array_key_exists('meta_value', $where))) {
-            throw self::refusal(sprintf('Nothing was written: selecting %s rows by meta_value could reveal the value of a hidden field. Select them by their row id, or add the meta_key of a field that is not hidden.', $label), [ $kind ]);
+            self::refuse('Nothing was written: selecting %s rows by meta_value could reveal the value of a hidden field. Select them by their row id, or add the meta_key of a field that is not hidden.', [ $kind ]);
         }
         $new = $data['meta_key'] ?? null;
         if (null === $new || $open) {
@@ -605,7 +609,7 @@ final class Hidden_Meta_Guard
         }
         $hidden = array_filter($rows, static fn (mixed $row): bool => is_array($row) && ($row['meta_key'] ?? null) !== $new && self::hides_row($table, $row));
         if ([] !== $hidden || count($rows) >= Database_Guard::BEFORE_IMAGE_CAP) {
-            throw self::refusal(sprintf('Nothing was written: renaming a hidden %s field could open its value through a tool that shows the new name.', $label), [ $kind ]);
+            self::refuse('Nothing was written: renaming a hidden %s field could open its value through a tool that shows the new name.', [ $kind ]);
         }
     }
 }

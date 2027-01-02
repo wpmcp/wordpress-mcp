@@ -706,9 +706,10 @@ final class Search_Replace_Pack
         global $wpdb;
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the live names of a validated table.
-        $own = preg_grep(self::OWN_OPTION_PATTERN, array_filter($wpdb->get_col($wpdb->prepare('SELECT DISTINCT BINARY option_name FROM %i', $table)), 'is_string'));
+        $names = array_filter($wpdb->get_col($wpdb->prepare('SELECT DISTINCT BINARY option_name FROM %i', $table)), 'is_string');
+        $own   = array_filter($names, static fn (string $name): bool => 1 === preg_match(self::OWN_OPTION_PATTERN, $name));
 
-        return array_values(array_unique(array_merge(Secret_Options::stored_credential_names($table), is_array($own) ? $own : [])));
+        return array_values(array_unique(array_merge(Secret_Options::stored_credential_names($table), $own)));
     }
 
     /** Whether a row is one a run never rewrites (salts, keys, WPMCP's own data). */
