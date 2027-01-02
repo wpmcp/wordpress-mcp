@@ -1252,6 +1252,13 @@ class Registrar
                 return $undeclared;
             }
 
+            // A revision's id would change the post it belongs to, unchecked.
+            $revision = \WPMCP\Safety\Revision_Target::call_refusal($a, isset($args[0]) && is_array($args[0]) ? $args[0] : []);
+            if (null !== $revision) {
+                $this->record_outcome($a, $client, $revision, 0, $args, null);
+                return $revision;
+            }
+
             // Bracket the call rather than resetting the context, so a tool
             // that dispatches another tool cannot steal this call's undo point.
             $mark    = Operation_Context::mark();

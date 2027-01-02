@@ -4,7 +4,7 @@ Tags: mcp, ai, ai agent, automation, undo
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 2.9.0
+Stable tag: 2.10.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -46,7 +46,7 @@ The difference: **every supported write takes a snapshot first.** If the agent g
 * Activity logs (read): WP Activity Log and Simple History events listed with IP addresses and emails masked and read one at a time in full
 * Web server access log (read, off until the site turns it on): get-debug-log with source access searches the Apache, nginx or LiteSpeed access log and its gzip rotations newest first by IP, path, status, method, user agent and a time window around a file's change time, and summarises top IPs, top paths and PHP POSTs under wp-content. IPs and user agents are masked unless the site opts in to full addresses, and secrets in query strings are always masked
 * Action Scheduler (WooCommerce and many plugins use it): queue actions listed by hook, group, status and date with emails, IPs and tokens masked, read one at a time with their log, and pending actions canceled (undoable) or run now (not undoable, asks for confirmation); both writes are off until the site turns them on
-* Email logs (read): WP Mail Logging, Check and Log Email and Email Log emails listed with recipients masked and no bodies, and read one at a time with the body cut and reset or login links removed
+* Email logs: WP Mail Logging, Check and Log Email and Email Log emails listed with recipients masked and no bodies, and read one at a time with the body cut and reset or login links removed; one email sent again to the people it first went to, off until you switch it on, at most 5 an hour, and never one that holds a password, a code or a one-time link
 * WP All Import and WP All Export (read): saved imports and exports with their source, post type, schedule, mapping and last run, FTP and feed credentials and custom export code never returned, and each import run's warnings and errors with emails masked
 * Analytics (read): visits summary and top pages from the stats plugin the site runs (Independent Analytics, Burst Statistics, WP Statistics, MonsterInsights, Jetpack Stats), counts and page paths only. Google Site Kit (Analytics and Search Console) reports are read in process as the signed-in WordPress user; a user who has not connected Site Kit to Google is refused unless the site allows shared-dashboard reads (WPMCP > Opt-in operations). A read that fails returns a clear error, never zeros
 * Site operations status (read): UpdraftPlus, Duplicator, Solid Security, Sucuri Security, All In One WP Security, Limit Login Attempts Reloaded, MonsterInsights and W3 Total Cache, plus W3 Total Cache purge
@@ -189,6 +189,18 @@ Yes. The safety core and the MCP server are free and GPL. Pro adds convenience a
 With "Delete all WPMCP data when the plugin is deleted" on, WPMCP also removes its cached entries from a persistent object cache (Redis, Memcached), where they have no database row. It deletes every entry it can identify from its own stored data: its fixed cache names, the Elementor widget schema cache, the personal data export and erase caches for the privacy requests on the site, and the abandoned plugin checks. It never empties the shared object cache, and with the setting off nothing is removed. Other cache entries are keyed by a URL, a client or a one-time token that nothing stored lists; they hold no credentials and expire on their own. WPMCP asks for a lifetime of seven days at most for anything this version writes (a filter that asked for longer now gets seven days; this includes the OAuth client registration rate limit window, which now has a seven day maximum by design, and a window that is not a positive number uses the default hour), and rate limit counters last one rate limit window; another plugin's filter or the object cache drop-in can still change the expiry the cache actually keeps. Some can hold personal or user-supplied data and keep their short original lifetimes, which this version does not lengthen: the IP addresses and the Amelia customer IDs cached for a privacy request, which are removed only while that request still exists on the site, so a request deleted before the plugin leaves them to expire (one hour); and the copy of a memory form that failed to save, which can include text that was submitted but never stored (ten minutes). Pro chat approvals issued before the deletion stop working, because the key they are signed with is deleted. Entries written by older versions that cannot be identified keep the expiry they were written with.
 
 == Changelog ==
+
+= 2.10.0 =
+Fixes a bug where a change aimed at a post revision could reach the live post, and adds three things: resending a logged email, deleting old undo points, and faster tool lists.
+
+* Fixed: tools that change a post refuse the id of a revision or autosave and name the post to use. Before, an SEO change or a delete aimed at a revision also changed the live post, outside the undo point.
+* Fixed: undoing an older change that was made on a revision no longer writes over the live post.
+* Added: email logs can send one logged email again to the people it first went to (WP Mail Logging, Check and Log Email, Email Log). It is off until an administrator switches it on under WPMCP > Opt-in operations. It asks for confirmation, sends at most 5 an hour, leaves out Cc, Bcc and attachments, and refuses email that looks like it holds a password, a code or a one-time link. A sent email cannot be undone.
+* Added: Agent History can delete undo points older than a number of days you choose. It shows how many and how much space first. Only a site manager can do it, never an AI, and nothing is deleted by itself. The undo history size warning and Site Health link to it.
+* Changed: listing the tools takes about 14 percent less CPU time.
+* Changed: find-replace-content refuses the whole call when a revision id is in post_ids. Before, it skipped it silently.
+* Fixed: set-term-meta no longer logs a PHP warning about a missing type.
+* Fixed: removing an undo point's backup files never follows a link out of the backup folder.
 
 = 2.9.0 =
 WPMCP no longer advertises discount codes. Pro is sold at the prices on the pricing page.
@@ -1572,6 +1584,9 @@ Admin and tooling:
 * Freemius licensing shows its stock, default-off opt-in screen on activation rather than deciding consent for you. Sites that ran a pre-release build under anonymous mode see that connect screen once after upgrading; Skip dismisses it and the plugin keeps working unchanged. The WordPress.org build ships no licensing SDK at all.
 
 == Upgrade Notice ==
+
+= 2.10.0 =
+Fixes a bug where a change aimed at a post revision could reach the live post outside the undo point. Updating is recommended.
 
 = 2.9.0 =
 The discount code in the WPMCP Pro banner has ended and is no longer shown. Nothing else changes.

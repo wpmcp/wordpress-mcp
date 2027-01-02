@@ -974,6 +974,7 @@ final class Plugin
             add_action('load-plugins.php', [\WPMCP\Admin\Snapshot_Storage_Notice::class, 'on_screen']); // central-list-ok: wpmcp-pro#576
             add_action('load-toplevel_page_wpmcp', [\WPMCP\Admin\Snapshot_Storage_Notice::class, 'on_screen']); // central-list-ok: wpmcp-pro#576
             Management_Access::add_handler('admin_post_wpmcp_dismiss_snapshot_storage', static fn () => \WPMCP\Admin\Snapshot_Storage_Notice::handle_dismiss()); // central-list-ok: wpmcp-pro#576
+            Management_Access::add_handler('admin_post_wpmcp_delete_undo_points', static fn () => \WPMCP\Admin\Delete_Undo_Points::handle()); // central-list-ok: wpmcp-pro#1172
             // In-admin Pro banner: a dismissible pricing-page link for free
             // installs on the Dashboard, the Plugins list and WPMCP screens
             // (wpmcp-pro internal-docs/docs/superpowers/specs/2026-11-01-pro-upgrade-banner.md).
@@ -4389,7 +4390,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/set-term-meta',
             'free',
-            'Write or delete a term meta value, snapshot-first (whole term plus meta map captured, so rollback is exact). value:null deletes the key, staying distinct from an empty string. Protected keys are refused',
+            'Set term meta. value:null deletes the key; an empty string is stored. Protected keys are refused. Undo: rollback-operation',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -4397,11 +4398,8 @@ final class Plugin
                     'term_id'    => [ 'type' => 'integer' ],
                     'slug'       => [ 'type' => 'string' ],
                     'key'        => [ 'type' => 'string' ],
-                    // Any JSON type, so no 'type'; a description keeps the
-                    // schema a JSON object on the wire. An empty [] went out
-                    // as the list [] where the released adapter (0.7.0 and
-                    // later) answers 2026-07-28 tools/list itself.
-                    'value'      => [ 'description' => 'The meta value, any JSON type. null deletes the key; an empty string is written as one.' ],
+                    // Any JSON type, listed as in set-post-meta: WordPress logs a warning for a property without one.
+                    'value'      => [ 'type' => [ 'string', 'integer', 'number', 'boolean', 'array', 'object', 'null' ], 'items' => [ 'type' => [ 'string', 'integer', 'number', 'boolean', 'object', 'null' ] ] ],
                     'session_id' => [ 'type' => 'string' ],
                 ],
                 'required'   => [ 'taxonomy', 'key' ],

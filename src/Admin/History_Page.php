@@ -72,6 +72,7 @@ class History_Page
 
         if ([] === $ops) {
             $this->render_empty();
+            Delete_Undo_Points::render();
             echo '</div>';
             return;
         }
@@ -103,6 +104,7 @@ class History_Page
             );
         }
 
+        Delete_Undo_Points::render();
         echo '</div>';
         // The Restore buttons and filters are wired by
         // src/Admin/assets/history.js, which Screen_Assets loads on this

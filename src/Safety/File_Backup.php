@@ -243,37 +243,92 @@ class File_Backup
      */
     public static function delete_backup_dir(string $operation_id): void
     {
-        $dir = self::operation_dir($operation_id);
-        if (! is_dir($dir)) {
-            return;
-        }
-        foreach (array_diff((array) scandir($dir), ['.', '..']) as $entry) {
-            $path = $dir . '/' . $entry;
-            if (is_file($path)) {
-                wp_delete_file($path);
-            }
-        }
-        // Recursive, so nothing left inside can keep the directory alive.
-        self::filesystem()->rmdir($dir, true);
+        self::remove_backup_dir($operation_id);
     }
 
     /**
-     * The WP_Filesystem instance, initialised on first use.
-     *
-     * Plugin Check promotes WordPress.WP.AlternativeFunctions to an error, so
-     * directory removal has to go through WP_Filesystem rather than rmdir().
-     * Booted with the direct method: this only ever touches the plugin's own
-     * backup directory under wp-content/uploads, and prompting for FTP
-     * credentials from a tool call is not an option.
+     * delete_backup_dir(), reporting whether nothing is left. Only ever
+     * touches the operation's own folder: an id that is not a plain folder
+     * name has none, and a link is removed itself, never followed.
      */
-    private static function filesystem(): \WP_Filesystem_Base
+    public static function remove_backup_dir(string $operation_id): bool
     {
-        global $wp_filesystem;
-        if (! $wp_filesystem instanceof \WP_Filesystem_Base) {
-            require_once ABSPATH . 'wp-admin/includes/file.php';
-            WP_Filesystem();
+        if (1 !== preg_match('/^[A-Za-z0-9_-]+$/D', $operation_id)) {
+            return true;
         }
-        return $wp_filesystem;
+        $dir = self::operation_dir($operation_id);
+        if (is_link($dir)) {
+            wp_delete_file($dir);
+            return false === @lstat($dir);
+        }
+        if (! is_dir($dir)) {
+            return true;
+        }
+        $fs = self::filesystem();
+        try {
+            // Listed in full before the first delete: deleting while reading a folder can skip entries.
+            foreach (iterator_to_array(self::entries($dir, \RecursiveIteratorIterator::CHILD_FIRST), false) as $entry) {
+                if ($entry->isLink() || ! $entry->isDir()) {
+                    wp_delete_file($entry->getPathname());
+                } else {
+                    $fs->rmdir($entry->getPathname());
+                }
+            }
+        } catch (\UnexpectedValueException $e) {
+            return false; // A folder that cannot be read.
+        }
+        $fs->rmdir($dir);
+        clearstatcache();
+
+        return ! is_dir($dir);
+    }
+
+    /** The size in bytes of an operation's backup files; 0 when it has none. */
+    public static function backup_dir_bytes(string $operation_id): int
+    {
+        $dir = self::operation_dir($operation_id);
+        if (1 !== preg_match('/^[A-Za-z0-9_-]+$/D', $operation_id) || is_link($dir) || ! is_dir($dir)) {
+            return 0;
+        }
+        $bytes = 0;
+        try {
+            foreach (self::entries($dir, \RecursiveIteratorIterator::LEAVES_ONLY) as $entry) {
+                $bytes += ! $entry->isLink() && $entry->isFile() ? (int) $entry->getSize() : 0;
+            }
+        } catch (\RuntimeException $e) {
+            return $bytes; // Unreadable, or removed meanwhile.
+        }
+
+        return $bytes;
+    }
+
+    /**
+     * Everything inside $dir. Links are listed, never followed.
+     *
+     * @param 0|1|2 $mode LEAVES_ONLY, SELF_FIRST or CHILD_FIRST.
+     * @return \Generator<int, \SplFileInfo>
+     */
+    private static function entries(string $dir, int $mode): \Generator
+    {
+        $entries = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS), $mode);
+        foreach ($entries as $entry) {
+            if ($entry instanceof \SplFileInfo) {
+                yield $entry;
+            }
+        }
+    }
+
+    /**
+     * Folders go through WP_Filesystem because Plugin Check refuses rmdir().
+     * The direct one: this only touches the plugin's own backup folder, and
+     * asking for FTP credentials from a tool call is not an option.
+     */
+    private static function filesystem(): \WP_Filesystem_Direct
+    {
+        require_once ABSPATH . 'wp-admin/includes/class-wp-filesystem-base.php';
+        require_once ABSPATH . 'wp-admin/includes/class-wp-filesystem-direct.php';
+
+        return new \WP_Filesystem_Direct(null);
     }
 
     /**
