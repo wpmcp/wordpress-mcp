@@ -15,7 +15,8 @@ if (! defined('ABSPATH')) {
  * image a page still shows. So every check errs toward "used": a reference is
  * matched loosely (an id in any JSON or serialized "...id" key, a URL by its
  * upload path stem so every size variant counts) and anything that looks like
- * one keeps the attachment off the list. The locations checked are:
+ * one keeps the attachment off the list (the search itself is Media_Uses, which
+ * the undo of an import asks too). The locations checked are:
  *
  *  - featured_image:   _thumbnail_id on any post other than a revision.
  *  - site_logo_icon:   site_icon, the custom_logo theme mod, site_logo.
@@ -57,15 +58,6 @@ class Find_Unused_Media
         'options',
     ];
 
-    /** Post meta that records an attachment's own file data, not a use of it. */
-    private const IGNORED_META_KEYS = [
-        '_wp_attached_file',
-        '_wp_attachment_metadata',
-        '_wp_attachment_backup_sizes',
-        '_edit_lock',
-        '_edit_last',
-    ];
-
     private const NOT_CHECKED = 'Theme and plugin files, custom database tables, CSS files and other sites are not scanned. Review before deleting; delete-media backs files up for rollback.';
 
     public function handle(array $args): array
@@ -92,7 +84,8 @@ class Find_Unused_Media
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- id-keyed paging over attachments; the mime clause is built from placeholders.
         $batch = (array) $wpdb->get_results($wpdb->prepare("SELECT ID, post_title, post_mime_type, post_date, post_parent FROM %i WHERE post_type = 'attachment' AND post_status IN ('inherit', 'private') AND ID > %d{$mime_sql}", array_merge([ $wpdb->posts, $cursor ], $mime_args)) . $readable . $wpdb->prepare(' ORDER BY ID ASC LIMIT %d', $per_page));
 
-        $protected = $this->site_logo_icon_ids();
+        $uses      = new Media_Uses($wpdb);
+        $protected = $uses->site_logo_icon_ids();
         $featured  = $this->featured_ids(array_map(static fn ($row) => (int) $row->ID, $batch));
 
         $items         = [];
@@ -112,9 +105,9 @@ class Find_Unused_Media
             $last_id = $id;
             ++$scanned;
 
-            $stems  = $this->path_stems($id);
+            $stems  = $uses->path_stems($id);
             $checks = $stems ? self::CHECKS : array_values(array_diff(self::CHECKS, [ 'post_content_url', 'post_meta_url' ]));
-            $used   = isset($featured[ $id ]) || isset($protected[ $id ]) || $this->is_referenced($id, $stems);
+            $used   = isset($featured[ $id ]) || isset($protected[ $id ]) || null !== $uses->reference($id, $stems);
 
             if ($with_un && 0 === (int) $row->post_parent) {
                 $unattached[] = [
@@ -169,24 +162,6 @@ class Find_Unused_Media
         return $out;
     }
 
-    /** @return array<int,true> */
-    private function site_logo_icon_ids(): array
-    {
-        $ids = [];
-        // The raw theme mod: when site_logo is set, core filters
-        // get_theme_mod('custom_logo') to return it instead, which would hide
-        // a classic logo set separately.
-        $mods = get_option('theme_mods_' . get_option('stylesheet'));
-        $logo = is_array($mods) ? ($mods['custom_logo'] ?? null) : null;
-        foreach ([ get_option('site_icon'), $logo, get_theme_mod('custom_logo'), get_option('site_logo') ] as $value) {
-            if (is_numeric($value) && (int) $value > 0) {
-                $ids[ (int) $value ] = true;
-            }
-        }
-
-        return $ids;
-    }
-
     /**
      * @param int[] $ids
      * @return array<int,true>
@@ -209,140 +184,6 @@ class Find_Unused_Media
         }
 
         return $out;
-    }
-
-    /**
-     * Upload-relative path stems ("2024/01/photo") that every URL of the
-     * attachment starts with: the original, its -scaled copy and each size
-     * variant ("photo-300x200.jpg") alike.
-     *
-     * @return string[]
-     */
-    private function path_stems(int $id): array
-    {
-        $file = (string) get_post_meta($id, '_wp_attached_file', true);
-        if ('' === $file) {
-            return [];
-        }
-        if ('/' === $file[0] || false !== strpos($file, '://') || preg_match('#^[A-Za-z]:[\\\\/]#', $file)) {
-            $file = wp_basename($file);
-        }
-
-        $dir   = dirname($file);
-        $dir   = '.' === $dir ? '' : trailingslashit($dir);
-        $names = [ wp_basename($file) ];
-        $meta  = wp_get_attachment_metadata($id);
-        if (is_array($meta) && ! empty($meta['original_image'])) {
-            $names[] = wp_basename((string) $meta['original_image']);
-        }
-
-        $stems = [];
-        foreach ($names as $name) {
-            $stem = preg_replace('/\.[^.\/]+$/', '', $name);
-            $stem = preg_replace('/-scaled$/', '', (string) $stem);
-            if ('' !== (string) $stem) {
-                $stems[] = $dir . $stem;
-            }
-        }
-
-        return array_values(array_unique($stems));
-    }
-
-    /** @param string[] $stems */
-    private function is_referenced(int $id, array $stems): bool
-    {
-        global $wpdb;
-
-        $url = $this->url_likes($stems);
-        $n   = (string) $id;
-
-        // JSON ("id":5, "mediaId":"5", "ids":[4,5]) and serialized
-        // (s:13:"attachment_id";i:5; or a string value "5") forms of an id.
-        $json = [];
-        foreach ([ 'id', 'Id' ] as $key) {
-            foreach ([ ',', '}', ']' ] as $end) {
-                $json[] = $key . '":' . $n . $end;
-            }
-            $json[] = $key . '":"' . $n . '"';
-        }
-        $arrays = [ 'ids":[' . $n . ',', 'ids":[' . $n . ']' ];
-        $serial = [ 'id";i:' . $n . ';', 'Id";i:' . $n . ';', 's:' . strlen($n) . ':"' . $n . '";' ];
-
-        $content = array_merge(
-            $this->likes(array_merge([ 'wp-image-' . $n . '"', 'wp-image-' . $n . ' ', 'ids="' . $n . '"', 'ids="' . $n . ',' ], $json, $arrays)),
-            [ $this->like_raw('ids="', ',' . $n . ','), $this->like_raw('ids="', ',' . $n . '"'), $this->like_raw('ids":[', ',' . $n . ','), $this->like_raw('ids":[', ',' . $n . ']') ],
-            $url
-        );
-        $meta = array_merge(
-            $this->likes(array_merge($json, $arrays, $serial)),
-            [ $this->like_raw('ids":[', ',' . $n . ','), $this->like_raw('ids":[', ',' . $n . ']') ],
-            $url
-        );
-
-        $content_or = implode(' OR ', array_fill(0, count($content), 'post_content LIKE %s'));
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- reference scan of post content; every pattern is a placeholder.
-        if (null !== $wpdb->get_var($wpdb->prepare("SELECT ID FROM {$wpdb->posts} WHERE ID <> %d AND post_type <> 'revision' AND ({$content_or}) LIMIT 1", array_merge([ $id ], $content)))) {
-            return true;
-        }
-
-        $ignored = implode(',', array_fill(0, count(self::IGNORED_META_KEYS), '%s'));
-        $gallery = [ $n . ',%', '%,' . $n, '%,' . $n . ',%' ];
-        $gallery_or = implode(' OR ', array_fill(0, count($gallery), 'pm.meta_value LIKE %s'));
-        $meta_or    = implode(' OR ', array_fill(0, count($meta), 'pm.meta_value LIKE %s'));
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- reference scan of post meta (builder data, custom fields); every pattern is a placeholder.
-        if (null !== $wpdb->get_var($wpdb->prepare("SELECT pm.meta_id FROM {$wpdb->postmeta} pm INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id WHERE pm.post_id <> %d AND p.post_type <> 'revision' AND pm.meta_key NOT IN ({$ignored}) AND (pm.meta_value = %s OR (pm.meta_key = '_product_image_gallery' AND ({$gallery_or})) OR ({$meta_or})) LIMIT 1", array_merge([ $id ], self::IGNORED_META_KEYS, [ $n ], $gallery, $meta)))) {
-            return true;
-        }
-
-        $term_or = implode(' OR ', array_fill(0, count($meta), 'meta_value LIKE %s'));
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- reference scan of term meta (category thumbnails); every pattern is a placeholder.
-        if (null !== $wpdb->get_var($wpdb->prepare("SELECT meta_id FROM {$wpdb->termmeta} WHERE meta_value = %s OR ({$term_or}) LIMIT 1", array_merge([ $n ], $meta)))) {
-            return true;
-        }
-
-        $option_or = implode(' OR ', array_fill(0, count($meta), 'option_value LIKE %s'));
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- reference scan of options (widgets, theme mods); every pattern is a placeholder.
-        return null !== $wpdb->get_var($wpdb->prepare("SELECT option_id FROM {$wpdb->options} WHERE option_name NOT LIKE %s AND option_name NOT LIKE %s AND ({$option_or}) LIMIT 1", array_merge([ $wpdb->esc_like('_transient_') . '%', $wpdb->esc_like('_site_transient_') . '%' ], $meta)));
-    }
-
-    /**
-     * "/2024/01/photo." and "/2024/01/photo-", plain and with the escaped
-     * slashes JSON builder data stores.
-     *
-     * @param string[] $stems
-     * @return string[]
-     */
-    private function url_likes(array $stems): array
-    {
-        $needles = [];
-        foreach ($stems as $stem) {
-            foreach ([ '.', '-' ] as $next) {
-                $plain     = '/' . $stem . $next;
-                $needles[] = $plain;
-                $needles[] = str_replace('/', '\\/', $plain);
-            }
-        }
-
-        return $this->likes($needles);
-    }
-
-    /**
-     * @param string[] $needles
-     * @return string[]
-     */
-    private function likes(array $needles): array
-    {
-        global $wpdb;
-
-        return array_map(static fn ($needle) => '%' . $wpdb->esc_like($needle) . '%', $needles);
-    }
-
-    /** A LIKE for $tail somewhere after $head, e.g. an id inside ids="...". */
-    private function like_raw(string $head, string $tail): string
-    {
-        global $wpdb;
-
-        return '%' . $wpdb->esc_like($head) . '%' . $wpdb->esc_like($tail) . '%';
     }
 
     private function size_on_disk(int $id): int

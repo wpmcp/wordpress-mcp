@@ -23,7 +23,7 @@ if (! defined('ABSPATH')) {
  * - a named session is old once its newest undo point is, and is taken whole;
  *   one that reaches over the cut-off is kept whole;
  * - each catch-all undo point stands alone, except that a linked undo group
- *   (a global class delete with its pages, a theme switch) is kept whole
+ *   (a global class delete, a theme switch, linked translations) is kept whole
  *   when any part of it is newer than the cut-off.
  *
  * Undo points an undo holds right now are never listed. Blobs are read one
@@ -146,7 +146,7 @@ final class Old_Undo_Points
         $ids     = array_column($page, 'id');
         $heads   = $this->column(
             'SELECT id FROM %i WHERE id IN (' . self::marks($ids, '%d') . ') AND ' . self::HEADS,
-            [ Snapshot_Store::table_name(), ...$ids, Snapshot_Store::LINKED_GROUP_TYPE ]
+            [ Snapshot_Store::table_name(), ...$ids, Snapshot_Store::LINKED_GROUP_TYPE, Snapshot_Store::LINKED_GROUP_TOOL ]
         );
         $known   = array_fill_keys($ids, true);
         [ $where, $values ] = $this->loose();
@@ -194,8 +194,8 @@ final class Old_Undo_Points
         return array_values($out);
     }
 
-    /** Rows that can link others: global class writes and options (a theme switch names its theme, not the option). */
-    private const HEADS = "object_type IN (%s, 'option')";
+    /** Rows that can link others: global class writes, options (a theme switch names its theme, not the option) and links of translations. */
+    private const HEADS = "(object_type IN (%s, 'option') OR tool_name = %s)";
 
     /**
      * The WHERE of old catch-all rows, and its values.
@@ -224,7 +224,7 @@ final class Old_Undo_Points
         }
         $heads = $this->column(
             'SELECT id FROM %i WHERE session_id IN (%s, %s) AND created_at >= %s AND created_at < %s AND ' . self::HEADS,
-            [ Snapshot_Store::table_name(), ...Snapshot_Store::LOOSE_SESSIONS, $this->before, gmdate('Y-m-d H:i:s', $this->cutoff + self::GROUP_SPAN), Snapshot_Store::LINKED_GROUP_TYPE ]
+            [ Snapshot_Store::table_name(), ...Snapshot_Store::LOOSE_SESSIONS, $this->before, gmdate('Y-m-d H:i:s', $this->cutoff + self::GROUP_SPAN), Snapshot_Store::LINKED_GROUP_TYPE, Snapshot_Store::LINKED_GROUP_TOOL ]
         );
         $kept = [];
         foreach (array_chunk($this->linked_to($heads), self::PAGE) as $linked) {

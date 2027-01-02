@@ -323,8 +323,9 @@ class Snapshot_Store
             );
         }
 
-        Operation_Context::recorded_under($operation_id, $session_id);
         $row_id = $wpdb instanceof \wpdb ? $wpdb->insert_id : 0;
+        self::restart_pruned_session($session_id, $row_id);
+        Operation_Context::recorded_under($operation_id, $session_id);
         Creation_Targets::noted($operation_id, $snapshot);
         Own_Changes::on_rows($snapshot);
 
@@ -1391,6 +1392,34 @@ class Snapshot_Store
         update_option(self::PRUNED_SESSIONS_OPTION, $map, false);
     }
 
+    /**
+     * A session whose undo points were all pruned writes again (a connection
+     * that was idle for a while): its record starts again with this first
+     * undo point (wpmcp-pro#1178). With the old count kept, its undo was
+     * refused for good and prune() took its new undo points before older
+     * ones. The filter still knows it was pruned, so an undo can say that
+     * the earlier changes stay. A session with some of its rows left keeps
+     * its count: undoing what is left would be undoing part of it.
+     */
+    private static function restart_pruned_session(string $session_id, int $new_row): void
+    {
+        if (self::is_loose_session($session_id) || 0 === self::pruned_rows_for_session($session_id)) {
+            return;
+        }
+        $db = self::db();
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wpmcp_snapshots is this plugin's own ledger.
+        $left = $db->get_var((string) $db->prepare('SELECT id FROM %i WHERE session_id = %s AND id <> %d LIMIT 1', self::table_name(), $session_id, $new_row));
+        if (null !== $left || '' !== $db->last_error) {
+            return;
+        }
+        $map = get_option(self::PRUNED_SESSIONS_OPTION, []);
+        if (! is_array($map)) {
+            return;
+        }
+        unset($map[ $session_id ]);
+        update_option(self::PRUNED_SESSIONS_OPTION, $map, false);
+    }
+
     /** @param array<array-key, int> $counts session_id => rows about to be deleted */
     public static function record_pruned_sessions(array $counts): void
     {
@@ -1618,7 +1647,17 @@ class Snapshot_Store
      * ships one (the flavor class guard).
      */
     public const LINKED_GROUP_TYPE = 'elementor_global_classes';
-    private const LINKED_GROUP_KEY  = 'linked_operations';
+    public const LINKED_GROUP_KEY  = 'linked_operations';
+
+    /**
+     * The object types whose undo point can head a linked group: a global
+     * class write, and the first post of a link-post-translations call,
+     * which links the undo points of the other posts it moved
+     * (wpmcp-pro#1180). Post rows are many, so those heads are looked for
+     * by the tool that writes them.
+     */
+    public const LINKED_GROUP_TYPES = [ self::LINKED_GROUP_TYPE, 'post' ];
+    public const LINKED_GROUP_TOOL  = 'link-post-translations';
 
     /**
      * Decide what prune() drops.
@@ -1876,7 +1915,8 @@ class Snapshot_Store
 
     /**
      * The operations a stored undo point links into one undo group: the page
-     * undo points of a global class write, or the other half of a theme
+     * undo points of a global class write, the other posts of a link of
+     * translations, or the other half of a theme
      * switch. None for any other row, or one that cannot be read.
      *
      * @return list<string>
@@ -1890,7 +1930,7 @@ class Snapshot_Store
         }
         $data = is_array($snapshot['data'] ?? null) ? $snapshot['data'] : [];
         $ids  = [ Theme_Switch_Snapshot::partner_id($snapshot) ];
-        if (self::LINKED_GROUP_TYPE === ($snapshot['object_type'] ?? null)) {
+        if (in_array($snapshot['object_type'] ?? null, self::LINKED_GROUP_TYPES, true)) {
             $ids = is_array($data[ self::LINKED_GROUP_KEY ] ?? null) ? $data[ self::LINKED_GROUP_KEY ] : [];
         }
 
@@ -1920,11 +1960,12 @@ class Snapshot_Store
         // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wpmcp_snapshots is this plugin's own table; pruning must see the live row set.
         /** @var array<int, array<string, string>> $heads */
         $heads = (array) $wpdb->get_results($wpdb->prepare(
-            'SELECT id, before_blob FROM %i WHERE session_id IN (%s, %s) AND (object_type = %s OR (object_type = %s AND id >= %d))',
+            'SELECT id, before_blob FROM %i WHERE session_id IN (%s, %s) AND (object_type = %s OR tool_name = %s OR (object_type = %s AND id >= %d))',
             $t,
             $loose[0],
             $loose[1],
             self::LINKED_GROUP_TYPE,
+            self::LINKED_GROUP_TOOL,
             'option',
             $from
         ), ARRAY_A);
