@@ -1826,7 +1826,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/find-unused-media',
             'free',
-            'Attachments nothing references (featured image, site logo/icon, content, builder data, post/term meta, options) with size on disk and checks run. Pass next_cursor as cursor until done; unattached:true lists parent-0 ones apart',
+            'Attachments nothing references (content, builder data, meta, options, comments) with size on disk and checks run; maybe_used: unsure, ask before deleting. Pass next_cursor as cursor until done; unattached:true lists parent-0 ones apart',
             [
                 'type'       => 'object',
                 'properties' => [
