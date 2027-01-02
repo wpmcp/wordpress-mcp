@@ -15,6 +15,8 @@ if (! defined('ABSPATH')) {
  * Database_Guard::guard_user_table_read() (credential and session data),
  * and reads of WPMCP's snapshot ledger by
  * Database_Guard::guard_internal_store_read() (raw undo copies).
+ * Values of hidden post meta are refused by Hidden_Meta_Guard unless a
+ * site administrator opted in.
  * On multisite, a caller without manage_network_options may only reference
  * the current site's tables (Database_Guard::guard_query_scope()). For the
  * users tables, sites can opt in via wpmcp_db_allow_user_table_reads, in which case
@@ -66,6 +68,10 @@ class Query
         if (is_wp_error($option_read)) {
             throw new \RuntimeException(esc_html($option_read->get_error_message()));
         }
+
+        // Hidden post meta stays closed unless a person opted in
+        // (wpmcp-pro#1176).
+        Hidden_Meta_Guard::assert_query_allowed($sql);
 
         global $wpdb;
 

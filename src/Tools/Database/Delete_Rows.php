@@ -79,6 +79,7 @@ class Delete_Rows
 
         $probe  = Database_Guard::recoverability_probe($table, $where);
         $before = $probe['rows'];
+        Hidden_Meta_Guard::assert_row_write_allowed($table, $where, [], $before);
 
         $mutation = static function () use ($table, $where, $before): int {
             global $wpdb;
@@ -98,7 +99,7 @@ class Delete_Rows
             return [
                 'table'              => $table,
                 'affected'           => $affected,
-                'before_image'       => Database_Guard::mask_gateway_secrets($before),
+                'before_image'       => Hidden_Meta_Guard::mask_rows($table, Database_Guard::mask_gateway_secrets($before)),
                 'recoverable'        => false,
                 'recoverable_reason' => 'Not snapshot-backed: ' . $probe['reason'] . '.',
             ];
@@ -128,7 +129,7 @@ class Delete_Rows
         return [
             'table'        => $table,
             'affected'     => (int) $out['result'],
-            'before_image' => Database_Guard::mask_gateway_secrets($before),
+            'before_image' => Hidden_Meta_Guard::mask_rows($table, Database_Guard::mask_gateway_secrets($before)),
             'recoverable'  => true,
             'operation_id' => $out['operation_id'],
             'caveats'      => [

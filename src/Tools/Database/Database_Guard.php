@@ -1288,23 +1288,74 @@ class Database_Guard
     {
         $names_options = false;
         $reads_value   = false;
-        $previous      = null;
-        foreach ($tokens as $token) {
-            [ $type, $value ] = $token;
-            if ('id' === $type) {
+        foreach ($tokens as [ $type, $value ]) {
+            if ('id' === $type || 'c' === $type) {
                 $names_options = $names_options || self::is_options_table($value) || self::is_sitemeta_table($value);
                 $reads_value   = $reads_value || 'option_value' === $value || 'meta_value' === $value;
             }
-            if ('p' === $type && '*' === $value && null !== $previous) {
-                // A wildcard column list: after SELECT, DISTINCT, ALL, a
-                // comma or a table qualifier. COUNT(*) and a * b are not.
-                $is_wildcard = ('id' === $previous[0] && in_array($previous[1], [ 'select', 'distinct', 'all', 'distinctrow' ], true))
-                    || ('p' === $previous[0] && in_array($previous[1], [ ',', '.' ], true));
-                $reads_value = $reads_value || $is_wildcard;
-            }
-            $previous = $token;
         }
-        return $names_options && $reads_value;
+        if (! $names_options || $reads_value) {
+            return $names_options;
+        }
+        $code = self::without_comments($tokens);
+        foreach (array_keys($code) as $i) {
+            if (self::is_wildcard($code, $i) || self::reads_unnamed_columns($code, $i)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The tokens the server runs: lex_tokens() without the comment words.
+     *
+     * @param array<int, array{0: string, 1: string}> $tokens
+     * @return list<array{0: string, 1: string}>
+     */
+    public static function without_comments(array $tokens): array
+    {
+        return array_values(array_filter($tokens, static fn (array $token): bool => 'c' !== $token[0]));
+    }
+
+    /**
+     * Whether token $i is a wildcard column list: a star after SELECT or one
+     * of its modifiers, a comma or a table qualifier, or one that ends the
+     * list. COUNT(*) and a * b are not.
+     *
+     * @param list<array{0: string, 1: string}> $code Tokens without comments.
+     */
+    public static function is_wildcard(array $code, int $i): bool
+    {
+        $previous = $code[ $i - 1 ] ?? null;
+        if (null === $previous || [ 'p', '*' ] !== $code[ $i ]) {
+            return false;
+        }
+        [ $type, $value ] = $previous;
+        $modifiers        = [ 'select', 'distinct', 'all', 'distinctrow', 'high_priority', 'straight_join', 'sql_small_result', 'sql_big_result', 'sql_buffer_result', 'sql_cache', 'sql_no_cache', 'sql_calc_found_rows' ];
+        if ('id' === $type ? in_array($value, $modifiers, true) : ('p' === $type && in_array($value, [ ',', '.' ], true))) {
+            return true;
+        }
+        $next = $code[ $i + 1 ] ?? null;
+
+        return [ 'p', '(' ] !== $previous && (null === $next || in_array($next, [ [ 'id', 'from' ], [ 'p', ',' ], [ 'p', ')' ] ], true));
+    }
+
+    /**
+     * Whether token $i makes the statement read columns it neither names nor
+     * asks for with a star: TABLE <name> (MySQL 8), or NATURAL JOIN, which
+     * compares every column the tables share. SHOW CREATE TABLE is not one.
+     *
+     * @param list<array{0: string, 1: string}> $code Tokens without comments.
+     */
+    public static function reads_unnamed_columns(array $code, int $i): bool
+    {
+        [ $type, $value ] = $code[ $i ];
+        if ('id' !== $type) {
+            return false;
+        }
+
+        // "1.0NATURAL JOIN" lexes as one word here and as two on the server.
+        return str_ends_with($value, 'natural') || ('table' === $value && ! in_array($code[ $i - 1 ] ?? null, [ [ 'id', 'create' ], [ 'id', 'show' ] ], true));
     }
 
     /** Whether $sql is exactly the plain named-option lookup guard_option_value_read() allows. */
@@ -1373,15 +1424,14 @@ class Database_Guard
     /**
      * One lexing pass for guard_option_value_read(), the same rules as
      * lex_identifiers(): identifiers (bare, backticked or double-quoted,
-     * lower-cased) as ['id', name], single-quoted strings as ['s', ''],
-     * every other non-space character as ['p', char]. Comments are dropped,
-     * but their words count as identifiers, as in lex_identifiers(), so a
-     * name hidden in a comment still fails closed. Null on an unterminated
-     * quote or block comment.
+     * lower-cased) as ['id', name], single-quoted strings as ['s', text],
+     * every other non-space character as ['p', char]. The words of a comment
+     * are kept as ['c', word], so a name hidden in a comment still fails
+     * closed. Null on an unterminated quote or block comment.
      *
      * @return array<int, array{0: string, 1: string}>|null
      */
-    private static function lex_tokens(string $sql, bool $no_backslash_escapes, bool $strict_double_dash): ?array
+    public static function lex_tokens(string $sql, bool $no_backslash_escapes, bool $strict_double_dash): ?array
     {
         $out = [];
         $len = strlen($sql);
@@ -1410,7 +1460,7 @@ class Database_Guard
                 $words = [];
                 self::collect_words($body, $words);
                 foreach ($words as $word) {
-                    $out[] = [ 'id', $word ];
+                    $out[] = [ 'c', $word ];
                 }
                 continue;
             }
@@ -1442,7 +1492,7 @@ class Database_Guard
                 if (! $closed) {
                     return null;
                 }
-                $out[] = "'" === $c ? [ 's', '' ] : [ 'id', strtolower($content) ];
+                $out[] = "'" === $c ? [ 's', $content ] : [ 'id', strtolower($content) ];
                 continue;
             }
 
@@ -2125,7 +2175,7 @@ class Database_Guard
      *
      * @param string $table A validated real table name.
      * @param array  $where col => value (equality AND).
-     * @return array{recoverable:bool,reason:?string,primary_key:array,rows:array}
+     * @return array{recoverable:bool,reason:?string,primary_key:array<int,string>,rows:array<int,mixed>}
      * @api pro
      */
     public static function recoverability_probe(string $table, array $where): array
