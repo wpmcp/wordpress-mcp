@@ -134,7 +134,7 @@ final class Code_Snippet_Types
             return self::refuse('code_too_large', sprintf('Refusing to %s: the code is larger than %d bytes.', $what, $max));
         }
         $why = match ($type) {
-            'html'  => str_contains($code, '<?') ? 'an HTML snippet may not contain PHP or XML tags (<?). Use a PHP snippet for PHP' : null,
+            'html'  => 0 !== preg_match('/<\?/', $code) ? 'an HTML snippet may not contain PHP or XML opening tags. Use a PHP snippet for PHP' : null,
             'css'   => 0 !== preg_match('#<\s*/?\s*(style|script)|<!--|<\?|' . Custom_Js_Guard::CONTROL_BYTES . '#i', $code) ? 'a CSS snippet holds CSS only, without style, script or PHP tags' : null,
             default => Custom_Js_Guard::has_breakout($code) || 0 !== preg_match('/<\?(php|=)/i', $code) ? 'a JS snippet holds JavaScript only, without script tags, HTML comments or PHP tags' : null,
         };
