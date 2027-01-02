@@ -836,7 +836,7 @@ final class Search_Replace_Pack
             $notes['secret_options'] = 'Options that hold passwords, keys or tokens, and the settings of WPMCP itself, were not searched and a run does not change them, whatever else they hold. This cannot be switched on. For a new site address use rewrite-site-urls.';
         }
         if (in_array(true, array_column($reports, 'holds_keys'), true)) {
-            $notes['secret_fields'] = 'The keys of the WooCommerce REST API are never searched or changed.';
+            $notes['secret_fields'] = 'Keys and secrets of the WooCommerce REST API, webhooks, saved payment methods and pending signups are never searched or changed.';
         }
         if (in_array(true, array_column($reports, 'holds_personal'), true)) {
             $notes['personal_fields'] = 'Names, emails, addresses, notes and IP addresses of customers and comment authors were not searched and a run does not change them. A site administrator can switch them on under WPMCP > Opt-in operations (' . Hidden_Meta_Guard::FILTER . ').';

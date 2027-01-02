@@ -41,6 +41,11 @@ final class Table_Copies
         'downloads'  => [ [ 'user_email', 'download_id' ], [ 'user_email', 'order_key' ], [ 'user_email', 'permission_id' ] ],
         'comments'   => [ [ 'comment_author_email' ], [ 'comment_author_ip' ], [ 'comment_agent' ] ],
         'api_keys'   => [ [ 'consumer_secret' ], [ 'consumer_key' ] ],
+        'webhooks'   => [ [ 'secret', 'delivery_url' ], [ 'secret', 'webhook_id' ] ],
+        'tokens'     => [ [ 'token', 'gateway_id' ] ],
+        'signups'    => [ [ 'activation_key', 'signup_id' ], [ 'activation_key', 'user_login' ] ],
+        'log'        => [ [ 'user_ip_address', 'permission_id' ] ],
+        'operations' => [ [ 'order_key', 'cart_hash' ] ],
     ];
 
     /** Columns that say what a table is only when it has no others. */

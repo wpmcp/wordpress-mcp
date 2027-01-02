@@ -50,7 +50,8 @@ posts they describe. The site looks fine and is quietly wrong.
   Other fields work in a plain lookup: `WHERE m.meta_key = 'subtitle'`.
 - Names, emails, addresses and IP addresses of customers and comment authors
   need the same opt-in. Name each column you need (`status`, `total_amount`),
-  not `*`. WooCommerce REST API keys are never shown.
+  not `*`. WooCommerce API keys, webhook secrets and
+  payment tokens are never shown.
 
 ## Writes
 

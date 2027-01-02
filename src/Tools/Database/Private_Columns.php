@@ -31,16 +31,22 @@ final class Private_Columns
     /** Table kind, see Table_Copies => columns no opt-in opens. */
     private const KEYS = [
         'api_keys' => [ 'consumer_key', 'consumer_secret', 'nonces' ],
+        'webhooks' => [ 'secret' ],
+        'tokens'   => [ 'token' ],
+        'signups'  => [ 'activation_key' ],
     ];
 
     /** Table kind => its personal columns. */
     private const PERSONAL = [
-        'orders'    => [ 'billing_email', 'ip_address', 'user_agent', 'customer_note' ],
-        'addresses' => [ ...self::NAMES, 'company', 'address_1', 'address_2', 'phone' ],
-        'customers' => [ ...self::NAMES, 'username' ],
-        'sessions'  => [ 'session_key', 'session_value' ],
-        'downloads' => [ 'user_email', 'order_key' ],
-        'comments'  => [ 'comment_author_email', 'comment_author_ip', 'comment_agent' ],
+        'signups'    => [ 'user_email' ],
+        'log'        => [ 'user_ip_address' ],
+        'operations' => [ 'order_key' ],
+        'orders'     => [ 'billing_email', 'ip_address', 'user_agent', 'customer_note' ],
+        'addresses'  => [ ...self::NAMES, 'company', 'address_1', 'address_2', 'phone' ],
+        'customers'  => [ ...self::NAMES, 'username' ],
+        'sessions'   => [ 'session_key', 'session_value' ],
+        'downloads'  => [ 'user_email', 'order_key' ],
+        'comments'   => [ 'comment_author_email', 'comment_author_ip', 'comment_agent' ],
     ];
 
     /**
@@ -53,7 +59,7 @@ final class Private_Columns
             self::refuse_key($reach->problem);
         }
         if (self::reaches($reach, self::KEYS)) {
-            self::refuse_key('The query did not run: it could read the keys of the WooCommerce REST API. They are never shown, and no opt-in changes that. Name the other columns one by one (no *), such as key_id, description, permissions, truncated_key and last_access.');
+            self::refuse_key('The query did not run: it could read a key or secret: of the WooCommerce REST API, a webhook, a saved payment method or a pending signup. They are never shown, and no opt-in changes that. Name the other columns one by one (no *), such as the id, name, description, status or type.');
         }
         if (! Hidden_Meta_Guard::is_enabled() && self::reaches($reach, self::PERSONAL)) {
             self::refuse_personal('The query did not run: it could read personal data of customers or comment authors, such as names, emails, addresses or IP addresses.', array_values($reach->tables(...array_keys(self::PERSONAL))));
