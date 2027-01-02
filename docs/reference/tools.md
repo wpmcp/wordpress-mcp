@@ -53,7 +53,7 @@ The table covers the core tools. The full reference for all 407 is at [wpmcp-pro
 | `delete-theme` | write (irreversible) | Permanently delete an installed theme's files. Disabled by default, requires `confirm: true`; refuses the active theme (or its active parent); not rollback-able |
 | `list-tables` | read | List database tables with estimated row counts and sizes |
 | `describe-table` | read | Return the columns, types, and keys of a database table |
-| `query` | read | Run a read-only SQL query (`SELECT`/`SHOW`/`DESCRIBE`/`EXPLAIN`/`WITH`); writes, DDL, stacked statements, and file-access SQL are rejected before execution; values of [hidden post fields](governance.md#hidden-fields) need an opt-in; results are capped |
+| `query` | read | Run a read-only SQL query (`SELECT`/`SHOW`/`DESCRIBE`/`EXPLAIN`/`WITH`); writes, DDL, stacked statements, and file-access SQL are rejected before execution; values of [hidden fields](governance.md#hidden-fields) need an opt-in; results are capped |
 | `insert-row` | write | Insert a row into a table via `$wpdb->insert()`. Disabled by default; refuses protected tables |
 | `update-rows` | write (irreversible) | Update rows matching a mandatory equality WHERE via `$wpdb->update()`. Disabled by default; refuses protected tables; captures a before-image to the write audit log but is honest that it is not rollback-able (`recoverable: false`) |
 | `delete-rows` | write (irreversible) | Delete rows matching a mandatory equality WHERE via `$wpdb->delete()`. Disabled by default, requires `confirm: true`; refuses protected tables; captures a before-image to the write audit log but is honest that it is not rollback-able (`recoverable: false`) |

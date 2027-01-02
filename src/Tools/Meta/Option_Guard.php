@@ -52,6 +52,9 @@ class Option_Guard
         'wpmcp_php_snippets',
     ];
 
+    /** Denylisted names whose value is no secret: writing them blind would break the site. */
+    private const SITE_NAMES = [ 'siteurl', 'home', 'active_plugins', 'stylesheet', 'template', 'wp_user_roles', 'db_version' ];
+
     /** Substrings (case-insensitive) that mark an option name as sensitive. */
     private const DENYLISTED_PATTERNS = [
         'secret',
@@ -222,6 +225,19 @@ class Option_Guard
         }
 
         return false;
+    }
+
+    /**
+     * Whether $name, a name as it is stored, is denylisted because its value
+     * is a secret: every denylisted name but SITE_NAMES. The built-in names
+     * count whatever the denylist filters return.
+     */
+    public static function is_secret_name(string $name): bool
+    {
+        $plain  = (string) preg_replace('/[^\x20-\x7E]/', '', remove_accents($name));
+        $folded = self::fold($plain);
+
+        return ! in_array($folded, self::SITE_NAMES, true) && (in_array($folded, self::DENYLISTED_NAMES, true) || self::is_denylisted($plain));
     }
 
     /**

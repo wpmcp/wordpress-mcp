@@ -16,6 +16,9 @@ use WPMCP\Tools\Content\Content_Guard;
 use WPMCP\Tools\CustomCode\Custom_Js_Guard;
 use WPMCP\Tools\Database\Database_Guard;
 use WPMCP\Tools\Database\Hidden_Meta_Guard;
+use WPMCP\Tools\Database\Personal_Order_Columns;
+use WPMCP\Tools\Database\Table_Copies;
+use WPMCP\Tools\Meta\Secret_Options;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -64,8 +67,9 @@ if (! defined('ABSPATH')) {
  * own tables, tables without a primary key (a row could not be restored),
  * other sites' tables, primary key columns, the posts guid column, the salt
  * and key options, active_plugins, WPMCP's own options, and the rows of WPMCP's
- * private stores (agent memory, chats). Hidden post meta fields are not
- * searched until a site administrator opts in (Hidden_Meta_Guard). A serialized value holding an
+ * private stores (agent memory, chats). Hidden meta fields are not
+ * searched until a site administrator opts in (Hidden_Meta_Guard). Options
+ * that hold a credential are never searched (Secret_Options). A serialized value holding an
  * object, and JSON that would no longer decode, are skipped and reported.
  * Search is literal (no regex), never empty and never equal to replace.
  *
@@ -281,15 +285,15 @@ final class Search_Replace_Pack
         if (is_wp_error($table)) {
             return self::refusal('unknown_table', sprintf('"%s" is not a table on this site.', $name), [ 'table' => $name ]);
         }
-        $why = self::unwritable_reason((string) $table);
+        $why = self::unwritable_reason($table, Table_Copies::kind_of($table));
         if (null === $why) {
             return null;
         }
         return self::refusal('table_refused', sprintf('Refusing to search and replace in "%s": %s.', $table, $why), [ 'table' => (string) $table ]);
     }
 
-    /** Why a run may not write a resolved table, or null. */
-    private static function unwritable_reason(string $table): ?string
+    /** Why a run may not write a resolved table, or null. $kind is what Table_Copies takes it for. */
+    private static function unwritable_reason(string $table, ?string $kind): ?string
     {
         global $wpdb;
 
@@ -306,6 +310,9 @@ final class Search_Replace_Pack
         }
         if (Database_Guard::is_protected($table)) {
             return 'it is protected (users, user meta and network options are never rewritten)';
+        }
+        if (Table_Copies::is_credential_copy($table, $kind)) {
+            return 'it is a copy of the users, usermeta or snapshot ledger table, which hold credentials';
         }
         if (Database_Guard::is_code_snippets_table($table) && ! Php_Snippet_Guard::is_enabled()) {
             return 'it holds Code Snippets code the site runs, and PHP execution is off (WPMCP_ALLOW_PHP_EXEC or the wpmcp_allow_php_exec filter)';
@@ -407,9 +414,10 @@ final class Search_Replace_Pack
         $page   = array_slice($matched, $offset, self::max_listed_tables());
 
         $tables = [];
+        $kinds  = Table_Copies::kinds_of(array_map(static fn (array $row): string => Typed::str($row['Name'] ?? ''), $page));
         foreach ($page as $row) {
             $name = Typed::str($row['Name'] ?? '');
-            $why  = self::unwritable_reason($name);
+            $why  = self::unwritable_reason($name, $kinds[ strtolower($name) ] ?? null);
             $item = [
                 'name'          => $name,
                 'rows_estimate' => Typed::int($row['Rows'] ?? 0),
@@ -532,8 +540,10 @@ final class Search_Replace_Pack
         foreach ((array) $args['tables'] as $name) {
             $table   = (string) Database_Guard::scoped_table((string) $name);
             $pk      = Database_Guard::primary_key($table);
+            $closed  = Personal_Order_Columns::closed_columns(Typed::str($table));
             $columns = self::text_columns($table, $pk);
-            $report  = [ 'table' => $table, 'primary_key' => $pk, 'rows' => [], 'matches' => 0, 'skipped' => [], 'excluded' => 0 ];
+            $columns = array_values(array_udiff($columns, $closed, 'strcasecmp'));
+            $report  = [ 'table' => $table, 'primary_key' => $pk, 'rows' => [], 'matches' => 0, 'skipped' => [], 'excluded' => 0, 'holds_options' => self::holds_options($columns), 'holds_personal' => [] !== $closed ];
 
             $budget = $limit - $out['rows'];
             $found  = [] === $columns ? [] : self::candidate_rows($table, $columns, $search, $budget + 1);
@@ -661,6 +671,15 @@ final class Search_Replace_Pack
             $where .= ' AND (meta_key IS NULL OR BINARY meta_key NOT IN (' . implode(', ', array_fill(0, count($hidden), '%s')) . '))';
             array_push($values, ...$hidden);
         }
+        // The same for options that hold a credential (wpmcp-pro#1187).
+        $secret = self::holds_options($columns) ? self::closed_options($table) : [];
+        if (null === $secret) {
+            return []; // Which options are secret is not known, so none is searched.
+        }
+        if ([] !== $secret) {
+            $where .= ' AND BINARY option_name NOT IN (' . implode(', ', array_fill(0, count($secret), '%s')) . ')';
+            array_push($values, ...$secret);
+        }
         $pk    = Database_Guard::primary_key($table);
         $order = implode(', ', array_fill(0, count($pk), '%i'));
         foreach ($pk as $column) {
@@ -674,6 +693,37 @@ final class Search_Replace_Pack
         $rows = $wpdb->get_results($sql, ARRAY_A);
 
         return is_array($rows) ? array_values($rows) : [];
+    }
+
+    /**
+     * Whether these are the columns of an options table, or of a copy of one.
+     *
+     * @param string[] $columns
+     */
+    private static function holds_options(array $columns): bool
+    {
+        return [] === array_diff([ 'option_name', 'option_value' ], $columns);
+    }
+
+    /**
+     * The options of $table that are not searched: those that hold a
+     * credential, and WPMCP's own, which a run never changes anyway. Null when
+     * the database does not tell.
+     *
+     * @return list<string>|null
+     */
+    private static function closed_options(string $table): ?array
+    {
+        /** @var \wpdb $wpdb */
+        global $wpdb;
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the live names of a validated table.
+        $names = array_filter($wpdb->get_col($wpdb->prepare('SELECT DISTINCT BINARY option_name FROM %i', $table)), 'is_string');
+        $own   = array_filter($names, static fn (string $name): bool => 1 === preg_match(self::OWN_OPTION_PATTERN, $name));
+
+        $closed = Secret_Options::stored_credential_names($table);
+
+        return null === $closed ? null : array_values(array_unique(array_merge($closed, $own)));
     }
 
     /** Whether a row is one a run never rewrites (salts, keys, WPMCP's own data). */
@@ -761,24 +811,30 @@ final class Search_Replace_Pack
     }
 
     /**
-     * Says that hidden post meta fields were left out. The same words
-     * whatever they hold, so they confirm no guess.
+     * Says that hidden meta fields and secret options were left out. The same
+     * words whatever they hold, so they confirm no guess.
      *
      * @param array<string, mixed> $scan
-     * @return array{hidden_fields?: string}
+     * @return array{hidden_fields?: string, secret_options?: string, personal_fields?: string}
      */
     private static function hidden_note(array $scan): array
     {
-        $tables = is_array($scan['tables'] ?? null) ? array_column($scan['tables'], 'table') : [];
-        foreach ($tables as $table) {
+        $reports = is_array($scan['tables'] ?? null) ? $scan['tables'] : [];
+        $notes   = [];
+        foreach (array_column($reports, 'table') as $table) {
             if (is_string($table) && Hidden_Meta_Guard::hides_row($table, [ 'meta_key' => '_hidden' ])) { // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- a made-up row, not a query.
-                return [ 'hidden_fields' => 'Hidden post meta fields (names that start with an underscore, such as page builder layouts and product data) were not searched and a run does not change them. A site administrator can switch them on under WPMCP > Opt-in operations (' . Hidden_Meta_Guard::FILTER . '). For Elementor pages use find-replace-content with builders, and for a new site address rewrite-site-urls.' ];
+                $notes['hidden_fields'] = 'Hidden meta fields (names that start with an underscore, such as page builder layouts, product and order data) were not searched and a run does not change them. A site administrator can switch them on under WPMCP > Opt-in operations (' . Hidden_Meta_Guard::FILTER . '). For Elementor pages use find-replace-content with builders, and for a new site address rewrite-site-urls.';
             }
         }
+        if (in_array(true, array_column($reports, 'holds_options'), true)) {
+            $notes['secret_options'] = 'Options that hold passwords, keys or tokens, and the settings of WPMCP itself, were not searched and a run does not change them, whatever else they hold. This cannot be switched on. For a new site address use rewrite-site-urls.';
+        }
+        if (in_array(true, array_column($reports, 'holds_personal'), true)) {
+            $notes['personal_fields'] = 'Customer names, emails, addresses, notes and IP addresses in the WooCommerce order tables were not searched and a run does not change them. A site administrator can switch them on under WPMCP > Opt-in operations (' . Hidden_Meta_Guard::FILTER . ').';
+        }
 
-        return [];
+        return $notes;
     }
-
 
     private static function dry_run(array $args): array
     {

@@ -413,14 +413,22 @@ class Database_Guard
      * it does AND the site has opted in via the
      * wpmcp_db_allow_user_table_reads filter, or a WP_Error
      * (users_table_read_blocked) otherwise. Callers use the true return to
-     * apply result masking (see mask_user_secrets()).
+     * apply result masking (see mask_user_secrets()). Views, stored functions
+     * and copies of the tables count as well (Sql_Reach).
      *
      * @return bool|\WP_Error
      * @api pro
      */
     public static function guard_user_table_read(string $sql)
     {
-        if (! self::sql_mentions_user_tables($sql)) {
+        return self::check_user_table_read(Sql_Reach::of($sql));
+    }
+
+    /** guard_user_table_read() for a statement that was already looked up. */
+    public static function check_user_table_read(Sql_Reach $reach): bool|\WP_Error
+    {
+        $sql = $reach->sql;
+        if ($reach->is_known && [] === $reach->tables('users', 'usermeta') && ! $reach->any([ self::class, 'sql_mentions_user_tables' ])) {
             return false;
         }
 
@@ -439,7 +447,7 @@ class Database_Guard
         return new \WP_Error(
             'users_table_read_blocked',
             'Reads of the users/usermeta tables are blocked: they contain password hashes, '
-            . 'activation keys, and session tokens. Use the list-users or get-user tools for '
+            . 'activation keys, and session tokens. That includes reads through a view or function, and copies of the tables. Use the list-users or get-user tools for '
             . 'safe user data, or opt in via the wpmcp_db_allow_user_table_reads filter.'
         );
     }
@@ -888,13 +896,25 @@ class Database_Guard
      * a table outside the site (by WordPress naming or against the live table
      * list) or a schema other than the site's database refuses the query.
      * SHOW is limited to the forms that name one table, and SQL the scan
-     * cannot tokenize is refused (fail closed).
+     * cannot tokenize is refused (fail closed). What a view or stored function
+     * names is checked the same way.
      *
      * @return true|\WP_Error
      * @api pro
      */
     public static function guard_query_scope(string $sql)
     {
+        return self::check_query_scope(Sql_Reach::of($sql));
+    }
+
+    /**
+     * guard_query_scope() for a statement that was already looked up.
+     *
+     * @return true|\WP_Error
+     */
+    public static function check_query_scope(Sql_Reach $reach): bool|\WP_Error
+    {
+        $sql = $reach->sql;
         if (! self::scope_restricted()) {
             return true;
         }
@@ -907,9 +927,13 @@ class Database_Guard
             );
         }
 
-        $identifiers = self::sql_identifiers($sql);
-        if (null === $identifiers) {
-            return new \WP_Error('query_scope_unverified', 'The query could not be parsed to confirm it stays inside this site, so it was refused.');
+        $identifiers = [];
+        foreach ([ $sql, ...$reach->stored ] as $text) {
+            $named = self::sql_identifiers($text);
+            if (null === $named || ! $reach->is_known) {
+                return new \WP_Error('query_scope_unverified', 'The query, or a view or function it uses, could not be parsed to confirm it stays inside this site, so it was refused.');
+            }
+            array_push($identifiers, ...$named);
         }
 
         global $wpdb;
@@ -1155,6 +1179,31 @@ class Database_Guard
      */
     public static function guard_internal_store_read(string $sql)
     {
+        return self::check_internal_store_read(Sql_Reach::of($sql));
+    }
+
+    /**
+     * guard_internal_store_read() for a statement that was already looked up.
+     *
+     * @return true|\WP_Error
+     */
+    public static function check_internal_store_read(Sql_Reach $reach): bool|\WP_Error
+    {
+        if ($reach->is_known && [] === $reach->tables('ledger') && ! $reach->any(static fn (string $text): bool => self::names_internal_store($text))) {
+            return true;
+        }
+
+        return new \WP_Error(
+            'internal_store_read_blocked',
+            'Reads of the WPMCP snapshot ledger are blocked: it holds the exact undo copy of every '
+            . 'change, credentials included. That includes reads through a view or function. Use list-operations to see the undo history and the '
+            . 'rollback tools to restore it.'
+        );
+    }
+
+    /** Whether $sql names an internal raw-copy store, or contains its name when it cannot be read. */
+    private static function names_internal_store(string $sql): bool
+    {
         $identifiers = self::sql_identifiers($sql);
         if (null === $identifiers) {
             $named = false;
@@ -1165,16 +1214,7 @@ class Database_Guard
             $named = [] !== array_filter($identifiers, [self::class, 'is_internal_store_table']);
         }
 
-        if (! $named) {
-            return true;
-        }
-
-        return new \WP_Error(
-            'internal_store_read_blocked',
-            'Reads of the WPMCP snapshot ledger are blocked: it holds the exact undo copy of every '
-            . 'change, credentials included. Use list-operations to see the undo history and the '
-            . 'rollback tools to restore it.'
-        );
+        return $named;
     }
 
     /**
@@ -1194,26 +1234,49 @@ class Database_Guard
      * gateway settings option (woocommerce_*_settings). Anything else that
      * reads option_value is refused; queries that never read it (names,
      * counts) are untouched. SQL the lexer cannot read in every mode is
-     * treated as reading it (fail closed).
+     * treated as reading it (fail closed). Database views and stored
+     * functions are followed (Stored_Sql, wpmcp-pro#1184), and a copy of the
+     * table follows the same rules (Table_Copies, wpmcp-pro#1193).
      *
      * @return true|\WP_Error
      * @api pro
      */
     public static function guard_option_value_read(string $sql)
     {
-        $reads = false;
+        return self::check_option_value_read(Sql_Reach::of($sql));
+    }
+
+    /**
+     * guard_option_value_read() for a statement that was already looked up.
+     *
+     * @return true|\WP_Error
+     */
+    public static function check_option_value_read(Sql_Reach $reach): bool|\WP_Error
+    {
+        $sql = $reach->sql;
+        $copies  = array_keys($reach->tables('options'));
+        $reads   = false;
         foreach ([false, true] as $no_backslash_escapes) {
             foreach ([true, false] as $strict_double_dash) {
                 $tokens = self::lex_tokens($sql, $no_backslash_escapes, $strict_double_dash);
                 if (null === $tokens) {
-                    $reads = $reads || false !== stripos($sql, 'option') || false !== stripos($sql, 'sitemeta');
+                    $reads = $reads || [] !== $copies || false !== stripos($sql, 'option') || false !== stripos($sql, 'sitemeta');
                     continue;
                 }
-                $reads = $reads || self::tokens_read_option_value($tokens);
+                $reads = $reads || self::tokens_read_option_value($tokens, $copies);
             }
         }
 
-        if (! $reads || self::is_plain_option_lookup($sql)) {
+        // Every statement, plain lookup or not: the column list can call a function.
+        if (! $reach->is_known || [] !== array_filter($reach->stored, static fn (string $text): bool => self::stored_sql_reads_option_value($text, $copies))) {
+            return new \WP_Error(
+                'option_value_read_blocked',
+                'The query did not run: it uses a database view or function that can read option values, or whose definition '
+                . 'cannot be checked. Use get-option, which masks credentials, or look the option up by name in the options table itself.'
+            );
+        }
+
+        if (! $reads || self::is_plain_option_lookup($sql, $copies)) {
             return true;
         }
 
@@ -1268,14 +1331,15 @@ class Database_Guard
     /**
      * Whether the SQL names an options or sitemeta table and can read its value column.
      *
+     * @param list<string> $copies Lower case names of copies of an options table.
      * @api pro
      */
-    public static function reads_option_value(string $sql): bool
+    public static function reads_option_value(string $sql, array $copies = []): bool
     {
         foreach ([false, true] as $no_backslash_escapes) {
             foreach ([true, false] as $strict_double_dash) {
                 $tokens = self::lex_tokens($sql, $no_backslash_escapes, $strict_double_dash);
-                if (null === $tokens ? false !== stripos($sql, 'option') || false !== stripos($sql, 'sitemeta') : self::tokens_read_option_value($tokens)) {
+                if (null === $tokens ? [] !== $copies || false !== stripos($sql, 'option') || false !== stripos($sql, 'sitemeta') : self::tokens_read_option_value($tokens, $copies)) {
                     return true;
                 }
             }
@@ -1283,14 +1347,32 @@ class Database_Guard
         return false;
     }
 
-    /** @param array<int, array{0: string, 1: string}> $tokens */
-    private static function tokens_read_option_value(array $tokens): bool
+    /**
+     * Whether a view or routine definition can read option values. A function that names the table at all counts.
+     *
+     * @param list<string> $copies
+     */
+    private static function stored_sql_reads_option_value(string $text, array $copies): bool
+    {
+        if (self::reads_option_value($text, $copies)) {
+            return true;
+        }
+        $tables = array_filter(self::sql_identifiers($text) ?? [], static fn (string $name): bool => in_array($name, $copies, true) || self::is_options_table($name) || self::is_sitemeta_table($name));
+
+        return [] !== $tables && false !== stripos($text, 'return');
+    }
+
+    /**
+     * @param array<int, array{0: string, 1: string}> $tokens
+     * @param list<string>                            $copies
+     */
+    private static function tokens_read_option_value(array $tokens, array $copies): bool
     {
         $names_options = false;
         $reads_value   = false;
         foreach ($tokens as [ $type, $value ]) {
             if ('id' === $type || 'c' === $type) {
-                $names_options = $names_options || self::is_options_table($value) || self::is_sitemeta_table($value);
+                $names_options = $names_options || in_array($value, $copies, true) || self::is_options_table($value) || self::is_sitemeta_table($value);
                 $reads_value   = $reads_value || 'option_value' === $value || 'meta_value' === $value;
             }
         }
@@ -1358,8 +1440,12 @@ class Database_Guard
         return str_ends_with($value, 'natural') || ('table' === $value && ! in_array($code[ $i - 1 ] ?? null, [ [ 'id', 'create' ], [ 'id', 'show' ] ], true));
     }
 
-    /** Whether $sql is exactly the plain named-option lookup guard_option_value_read() allows. */
-    private static function is_plain_option_lookup(string $sql): bool
+    /**
+     * Whether $sql is exactly the plain named-option lookup guard_option_value_read() allows.
+     *
+     * @param list<string> $copies
+     */
+    private static function is_plain_option_lookup(string $sql, array $copies): bool
     {
         $name    = "'[A-Za-z0-9_.:\\-]+'";
         $pattern = '/^\s*SELECT\s+(?<cols>[A-Za-z0-9_`.,()*+\-\s]+?)\s+FROM\s+`?(?<table>[A-Za-z0-9_$]+)`?'
@@ -1370,7 +1456,7 @@ class Database_Guard
         if (1 !== preg_match($pattern, $sql, $m)) {
             return false;
         }
-        if (! self::is_options_table($m['table']) && ! self::is_sitemeta_table($m['table'])) {
+        if (! in_array(strtolower($m['table']), $copies, true) && ! self::is_options_table($m['table']) && ! self::is_sitemeta_table($m['table'])) {
             return false;
         }
         if (1 === preg_match('/\b(select|from|where|union|into|having|join)\b/i', $m['cols'])) {
@@ -1388,11 +1474,9 @@ class Database_Guard
 
         preg_match_all("/'([^']*)'/", (string) ($m['one'] ?? '') . (string) ($m['list'] ?? ''), $names);
         foreach ($names[1] as $option) {
-            $gateway = function_exists('WC') && null !== Gateway_Secrets::gateway_for_option($option);
             // A registered credential option (issue #865) is read through
             // get-option, which masks it; a value-only select would not.
-            $secret = \WPMCP\Tools\Meta\Option_Guard::is_denylisted($option) || $gateway || Secret_Options::is_registered($option);
-            if ($secret || 1 === preg_match('/^woocommerce_.+_settings$/i', $option)) {
+            if (Option_Guard::is_denylisted($option) || Secret_Options::is_credential_name($option)) {
                 return false;
             }
             if ($transforms && self::transform_may_leak($m['table'], $option)) {
@@ -1555,6 +1639,10 @@ class Database_Guard
     {
         global $wpdb;
 
+        $closed = self::closed_table_refusal($table);
+        if (null !== $closed) {
+            return $closed;
+        }
         $code = self::code_rows_refusal($table, $where, $data);
         if (null !== $code) {
             return $code;
@@ -1595,6 +1683,23 @@ class Database_Guard
             return 'Refusing to write rows of a code-carrying post type (' . $type . ').' . (null === $why ? '' : ' ' . $why);
         }
         return 'Refusing to write rows of a WPMCP internal store (' . $type . ').' . (null === $why ? '' : ' ' . $why);
+    }
+
+    /**
+     * Why a raw row write may not run on a view, whose rows have no undo, or
+     * on a copy of the users tables or the snapshot ledger, since the write
+     * shows the rows it replaced (wpmcp-pro#1192, #1193).
+     */
+    private static function closed_table_refusal(string $table): ?string
+    {
+        if (Stored_Sql::is_view($table)) {
+            return sprintf('Refusing to write to "%s": it is a database view, so the change could not be undone. Write to the table behind it.', $table);
+        }
+        if (Table_Copies::is_credential_copy($table, Table_Copies::kind_of($table))) {
+            return sprintf('Refusing to write to "%s": it is a copy of the users, usermeta or snapshot ledger table, which hold credentials.', $table);
+        }
+
+        return null;
     }
 
     /**
