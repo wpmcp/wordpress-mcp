@@ -146,7 +146,15 @@ Same safety core, same snapshot engine, scoped to what a WooCommerce store needs
 == Changelog ==
 
 = {{VERSION}} =
-* No changes for stores. The news in WPMCP 2.11.0 is in tools this edition does not include.
+Undo fixes: returning connections and images that are used elsewhere.
+
+* Fixed: a connection that comes back after its old undo points were cleared can undo its new changes again.
+* Fixed: undoing an import keeps an image that is used elsewhere on the site, and tells you where.
+* Changed: find-unused-media looks in many more places, lists images it is not sure about separately, and reports an error when its search fails.
+* Fixed: an empty _meta added by another plugin no longer breaks a tool's entry in the tool list.
+
+= 2.11.0 =
+* No changes for stores. The news is in tools this edition does not include.
 
 = 2.10.0 =
 Fixes a bug where a change aimed at a post revision could reach the live post, and adds deleting old undo points and faster tool lists.
@@ -369,6 +377,9 @@ Admin:
 == Upgrade Notice ==
 
 = {{VERSION}} =
+Undo fixes for returning connections and images that are used elsewhere.
+
+= 2.11.0 =
 No changes for stores. There is no need to update from 2.10.0.
 
 = 2.10.0 =

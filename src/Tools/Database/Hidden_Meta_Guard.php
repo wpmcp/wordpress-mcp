@@ -6,18 +6,18 @@ namespace WPMCP\Tools\Database;
 
 use WPMCP\MCP\Opt_In_Required;
 use WPMCP\Tools\Content\Code_Posts;
-use WPMCP\Tools\Meta\Protected_Meta_Access;
 
 if (! defined('ABSPATH')) {
     exit;
 }
 
 /**
- * Keeps the values of hidden post meta (names with a leading underscore) out
- * of the database tools until a site administrator opts in (wpmcp-pro#1176).
+ * Keeps the values of hidden meta (names with a leading underscore) of posts,
+ * orders, order items, terms and comments out of the database tools until a
+ * site administrator opts in (wpmcp-pro#1176, #1185).
  *
- * SQL that can read meta_value of a postmeta table runs only when it is a
- * plain lookup, one SELECT in which every postmeta table is limited by
+ * SQL that can read meta_value of such a table (Hidden_Meta_Tables) runs only
+ * when it is a plain lookup, one SELECT in which every meta table is limited by
  * meta_key = '<name>' or meta_key IN ('<name>', ...), and none of the names
  * is hidden. Everything the parser here does not know is refused. Fields a
  * person opened under Hidden fields stay with get-post-meta, which masks the
@@ -55,12 +55,12 @@ final class Hidden_Meta_Guard
     private const UNSAFE_CONDITION_WORDS = [ 'case', 'xor', 'regexp', 'rlike', 'div', 'mod', 'json', 'member', 'sounds' ];
 
     /** All a condition on the value may hold besides table names and numbers. */
-    private const VALUE_CONDITION_WORDS = [ 'meta_value', 'meta_key', 'id', 'post_id', 'post_parent', 'and', 'or', 'not', 'in', 'like', 'between', 'is', 'null', 'cast', 'as', 'decimal', 'signed', 'unsigned', 'char' ];
+    private const VALUE_CONDITION_WORDS = [ 'meta_value', 'meta_key', 'id', 'post_id', 'post_parent', 'order_id', 'order_item_id', 'term_id', 'comment_id', 'and', 'or', 'not', 'in', 'like', 'between', 'is', 'null', 'cast', 'as', 'decimal', 'signed', 'unsigned', 'char' ];
 
     public static function is_enabled(): bool
     {
         /**
-         * Filters whether the database tools may read hidden post meta values.
+         * Filters whether the database tools may read hidden meta values of posts, orders, terms and comments.
          *
          * @param bool $allow Default false.
          */
@@ -68,51 +68,73 @@ final class Hidden_Meta_Guard
     }
 
     /** @throws Opt_In_Required When $sql could read a hidden value and nobody opted in. */
-    public static function assert_query_allowed(string $sql): void
+    public static function assert_query_allowed(string $sql, ?Sql_Reach $reach = null): void
     {
         if (self::is_enabled()) {
             return;
         }
-        if (self::reads_through_stored_sql($sql)) {
-            throw self::refusal('The query did not run: it uses a database view or function that can read hidden post meta fields (names that start with an underscore), or whose definition cannot be checked.');
+        $reach ??= Sql_Reach::of($sql);
+        $copies  = $reach->tables(...Hidden_Meta_Tables::kinds());
+        $reads   = static fn (string $text): bool => self::stored_sql_reads_values($text, $copies);
+        if (null !== $reach->problem || [] !== array_filter($reach->stored, $reads)) {
+            $kinds = self::kinds_in($copies, $sql, ...$reach->stored);
+            self::refuse('The query did not run: it uses a database view or function that can read hidden %s fields (names that start with an underscore), or whose definition cannot be checked.', $kinds);
         }
-        if (! self::reads_values($sql)) {
+        if (! self::reads_values($sql, $copies)) {
             return;
         }
         $names = self::looked_up_names($sql);
-        if (null === $names) {
-            throw self::refusal('The query did not run: it could read or reveal the values of hidden post meta fields (names that start with an underscore).');
+        if (null === $names || [] !== array_filter(array_keys($copies), static fn (string $name): bool => ! Hidden_Meta_Tables::is_site_table($name))) {
+            $kinds = self::kinds_in($copies, $sql);
+            self::refuse('The query did not run: it could read or reveal the values of hidden %s fields (names that start with an underscore).', $kinds);
         }
         foreach ($names as $table => $keys) {
             if (self::any_hidden($table, $keys)) {
-                throw self::refusal('The query did not run: it reads the value of a hidden post meta field (a name that starts with an underscore, or a field that holds code).');
+                $kinds = self::kinds_in([], $table);
+                self::refuse('The query did not run: it reads the value of a hidden %s field (a name that starts with an underscore, or a field that holds code).', $kinds);
             }
         }
     }
 
-    private static function refusal(string $what): Opt_In_Required
+    /**
+     * @param string       $what  What did not happen and why, with %s for the kinds of meta.
+     * @param list<string> $kinds The kinds of meta it is about, see Hidden_Meta_Tables.
+     * @throws Opt_In_Required Always.
+     */
+    private static function refuse(string $what, array $kinds): never
     {
-        /** @var \wpdb $wpdb */
-        global $wpdb;
+        // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- fixed words and this site's table names, sent as text in a tool answer, where entities would garble the SQL example.
+        throw new Opt_In_Required(sprintf($what, Hidden_Meta_Tables::label($kinds)), self::FILTER, '', 'AI cannot switch this on, so ask the person you work for. Without it: ' . Hidden_Meta_Tables::advice($kinds));
+    }
 
-        return new Opt_In_Required($what, self::FILTER, '', sprintf(
-            'AI cannot switch this on, so ask the person you work for. Without it, use get-post-meta, which also reads the fields a person opened under Hidden fields; product, SEO and page builder fields have their own read tools. query still reads other fields in a plain lookup by name, such as SELECT p.ID, m.meta_value FROM %1$s p JOIN %2$s m ON m.post_id = p.ID WHERE m.meta_key = \'subtitle\' (single quotes, not double), and field names, counts and EXISTS (SELECT 1 ...) that leave meta_value out.',
-            $wpdb->posts,
-            $wpdb->postmeta
-        ));
+    /**
+     * The kinds of meta table these statements name.
+     *
+     * @param array<string, string> $copies Lower case table name => kind, for tables known by their columns.
+     * @return list<string>
+     */
+    private static function kinds_in(array $copies, string ...$statements): array
+    {
+        $names = array_merge(...array_map(static fn (string $sql): array => Database_Guard::sql_identifiers($sql) ?? [ $sql ], array_values($statements)));
+
+        return array_values(array_unique(array_filter(array_map(static fn (string $name): ?string => $copies[ $name ] ?? Hidden_Meta_Tables::kind_of($name), $names), 'is_string')));
     }
 
     // ------------------------------------------------------------------
     // Can this SQL read a value?
     // ------------------------------------------------------------------
 
-    /** Judged under every way the server could split the text, like the option guard. */
-    private static function reads_values(string $sql): bool
+    /**
+     * Judged under every way the server could split the text, like the option guard.
+     *
+     * @param array<string, string> $copies
+     */
+    private static function reads_values(string $sql, array $copies): bool
     {
         foreach ([ false, true ] as $no_backslash_escapes) {
             foreach ([ true, false ] as $strict_double_dash) {
                 $tokens = Database_Guard::lex_tokens($sql, $no_backslash_escapes, $strict_double_dash);
-                if (null === $tokens ? self::is_postmeta_name($sql) : self::tokens_read_values($tokens)) {
+                if (null === $tokens ? [] !== $copies || Hidden_Meta_Tables::is_meta_table($sql) : self::tokens_read_values($tokens, $copies)) {
                     return true;
                 }
             }
@@ -121,8 +143,11 @@ final class Hidden_Meta_Guard
         return false;
     }
 
-    /** @param array<int, array{0: string, 1: string}> $tokens */
-    private static function tokens_read_values(array $tokens): bool
+    /**
+     * @param array<int, array{0: string, 1: string}> $tokens
+     * @param array<string, string>                   $copies
+     */
+    private static function tokens_read_values(array $tokens, array $copies): bool
     {
         $words = [];
         foreach ($tokens as [ $type, $value ]) {
@@ -137,18 +162,15 @@ final class Hidden_Meta_Guard
         if ([] !== array_intersect($words, $warnings) || [] !== array_intersect($words, self::VALUE_SAMPLES)) {
             return true;
         }
-        if ([] === array_filter($words, [ self::class, 'is_postmeta_name' ]) || self::only_describes($tokens)) {
+        if ([] === array_filter($words, static fn (string $word): bool => isset($copies[ $word ]) || Hidden_Meta_Tables::is_meta_table($word)) || Stored_Sql::only_describes($tokens)) {
             return false;
         }
-        if (in_array('meta_value', $words, true)) {
+        // No server measured reads an accented column name as the plain one; an older one might.
+        if (in_array('meta_value', array_map('remove_accents', $words), true)) {
             return true;
         }
-        foreach ($code as $i => [ $type, $value ]) {
-            // The server may match column names without regard to accents.
-            if ('id' === $type && 1 === preg_match('/[\x80-\xFF]/', $value)) {
-                return true;
-            }
-            if (Database_Guard::reads_unnamed_columns($code, $i) || (Database_Guard::is_wildcard($code, $i) && ! self::is_posts_wildcard($code, $i))) {
+        foreach (array_keys($code) as $i) {
+            if (Database_Guard::reads_unnamed_columns($code, $i) || (Database_Guard::is_wildcard($code, $i) && ! Sql_Wildcards::only_from($code, $i, [ Hidden_Meta_Tables::class, 'is_parent_table' ]))) {
                 return true;
             }
         }
@@ -156,143 +178,14 @@ final class Hidden_Meta_Guard
         return false;
     }
 
-    /** Copies such as wp_postmeta_backup count as well. */
-    private static function is_postmeta_name(string $name): bool
-    {
-        /** @var \wpdb $wpdb */
-        global $wpdb;
-
-        return false !== stripos($name, 'postmeta') || false !== stripos($name, $wpdb->postmeta);
-    }
-
     /**
-     * SHOW, or DESCRIBE/EXPLAIN of a table: answers with the structure only.
+     * Whether a view or routine definition can read values. A function that names the table at all counts.
      *
-     * @param array<int, array{0: string, 1: string}> $tokens
+     * @param array<string, string> $copies
      */
-    private static function only_describes(array $tokens): bool
+    private static function stored_sql_reads_values(string $text, array $copies): bool
     {
-        $first = $tokens[0] ?? [ 'p', '' ];
-        if ('id' !== $first[0] || ! in_array($first[1], [ 'show', 'describe', 'desc', 'explain' ], true)) {
-            return false;
-        }
-        foreach ($tokens as [ $type, $value ]) {
-            if ('c' === $type || ('id' === $type && (str_contains($value, 'select') || in_array($value, [ 'with', 'values' ], true) || ('table' === $value && 'show' !== $first[1])))) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * Whether the star at $i is p.* where p can only be the posts table: each
-     * place that does not use p as a qualifier is "<posts> p" or "<posts> AS
-     * p", or the posts table itself in a FROM or JOIN.
-     *
-     * @param list<array{0: string, 1: string}> $code
-     */
-    private static function is_posts_wildcard(array $code, int $i): bool
-    {
-        /** @var \wpdb $wpdb */
-        global $wpdb;
-
-        if ($i < 2 || [ 'p', '.' ] !== $code[ $i - 1 ] || 'id' !== $code[ $i - 2 ][0]) {
-            return false;
-        }
-        $posts = strtolower($wpdb->posts);
-        $name  = $code[ $i - 2 ][1];
-        $bound = false;
-        foreach ($code as $at => $token) {
-            if ([ 'id', $name ] !== $token || [ 'p', '.' ] === ($code[ $at + 1 ] ?? null)) {
-                continue;
-            }
-            $before = $code[ $at - 1 ] ?? null;
-            $before = [ 'id', 'as' ] === $before ? ($code[ $at - 2 ] ?? null) : $before;
-            $table  = $name === $posts && in_array($before, [ [ 'id', 'from' ], [ 'id', 'join' ] ], true);
-            if (! $table && [ 'id', $posts ] !== $before) {
-                return false;
-            }
-            $bound = true;
-        }
-
-        return $bound;
-    }
-
-    /**
-     * Whether $sql names a view or stored function, however deep, that reads
-     * values of a postmeta table, or one whose text the site's database user
-     * may not see.
-     */
-    private static function reads_through_stored_sql(string $sql): bool
-    {
-        /** @var \wpdb $wpdb */
-        global $wpdb;
-
-        $tokens = Database_Guard::lex_tokens($sql, false, true);
-        if (null !== $tokens && self::only_describes($tokens)) {
-            return false;
-        }
-        $own    = constant('DB_NAME');
-        $own    = is_string($own) ? $own : '';
-        $bodies = self::stored_sql($own);
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the live schema list; a view may sit in, or read from, another database.
-        $schemas = array_diff(array_filter($wpdb->get_col('SHOW DATABASES'), 'is_string'), [ $own ], Database_Guard::SYSTEM_SCHEMAS);
-        $queue   = [ $sql ];
-        while ([] !== $queue) {
-            $identifiers = Database_Guard::sql_identifiers(array_pop($queue));
-            if (null === $identifiers) {
-                return true;
-            }
-            foreach ($schemas as $at => $schema) {
-                if (in_array(strtolower($schema), $identifiers, true)) {
-                    foreach (self::stored_sql($schema) as $name => $texts) {
-                        $bodies[ $name ] = array_merge($bodies[ $name ] ?? [], $texts);
-                    }
-                    unset($schemas[ $at ]);
-                }
-            }
-            foreach (array_intersect_key($bodies, array_flip(array_map(static fn (string $name): string => 'n:' . $name, $identifiers))) as $name => $texts) {
-                foreach ($texts as $text) {
-                    if ('' === $text || self::reads_values($text) || (false !== stripos($text, 'return') && self::is_postmeta_name($text))) {
-                        return true;
-                    }
-                    $queue[] = $text;
-                }
-                unset($bodies[ $name ]);
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * The views and functions of one database: 'n:' and the lower case name
-     * (so that no name becomes a numeric key) => definitions
-     * ('' for one the database user may not see).
-     *
-     * @return array<string, list<string>>
-     */
-    private static function stored_sql(string $schema): array
-    {
-        /** @var \wpdb $wpdb */
-        global $wpdb;
-
-        $bodies = [];
-        $lists  = [
-            $wpdb->prepare('SELECT TABLE_NAME AS name, VIEW_DEFINITION AS body FROM information_schema.VIEWS WHERE TABLE_SCHEMA = %s', $schema),
-            $wpdb->prepare("SELECT ROUTINE_NAME AS name, ROUTINE_DEFINITION AS body FROM information_schema.ROUTINES WHERE ROUTINE_TYPE = 'FUNCTION' AND ROUTINE_SCHEMA = %s", $schema),
-        ];
-        foreach ($lists as $list) {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- prepared above; a cached list could miss a new view.
-            foreach ((array) $wpdb->get_results($list, ARRAY_A) as $row) {
-                if (is_string($row['name'] ?? null)) {
-                    $bodies[ 'n:' . strtolower($row['name']) ][] = is_string($row['body'] ?? null) ? $row['body'] : '';
-                }
-            }
-        }
-
-        return $bodies;
+        return self::reads_values($text, $copies) || (false !== stripos($text, 'return') && Hidden_Meta_Tables::is_meta_table($text));
     }
 
     // ------------------------------------------------------------------
@@ -300,7 +193,7 @@ final class Hidden_Meta_Guard
     // ------------------------------------------------------------------
 
     /**
-     * The meta_key names a plain lookup is limited to, by postmeta table, or
+     * The meta_key names a plain lookup is limited to, by meta table, or
      * null when $sql is not a plain lookup.
      *
      * @return array<string, list<string>>|null
@@ -317,7 +210,7 @@ final class Hidden_Meta_Guard
             return null;
         }
         foreach ($tokens as [ $type, $value ]) {
-            if (('p' === $type && in_array($value, [ '@', ':', '{', '}', ';' ], true)) || ('id' === $type && 1 === preg_match('/[\x80-\xFF]/', $value))) {
+            if ('p' === $type && in_array($value, [ '@', ':', '{', '}', ';' ], true)) {
                 return null;
             }
         }
@@ -326,14 +219,14 @@ final class Hidden_Meta_Guard
         if (null === $from) {
             return null;
         }
-        $metas = array_filter($from['tables'], [ self::class, 'is_postmeta_name' ]);
+        $metas = array_filter($from['tables'], [ Hidden_Meta_Tables::class, 'is_meta_table' ]);
         $names = [];
         foreach ($metas as $alias => $table) {
             $keys = null;
             foreach (array_merge($from['always'], $from['own'][ $alias ]) as $condition) {
                 $keys ??= self::named_keys($condition, $alias, 1 === count($metas));
             }
-            if (null === $keys || ! self::is_site_postmeta($table)) {
+            if (null === $keys || ! Hidden_Meta_Tables::is_site_table($table)) {
                 return null;
             }
             $names[ $table ] = array_merge($names[ $table ] ?? [], $keys);
@@ -361,7 +254,7 @@ final class Hidden_Meta_Guard
         $reserved = array_merge([ 'select', 'from', 'as' ], self::CLAUSES, self::NOT_PLAIN, self::OPERATORS, self::UNSAFE_CONDITION_WORDS);
         preg_match_all('/`([^`]*)`?/', $sql, $quoted);
         foreach ($quoted[1] as $name) {
-            if (1 !== preg_match('/^[A-Za-z0-9_$]+$/D', $name) || in_array(strtolower($name), $reserved, true)) {
+            if (1 !== preg_match('/^[A-Za-z0-9_$\x80-\xFF]+$/D', $name) || in_array(strtolower($name), $reserved, true)) {
                 return null;
             }
         }
@@ -569,15 +462,6 @@ final class Hidden_Meta_Guard
         return 1 === preg_match('/^meta_key (= \?|in \( \?( , \?)* \))$/D', $shape) && count($names) <= self::MAX_NAMES ? $names : null;
     }
 
-    /** A postmeta table of this site or another site of the network, not a copy. */
-    private static function is_site_postmeta(string $table): bool
-    {
-        /** @var \wpdb $wpdb */
-        global $wpdb;
-
-        return strtolower($wpdb->postmeta) === $table || 1 === preg_match('/^' . preg_quote(strtolower($wpdb->base_prefix), '/') . '(\d+_)?postmeta$/D', $table);
-    }
-
     // ------------------------------------------------------------------
     // Which fields are hidden
     // ------------------------------------------------------------------
@@ -593,7 +477,9 @@ final class Hidden_Meta_Guard
         /** @var \wpdb $wpdb */
         global $wpdb;
 
-        if ([] !== array_filter($names, [ self::class, 'is_hidden' ])) {
+        $kind   = Hidden_Meta_Tables::kind_of($table) ?? 'post';
+        $hidden = static fn (mixed $name): bool => is_string($name) && self::is_hidden($name, $kind);
+        if ([] !== array_filter($names, $hidden)) {
             return true;
         }
         $marks = implode(', ', array_fill(0, count($names), '%s'));
@@ -602,20 +488,31 @@ final class Hidden_Meta_Guard
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- the live names decide; prepared on the line above.
         $stored = $wpdb->get_col($sql);
 
-        return '' !== $wpdb->last_error || [] !== array_filter($stored, static fn (mixed $name): bool => is_string($name) && self::is_hidden($name));
+        return '' !== $wpdb->last_error || [] !== array_filter($stored, $hidden);
     }
 
-    /** Whether the value of this meta key is kept from AI until a person opts in. */
-    public static function is_hidden(string $key): bool
+    /** Whether the value of this meta key is kept from AI until a person opts in. $kind as in Hidden_Meta_Tables. */
+    public static function is_hidden(string $key, string $kind = 'post'): bool
     {
-        $code = array_map('strtolower', array_merge([], ...array_values(Code_Posts::code_meta_keys())));
+        $folded = strtolower(trim($key));
+        foreach (Hidden_Meta_Tables::types($kind) as $type) {
+            if (str_starts_with($folded, '_') || is_protected_meta($key, $type) || is_protected_meta($folded, $type)) {
+                return true;
+            }
+        }
 
-        return Protected_Meta_Access::is_protected($key) || Protected_Meta_Access::is_protected(strtolower(trim($key))) || in_array(strtolower(trim($key)), $code, true);
+        return in_array($folded, array_map('strtolower', array_merge([], ...array_values(Code_Posts::code_meta_keys()))), true);
     }
 
     // ------------------------------------------------------------------
     // Rows other database tools show
     // ------------------------------------------------------------------
+
+    /** The kind of meta a validated table holds, known by its name or its columns, or null. */
+    private static function kind_of(string $table): ?string
+    {
+        return Hidden_Meta_Tables::kind_of($table) ?? array_values(array_intersect(Table_Copies::kinds_of_table($table), Hidden_Meta_Tables::kinds()))[0] ?? null;
+    }
 
     /**
      * Whether the value of $row of $table must not be shown.
@@ -624,7 +521,12 @@ final class Hidden_Meta_Guard
      */
     public static function hides_row(string $table, array $row): bool
     {
-        return self::is_postmeta_name($table) && is_string($row['meta_key'] ?? null) && self::is_hidden($row['meta_key']) && ! self::is_enabled();
+        return ! self::is_enabled() && self::hides_key(self::kind_of($table), $row['meta_key'] ?? null);
+    }
+
+    private static function hides_key(?string $kind, mixed $key): bool
+    {
+        return null !== $kind && is_string($key) && self::is_hidden($key, $kind);
     }
 
     /**
@@ -637,13 +539,14 @@ final class Hidden_Meta_Guard
         /** @var \wpdb $wpdb */
         global $wpdb;
 
-        if (! self::is_postmeta_name($table) || self::is_enabled()) {
+        $kind = self::kind_of($table);
+        if (null === $kind || self::is_enabled()) {
             return [];
         }
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the live names decide what is hidden.
         $names = $wpdb->get_col($wpdb->prepare('SELECT DISTINCT BINARY meta_key FROM %i WHERE meta_key IS NOT NULL', $table));
 
-        return array_values(array_filter($names, static fn (mixed $name): bool => is_string($name) && self::is_hidden($name)));
+        return array_values(array_filter($names, static fn (mixed $name): bool => is_string($name) && self::is_hidden($name, $kind)));
     }
 
     /**
@@ -654,8 +557,9 @@ final class Hidden_Meta_Guard
      */
     public static function mask_rows(string $table, array $rows): array
     {
+        $kind = self::is_enabled() ? null : self::kind_of($table);
         foreach ($rows as $index => $row) {
-            if (is_array($row) && array_key_exists('meta_value', $row) && self::hides_row($table, $row)) {
+            if (is_array($row) && array_key_exists('meta_value', $row) && self::hides_key($kind, $row['meta_key'] ?? null)) {
                 $row['meta_value'] = self::MASK; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- masks a fetched row, not a meta query.
                 $rows[ $index ]    = $row;
             }
@@ -677,7 +581,8 @@ final class Hidden_Meta_Guard
      */
     public static function assert_row_write_allowed(string $table, array $where, array $data, array $rows): void
     {
-        if (! self::is_postmeta_name($table) || self::is_enabled()) {
+        $kind = self::kind_of($table);
+        if (null === $kind || self::is_enabled()) {
             return;
         }
         $where = array_change_key_case($where);
@@ -686,15 +591,15 @@ final class Hidden_Meta_Guard
         $open  = is_string($key) && ! self::any_hidden($table, [ $key ]);
         $plain = [] === preg_grep('/[^a-z0-9_]/', array_map('strval', array_keys($where + $data)));
         if (! $open && (! $plain || array_key_exists('meta_value', $where))) {
-            throw self::refusal('Nothing was written: selecting post meta rows by meta_value could reveal the value of a hidden field. Select them by meta_id, or add the meta_key of a field that is not hidden.');
+            self::refuse('Nothing was written: selecting %s rows by meta_value could reveal the value of a hidden field. Select them by their row id, or add the meta_key of a field that is not hidden.', [ $kind ]);
         }
         $new = $data['meta_key'] ?? null;
         if (null === $new || $open) {
             return;
         }
-        $hidden = array_filter($rows, static fn (mixed $row): bool => is_array($row) && ($row['meta_key'] ?? null) !== $new && self::hides_row($table, $row));
+        $hidden = array_filter($rows, static fn (mixed $row): bool => is_array($row) && ($row['meta_key'] ?? null) !== $new && self::hides_key($kind, $row['meta_key'] ?? null));
         if ([] !== $hidden || count($rows) >= Database_Guard::BEFORE_IMAGE_CAP) {
-            throw self::refusal('Nothing was written: renaming a hidden post meta field could open its value through a tool that shows the new name.');
+            self::refuse('Nothing was written: renaming a hidden %s field could open its value through a tool that shows the new name.', [ $kind ]);
         }
     }
 }

@@ -383,10 +383,13 @@ class Change_Set_Builder
                     '%d ledger row(s) from this session have already been pruned from the history, so its earliest mutations are not in this change set.',
                     $pruned
                 );
-            } elseif (0 === $rows_read && Snapshot_Store::was_session_pruned((string) $marker['session_id'])) {
+            } elseif (is_string($marker['session_id']) && Snapshot_Store::was_session_pruned($marker['session_id'])) {
                 // Pruned long enough ago to have left the exact counts
-                // (issue #442): empty is not the same as complete.
-                $reason = 'This session\'s ledger rows have been pruned from the history, so none of its mutations are in this change set.';
+                // (issue #442), or written to again since (wpmcp-pro#1178):
+                // what is left is not the same as complete.
+                $reason = 0 === $rows_read
+                    ? 'This session\'s ledger rows have been pruned from the history, so none of its mutations are in this change set.'
+                    : 'Earlier ledger rows of this session may have been pruned from the history, so its earliest mutations may be missing from this change set.';
             }
         }
 

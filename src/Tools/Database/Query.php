@@ -15,8 +15,10 @@ if (! defined('ABSPATH')) {
  * Database_Guard::guard_user_table_read() (credential and session data),
  * and reads of WPMCP's snapshot ledger by
  * Database_Guard::guard_internal_store_read() (raw undo copies).
- * Values of hidden post meta are refused by Hidden_Meta_Guard unless a
- * site administrator opted in.
+ * Every guard follows views, stored functions and copies of a table
+ * (Sql_Reach). Values of hidden meta (Hidden_Meta_Guard) and personal data
+ * of customers and comment authors (Private_Columns) are refused unless a site
+ * administrator opted in.
  * On multisite, a caller without manage_network_options may only reference
  * the current site's tables (Database_Guard::guard_query_scope()). For the
  * users tables, sites can opt in via wpmcp_db_allow_user_table_reads, in which case
@@ -40,13 +42,20 @@ class Query
             throw new \RuntimeException(esc_html($read_only->get_error_message()));
         }
 
-        $user_table_read = Database_Guard::guard_user_table_read($sql);
+        // What the query reaches through views, functions and copied tables.
+        $reach = Sql_Reach::of($sql);
+        if (null !== $reach->problem) {
+            // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- sent as text in a tool answer, where entities would garble the name it quotes.
+            throw new \RuntimeException($reach->problem);
+        }
+
+        $user_table_read = Database_Guard::check_user_table_read($reach);
         if (is_wp_error($user_table_read)) {
             throw new \RuntimeException(esc_html($user_table_read->get_error_message()));
         }
 
         // WPMCP's snapshot ledger holds raw undo copies (issue #550).
-        $store_read = Database_Guard::guard_internal_store_read($sql);
+        $store_read = Database_Guard::check_internal_store_read($reach);
         if (is_wp_error($store_read)) {
             throw new \RuntimeException(esc_html($store_read->get_error_message()));
         }
@@ -56,7 +65,7 @@ class Query
 
         // Multisite: a caller without network rights stays inside the
         // current site's tables (issue #526).
-        $scope = Database_Guard::guard_query_scope($sql);
+        $scope = Database_Guard::check_query_scope($reach);
         if (is_wp_error($scope)) {
             throw new \RuntimeException(esc_html($scope->get_error_message()));
         }
@@ -64,14 +73,16 @@ class Query
         // Option values only through a plain lookup of named, readable
         // options: the live gateway settings row cannot be masked at rest,
         // and a SQL transform defeats the result mask (issue #621).
-        $option_read = Database_Guard::guard_option_value_read($sql);
+        $option_read = Database_Guard::check_option_value_read($reach);
         if (is_wp_error($option_read)) {
             throw new \RuntimeException(esc_html($option_read->get_error_message()));
         }
 
-        // Hidden post meta stays closed unless a person opted in
-        // (wpmcp-pro#1176).
-        Hidden_Meta_Guard::assert_query_allowed($sql);
+        // Hidden post, order, term and comment meta stays closed unless a
+        // person opted in (wpmcp-pro#1176, #1185).
+        Hidden_Meta_Guard::assert_query_allowed($sql, $reach);
+        // So do columns that name a person (wpmcp-pro#1194); keys are never shown.
+        Private_Columns::assert_query_allowed($reach);
 
         global $wpdb;
 
@@ -105,7 +116,7 @@ class Query
         // A select of the value column alone has no option_name to match the
         // secret registry against, so its cells get the key-name heuristic
         // (issue #865). Registered options were refused before the query ran.
-        if (Database_Guard::reads_option_value($sql)) {
+        if (Database_Guard::reads_option_value($sql, array_keys($reach->tables('options', 'sitemeta')))) {
             $rows = Database_Guard::mask_option_value_cells($rows);
         }
 

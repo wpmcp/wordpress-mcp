@@ -54,6 +54,9 @@ class Rollback_Service
      */
     private static bool $creation_untouched = false;
 
+    /** Deletes the files of undone imports; one for the whole undo, which shares its time limit. */
+    private static ?Imported_Media $imported_media = null;
+
     /**
      * The posts the most recent restore moved to the trash because it undid
      * their creation (issue #822): id, post_type and title of each, so the
@@ -99,6 +102,14 @@ class Rollback_Service
      * as Global_Classes_Store::LINKED_POSTS_KEY.
      */
     private const LINKED_POSTS_KEY = 'linked_posts';
+
+    /**
+     * Snapshot data key of the places posts held in their translation groups
+     * (wpmcp-pro#1180). The same string as I18n\Translation_Links::KEY: not
+     * every release flavor ships the translation tools.
+     */
+    private const TRANSLATION_LINKS_KEY = 'translation_links';
+
     /** @api pro */
     public const REFUSED_ERASED         = 'rollback_snapshot_erased';
     /** @api pro */
@@ -634,9 +645,10 @@ class Rollback_Service
     }
 
     /**
-     * The page undo points a global class write linked (wpmcp-pro#494), in
-     * any state. A linked id with no row (a page Elementor left unchanged,
-     * whose undo point was removed) is skipped.
+     * The page undo points a global class write linked (wpmcp-pro#494), or
+     * those of the other posts a link-post-translations call moved
+     * (wpmcp-pro#1180), in any state. A linked id with no row (a page
+     * Elementor left unchanged, whose undo point was removed) is skipped.
      *
      * @param array<array-key, mixed> $row
      * @return array<int, array<string, mixed>>
@@ -644,7 +656,7 @@ class Rollback_Service
     private static function linked_rows(array $row): array
     {
         $snapshot = is_array($row['snapshot'] ?? null) ? $row['snapshot'] : [];
-        if ('elementor_global_classes' !== ($snapshot['object_type'] ?? null)) {
+        if (! in_array($snapshot['object_type'] ?? null, Snapshot_Store::LINKED_GROUP_TYPES, true)) {
             return [];
         }
         $data = is_array($snapshot['data'] ?? null) ? $snapshot['data'] : [];
@@ -1762,7 +1774,13 @@ class Rollback_Service
         // are restored, and lists it in its warnings.
         $preview['skips_decided_during_unwind'] = self::SESSION_SKIPS_DURING_UNWIND;
 
-        return self::mode_preview($preview, $entries, $mode);
+        $preview = self::mode_preview($preview, $entries, $mode);
+        $start   = [] === $undone_ids ? null : self::pruned_start_note($session_id, $rows);
+        if (null !== $start) {
+            $preview['note'] = trim(self::str_of($preview['note'] ?? '') . ' ' . $start);
+        }
+
+        return $preview;
     }
 
     /**
@@ -1919,6 +1937,7 @@ class Rollback_Service
     {
         self::$warnings  = [];
         self::$trashed   = [];
+        self::$imported_media = null;
         self::$refusal   = null;
         self::$refusal_code = '';
         self::$skipped   = [];
@@ -2065,7 +2084,7 @@ class Rollback_Service
             self::$refusal_code = match (self::map_of($row['snapshot'])['object_type'] ?? '') {
                 File_Write_Snapshot::TYPE           => self::FAILED_FILE,
                 FunnelKit_Experiment_Snapshot::TYPE => self::REFUSED_EXPERIMENT_CHANGED,
-                Post_Creation_Snapshot::OBJECT_TYPE, Page_Build_Undo::TYPE => self::FAILED_CREATION,
+                Post_Creation_Snapshot::OBJECT_TYPE, Page_Build_Undo::TYPE, 'media_import' => self::FAILED_CREATION,
                 default                             => self::REFUSED_OBJECT_GONE,
             };
             return false;
@@ -2076,9 +2095,11 @@ class Rollback_Service
     }
 
     /**
-     * Undo a global class write and its linked page undo points as one unit
-     * (wpmcp-pro#494): every row is claimed in one write, so a racing undo
-     * either takes all of them or none, then the class set is put back
+     * Undo a global class write and its linked page undo points, or a link
+     * of translations and the other posts it moved, as one unit
+     * (wpmcp-pro#494, #1180): every row is claimed in one write, so a racing undo
+     * either takes all of them or none, then the class set (or the
+     * translation groups) is put back
      * first and each page after it, scoped to its own restore keys. A throw
      * releases every claim, and each page records the state it was left in
      * as its after-state, as the single-row restore does, so a retry is not
@@ -2111,6 +2132,10 @@ class Rollback_Service
             throw $e;
         }
         Snapshot_Store::finish_rollback('', $ids);
+        if ('post' === (self::map_of($rows[0]['snapshot'] ?? null)['object_type'] ?? '')) {
+            self::warn(sprintf('operation %s linked translations: the %d other post(s) it changed were put back with it.', $operation_id, count($rows) - 1));
+            return true;
+        }
         self::warn(sprintf(
             $complete
                 ? 'operation %s deleted a global class that %d page(s) used: their linked operations were undone with it, so the class and its references are back.'
@@ -2128,7 +2153,8 @@ class Rollback_Service
      * creation whose post was left untouched (issue #756, and a build-page's
      * page, wpmcp-pro#326), or an A/B experiment left as it is because it
      * changed since the write (wordpress-mcp#1652; rollback-session reaches
-     * it without the pre-claim check), or an object that is gone
+     * it without the pre-claim check), or an imported file that is used
+     * elsewhere (wpmcp-pro#1186), or an object that is gone
      * (wordpress-mcp#1928). Such an undo point was not applied,
      * so it is not recorded as undone.
      */
@@ -2144,7 +2170,7 @@ class Rollback_Service
         if (null !== Gone_Object::reason($snapshot)) {
             return true;
         }
-        return in_array($type, [ Post_Creation_Snapshot::OBJECT_TYPE, Page_Build_Undo::TYPE ], true) && self::$creation_untouched;
+        return in_array($type, [ Post_Creation_Snapshot::OBJECT_TYPE, Page_Build_Undo::TYPE, 'media_import' ], true) && self::$creation_untouched;
     }
 
     /** The refusal for an operation that was already undone (issue #593). */
@@ -3021,6 +3047,7 @@ class Rollback_Service
         self::$rows_live      = 0;
         self::$warnings = [];
         self::$trashed  = [];
+        self::$imported_media = null;
         self::$refusal  = null;
         self::$skipped  = [];
         self::ensure_ledger_schema();
@@ -3121,6 +3148,8 @@ class Rollback_Service
                 count($live)
             ));
         }
+
+        self::warn_if(self::pruned_start_note($session_id, $rows));
 
         Undo_Recovery::save($live, $entries);
 
@@ -3241,6 +3270,18 @@ class Rollback_Service
                 }
                 continue;
             }
+            // A link of translations (wpmcp-pro#1180) likewise: an older undo
+            // point of the same post, which pass 2 would restore in its
+            // place, knows nothing of the group.
+            if (is_array($snapshot['data'] ?? null) && is_array($snapshot['data'][ self::TRANSLATION_LINKS_KEY ] ?? null)) {
+                try {
+                    self::restore_translation_links($snapshot['data'][ self::TRANSLATION_LINKS_KEY ]);
+                } catch (Mutation_Failed $e) {
+                    self::warn(sprintf('operation %s skipped: %s', self::str_of($r['operation_id'] ?? ''), $e->getMessage()));
+                    continue;
+                }
+                unset($snapshot['data'][ self::TRANSLATION_LINKS_KEY ]);
+            }
             if (is_array($snapshot['data']['compiled_widget_entry'] ?? null)) {
                 self::restore_compiled_widget_entry($snapshot['data']['compiled_widget_entry']);
                 // The post half still goes through the oldest-first pass.
@@ -3343,6 +3384,8 @@ class Rollback_Service
         };
         add_action('deleted_post', $note_deleted);
         $deferred     = [];
+        $built_pages  = [];
+        $imports      = [];
         $theme_groups = [];
         foreach ($groups as $key => $group) {
             if ([] === $group['live']) {
@@ -3393,6 +3436,18 @@ class Rollback_Service
                 $count += $counted_if_refused;
                 continue;
             }
+            // Files the session imported go after every post that used them,
+            // and pages with files of their own after the posts and before
+            // the files, or a use this undo takes away would keep the file
+            // (wpmcp-pro#1186).
+            if ('media_import' === $snapshot['object_type']) {
+                $imports[ $key ] = $group;
+                continue;
+            }
+            if (Page_Build_Undo::TYPE === $snapshot['object_type'] && [] !== Page_Build_Undo::media_ids($snapshot)) {
+                $built_pages[ $key ] = $group;
+                continue;
+            }
             // A child-theme scaffold is undone LAST: its restore refuses to
             // delete the active theme, so the stylesheet/template options a
             // later switch-theme in the same session changed must be put back
@@ -3426,14 +3481,22 @@ class Rollback_Service
                 self::warn(sprintf('Session "%s": its theme switch was undone by another request while this rollback ran; it was skipped.', $session_id));
             }
         }
-        foreach ($deferred as $key => $group) {
+        if ([] !== $built_pages || [] !== $imports) {
+            $files = array_map(static fn (array $group): int => self::int_of($group['snapshot']['object_id'] ?? 0), array_values($imports));
+            foreach ($built_pages as $group) {
+                array_push($files, ...Page_Build_Undo::media_ids($group['snapshot']));
+            }
+            self::imported_media()->search(array_values(array_unique($files)));
+        }
+        // Newest first: a page can use a file an older page brought.
+        foreach (array_reverse($built_pages, true) + $deferred + $imports as $key => $group) {
             $refused = self::creation_refusal($group['snapshot']);
             if (null !== $refused) {
                 self::warn(sprintf('snapshot %s skipped: %s', $key, $refused));
                 $count += count($group['live']) - ($group['rep_live'] ? 1 : 0);
                 continue;
             }
-            if (self::claim_and_apply($group['snapshot'], $group['live'], true, 'snapshot ' . $key)) {
+            if (self::claim_and_apply($group['snapshot'], $group['live'], true, 'snapshot ' . $key, array_reverse(array_values($group['first'])))) {
                 $count += count($group['live']);
             }
         }
@@ -3442,6 +3505,21 @@ class Rollback_Service
             self::warn($warning);
         }
         return $count;
+    }
+
+    /**
+     * What an undo of a session that went on after its first undo points
+     * were pruned has to say (wpmcp-pro#1178), or null. "May": the record of
+     * long gone sessions can, rarely, name one that never was pruned.
+     *
+     * @param array<array-key, mixed> $rows The session's undo points.
+     */
+    private static function pruned_start_note(string $session_id, array $rows): ?string
+    {
+        if ([] === $rows || Snapshot_Store::is_loose_session($session_id) || ! Snapshot_Store::was_session_pruned($session_id)) {
+            return null;
+        }
+        return sprintf('Session "%s" may have made earlier changes whose undo points are no longer in the history. Those changes stay; only the changes it made since are undone.', $session_id);
     }
 
     /**
@@ -4597,6 +4675,20 @@ class Rollback_Service
         Database_Failures::assert_restored($mark, $snapshot, count(self::$warnings) > $warned);
     }
 
+    /**
+     * Put posts back in the translation groups they were in.
+     *
+     * @param array<array-key, mixed> $places
+     * @throws Mutation_Failed When the multilingual plugin is not active.
+     */
+    private static function restore_translation_links(array $places): void
+    {
+        $warnings = apply_filters('wpmcp_rollback_translation_links', [], $places);
+        foreach (is_array($warnings) ? array_filter($warnings, 'is_string') : [] as $warning) {
+            self::warn($warning);
+        }
+    }
+
     /** @param array<array-key, mixed> $snapshot */
     private static function apply_snapshot_now(array $snapshot): void
     {
@@ -4617,6 +4709,15 @@ class Rollback_Service
             } finally {
                 do_action('wpmcp_rollback_release_translation_sync');
             }
+            return;
+        }
+        // The translation groups go back before the post, whose own terms
+        // name the group it was in (wpmcp-pro#1180).
+        if (is_array($snapshot['data'] ?? null) && is_array($snapshot['data'][ self::TRANSLATION_LINKS_KEY ] ?? null)) {
+            $places = $snapshot['data'][ self::TRANSLATION_LINKS_KEY ];
+            unset($snapshot['data'][ self::TRANSLATION_LINKS_KEY ]);
+            self::restore_translation_links($places);
+            self::apply_snapshot($snapshot);
             return;
         }
         // A post snapshot that also carries a compiled widget's enabled flag
@@ -5615,10 +5716,10 @@ class Rollback_Service
         // The page goes first: an undo that leaves it in place leaves its
         // images too (wpmcp-pro#902).
         if (null === $current || wp_delete_post($post_id, true) instanceof \WP_Post) {
-            foreach (Page_Build_Undo::media_ids($snapshot) as $media_id) {
-                if (! wp_delete_attachment($media_id, true) instanceof \WP_Post) {
-                    self::warn("Image {$media_id} imported for page {$post_id} could not be deleted; it was left in the Media Library.");
-                }
+            $media_ids = Page_Build_Undo::media_ids($snapshot);
+            self::imported_media()->search($media_ids);
+            foreach ($media_ids as $media_id) {
+                self::warn_if(self::delete_imported_media($media_id));
             }
             return;
         }
@@ -5635,9 +5736,14 @@ class Rollback_Service
      * post_date_gmt identity check protects an unrelated post that has since
      * reclaimed the id, and a non-attachment at the id is likewise left
      * untouched with a warning rather than destroyed.
+     *
+     * So is one the site uses elsewhere by now (wpmcp-pro#1186): the delete
+     * is final and would take it from that other place. The undo point then
+     * stays live, for when nothing uses the file any more.
      */
     private static function apply_media_import_snapshot(array $snapshot): void
     {
+        self::$creation_untouched = false;
         $data     = (array) ($snapshot['data'] ?? []);
         $media_id = (int) $snapshot['object_id'];
         $current  = get_post($media_id);
@@ -5650,7 +5756,20 @@ class Rollback_Service
             return;
         }
 
-        wp_delete_attachment($media_id, true);
+        $kept = self::delete_imported_media($media_id);
+        self::warn_if($kept);
+        self::$creation_untouched = null !== $kept;
+    }
+
+    private static function imported_media(): Imported_Media
+    {
+        return self::$imported_media ??= Imported_Media::for_site();
+    }
+
+    /** Delete a file an undone import added, or answer why it stays. Posts this undo put in the trash do not count as uses. */
+    private static function delete_imported_media(int $media_id): ?string
+    {
+        return self::imported_media()->delete($media_id, array_map(static fn (array $post): int => $post['id'], array_values(self::$trashed)));
     }
 
     /**

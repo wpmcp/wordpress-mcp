@@ -4,7 +4,7 @@ Tags: mcp, ai, ai agent, automation, undo
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 2.11.0
+Stable tag: 2.12.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -189,6 +189,21 @@ Yes. The safety core and the MCP server are free and GPL. Pro adds convenience a
 With "Delete all WPMCP data when the plugin is deleted" on, WPMCP also removes its cached entries from a persistent object cache (Redis, Memcached), where they have no database row. It deletes every entry it can identify from its own stored data: its fixed cache names, the Elementor widget schema cache, the personal data export and erase caches for the privacy requests on the site, and the abandoned plugin checks. It never empties the shared object cache, and with the setting off nothing is removed. Other cache entries are keyed by a URL, a client or a one-time token that nothing stored lists; they hold no credentials and expire on their own. WPMCP asks for a lifetime of seven days at most for anything this version writes (a filter that asked for longer now gets seven days; this includes the OAuth client registration rate limit window, which now has a seven day maximum by design, and a window that is not a positive number uses the default hour), and rate limit counters last one rate limit window; another plugin's filter or the object cache drop-in can still change the expiry the cache actually keeps. Some can hold personal or user-supplied data and keep their short original lifetimes, which this version does not lengthen: the IP addresses and the Amelia customer IDs cached for a privacy request, which are removed only while that request still exists on the site, so a request deleted before the plugin leaves them to expire (one hour); and the copy of a memory form that failed to save, which can include text that was submitted but never stored (ten minutes). Pro chat approvals issued before the deletion stop working, because the key they are signed with is deleted. Entries written by older versions that cannot be identified keep the expiry they were written with.
 
 == Changelog ==
+
+= 2.12.0 =
+Closes more private data in the database tools, and fixes undo for linked translations, returning connections and shared images.
+
+* Changed, may affect you: the query tool no longer reads customer names, emails, phone numbers, addresses, notes and IP addresses from the WooCommerce order tables, the email, IP address and browser of comment authors, WooCommerce sessions, or hidden fields (names that start with an underscore) of orders, order items, terms and comments, unless a site administrator switches that on under WPMCP > Opt-in operations. Totals, dates, status and other fields still work when the query names the columns instead of using a star. The row tools and the database search and replace leave the same values out.
+* Changed: the query tool, row tools and search and replace never show WooCommerce API keys, webhook secrets, saved payment tokens or signup activation keys.
+* Security: the checks of the query tool also cover database views, stored functions and copied tables, and the row tools no longer write to views. Updating is recommended.
+* Changed: search and replace no longer searches or changes options that hold passwords, keys or tokens, and says so.
+* Fixed: undoing a link between translations puts back every post it changed, not only the first.
+* Fixed: a connection that comes back after its old undo points were cleared can undo its new changes again.
+* Fixed: undoing an import or a starter page keeps an image that is used elsewhere on the site, and tells you where.
+* Changed: find-unused-media looks in many more places, lists images it is not sure about separately, and reports an error when its search fails.
+* Fixed: an ability of another plugin, called with the id of a revision, no longer changes the live post's fields. The refusal names the post to use.
+* Fixed (Pro): wp post meta and wp post update through WP-CLI refuse the id of a revision.
+* Fixed: an empty _meta added by another plugin no longer breaks a tool's entry in the tool list.
 
 = 2.11.0 =
 Starter pages and ready-made prompts, text changes inside Elementor pages, and stricter rules for hidden fields.
@@ -1596,6 +1611,9 @@ Admin and tooling:
 * Freemius licensing shows its stock, default-off opt-in screen on activation rather than deciding consent for you. Sites that ran a pre-release build under anonymous mode see that connect screen once after upgrading; Skip dismisses it and the plugin keeps working unchanged. The WordPress.org build ships no licensing SDK at all.
 
 == Upgrade Notice ==
+
+= 2.12.0 =
+Security: the query tool closes more private data, and its checks cover views and copied tables. Undo fixes. Updating is recommended.
 
 = 2.11.0 =
 The query tool no longer reads hidden fields of posts, such as WooCommerce prices, until an administrator allows it under WPMCP > Opt-in operations.

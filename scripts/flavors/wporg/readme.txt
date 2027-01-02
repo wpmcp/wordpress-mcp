@@ -310,6 +310,20 @@ No. Nothing here requires registration. Stock image search with Pexels or Unspla
 == Changelog ==
 
 = {{VERSION}} =
+Closes more private data in the database tools, and fixes undo for linked translations, returning connections and shared images.
+
+* Changed, may affect you: the query tool no longer reads customer names, emails, phone numbers, addresses, notes and IP addresses from the WooCommerce order tables, the email, IP address and browser of comment authors, WooCommerce sessions, or hidden fields (names that start with an underscore) of orders, order items, terms and comments, unless a site administrator switches that on under WPMCP > Opt-in operations. Totals, dates, status and other fields still work when the query names the columns instead of using a star. The row tools and the database search and replace leave the same values out.
+* Changed: the query tool, row tools and search and replace never show WooCommerce API keys, webhook secrets, saved payment tokens or signup activation keys.
+* Security: the checks of the query tool also cover database views, stored functions and copied tables, and the row tools no longer write to views. Updating is recommended.
+* Changed: search and replace no longer searches or changes options that hold passwords, keys or tokens, and says so.
+* Fixed: undoing a link between translations puts back every post it changed, not only the first.
+* Fixed: a connection that comes back after its old undo points were cleared can undo its new changes again.
+* Fixed: undoing an import keeps an image that is used elsewhere on the site, and tells you where.
+* Changed: find-unused-media looks in many more places, lists images it is not sure about separately, and reports an error when its search fails.
+* Fixed: an ability of another plugin, called with the id of a revision, no longer changes the live post's fields. The refusal names the post to use.
+* Fixed: an empty _meta added by another plugin no longer breaks a tool's entry in the tool list.
+
+= 2.11.0 =
 Text changes inside Elementor pages, and stricter rules for hidden fields.
 
 * Changed, may affect you: the query tool no longer reads the values of hidden fields of posts (names that start with an underscore) unless a site administrator switches that on under WPMCP > Opt-in operations. This includes WooCommerce prices, stock and SKUs and SEO fields: the product and SEO tools still read those. Field names, counts and lookups of other fields work as before. update-rows and delete-rows hide the same values, and the database search and replace leaves these fields out and says so.
@@ -574,6 +588,9 @@ Admin:
 == Upgrade Notice ==
 
 = {{VERSION}} =
+Security: the query tool closes more private data, and its checks cover views and copied tables. Undo fixes. Updating is recommended.
+
+= 2.11.0 =
 The query tool no longer reads hidden fields of posts, such as WooCommerce prices, until an administrator allows it under WPMCP > Opt-in operations.
 
 = 2.10.0 =

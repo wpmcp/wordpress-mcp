@@ -36,9 +36,9 @@ TranslatePress.
    both `{language, post_id}` pairs.
 4. Read `wpmcp/get-post-translations` again to confirm the link.
 
-`wpmcp/link-post-translations` snapshots only the first post in the list, so
-put the post whose links you are changing first; rollback restores that
-post's links, not the others'.
+`wpmcp/link-post-translations` can take a post out of the group it was in, and
+posts you did not name lose that link too. `wpmcp/rollback-operation` with its
+operation_id puts every one of them back.
 
 ## TranslatePress strings
 

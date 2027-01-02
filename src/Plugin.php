@@ -503,6 +503,7 @@ final class Plugin
         [\WPMCP\Integrations\WPCode_Pack::class, 'after_trash', 'trashed_post'],
         [\WPMCP\Integrations\WPCode_Pack::class, 'after_options_restored'],
         [\WPMCP\Tools\I18n\I18n_Adapter::class, 'restore_translation_group', 'wpmcp_rollback_translation_group'],
+        [\WPMCP\Tools\I18n\Translation_Links::class, 'restore', 'wpmcp_rollback_translation_links'], // central-list-ok: the undo of link-post-translations puts the groups back (wpmcp-pro#1180)
         [\WPMCP\Tools\I18n\I18n_Adapter::class, 'hold_sync', 'wpmcp_rollback_hold_translation_sync'],
         [\WPMCP\Tools\I18n\I18n_Adapter::class, 'release_sync', 'wpmcp_rollback_release_translation_sync'],
         // Modern Events Calendar reads its calendar from its own mec_events
@@ -1825,7 +1826,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/find-unused-media',
             'free',
-            'Attachments nothing references (featured image, site logo/icon, content, builder data, post/term meta, options) with size on disk and checks run. Pass next_cursor as cursor until done; unattached:true lists parent-0 ones apart',
+            'Attachments nothing references (content, builder data, meta, options, comments) with size on disk and checks run; maybe_used: unsure, ask before deleting. Pass next_cursor as cursor until done; unattached:true lists parent-0 ones apart',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -2551,7 +2552,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/query',
             'free',
-            'Run a read-only SQL query (SELECT/SHOW/DESCRIBE/EXPLAIN/WITH). Writes, DDL, stacked statements and file-access SQL are rejected. users/usermeta (wpmcp_db_allow_user_table_reads) and hidden post meta values are blocked until a person opts in. Capped',
+            'Run a read-only SQL query (SELECT/SHOW/DESCRIBE/EXPLAIN/WITH). Writes, DDL, stacked statements and file-access SQL are rejected. users/usermeta (wpmcp_db_allow_user_table_reads) and hidden meta values are blocked until a person opts in. Capped',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -7011,7 +7012,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/link-post-translations',
             'free',
-            'Link posts as translations of one another from {language, post_id} pairs via Polylang or WPML. Only the primary (first) post is snapshotted, so rollback restores that post, not the others',
+            'Link posts as translations of one another from {language, post_id} pairs via Polylang or WPML. rollback-operation puts back every post it changed',
             [
                 'type'       => 'object',
                 'properties' => [
