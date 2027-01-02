@@ -5408,6 +5408,53 @@
                 }
             }
         },
+        "WPMCP\\Safety\\Revision_Target": {
+            "kind": "class",
+            "constants": [],
+            "methods": {
+                "assert_target": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "type",
+                            "type": "mixed"
+                        },
+                        {
+                            "name": "id",
+                            "type": "mixed"
+                        }
+                    ],
+                    "required": 2,
+                    "return": "void"
+                },
+                "call_refusal": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "ability",
+                            "type": "WPMCP\\MCP\\Ability"
+                        },
+                        {
+                            "name": "input",
+                            "type": "array"
+                        }
+                    ],
+                    "required": 2,
+                    "return": "?WP_Error"
+                },
+                "refusal": {
+                    "static": true,
+                    "params": [
+                        {
+                            "name": "post_id",
+                            "type": "int"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "?WP_Error"
+                }
+            }
+        },
         "WPMCP\\Safety\\Rollback_Service": {
             "kind": "class",
             "constants": [
