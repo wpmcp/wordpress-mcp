@@ -58,6 +58,7 @@ if (! defined('ABSPATH')) {
  *
  * The Gutenberg dialect is free; the builder (Elementor) dialect is gated
  * PRO via Pro\Gate before any write.
+ * @api pro
  */
 class Build_Page
 {
@@ -65,6 +66,7 @@ class Build_Page
      * @param list<int> $created_media Attachments server-side code imported for this page, so the
      *                                 undo of the build deletes them too (wpmcp-pro#902). Never
      *                                 read from a tool call: an undo deletes what is listed here.
+     * @api pro
      */
     public function __construct(
         private readonly Kses_Safety $kses = new Kses_Safety(),
@@ -72,22 +74,36 @@ class Build_Page
     ) {
     }
 
-    /** Element count above which a one-shot page build is worth a warning (issue #137). */
+    /**
+     * Element count above which a one-shot page build is worth a warning (issue #137).
+     *
+     * @api pro
+     */
     public const LARGE_PAGE_ELEMENTS = 150;
 
     /**
      * The menu tool whose permission a spec.menu placement takes
      * (wpmcp-pro#328): build-page itself is registered on edit_posts, so the
      * placement asks the Registrar whether this caller could run this tool.
+     * @api pro
      */
     public const MENU_ABILITY = 'wpmcp/add-menu-item';
 
 
-    /** Filter that reports problems with a widget node's settings. */
+    /**
+     * Filter that reports problems with a widget node's settings.
+     *
+     * @api pro
+     */
     public const WIDGET_SETTINGS_FILTER = 'wpmcp_build_page_widget_settings_problems';
 
+    /** @api pro */
     public function handle(array $args): array
     {
+        $answer = Build_Page_Ability::answer($args);
+        if (null !== $answer) {
+            return $answer;
+        }
         $spec = Page_Spec::validate($args['spec'] ?? null);
 
         if ('elementor' === $spec['dialect'] && (bool) ($args['dry_run'] ?? false) && ! Gate::can_use('build-page-builder')) {

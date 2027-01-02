@@ -11789,61 +11789,6 @@
                 }
             }
         },
-        "WPMCP\\Tools\\Compose\\Build_Page_Ability": {
-            "kind": "class",
-            "constants": [
-                "FILTER"
-            ],
-            "methods": {
-                "extended": {
-                    "static": true,
-                    "params": [
-                        {
-                            "name": "ability",
-                            "type": "WPMCP\\MCP\\Ability"
-                        }
-                    ],
-                    "required": 1,
-                    "return": "WPMCP\\MCP\\Ability"
-                }
-            }
-        },
-        "WPMCP\\Tools\\Compose\\Page_Composers": {
-            "kind": "class",
-            "constants": [
-                "FILTER"
-            ],
-            "methods": {
-                "__construct": {
-                    "static": false,
-                    "params": [
-                        {
-                            "name": "composers",
-                            "type": "array"
-                        }
-                    ],
-                    "required": 1,
-                    "return": null
-                },
-                "for_dialect": {
-                    "static": false,
-                    "params": [
-                        {
-                            "name": "dialect",
-                            "type": "string"
-                        }
-                    ],
-                    "required": 1,
-                    "return": "?WPMCP\\Tools\\Compose\\Page_Composer"
-                },
-                "from_hooks": {
-                    "static": true,
-                    "params": [],
-                    "required": 0,
-                    "return": "WPMCP\\Tools\\Compose\\Page_Composers"
-                }
-            }
-        },
         "WPMCP\\Tools\\Compose\\Page_Spec": {
             "kind": "class",
             "constants": [
@@ -13647,6 +13592,75 @@
                     ],
                     "required": 1,
                     "return": "array"
+                }
+            }
+        },
+        "WPMCP\\Tools\\Elementor\\Elementor_Host": {
+            "kind": "class",
+            "constants": [],
+            "methods": {
+                "call": {
+                    "static": false,
+                    "params": [
+                        {
+                            "name": "object",
+                            "type": "?object"
+                        },
+                        {
+                            "name": "method",
+                            "type": "string"
+                        },
+                        {
+                            "name": "args",
+                            "type": "mixed",
+                            "variadic": true
+                        }
+                    ],
+                    "required": 2,
+                    "return": "mixed"
+                },
+                "installed_widget": {
+                    "static": false,
+                    "params": [
+                        {
+                            "name": "name",
+                            "type": "string"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "?object"
+                },
+                "plugin": {
+                    "static": false,
+                    "params": [],
+                    "required": 0,
+                    "return": "?object"
+                },
+                "service": {
+                    "static": false,
+                    "params": [
+                        {
+                            "name": "name",
+                            "type": "string"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "?object"
+                },
+                "text": {
+                    "static": false,
+                    "params": [
+                        {
+                            "name": "object",
+                            "type": "?object"
+                        },
+                        {
+                            "name": "method",
+                            "type": "string"
+                        }
+                    ],
+                    "required": 2,
+                    "return": "string"
                 }
             }
         },
