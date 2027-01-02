@@ -251,12 +251,11 @@ final class Output_Schemas
             $tool['outputSchema'] = $catalog[ $ability->name ] ?? self::OBJECT;
         }
 
-        $tool = Tool_Annotations::apply($tool, $ability);
         if ([] === ($tool['_meta'] ?? null)) {
             unset($tool['_meta']);
         }
 
-        return $tool;
+        return Tool_Annotations::apply($tool, $ability);
     }
 
     /**
