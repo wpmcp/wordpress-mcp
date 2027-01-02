@@ -605,7 +605,8 @@ final class Hidden_Meta_Guard
         return '' !== $wpdb->last_error || [] !== array_filter($stored, static fn (mixed $name): bool => is_string($name) && self::is_hidden($name));
     }
 
-    private static function is_hidden(string $key): bool
+    /** Whether the value of this meta key is kept from AI until a person opts in. */
+    public static function is_hidden(string $key): bool
     {
         $code = array_map('strtolower', array_merge([], ...array_values(Code_Posts::code_meta_keys())));
 

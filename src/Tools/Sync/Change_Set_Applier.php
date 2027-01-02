@@ -109,7 +109,7 @@ class Change_Set_Applier
      * Protected core keys that hold plain data, not code: a caller without
      * unfiltered_html still carries them, through the value checks.
      */
-    private const PLAIN_PROTECTED_META = [ '_thumbnail_id', '_wp_page_template', '_wp_attached_file', '_wp_attachment_metadata', '_wp_attachment_image_alt', '_wp_old_slug' ];
+    public const PLAIN_PROTECTED_META = [ '_thumbnail_id', '_wp_page_template', '_wp_attached_file', '_wp_attachment_metadata', '_wp_attachment_image_alt', '_wp_old_slug' ];
 
     /** @var list<array<string, string>> carried meta keys (wpmcp-pro#485, #487) and entries whose owning tool (wpmcp-pro#504, #507) this caller may not run */
     private array $refused = [];

@@ -17,6 +17,8 @@ if (! defined('ABSPATH')) {
  * bytes replaced by their size; include_objects=true adds the full
  * per-object data, and raw=true returns the artifact itself, verbatim, for
  * handing to apply-change-set on another site over the connect layer.
+ * Hidden post meta nobody opened is masked in the first and stops the
+ * second (Change_Set_Hidden_Meta).
  *
  * Read-only. Loading goes through Change_Set_Format::load_path(), which
  * delegates containment to Archive_Locator::resolve() (the single security
@@ -33,7 +35,12 @@ class Get_Change_Set
 
         Change_Set_Format::validate($set);
 
+        $hidden = Change_Set_Hidden_Meta::names($set);
         if (! empty($args['raw'])) {
+            if ([] !== $hidden) {
+                // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- a refusal for the AI client; the names come from meta keys and are not printed as HTML.
+                throw Change_Set_Hidden_Meta::refusal($hidden);
+            }
             return ['file' => $real, 'change_set' => $set];
         }
 
@@ -57,7 +64,10 @@ class Get_Change_Set
         ];
 
         if (! empty($args['include_objects'])) {
-            $summary['objects_full'] = $objects;
+            $summary['objects_full'] = Change_Set_Hidden_Meta::mask($objects);
+            if ([] !== $hidden) {
+                $summary['hidden_fields'] = Change_Set_Hidden_Meta::note($hidden);
+            }
         }
 
         return $summary;

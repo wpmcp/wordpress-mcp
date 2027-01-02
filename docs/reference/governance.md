@@ -45,7 +45,7 @@ The list covers the post meta tools only. The read-only `query` tool, where the 
 - a plain lookup by name of fields that are not hidden, also joined to posts: `SELECT p.ID, m.meta_value FROM wp_posts p JOIN wp_postmeta m ON m.post_id = p.ID WHERE m.meta_key = 'subtitle'`
 - field names, counts and `EXISTS (SELECT 1 ...)` that leave `meta_value` out
 
-To let AI read every hidden field through the database tools, a site administrator switches on the group "Database tools: let AI read the values of every hidden field of posts" under **WPMCP > Opt-in operations**, or a developer returns true from the `wpmcp_enable_query_hidden_meta` filter. It is off by default, AI cannot switch it on, and it also opens fields the list above can never open. `update-rows`, `delete-rows` and the search and replace dry run hide the same values in what they show.
+To let AI read every hidden field through the database and change set tools, a site administrator switches on the group "Database and change set tools: let AI read the values of every hidden field of posts" under **WPMCP > Opt-in operations**, or a developer returns true from the `wpmcp_enable_query_hidden_meta` filter. It is off by default, AI cannot switch it on, and it also opens fields the list above can never open. `update-rows`, `delete-rows` and the search and replace dry run hide the same values in what they show. `get-change-set` masks them with `include_objects`, and refuses `raw` while the change set carries one; featured images, page layouts and fields you opened are not affected.
 
 ## Compact tool surface
 
