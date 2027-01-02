@@ -419,9 +419,15 @@ class Database_Guard
      * @return bool|\WP_Error
      * @api pro
      */
-    public static function guard_user_table_read(string $sql, ?Sql_Reach $reach = null): bool|\WP_Error
+    public static function guard_user_table_read(string $sql)
     {
-        $reach ??= Sql_Reach::of($sql);
+        return self::check_user_table_read(Sql_Reach::of($sql));
+    }
+
+    /** guard_user_table_read() for a statement that was already looked up. */
+    public static function check_user_table_read(Sql_Reach $reach): bool|\WP_Error
+    {
+        $sql = $reach->sql;
         if ($reach->is_known && [] === $reach->tables('users', 'usermeta') && ! $reach->any([ self::class, 'sql_mentions_user_tables' ])) {
             return false;
         }
@@ -896,8 +902,19 @@ class Database_Guard
      * @return true|\WP_Error
      * @api pro
      */
-    public static function guard_query_scope(string $sql, ?Sql_Reach $reach = null): bool|\WP_Error
+    public static function guard_query_scope(string $sql)
     {
+        return self::check_query_scope(Sql_Reach::of($sql));
+    }
+
+    /**
+     * guard_query_scope() for a statement that was already looked up.
+     *
+     * @return true|\WP_Error
+     */
+    public static function check_query_scope(Sql_Reach $reach): bool|\WP_Error
+    {
+        $sql = $reach->sql;
         if (! self::scope_restricted()) {
             return true;
         }
@@ -910,7 +927,6 @@ class Database_Guard
             );
         }
 
-        $reach     ??= Sql_Reach::of($sql);
         $identifiers = [];
         foreach ([ $sql, ...$reach->stored ] as $text) {
             $named = self::sql_identifiers($text);
@@ -1161,9 +1177,18 @@ class Database_Guard
      * @return true|\WP_Error
      * @api pro
      */
-    public static function guard_internal_store_read(string $sql, ?Sql_Reach $reach = null): bool|\WP_Error
+    public static function guard_internal_store_read(string $sql)
     {
-        $reach ??= Sql_Reach::of($sql);
+        return self::check_internal_store_read(Sql_Reach::of($sql));
+    }
+
+    /**
+     * guard_internal_store_read() for a statement that was already looked up.
+     *
+     * @return true|\WP_Error
+     */
+    public static function check_internal_store_read(Sql_Reach $reach): bool|\WP_Error
+    {
         if ($reach->is_known && [] === $reach->tables('ledger') && ! $reach->any(static fn (string $text): bool => self::names_internal_store($text))) {
             return true;
         }
@@ -1216,9 +1241,19 @@ class Database_Guard
      * @return true|\WP_Error
      * @api pro
      */
-    public static function guard_option_value_read(string $sql, ?Sql_Reach $reach = null): bool|\WP_Error
+    public static function guard_option_value_read(string $sql)
     {
-        $reach ??= Sql_Reach::of($sql);
+        return self::check_option_value_read(Sql_Reach::of($sql));
+    }
+
+    /**
+     * guard_option_value_read() for a statement that was already looked up.
+     *
+     * @return true|\WP_Error
+     */
+    public static function check_option_value_read(Sql_Reach $reach): bool|\WP_Error
+    {
+        $sql = $reach->sql;
         $copies  = array_keys($reach->tables('options'));
         $reads   = false;
         foreach ([false, true] as $no_backslash_escapes) {

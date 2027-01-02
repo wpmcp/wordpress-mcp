@@ -48,13 +48,13 @@ class Query
             throw new \RuntimeException('The query did not run: it could not be read, or it uses a database view or function whose definition cannot be checked.');
         }
 
-        $user_table_read = Database_Guard::guard_user_table_read($sql, $reach);
+        $user_table_read = Database_Guard::check_user_table_read($reach);
         if (is_wp_error($user_table_read)) {
             throw new \RuntimeException(esc_html($user_table_read->get_error_message()));
         }
 
         // WPMCP's snapshot ledger holds raw undo copies (issue #550).
-        $store_read = Database_Guard::guard_internal_store_read($sql, $reach);
+        $store_read = Database_Guard::check_internal_store_read($reach);
         if (is_wp_error($store_read)) {
             throw new \RuntimeException(esc_html($store_read->get_error_message()));
         }
@@ -64,7 +64,7 @@ class Query
 
         // Multisite: a caller without network rights stays inside the
         // current site's tables (issue #526).
-        $scope = Database_Guard::guard_query_scope($sql, $reach);
+        $scope = Database_Guard::check_query_scope($reach);
         if (is_wp_error($scope)) {
             throw new \RuntimeException(esc_html($scope->get_error_message()));
         }
@@ -72,7 +72,7 @@ class Query
         // Option values only through a plain lookup of named, readable
         // options: the live gateway settings row cannot be masked at rest,
         // and a SQL transform defeats the result mask (issue #621).
-        $option_read = Database_Guard::guard_option_value_read($sql, $reach);
+        $option_read = Database_Guard::check_option_value_read($reach);
         if (is_wp_error($option_read)) {
             throw new \RuntimeException(esc_html($option_read->get_error_message()));
         }
