@@ -638,6 +638,7 @@ return [
         'src/Tools/Database/Update_Rows.php',
         'src/Tools/Database/Delete_Rows.php',
         'src/Tools/Database/Hidden_Meta_Guard.php',
+        'src/Tools/Database/Hidden_Meta_Tables.php',
         'src/Tools/Filesystem/Read_File.php',
         'src/Tools/Filesystem/List_Directory.php',
         'src/Tools/Filesystem/Search_Files.php',

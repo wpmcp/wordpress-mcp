@@ -15,7 +15,8 @@ if (! defined('ABSPATH')) {
  * Database_Guard::guard_user_table_read() (credential and session data),
  * and reads of WPMCP's snapshot ledger by
  * Database_Guard::guard_internal_store_read() (raw undo copies).
- * Values of hidden post meta are refused by Hidden_Meta_Guard unless a
+ * Option values read through a database view or stored function are refused,
+ * and values of hidden meta are refused by Hidden_Meta_Guard unless a
  * site administrator opted in.
  * On multisite, a caller without manage_network_options may only reference
  * the current site's tables (Database_Guard::guard_query_scope()). For the
@@ -69,8 +70,8 @@ class Query
             throw new \RuntimeException(esc_html($option_read->get_error_message()));
         }
 
-        // Hidden post meta stays closed unless a person opted in
-        // (wpmcp-pro#1176).
+        // Hidden post, order, term and comment meta stays closed unless a
+        // person opted in (wpmcp-pro#1176, #1185).
         Hidden_Meta_Guard::assert_query_allowed($sql);
 
         global $wpdb;

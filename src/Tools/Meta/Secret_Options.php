@@ -145,6 +145,48 @@ final class Secret_Options
     }
 
     /**
+     * Whether the name alone says that the option holds a credential: a
+     * registered option, a WooCommerce settings option (any of them can be a
+     * payment gateway's, also of a gateway that is not active now) or a name
+     * the option tools refuse because it is a secret.
+     */
+    public static function is_credential_name(string $name): bool
+    {
+        return 1 === preg_match('/^woocommerce_.+_settings$/i', $name) || self::is_registered($name) || Option_Guard::is_secret_name($name);
+    }
+
+    /**
+     * The options stored in $table that hold a credential, by their name or by
+     * a key inside their value, for a tool that has to leave their rows out
+     * of its query (wpmcp-pro#1187).
+     *
+     * @param string $table A validated table with option_name and option_value.
+     * @return list<string>
+     */
+    public static function stored_credential_names(string $table): array
+    {
+        /** @var \wpdb $wpdb */
+        global $wpdb;
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the live names decide which rows stay closed.
+        $names = array_filter($wpdb->get_col($wpdb->prepare('SELECT DISTINCT BINARY option_name FROM %i', $table)), 'is_string');
+        $found = array_filter($names, [ self::class, 'is_credential_name' ]);
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- as above, for the values that may hold a key KEY_PATTERN names.
+        $rows = $wpdb->get_results($wpdb->prepare('SELECT BINARY option_name AS name, option_value AS value FROM %i WHERE LOWER(option_value) REGEXP %s', $table, trim(self::KEY_PATTERN, '/i')), ARRAY_A);
+        if (! is_array($rows) || '' !== $wpdb->last_error) {
+            return array_values($names); // The values could not be checked, so every option stays closed.
+        }
+        foreach ($rows as $row) {
+            [ 'name' => $name, 'value' => $value ] = $row;
+            if (is_string($name) && is_string($value) && self::mask_registered($name, $value) !== $value) {
+                $found[] = $name;
+            }
+        }
+
+        return array_values(array_unique($found));
+    }
+
+    /**
      * The registry: option name (or a "/regex/" for a family of names) to
      * true (the whole value is a credential) or a list of credential key
      * names and dotted paths inside the option array. Extend it with the

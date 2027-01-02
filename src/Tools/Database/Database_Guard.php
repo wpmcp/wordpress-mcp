@@ -1194,7 +1194,8 @@ class Database_Guard
      * gateway settings option (woocommerce_*_settings). Anything else that
      * reads option_value is refused; queries that never read it (names,
      * counts) are untouched. SQL the lexer cannot read in every mode is
-     * treated as reading it (fail closed).
+     * treated as reading it (fail closed). Database views and stored
+     * functions are followed (Stored_Sql, wpmcp-pro#1184).
      *
      * @return true|\WP_Error
      * @api pro
@@ -1211,6 +1212,16 @@ class Database_Guard
                 }
                 $reads = $reads || self::tokens_read_option_value($tokens);
             }
+        }
+
+        // Every statement, plain lookup or not: the column list can call a function.
+        $stored = Stored_Sql::reached_by($sql);
+        if (null === $stored || [] !== array_filter($stored, [ self::class, 'stored_sql_reads_option_value' ])) {
+            return new \WP_Error(
+                'option_value_read_blocked',
+                'The query did not run: it uses a database view or function that can read option values, or whose definition '
+                . 'cannot be checked. Use get-option, which masks credentials, or look the option up by name in the options table itself.'
+            );
         }
 
         if (! $reads || self::is_plain_option_lookup($sql)) {
@@ -1281,6 +1292,17 @@ class Database_Guard
             }
         }
         return false;
+    }
+
+    /** Whether a view or routine definition can read option values. A function that names the table at all counts. */
+    private static function stored_sql_reads_option_value(string $text): bool
+    {
+        if (self::reads_option_value($text)) {
+            return true;
+        }
+        $tables = array_filter(self::sql_identifiers($text) ?? [], static fn (string $name): bool => self::is_options_table($name) || self::is_sitemeta_table($name));
+
+        return [] !== $tables && false !== stripos($text, 'return');
     }
 
     /** @param array<int, array{0: string, 1: string}> $tokens */
@@ -1388,11 +1410,9 @@ class Database_Guard
 
         preg_match_all("/'([^']*)'/", (string) ($m['one'] ?? '') . (string) ($m['list'] ?? ''), $names);
         foreach ($names[1] as $option) {
-            $gateway = function_exists('WC') && null !== Gateway_Secrets::gateway_for_option($option);
             // A registered credential option (issue #865) is read through
             // get-option, which masks it; a value-only select would not.
-            $secret = \WPMCP\Tools\Meta\Option_Guard::is_denylisted($option) || $gateway || Secret_Options::is_registered($option);
-            if ($secret || 1 === preg_match('/^woocommerce_.+_settings$/i', $option)) {
+            if (Option_Guard::is_denylisted($option) || Secret_Options::is_credential_name($option)) {
                 return false;
             }
             if ($transforms && self::transform_may_leak($m['table'], $option)) {

@@ -42,11 +42,12 @@ posts they describe. The site looks fine and is quietly wrong.
   password-reset keys are never legitimate context for a task; the user tools
   exist and already exclude them.
 
-- Hidden post meta (names that start with an underscore, such as `_price`,
-  `_sku`, `_stock` or `_thumbnail_id`) is not readable through `wpmcp/query`
-  unless a person opted in. Use the product, SEO, media and page builder tools
-  for those, or `wpmcp/get-post-meta` for a field a person opened. Other fields
-  work in a plain lookup: `WHERE m.meta_key = 'subtitle'`.
+- Hidden meta of posts, orders, order items, terms and comments (names that
+  start with an underscore, such as `_price`, `_sku`, `_stock`, `_line_total` or
+  `_thumbnail_id`) is not readable through `wpmcp/query` unless a person opted
+  in. Use the order, sales report, product, term, comment, SEO, media and page
+  builder tools for those, or `wpmcp/get-post-meta` for a field a person opened.
+  Other fields work in a plain lookup: `WHERE m.meta_key = 'subtitle'`.
 
 ## Writes
 

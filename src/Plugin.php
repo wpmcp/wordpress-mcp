@@ -2551,7 +2551,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/query',
             'free',
-            'Run a read-only SQL query (SELECT/SHOW/DESCRIBE/EXPLAIN/WITH). Writes, DDL, stacked statements and file-access SQL are rejected. users/usermeta (wpmcp_db_allow_user_table_reads) and hidden post meta values are blocked until a person opts in. Capped',
+            'Run a read-only SQL query (SELECT/SHOW/DESCRIBE/EXPLAIN/WITH). Writes, DDL, stacked statements and file-access SQL are rejected. users/usermeta (wpmcp_db_allow_user_table_reads) and hidden meta values are blocked until a person opts in. Capped',
             [
                 'type'       => 'object',
                 'properties' => [
