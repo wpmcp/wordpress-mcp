@@ -68,27 +68,29 @@ final class Hidden_Meta_Guard
     }
 
     /** @throws Opt_In_Required When $sql could read a hidden value and nobody opted in. */
-    public static function assert_query_allowed(string $sql): void
+    public static function assert_query_allowed(string $sql, ?Sql_Reach $reach = null): void
     {
         if (self::is_enabled()) {
             return;
         }
-        $stored = Stored_Sql::reached_by($sql);
-        if (null === $stored || [] !== array_filter($stored, [ self::class, 'stored_sql_reads_values' ])) {
-            $kinds = self::kinds_in($sql, ...($stored ?? []));
+        $reach ??= Sql_Reach::of($sql);
+        $copies  = $reach->tables(...Hidden_Meta_Tables::kinds());
+        $reads   = static fn (string $text): bool => self::stored_sql_reads_values($text, $copies);
+        if (! $reach->is_known || [] !== array_filter($reach->stored, $reads)) {
+            $kinds = self::kinds_in($copies, $sql, ...$reach->stored);
             self::refuse('The query did not run: it uses a database view or function that can read hidden %s fields (names that start with an underscore), or whose definition cannot be checked.', $kinds);
         }
-        if (! self::reads_values($sql)) {
+        if (! self::reads_values($sql, $copies)) {
             return;
         }
         $names = self::looked_up_names($sql);
-        if (null === $names) {
-            $kinds = self::kinds_in($sql);
+        if (null === $names || [] !== array_filter(array_keys($copies), static fn (string $name): bool => ! Hidden_Meta_Tables::is_site_table($name))) {
+            $kinds = self::kinds_in($copies, $sql);
             self::refuse('The query did not run: it could read or reveal the values of hidden %s fields (names that start with an underscore).', $kinds);
         }
         foreach ($names as $table => $keys) {
             if (self::any_hidden($table, $keys)) {
-                $kinds = self::kinds_in($table);
+                $kinds = self::kinds_in([], $table);
                 self::refuse('The query did not run: it reads the value of a hidden %s field (a name that starts with an underscore, or a field that holds code).', $kinds);
             }
         }
@@ -108,26 +110,31 @@ final class Hidden_Meta_Guard
     /**
      * The kinds of meta table these statements name.
      *
+     * @param array<string, string> $copies Lower case table name => kind, for tables known by their columns.
      * @return list<string>
      */
-    private static function kinds_in(string ...$statements): array
+    private static function kinds_in(array $copies, string ...$statements): array
     {
         $names = array_merge(...array_map(static fn (string $sql): array => Database_Guard::sql_identifiers($sql) ?? [ $sql ], array_values($statements)));
 
-        return array_values(array_unique(array_filter(array_map([ Hidden_Meta_Tables::class, 'kind_of' ], $names), 'is_string')));
+        return array_values(array_unique(array_filter(array_map(static fn (string $name): ?string => $copies[ $name ] ?? Hidden_Meta_Tables::kind_of($name), $names), 'is_string')));
     }
 
     // ------------------------------------------------------------------
     // Can this SQL read a value?
     // ------------------------------------------------------------------
 
-    /** Judged under every way the server could split the text, like the option guard. */
-    private static function reads_values(string $sql): bool
+    /**
+     * Judged under every way the server could split the text, like the option guard.
+     *
+     * @param array<string, string> $copies
+     */
+    private static function reads_values(string $sql, array $copies): bool
     {
         foreach ([ false, true ] as $no_backslash_escapes) {
             foreach ([ true, false ] as $strict_double_dash) {
                 $tokens = Database_Guard::lex_tokens($sql, $no_backslash_escapes, $strict_double_dash);
-                if (null === $tokens ? Hidden_Meta_Tables::is_meta_table($sql) : self::tokens_read_values($tokens)) {
+                if (null === $tokens ? [] !== $copies || Hidden_Meta_Tables::is_meta_table($sql) : self::tokens_read_values($tokens, $copies)) {
                     return true;
                 }
             }
@@ -136,8 +143,11 @@ final class Hidden_Meta_Guard
         return false;
     }
 
-    /** @param array<int, array{0: string, 1: string}> $tokens */
-    private static function tokens_read_values(array $tokens): bool
+    /**
+     * @param array<int, array{0: string, 1: string}> $tokens
+     * @param array<string, string>                   $copies
+     */
+    private static function tokens_read_values(array $tokens, array $copies): bool
     {
         $words = [];
         foreach ($tokens as [ $type, $value ]) {
@@ -152,7 +162,7 @@ final class Hidden_Meta_Guard
         if ([] !== array_intersect($words, $warnings) || [] !== array_intersect($words, self::VALUE_SAMPLES)) {
             return true;
         }
-        if ([] === array_filter($words, [ Hidden_Meta_Tables::class, 'is_meta_table' ]) || Stored_Sql::only_describes($tokens)) {
+        if ([] === array_filter($words, static fn (string $word): bool => isset($copies[ $word ]) || Hidden_Meta_Tables::is_meta_table($word)) || Stored_Sql::only_describes($tokens)) {
             return false;
         }
         if (in_array('meta_value', $words, true)) {
@@ -163,7 +173,7 @@ final class Hidden_Meta_Guard
             if ('id' === $type && 1 === preg_match('/[\x80-\xFF]/', $value)) {
                 return true;
             }
-            if (Database_Guard::reads_unnamed_columns($code, $i) || (Database_Guard::is_wildcard($code, $i) && ! self::is_parent_wildcard($code, $i))) {
+            if (Database_Guard::reads_unnamed_columns($code, $i) || (Database_Guard::is_wildcard($code, $i) && ! Sql_Wildcards::only_from($code, $i, [ Hidden_Meta_Tables::class, 'is_parent_table' ]))) {
                 return true;
             }
         }
@@ -172,40 +182,13 @@ final class Hidden_Meta_Guard
     }
 
     /**
-     * Whether the star at $i is p.* where p can only be a table that holds no
-     * meta values, such as posts: each place that does not use p as a
-     * qualifier is "<posts> p" or "<posts> AS p", or that table itself in a
-     * FROM or JOIN.
+     * Whether a view or routine definition can read values. A function that names the table at all counts.
      *
-     * @param list<array{0: string, 1: string}> $code
+     * @param array<string, string> $copies
      */
-    private static function is_parent_wildcard(array $code, int $i): bool
+    private static function stored_sql_reads_values(string $text, array $copies): bool
     {
-        if ($i < 2 || [ 'p', '.' ] !== $code[ $i - 1 ] || 'id' !== $code[ $i - 2 ][0]) {
-            return false;
-        }
-        $name  = $code[ $i - 2 ][1];
-        $bound = false;
-        foreach ($code as $at => $token) {
-            if ([ 'id', $name ] !== $token || [ 'p', '.' ] === ($code[ $at + 1 ] ?? null)) {
-                continue;
-            }
-            $before = $code[ $at - 1 ] ?? null;
-            $before = [ 'id', 'as' ] === $before ? ($code[ $at - 2 ] ?? null) : $before;
-            $table  = Hidden_Meta_Tables::is_parent_table($name) && in_array($before, [ [ 'id', 'from' ], [ 'id', 'join' ] ], true);
-            if (! $table && ('id' !== ($before[0] ?? '') || ! Hidden_Meta_Tables::is_parent_table($before[1]))) {
-                return false;
-            }
-            $bound = true;
-        }
-
-        return $bound;
-    }
-
-    /** Whether a view or routine definition can read values. A function that names the table at all counts. */
-    private static function stored_sql_reads_values(string $text): bool
-    {
-        return self::reads_values($text) || (false !== stripos($text, 'return') && Hidden_Meta_Tables::is_meta_table($text));
+        return self::reads_values($text, $copies) || (false !== stripos($text, 'return') && Hidden_Meta_Tables::is_meta_table($text));
     }
 
     // ------------------------------------------------------------------
@@ -528,6 +511,14 @@ final class Hidden_Meta_Guard
     // Rows other database tools show
     // ------------------------------------------------------------------
 
+    /** The kind of meta a validated table holds, known by its name or its columns, or null. */
+    private static function kind_of(string $table): ?string
+    {
+        $kind = Hidden_Meta_Tables::kind_of($table) ?? Table_Copies::kind_of($table);
+
+        return in_array($kind, Hidden_Meta_Tables::kinds(), true) ? $kind : null;
+    }
+
     /**
      * Whether the value of $row of $table must not be shown.
      *
@@ -535,9 +526,12 @@ final class Hidden_Meta_Guard
      */
     public static function hides_row(string $table, array $row): bool
     {
-        $kind = Hidden_Meta_Tables::kind_of($table);
+        return is_string($row['meta_key'] ?? null) && ! self::is_enabled() && self::hides_key(self::kind_of($table), $row['meta_key']);
+    }
 
-        return null !== $kind && is_string($row['meta_key'] ?? null) && self::is_hidden($row['meta_key'], $kind) && ! self::is_enabled();
+    private static function hides_key(?string $kind, mixed $key): bool
+    {
+        return null !== $kind && is_string($key) && self::is_hidden($key, $kind);
     }
 
     /**
@@ -550,7 +544,7 @@ final class Hidden_Meta_Guard
         /** @var \wpdb $wpdb */
         global $wpdb;
 
-        $kind = Hidden_Meta_Tables::kind_of($table);
+        $kind = self::kind_of($table);
         if (null === $kind || self::is_enabled()) {
             return [];
         }
@@ -568,8 +562,9 @@ final class Hidden_Meta_Guard
      */
     public static function mask_rows(string $table, array $rows): array
     {
+        $kind = self::is_enabled() ? null : self::kind_of($table);
         foreach ($rows as $index => $row) {
-            if (is_array($row) && array_key_exists('meta_value', $row) && self::hides_row($table, $row)) {
+            if (is_array($row) && array_key_exists('meta_value', $row) && self::hides_key($kind, $row['meta_key'] ?? null)) {
                 $row['meta_value'] = self::MASK; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- masks a fetched row, not a meta query.
                 $rows[ $index ]    = $row;
             }
@@ -591,7 +586,7 @@ final class Hidden_Meta_Guard
      */
     public static function assert_row_write_allowed(string $table, array $where, array $data, array $rows): void
     {
-        $kind = Hidden_Meta_Tables::kind_of($table);
+        $kind = self::kind_of($table);
         if (null === $kind || self::is_enabled()) {
             return;
         }
@@ -607,7 +602,7 @@ final class Hidden_Meta_Guard
         if (null === $new || $open) {
             return;
         }
-        $hidden = array_filter($rows, static fn (mixed $row): bool => is_array($row) && ($row['meta_key'] ?? null) !== $new && self::hides_row($table, $row));
+        $hidden = array_filter($rows, static fn (mixed $row): bool => is_array($row) && ($row['meta_key'] ?? null) !== $new && self::hides_key($kind, $row['meta_key'] ?? null));
         if ([] !== $hidden || count($rows) >= Database_Guard::BEFORE_IMAGE_CAP) {
             self::refuse('Nothing was written: renaming a hidden %s field could open its value through a tool that shows the new name.', [ $kind ]);
         }

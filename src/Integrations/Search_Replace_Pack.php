@@ -16,6 +16,8 @@ use WPMCP\Tools\Content\Content_Guard;
 use WPMCP\Tools\CustomCode\Custom_Js_Guard;
 use WPMCP\Tools\Database\Database_Guard;
 use WPMCP\Tools\Database\Hidden_Meta_Guard;
+use WPMCP\Tools\Database\Personal_Order_Columns;
+use WPMCP\Tools\Database\Table_Copies;
 use WPMCP\Tools\Meta\Secret_Options;
 
 if (! defined('ABSPATH')) {
@@ -283,15 +285,15 @@ final class Search_Replace_Pack
         if (is_wp_error($table)) {
             return self::refusal('unknown_table', sprintf('"%s" is not a table on this site.', $name), [ 'table' => $name ]);
         }
-        $why = self::unwritable_reason((string) $table);
+        $why = self::unwritable_reason((string) $table, Table_Copies::kind_of((string) $table));
         if (null === $why) {
             return null;
         }
         return self::refusal('table_refused', sprintf('Refusing to search and replace in "%s": %s.', $table, $why), [ 'table' => (string) $table ]);
     }
 
-    /** Why a run may not write a resolved table, or null. */
-    private static function unwritable_reason(string $table): ?string
+    /** Why a run may not write a resolved table, or null. $kind is what Table_Copies takes it for. */
+    private static function unwritable_reason(string $table, ?string $kind): ?string
     {
         global $wpdb;
 
@@ -308,6 +310,10 @@ final class Search_Replace_Pack
         }
         if (Database_Guard::is_protected($table)) {
             return 'it is protected (users, user meta and network options are never rewritten)';
+        }
+        $live = in_array(strtolower($table), [ strtolower((string) $wpdb->users), strtolower((string) $wpdb->usermeta) ], true);
+        if (! $live && in_array($kind, [ 'users', 'usermeta', 'ledger' ], true)) {
+            return 'it is a copy of the users, usermeta or snapshot ledger table, which hold credentials';
         }
         if (Database_Guard::is_code_snippets_table($table) && ! Php_Snippet_Guard::is_enabled()) {
             return 'it holds Code Snippets code the site runs, and PHP execution is off (WPMCP_ALLOW_PHP_EXEC or the wpmcp_allow_php_exec filter)';
@@ -409,9 +415,10 @@ final class Search_Replace_Pack
         $page   = array_slice($matched, $offset, self::max_listed_tables());
 
         $tables = [];
+        $kinds  = Table_Copies::kinds_of(array_map(static fn (array $row): string => Typed::str($row['Name'] ?? ''), $page));
         foreach ($page as $row) {
             $name = Typed::str($row['Name'] ?? '');
-            $why  = self::unwritable_reason($name);
+            $why  = self::unwritable_reason($name, $kinds[ strtolower($name) ] ?? null);
             $item = [
                 'name'          => $name,
                 'rows_estimate' => Typed::int($row['Rows'] ?? 0),
@@ -534,8 +541,9 @@ final class Search_Replace_Pack
         foreach ((array) $args['tables'] as $name) {
             $table   = (string) Database_Guard::scoped_table((string) $name);
             $pk      = Database_Guard::primary_key($table);
-            $columns = self::text_columns($table, $pk);
-            $report  = [ 'table' => $table, 'primary_key' => $pk, 'rows' => [], 'matches' => 0, 'skipped' => [], 'excluded' => 0, 'holds_options' => self::holds_options($columns) ];
+            $closed  = Personal_Order_Columns::closed_columns($table);
+            $columns = array_values(array_filter(self::text_columns($table, $pk), static fn (string $column): bool => ! in_array(strtolower($column), $closed, true)));
+            $report  = [ 'table' => $table, 'primary_key' => $pk, 'rows' => [], 'matches' => 0, 'skipped' => [], 'excluded' => 0, 'holds_options' => self::holds_options($columns), 'holds_personal' => [] !== $closed ];
 
             $budget = $limit - $out['rows'];
             $found  = [] === $columns ? [] : self::candidate_rows($table, $columns, $search, $budget + 1);
@@ -665,6 +673,9 @@ final class Search_Replace_Pack
         }
         // The same for options that hold a credential (wpmcp-pro#1187).
         $secret = self::holds_options($columns) ? self::closed_options($table) : [];
+        if (null === $secret) {
+            return []; // Which options are secret is not known, so none is searched.
+        }
         if ([] !== $secret) {
             $where .= ' AND BINARY option_name NOT IN (' . implode(', ', array_fill(0, count($secret), '%s')) . ')';
             array_push($values, ...$secret);
@@ -696,11 +707,12 @@ final class Search_Replace_Pack
 
     /**
      * The options of $table that are not searched: those that hold a
-     * credential, and WPMCP's own, which a run never changes anyway.
+     * credential, and WPMCP's own, which a run never changes anyway. Null when
+     * the database does not tell.
      *
-     * @return list<string>
+     * @return list<string>|null
      */
-    private static function closed_options(string $table): array
+    private static function closed_options(string $table): ?array
     {
         /** @var \wpdb $wpdb */
         global $wpdb;
@@ -709,7 +721,9 @@ final class Search_Replace_Pack
         $names = array_filter($wpdb->get_col($wpdb->prepare('SELECT DISTINCT BINARY option_name FROM %i', $table)), 'is_string');
         $own   = array_filter($names, static fn (string $name): bool => 1 === preg_match(self::OWN_OPTION_PATTERN, $name));
 
-        return array_values(array_unique(array_merge(Secret_Options::stored_credential_names($table), $own)));
+        $closed = Secret_Options::stored_credential_names($table);
+
+        return null === $closed ? null : array_values(array_unique(array_merge($closed, $own)));
     }
 
     /** Whether a row is one a run never rewrites (salts, keys, WPMCP's own data). */
@@ -801,7 +815,7 @@ final class Search_Replace_Pack
      * words whatever they hold, so they confirm no guess.
      *
      * @param array<string, mixed> $scan
-     * @return array{hidden_fields?: string, secret_options?: string}
+     * @return array{hidden_fields?: string, secret_options?: string, personal_fields?: string}
      */
     private static function hidden_note(array $scan): array
     {
@@ -814,6 +828,9 @@ final class Search_Replace_Pack
         }
         if (in_array(true, array_column($reports, 'holds_options'), true)) {
             $notes['secret_options'] = 'Options that hold passwords, keys or tokens, and the settings of WPMCP itself, were not searched and a run does not change them, whatever else they hold. This cannot be switched on. For a new site address use rewrite-site-urls.';
+        }
+        if (in_array(true, array_column($reports, 'holds_personal'), true)) {
+            $notes['personal_fields'] = 'Customer names, emails, addresses, notes and IP addresses in the WooCommerce order tables were not searched and a run does not change them. A site administrator can switch them on under WPMCP > Opt-in operations (' . Hidden_Meta_Guard::FILTER . ').';
         }
 
         return $notes;

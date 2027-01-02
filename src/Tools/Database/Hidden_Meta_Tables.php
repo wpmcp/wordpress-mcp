@@ -66,6 +66,12 @@ final class Hidden_Meta_Tables
         ],
     ];
 
+    /** @return list<string> */
+    public static function kinds(): array
+    {
+        return array_keys(self::KINDS);
+    }
+
     /** The kind of meta $name holds, or null. Copies such as wp_postmeta_backup count as well. */
     public static function kind_of(string $name): ?string
     {

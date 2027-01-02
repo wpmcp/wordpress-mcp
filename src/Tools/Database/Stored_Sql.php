@@ -11,7 +11,8 @@ if (! defined('ABSPATH')) {
 /**
  * Finds the SQL a statement runs through database views and stored functions,
  * so that the guards of the query tool judge that as well: hidden meta
- * (wpmcp-pro#1176) and option values (wpmcp-pro#1184).
+ * (wpmcp-pro#1176), option values (wpmcp-pro#1184), the users tables, the
+ * snapshot ledger and the network scope (wpmcp-pro#1192).
  */
 final class Stored_Sql
 {
@@ -35,6 +36,9 @@ final class Stored_Sql
         $own    = constant('DB_NAME');
         $own    = is_string($own) ? $own : '';
         $bodies = self::definitions($own);
+        if (null === $bodies) {
+            return null;
+        }
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the live schema list; a view may sit in, or read from, another database.
         $schemas = array_diff(array_filter($wpdb->get_col('SHOW DATABASES'), 'is_string'), [ $own ], Database_Guard::SYSTEM_SCHEMAS);
         $queue   = [ $sql ];
@@ -46,7 +50,11 @@ final class Stored_Sql
             }
             foreach ($schemas as $at => $schema) {
                 if (in_array(strtolower($schema), $identifiers, true)) {
-                    foreach (self::definitions($schema) as $name => $texts) {
+                    $more = self::definitions($schema);
+                    if (null === $more) {
+                        return null;
+                    }
+                    foreach ($more as $name => $texts) {
                         $bodies[ $name ] = array_merge($bodies[ $name ] ?? [], $texts);
                     }
                     unset($schemas[ $at ]);
@@ -63,6 +71,16 @@ final class Stored_Sql
         }
 
         return $reached;
+    }
+
+    /** Whether a validated table name of this site's database is a view. */
+    public static function is_view(string $table): bool
+    {
+        /** @var \wpdb $wpdb */
+        global $wpdb;
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the live schema, asked right before a write.
+        return 'VIEW' === $wpdb->get_var($wpdb->prepare('SELECT TABLE_TYPE FROM information_schema.TABLES WHERE TABLE_SCHEMA = %s AND TABLE_NAME = %s', constant('DB_NAME'), $table));
     }
 
     /**
@@ -88,11 +106,12 @@ final class Stored_Sql
     /**
      * The views and routines of one database: 'n:' and the lower case name
      * (so that no name becomes a numeric key) => definitions
-     * ('' for one the database user may not see).
+     * ('' for one the database user may not see). Null when the server does
+     * not list them.
      *
-     * @return array<string, list<string>>
+     * @return array<string, list<string>>|null
      */
-    private static function definitions(string $schema): array
+    private static function definitions(string $schema): ?array
     {
         /** @var \wpdb $wpdb */
         global $wpdb;
@@ -104,8 +123,12 @@ final class Stored_Sql
         ];
         foreach ($lists as $list) {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- prepared above; a cached list could miss a new view.
-            foreach ((array) $wpdb->get_results($list, ARRAY_A) as $row) {
-                if (is_string($row['name'] ?? null)) {
+            $rows = $wpdb->get_results($list, ARRAY_A);
+            if (! is_array($rows) || '' !== $wpdb->last_error) {
+                return null;
+            }
+            foreach ($rows as $row) {
+                if (is_array($row) && is_string($row['name'] ?? null)) {
                     $bodies[ 'n:' . strtolower($row['name']) ][] = is_string($row['body'] ?? null) ? $row['body'] : '';
                 }
             }
