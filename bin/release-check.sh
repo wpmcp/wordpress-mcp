@@ -7,11 +7,15 @@
 # pro/internal-docs/docs/release-checklist.md),
 # section "Every release at a glance"; keep the two in step.
 #
-#   bin/release-check.sh <new-version> [--old=<version>] [--published]
+#   bin/release-check.sh <new-version> [--old=<version>] [--zips=<dir>] [--published]
 #
 # <new-version>   the version being released, X.Y.Z
 # --old=<v>       the version it replaces; default: the highest v* tag below
 #                 <new-version>
+# --zips=<dir>    also read the built *-<new-version>.zip files in <dir> and
+#                 fail when the change list in one names a tool or operation
+#                 that zip does not have (bin/check-edition-changelog.php);
+#                 run it on the built zips, before the gate
 # --published     also check what only exists after publishing: the GitHub
 #                 releases (plugin and WooCommerce mirror), the MCP
 #                 registry, and that wordpress-mcp main is not below
@@ -46,15 +50,18 @@
 # failed, 1 when something did, 2 on a usage error.
 set -euo pipefail
 
+START=$PWD
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 NEW=""
 OLD=""
+ZIPS=""
 PUBLISHED=0
 for arg in "$@"; do
 	case "$arg" in
 		--old=*) OLD=${arg#--old=} ;;
+		--zips=*) ZIPS=${arg#--zips=} ;;
 		--published) PUBLISHED=1 ;;
 		-h | --help) sed -n '/^# Release check/,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
 		-*) echo "release-check: unknown flag $arg" >&2; exit 2 ;;
@@ -64,8 +71,10 @@ for arg in "$@"; do
 			;;
 	esac
 done
+case "$ZIPS" in "" | /*) ;; *) ZIPS=$START/$ZIPS ;; esac
 semver='^[0-9]+\.[0-9]+\.[0-9]+$'
-[[ "$NEW" =~ $semver ]] || { echo "usage: bin/release-check.sh <new-version X.Y.Z> [--old=X.Y.Z] [--published]" >&2; exit 2; }
+[[ "$NEW" =~ $semver ]] || { echo "usage: bin/release-check.sh <new-version X.Y.Z> [--old=X.Y.Z] [--zips=DIR] [--published]" >&2; exit 2; }
+[ -z "$ZIPS" ] || [ -d "$ZIPS" ] || { echo "release-check: no folder $ZIPS" >&2; exit 2; }
 
 if [ -z "$OLD" ]; then
 	OLD=$(git tag --list 'v[0-9]*' | sed 's/^v//' | grep -E "$semver" | { cat; echo "$NEW"; } | sort -V -u \
@@ -229,6 +238,29 @@ if [ -e pro/.git ]; then
 	fi
 else
 	skip "pro/ not initialised (git submodule update --init pro)"
+fi
+
+# In 2.10.0 the WooCommerce zip shipped the change list of the full plugin
+# (wpmcp-pro#1189).
+section "Change lists of the built zips"
+if [ -z "$ZIPS" ]; then
+	skip "no --zips=<dir>; run this again on the built zips before the gate"
+else
+	zips=()
+	for z in "$ZIPS"/*-"$NEW".zip; do [ -f "$z" ] && zips+=("$z"); done
+	if [ "${#zips[@]}" = 0 ]; then
+		fail "$ZIPS has no *-$NEW.zip"
+	else
+		names=$(php bin/check-edition-changelog.php "$NEW" "${zips[@]}" 2>&1) && names_rc=0 || names_rc=$?
+		while IFS= read -r l; do
+			case "$l" in
+				"FAIL  "*) fail "${l#FAIL  }" ;;
+				"WARN  "*) warn "${l#WARN  }" ;;
+				*) printf '%s\n' "$l" ;;
+			esac
+		done <<<"$names"
+		[ "$names_rc" -le 1 ] || fail "bin/check-edition-changelog.php stopped with exit $names_rc"
+	fi
 fi
 
 section "Bundled libraries (network)"

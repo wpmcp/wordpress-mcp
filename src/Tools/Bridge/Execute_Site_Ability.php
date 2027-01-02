@@ -44,6 +44,9 @@ if (! defined('ABSPATH')) {
  *    domain and an operation derived from its annotations, plus identity
  *    scope and project-memory block rules. That check can only refuse, and
  *    it runs BEFORE execute(), never instead of the target's own gate.
+ *  - A call that names a revision where a post is expected is stopped when
+ *    it is about to write the live post instead (Revision_Watch,
+ *    wpmcp-pro#1179).
  *  - A site allowlist (Bridge_Guard::allowlist()) can narrow the bridge to
  *    named abilities or namespaces; anything outside it answers like an
  *    unregistered name.
@@ -102,7 +105,13 @@ class Execute_Site_Ability
         // permission_callback run inside execute(). A denial comes back as
         // a WP_Error and is returned unchanged; a denied ability stays
         // denied.
-        $result = $ability->execute($arguments);
+        $run = static fn () => $ability->execute($arguments);
+
+        // A revision's id would make another plugin's code change the live
+        // post. An ability that says it only reads is left to do so.
+        $result = is_array($arguments) && 'read' !== Bridge_Guard::governed($ability)->operation
+            ? (new Revision_Watch($arguments))->run($run)
+            : $run();
 
         if (is_wp_error($result)) {
             $this->audit($name, false, 'bridge:' . $owner . ':' . $result->get_error_code());

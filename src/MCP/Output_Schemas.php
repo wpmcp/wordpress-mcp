@@ -128,9 +128,14 @@ final class Output_Schemas
             // Round-tripped through JSON: toArray() serializes an empty
             // properties map as stdClass, which fromArray() does not take
             // back, while the array form it was built from is accepted.
-            $data = json_decode((string) wp_json_encode($tool->toArray()), true);
-            if (! is_array($data)) {
+            $values = $tool->toArray();
+            $data   = json_decode((string) wp_json_encode($values), true);
+            if (! is_array($values) || ! is_array($data)) {
                 return $tool;
+            }
+            if (isset($values['_meta'])) {
+                // As it is: an empty object inside it must stay one.
+                $data['_meta'] = $values['_meta'];
             }
             $decorated = self::decorate($data, $ours[ $name ], $catalog);
             if ($decorated === $data) {
@@ -189,12 +194,18 @@ final class Output_Schemas
                 }
             }
             if (isset($data->_meta)) {
-                $flat['_meta'] = json_decode((string) wp_json_encode($data->_meta), true);
+                // Its own members only, so an empty object inside it stays one.
+                $meta          = $data->_meta instanceof \JsonSerializable ? $data->_meta->jsonSerialize() : $data->_meta;
+                $flat['_meta'] = (array) $meta;
             }
             $decorated = Tool_Annotations::apply($flat, $ours[ $name ]);
             $changed   = $decorated !== $flat;
             foreach ($decorated as $key => $value) {
-                $data->$key = is_array($value) ? self::json_value($value) : $value;
+                // What was not changed stays as the record has it: as an
+                // array, an empty _meta would be a list (wpmcp-pro#1191).
+                if (! array_key_exists($key, $flat) || $flat[ $key ] !== $value) {
+                    $data->$key = is_array($value) ? self::json_value($value) : $value;
+                }
             }
             if (! isset($data->outputSchema)) {
                 $data->outputSchema = self::json_value($catalog[ $ours[ $name ]->name ] ?? self::OBJECT);
@@ -226,7 +237,9 @@ final class Output_Schemas
 
     /**
      * One array tool entry with its outputSchema (unless it has one) and
-     * the Tool_Annotations additions.
+     * the Tool_Annotations additions. An empty _meta is left out: as a PHP
+     * array it would reach the client as the list [], where MCP has an object
+     * (wpmcp-pro#1191), and adapter 0.6.x takes it in no other form.
      *
      * @param array<array-key,mixed>            $tool
      * @param array<string,array<string,mixed>> $catalog catalog(), read once for the whole list.
@@ -236,6 +249,10 @@ final class Output_Schemas
     {
         if (! isset($tool['outputSchema'])) {
             $tool['outputSchema'] = $catalog[ $ability->name ] ?? self::OBJECT;
+        }
+
+        if ([] === ($tool['_meta'] ?? null)) {
+            unset($tool['_meta']);
         }
 
         return Tool_Annotations::apply($tool, $ability);

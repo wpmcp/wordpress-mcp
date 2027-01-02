@@ -23,10 +23,15 @@ if (! defined('ABSPATH')) {
  * the posts a call names, before the tool runs, and Safe_Mutation asks for
  * the object of every undo point. Reading a revision, and restoring one onto
  * its post, are not writes to the revision and stay as they were.
+ * @api pro
  */
 final class Revision_Target
 {
-    /** The refusal when $post_id is a revision or autosave, or null. */
+    /**
+     * The refusal when $post_id is a revision or autosave, or null.
+     *
+     * @api pro
+     */
     public static function refusal(int $post_id): ?\WP_Error
     {
         $parent = $post_id > 0 ? wp_is_post_revision($post_id) : false;
@@ -44,6 +49,7 @@ final class Revision_Target
      * The refusal when a call to a write tool changes a revision, or null.
      *
      * @param array<mixed> $input
+     * @api pro
      */
     public static function call_refusal(Ability $ability, array $input): ?\WP_Error
     {
@@ -64,6 +70,7 @@ final class Revision_Target
      * Safe_Mutation is about to take an undo point of this object.
      *
      * @throws Post_Write_Refused
+     * @api pro
      */
     public static function assert_target(mixed $type, mixed $id): void
     {
