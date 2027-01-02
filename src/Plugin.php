@@ -4958,7 +4958,7 @@ final class Plugin
         $registrar->register(new Ability(
             'wpmcp/find-replace-content',
             'free',
-            'Serialization-safe find and replace in post content, titles, excerpts or meta. dry_run (default) previews; apply returns a rollback-session id; over 10 posts needs confirm:true',
+            'Replace text in posts, meta or (builders) Elementor. dry_run by default; undo: rollback-session',
             [
                 'type'       => 'object',
                 'properties' => [
@@ -4977,6 +4977,8 @@ final class Plugin
                     'max_matches'    => [ 'type' => 'integer' ],
                     'dry_run'        => [ 'type' => 'boolean' ],
                     'confirm'        => [ 'type' => 'boolean' ],
+                    'builders'       => [ 'type' => 'array', 'items' => [ 'type' => 'string' ] ], // central-list-ok: wpmcp-pro#982 an option of this tool
+                    'hashes'         => [ 'type' => 'object' ], // central-list-ok: wpmcp-pro#984 an option of this tool
                     'session_id'     => [ 'type' => 'string' ], // central-list-ok: #1255 the handler records it
                 ],
                 'required'   => [ 'search', 'replace' ],

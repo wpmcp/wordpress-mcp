@@ -20,7 +20,11 @@ if (! defined('ABSPATH')) {
  * option. The snapshot is the snippet's whole row, every column verbatim
  * (NULLs included), plus its entry in that option, so the undo puts back
  * exactly what was there: the code, name, description, tags, scope,
- * priority, modified time, revision and authorship columns. The table is
+ * priority, modified time, revision and authorship columns. Since 4.2 it
+ * also keeps three per-snippet switches in options of their own
+ * (SETTING_OPTIONS), captured and restored the same way. Once the row is
+ * back, Code Snippets' own update or trash action runs, so the files it
+ * generates for file-based execution follow the undo. The table is
  * always rebuilt from Code Snippets' own helper (or the site prefix), never
  * read from the snapshot, so a snapshot can never name another table.
  *
@@ -46,6 +50,9 @@ final class Code_Snippet_Snapshot
 
     /** Code Snippets' option of snippet id => time it was last switched off. */
     public const RECENTLY_ACTIVE = 'recently_active_snippets';
+
+    /** Code Snippets' options of snippet id => per-snippet switch (Code Snippets 4.2). */
+    private const SETTING_OPTIONS = [ 'code_snippets_public_source', 'code_snippets_run_php', 'code_snippets_process_shortcodes' ];
 
     /** The site's snippets table, from Code Snippets' own helper when it is loaded. */
     public static function table(): string
@@ -84,7 +91,8 @@ final class Code_Snippet_Snapshot
                 'id'              => $id,
                 'existed'         => null !== $row,
                 'row'             => $row,
-                'recently_active' => self::recently_active($id),
+                'recently_active' => self::entry(self::RECENTLY_ACTIVE, $id),
+                'settings'        => self::settings($id),
             ],
         ];
     }
@@ -130,7 +138,7 @@ final class Code_Snippet_Snapshot
             if (! $deleted) {
                 $wpdb->delete($table, [ 'id' => $id ], [ '%d' ]);
             }
-            self::put_recently_active($id, null);
+            self::put_entry(self::RECENTLY_ACTIVE, $id, null);
             self::flush($table);
             return null === self::row($id) ? null : "Code snippet {$id} created by this operation could not be deleted; it was left in place.";
         }
@@ -147,8 +155,41 @@ final class Code_Snippet_Snapshot
             self::flush($table);
             return "Code snippet {$id} could not be restored" . ($wpdb->last_error ? ' (' . $wpdb->last_error . ')' : '') . '.';
         }
-        self::put_recently_active($id, $data['recently_active'] ?? null);
+        self::put_entry(self::RECENTLY_ACTIVE, $id, $data['recently_active'] ?? null);
+        // Undo points taken before this key existed leave the switches alone.
+        foreach ((array) ($data['settings'] ?? []) as $option => $value) {
+            if (in_array($option, self::SETTING_OPTIONS, true)) {
+                self::put_entry($option, $id, $value);
+            }
+        }
         self::flush($table);
+        return self::announce($id, $table);
+    }
+
+    /** Tell Code Snippets the row changed, so the files it generates follow. Returns a warning, or null. */
+    private static function announce(int $id, string $table): ?string
+    {
+        if (! function_exists('Code_Snippets\get_snippet')) {
+            return null;
+        }
+        try {
+            $row     = self::row($id);
+            $snippet = \Code_Snippets\get_snippet($id, false);
+            if (null === $row || ! is_object($snippet)) {
+                return null;
+            }
+            // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound, WordPress.NamingConventions.ValidHookName.UseUnderscores -- Code Snippets' own actions, run as its save and trash functions run them.
+            if ('-1' !== $row['active']) {
+                do_action('code_snippets/update_snippet', $snippet, $table, $snippet, $snippet);
+            } else {
+                do_action('code_snippets/trash_snippet', $snippet, false);
+            }
+            // phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound, WordPress.NamingConventions.ValidHookName.UseUnderscores
+        } catch (\Throwable $e) {
+            return "Code snippet {$id} was restored, but Code Snippets could not refresh its files: " . $e->getMessage();
+        } finally {
+            self::flush($table);
+        }
         return null;
     }
 
@@ -167,17 +208,27 @@ final class Code_Snippet_Snapshot
         }
     }
 
-    /** This snippet's entry in recently_active_snippets, or null. */
-    private static function recently_active(int $id)
+    /** @return array<string, mixed> This snippet's entry in each of SETTING_OPTIONS. */
+    private static function settings(int $id): array
     {
-        $all = get_option(self::RECENTLY_ACTIVE, []);
+        $out = [];
+        foreach (self::SETTING_OPTIONS as $option) {
+            $out[ $option ] = self::entry($option, $id);
+        }
+        return $out;
+    }
+
+    /** This snippet's entry in one of Code Snippets' id-keyed options, or null. */
+    private static function entry(string $option, int $id): mixed
+    {
+        $all = get_option($option, []);
         return is_array($all) && array_key_exists($id, $all) ? $all[ $id ] : null;
     }
 
-    /** Put this snippet's recently_active_snippets entry back as captured. */
-    private static function put_recently_active(int $id, $value): void
+    /** Put this snippet's entry in one of those options back as captured. */
+    private static function put_entry(string $option, int $id, mixed $value): void
     {
-        $all = get_option(self::RECENTLY_ACTIVE, []);
+        $all = get_option($option, []);
         $all = is_array($all) ? $all : [];
         if (null === $value) {
             if (! array_key_exists($id, $all)) {
@@ -190,7 +241,7 @@ final class Code_Snippet_Snapshot
             }
             $all[ $id ] = $value;
         }
-        update_option(self::RECENTLY_ACTIVE, $all);
+        update_option($option, $all);
     }
 
     /** Drop Code Snippets' cached snippet lists, as its own writes do. */

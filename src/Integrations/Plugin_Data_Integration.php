@@ -23,8 +23,8 @@ if (! defined('ABSPATH')) {
  *  - BuddyPress (issue #354): groups, group members, activity and extended
  *    profile field definitions, with group writes, profile field updates
  *    and activity moderation (BuddyPress_Pack).
- *  - Code Snippets (issue #576): PHP snippets listed, read, created
- *    inactive and edited behind the static check, and deactivated, with
+ *  - Code Snippets (issue #576): snippets listed, read, created inactive
+ *    and edited behind the checks for their type, and deactivated, with
  *    'code_snippet' row snapshots (Code_Snippets_Pack, presence through
  *    wpmcp_code_snippets_active).
  *  - Issue #676 adds the WS Form ops (WS_Form_Pack): forms, fields,
