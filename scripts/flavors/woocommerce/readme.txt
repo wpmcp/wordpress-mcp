@@ -146,6 +146,9 @@ Same safety core, same snapshot engine, scoped to what a WooCommerce store needs
 == Changelog ==
 
 = {{VERSION}} =
+* No changes for stores. The news in WPMCP 2.11.0 is in tools this edition does not include.
+
+= 2.10.0 =
 Fixes a bug where a change aimed at a post revision could reach the live post, and adds deleting old undo points and faster tool lists.
 
 * Fixed: tools that change a post refuse the id of a revision or autosave and name the post to use. Before, some changes aimed at a revision also changed the live post, outside the undo point.
@@ -366,6 +369,9 @@ Admin:
 == Upgrade Notice ==
 
 = {{VERSION}} =
+No changes for stores. There is no need to update from 2.10.0.
+
+= 2.10.0 =
 Fixes a bug where a change aimed at a post revision could reach the live post outside the undo point. Updating is recommended.
 
 = 2.8.0 =

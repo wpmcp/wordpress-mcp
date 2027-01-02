@@ -310,6 +310,15 @@ No. Nothing here requires registration. Stock image search with Pexels or Unspla
 == Changelog ==
 
 = {{VERSION}} =
+Text changes inside Elementor pages, and stricter rules for hidden fields.
+
+* Changed, may affect you: the query tool no longer reads the values of hidden fields of posts (names that start with an underscore) unless a site administrator switches that on under WPMCP > Opt-in operations. This includes WooCommerce prices, stock and SKUs and SEO fields: the product and SEO tools still read those. Field names, counts and lookups of other fields work as before. update-rows, delete-rows and the search and replace dry run hide the same values.
+* Changed: get-change-set hides the same values. Returning a whole change set for another site is refused while it carries such a field, until an administrator switches it on or opens the field. Page layouts, featured images and other fields are not affected, and applying a change set from its file works as before.
+* Fixed: the query tool's check on option values also covers a few unusual ways to write the same read.
+* Added: find-replace-content can change visible text inside Elementor pages. It shows every match first, skips pages edited since, and one undo takes back the whole run.
+* Added: Code Snippets: AI can create and edit HTML snippets, and CSS and JavaScript snippets with Code Snippets Pro. Off until you allow script code, always created inactive, with undo. Undo also restores a snippet's own switches and refreshes its generated files.
+
+= 2.10.0 =
 Fixes a bug where a change aimed at a post revision could reach the live post, and adds three things: resending a logged email, deleting old undo points, and faster tool lists.
 
 * Fixed: tools that change a post refuse the id of a revision or autosave and name the post to use. Before, an SEO change or a delete aimed at a revision also changed the live post, outside the undo point.
@@ -564,6 +573,9 @@ Admin:
 == Upgrade Notice ==
 
 = {{VERSION}} =
+The query tool no longer reads hidden fields of posts, such as WooCommerce prices, until an administrator allows it under WPMCP > Opt-in operations.
+
+= 2.10.0 =
 Fixes a bug where a change aimed at a post revision could reach the live post outside the undo point. Updating is recommended.
 
 = 2.8.0 =
