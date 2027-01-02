@@ -146,14 +146,12 @@ Same safety core, same snapshot engine, scoped to what a WooCommerce store needs
 == Changelog ==
 
 = {{VERSION}} =
-Fixes a bug where a change aimed at a post revision could reach the live post, and adds three things: resending a logged email, deleting old undo points, and faster tool lists.
+Fixes a bug where a change aimed at a post revision could reach the live post, and adds deleting old undo points and faster tool lists.
 
-* Fixed: tools that change a post refuse the id of a revision or autosave and name the post to use. Before, an SEO change or a delete aimed at a revision also changed the live post, outside the undo point.
+* Fixed: tools that change a post refuse the id of a revision or autosave and name the post to use. Before, some changes aimed at a revision also changed the live post, outside the undo point.
 * Fixed: undoing an older change that was made on a revision no longer writes over the live post.
-* Added: email logs can send one logged email again to the people it first went to (WP Mail Logging, Check and Log Email, Email Log). It is off until an administrator switches it on under WPMCP > Opt-in operations. It asks for confirmation, sends at most 5 an hour, leaves out Cc, Bcc and attachments, and refuses email that looks like it holds a password, a code or a one-time link. A sent email cannot be undone.
 * Added: Agent History can delete undo points older than a number of days you choose. It shows how many and how much space first. Only a site manager can do it, never an AI, and nothing is deleted by itself. The undo history size warning and Site Health link to it.
 * Changed: listing the tools takes about 14 percent less CPU time.
-* Changed: find-replace-content refuses the whole call when a revision id is in post_ids. Before, it skipped it silently.
 * Fixed: set-term-meta no longer logs a PHP warning about a missing type.
 * Fixed: removing an undo point's backup files never follows a link out of the backup folder.
 
