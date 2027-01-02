@@ -60,6 +60,7 @@ final class Build_Page_Ability
         $answer = array_key_exists('template', $args) ? apply_filters('wpmcp_build_page_template_call', null, $args) : null;
 
         if (is_wp_error($answer)) {
+            // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- carries a WP_Error, not output.
             throw new Post_Write_Refused($answer);
         }
 
