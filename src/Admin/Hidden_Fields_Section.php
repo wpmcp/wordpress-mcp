@@ -103,7 +103,7 @@ final class Hidden_Fields_Section
             <?php echo esc_html__('Some plugins keep their content in hidden fields. AI cannot use them through the post meta tools until you open a field here, one field on one content type at a time. Open only what a task needs, and close it when you are done. Only an AI connected with an administrator account can use an opened field.', 'wpmcp'); ?>
         </p>
         <p>
-            <?php echo esc_html__('Fields that by their name hold passwords or keys, personal or order data, page builder layouts, code or WordPress\'s own records can never be opened. The separate read-only database query tool, where your site has it, is not limited by this list.', 'wpmcp'); ?>
+            <?php echo esc_html__('Fields that by their name hold passwords or keys, personal or order data, page builder layouts, code or WordPress\'s own records can never be opened. The database query tool, where your site has it, does not read hidden fields, opened or not, unless you switch on its own group in the list above.', 'wpmcp'); ?>
         </p>
         <?php if (isset($result['error'])) : ?>
             <div class="notice notice-error inline"><p><?php echo esc_html($result['error']); ?></p></div>

@@ -15,6 +15,7 @@ use WPMCP\Tools\Content\Code_Posts;
 use WPMCP\Tools\Content\Content_Guard;
 use WPMCP\Tools\CustomCode\Custom_Js_Guard;
 use WPMCP\Tools\Database\Database_Guard;
+use WPMCP\Tools\Database\Hidden_Meta_Guard;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -751,6 +752,28 @@ final class Search_Replace_Pack
         return null;
     }
 
+    /**
+     * The samples with nothing shown of a hidden post meta field
+     * (wpmcp-pro#1176). Each scanned row gives one sample, in order.
+     *
+     * @param array<string, mixed>             $report
+     * @param array<int, array<string, mixed>> $samples
+     * @return array<int, array<string, mixed>>
+     */
+    private static function without_hidden(array $report, array $samples): array
+    {
+        $table = is_string($report['table'] ?? null) ? $report['table'] : '';
+        $rows  = is_array($report['rows'] ?? null) ? $report['rows'] : [];
+        foreach ($samples as $i => $sample) {
+            $row = is_array($rows[ $i ] ?? null) ? ($rows[ $i ]['row'] ?? null) : null;
+            if (! is_array($row) || Hidden_Meta_Guard::hides_row($table, $row)) {
+                $samples[ $i ] = [ 'before' => Hidden_Meta_Guard::MASK, 'after' => Hidden_Meta_Guard::MASK ] + $sample;
+            }
+        }
+
+        return $samples;
+    }
+
     private static function dry_run(array $args): array
     {
         $scan   = self::scan($args);
@@ -772,6 +795,7 @@ final class Search_Replace_Pack
                     break;
                 }
             }
+            $samples   = self::without_hidden($report, $samples);
             $tables[]  = [
                 'table'         => $report['table'],
                 'rows'          => count($report['rows']),

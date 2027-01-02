@@ -50,7 +50,7 @@ final class Opt_In_Settings
      * Groups that are a behaviour, not operations an agent runs, so no
      * opt_in_filter declares them. Each is named by its owner file.
      */
-    public const BEHAVIOUR_GROUPS = [ 'wpmcp_enable_user_credential_restore', 'wpmcp_enable_sitekit_shared_reads', 'wpmcp_enable_install_activation', 'wpmcp_enable_run_cron_event', 'wpmcp_require_stage_first', 'wpmcp_require_stage_first_posts' ]; // central-list-ok: wpmcp-pro#840 and wordpress-mcp#1907, stage-first editing is a behaviour switch, not an operation
+    public const BEHAVIOUR_GROUPS = [ 'wpmcp_enable_user_credential_restore', 'wpmcp_enable_sitekit_shared_reads', 'wpmcp_enable_install_activation', 'wpmcp_enable_run_cron_event', 'wpmcp_enable_query_hidden_meta', 'wpmcp_require_stage_first', 'wpmcp_require_stage_first_posts' ]; // central-list-ok: wpmcp-pro#840 and wordpress-mcp#1907, stage-first editing is a behaviour switch, not an operation
 
     /**
      * Groups a network decides as a whole: on multisite only the network
@@ -165,6 +165,7 @@ final class Opt_In_Settings
             'wpmcp_enable_pmpro_write'             => [ 'owner' => $i . 'Paid_Memberships_Pro_Pack.php', 'destructive' => true ],
             'wpmcp_enable_install_activation'      => [ 'owner' => 'src/Tools/Packages/Install_Plugin.php', 'destructive' => true ], // central-list-ok: a core package-tool behaviour (activate on install), not an integration's opt-in
             'wpmcp_enable_run_cron_event'          => [ 'owner' => 'src/Tools/Cron/Run_Event.php', 'destructive' => true ], // central-list-ok: a core cron-tool behaviour (run or queue any hook), not an integration's opt-in
+            'wpmcp_enable_query_hidden_meta'       => [ 'owner' => 'src/Tools/Database/Hidden_Meta_Guard.php', 'destructive' => false ], // central-list-ok: a read behaviour of the core database tools, not an integration's opt-in
             'wpmcp_enable_sitekit_shared_reads'    => [ 'owner' => 'src/Tools/Analytics/Analytics_Adapter.php', 'destructive' => false ], // central-list-ok: a read behaviour of the analytics adapter, not an integration's opt-in
             'wpmcp_enable_user_credential_restore' => [ 'owner' => 'src/Safety/Rollback_Service.php', 'destructive' => false ], // central-list-ok: a safety-core undo behaviour, not an integration's opt-in
         ], self::module_groups(), 'Opt-in group');
@@ -321,6 +322,7 @@ final class Opt_In_Settings
             'wpmcp_enable_pmpro_write'             => __('Paid Memberships Pro: level, member and discount code writes', 'wpmcp'),
             'wpmcp_enable_install_activation'      => __('Plugins and themes: activate on install, and activate ones the AI installed (runs their code at once; undo cannot take back what it did)', 'wpmcp'), // central-list-ok: a core package-tool behaviour
             'wpmcp_enable_run_cron_event'          => __('Cron: run any scheduled hook now, and schedule hooks the site does not already have (a hook that ran cannot be undone)', 'wpmcp'), // central-list-ok: a core cron-tool behaviour
+            'wpmcp_enable_query_hidden_meta'       => __('Database tools: let AI read the values of every hidden field of posts, also fields the Hidden fields list can never open, such as order data, page layouts and stored keys', 'wpmcp'), // central-list-ok: a read behaviour of the core database tools
             'wpmcp_enable_sitekit_shared_reads'    => __('Google Site Kit: reports through dashboard sharing, for users who have not connected Site Kit to Google themselves', 'wpmcp'), // central-list-ok: a read behaviour of the analytics adapter
             'wpmcp_enable_user_credential_restore' => __('Undo of a user change: also restore their login sessions and application passwords, bringing back ones revoked after the change', 'wpmcp'), // central-list-ok: a safety-core undo behaviour, not an integration's opt-in
         ], self::module_labels(), 'Opt-in label');
