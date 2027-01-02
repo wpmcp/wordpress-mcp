@@ -16,7 +16,9 @@ if (! defined('ABSPATH')) {
  * matched loosely (an id in any JSON or serialized "...id" key, a URL by its
  * upload path stem so every size variant counts) and anything that looks like
  * one keeps the attachment off the list (the search itself is Media_Uses, which
- * the undo of an import asks too). The locations checked are:
+ * the undo of an import asks too). What may be a use or something else (a
+ * plain number in an unrelated setting, the file name under another address)
+ * is listed apart, in "maybe_used", with the place. The locations checked are:
  *
  *  - featured_image:   _thumbnail_id on any post other than a revision.
  *  - site_logo_icon:   site_icon, the custom_logo theme mod, site_logo.
@@ -28,7 +30,9 @@ if (! defined('ABSPATH')) {
  *                      data (JSON with escaped slashes, or serialized arrays),
  *                      plus custom fields holding the bare id and product
  *                      gallery id lists.
+ *  - post_excerpt:     the same in excerpts, which are WooCommerce's short descriptions.
  *  - term_meta:        term meta by URL, id and bare id (category thumbnails).
+ *  - term_description, comments, user_meta, links, and order_meta in a shop.
  *  - options:          non-transient options by URL and by id (widgets, theme
  *                      mods such as the header image).
  *
@@ -44,6 +48,9 @@ class Find_Unused_Media
     public const DEFAULT_PER_PAGE = 50;
     public const MAX_PER_PAGE     = 200;
 
+    /** Attachments looked up in one pass over the tables. */
+    private const SEARCHED_TOGETHER = 50;
+
     /** Seconds one call may spend scanning before it hands back a cursor. */
     public const TIME_BUDGET = 20.0;
 
@@ -54,8 +61,14 @@ class Find_Unused_Media
         'post_content_url',
         'post_meta_id',
         'post_meta_url',
+        'post_excerpt',
         'term_meta',
+        'term_description',
         'options',
+        'comments',
+        'user_meta',
+        'links',
+        'order_meta',
     ];
 
     private const NOT_CHECKED = 'Theme and plugin files, custom database tables, CSS files and other sites are not scanned. Review before deleting; delete-media backs files up for rollback.';
@@ -84,11 +97,11 @@ class Find_Unused_Media
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- id-keyed paging over attachments; the mime clause is built from placeholders.
         $batch = (array) $wpdb->get_results($wpdb->prepare("SELECT ID, post_title, post_mime_type, post_date, post_parent FROM %i WHERE post_type = 'attachment' AND post_status IN ('inherit', 'private') AND ID > %d{$mime_sql}", array_merge([ $wpdb->posts, $cursor ], $mime_args)) . $readable . $wpdb->prepare(' ORDER BY ID ASC LIMIT %d', $per_page));
 
-        $uses      = new Media_Uses($wpdb);
-        $protected = $uses->site_logo_icon_ids();
-        $featured  = $this->featured_ids(array_map(static fn ($row) => (int) $row->ID, $batch));
+        $uses     = new Media_Uses($wpdb);
+        $mentions = [];
 
         $items         = [];
+        $maybe         = [];
         $unattached    = [];
         $total_bytes   = 0;
         $scanned       = 0;
@@ -100,6 +113,10 @@ class Find_Unused_Media
                 $stopped_early = true;
                 break;
             }
+            if (0 === $index % self::SEARCHED_TOGETHER) {
+                // One read of each table for these files together; the budget is checked between two.
+                $mentions = $uses->mentions(array_map(static fn (mixed $next): int => is_numeric($next) ? (int) $next : 0, array_slice(array_column($batch, 'ID'), $index, self::SEARCHED_TOGETHER)));
+            }
 
             $id      = (int) $row->ID;
             $last_id = $id;
@@ -107,7 +124,8 @@ class Find_Unused_Media
 
             $stems  = $uses->path_stems($id);
             $checks = $stems ? self::CHECKS : array_values(array_diff(self::CHECKS, [ 'post_content_url', 'post_meta_url' ]));
-            $used   = isset($featured[ $id ]) || isset($protected[ $id ]) || null !== $uses->reference($id, $stems);
+            $use    = $uses->first($id, [], $mentions);
+            $used   = null !== $use && $use->sure;
 
             if ($with_un && 0 === (int) $row->post_parent) {
                 $unattached[] = [
@@ -118,7 +136,15 @@ class Find_Unused_Media
                 ];
             }
 
-            if ($used) {
+            if (null !== $use) {
+                if (! $use->sure) {
+                    $maybe[] = [
+                        'media_id' => $id,
+                        'title'    => get_the_title($id),
+                        'url'      => (string) wp_get_attachment_url($id),
+                        'seen_in'  => $use->place,
+                    ];
+                }
                 continue;
             }
 
@@ -144,6 +170,7 @@ class Find_Unused_Media
         $out = [
             'items'         => $items,
             'unused_count'  => count($items),
+            'maybe_used'    => $maybe,
             'total_bytes'   => $total_bytes,
             'scanned'       => $scanned,
             'total'         => $total,
@@ -157,30 +184,6 @@ class Find_Unused_Media
         ];
         if ($with_un) {
             $out['unattached'] = $unattached;
-        }
-
-        return $out;
-    }
-
-    /**
-     * @param int[] $ids
-     * @return array<int,true>
-     */
-    private function featured_ids(array $ids): array
-    {
-        global $wpdb;
-
-        if (! $ids) {
-            return [];
-        }
-
-        $in = implode(',', array_fill(0, count($ids), '%s'));
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- one indexed _thumbnail_id lookup for the whole page; the IN list is built from placeholders.
-        $found = (array) $wpdb->get_col($wpdb->prepare("SELECT DISTINCT pm.meta_value FROM {$wpdb->postmeta} pm INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id WHERE pm.meta_key = '_thumbnail_id' AND p.post_type <> 'revision' AND pm.meta_value IN ({$in})", array_map('strval', $ids)));
-
-        $out = [];
-        foreach ($found as $value) {
-            $out[ (int) $value ] = true;
         }
 
         return $out;

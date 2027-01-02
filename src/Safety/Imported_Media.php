@@ -94,7 +94,7 @@ final class Imported_Media
             return sprintf('Media file %d was kept: the search for other places that use it did not finish, and deleting it is final. If nothing uses it, delete it in the Media Library.', $media_id);
         }
         if (null !== $use) {
-            return sprintf('Media file %d was kept, because it seems to be used elsewhere now: %s.', $media_id, $use);
+            return sprintf($use->sure ? 'Media file %d was kept, because it is used elsewhere now: %s.' : 'Media file %d was kept, because it may be used elsewhere: its number or file name is in %s. If that is something else, delete the file in the Media Library.', $media_id, $use->place);
         }
 
         return wp_delete_attachment($media_id, true) instanceof \WP_Post ? null : sprintf('Media file %d could not be deleted; it was left in the Media Library.', $media_id);
