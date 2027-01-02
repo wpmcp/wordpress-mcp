@@ -48,12 +48,17 @@ if (! defined('ABSPATH')) {
  *
  * Bounds (no unbounded payloads): MAX_BYTES on the JSON-encoded spec,
  * MAX_SECTIONS top-level sections, MAX_NODES total nodes, MAX_DEPTH nesting.
+ * @api pro
  */
 class Page_Spec
 {
+    /** @api pro */
     public const MAX_BYTES    = 262144; // 256 KiB of JSON-encoded spec.
+    /** @api pro */
     public const MAX_SECTIONS = 40;
+    /** @api pro */
     public const MAX_NODES    = 400;
+    /** @api pro */
     public const MAX_DEPTH    = 8;
 
     private const STATUSES = ['draft', 'publish'];
@@ -96,6 +101,7 @@ class Page_Spec
      * Validate and normalize a raw spec. Throws InvalidArgumentException with
      * a node-path-addressed message on the first violation; returns the
      * normalized spec (defaults applied) when the whole document is valid.
+     * @api pro
      */
     public static function validate($raw): array
     {

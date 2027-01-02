@@ -11996,39 +11996,63 @@
                 }
             }
         },
-        "WPMCP\\Tools\\Compose\\Page_Composers": {
+        "WPMCP\\Tools\\Compose\\Build_Page": {
             "kind": "class",
             "constants": [
-                "FILTER"
+                "LARGE_PAGE_ELEMENTS",
+                "MENU_ABILITY",
+                "WIDGET_SETTINGS_FILTER"
             ],
             "methods": {
                 "__construct": {
                     "static": false,
                     "params": [
                         {
-                            "name": "composers",
+                            "name": "kses",
+                            "type": "WPMCP\\Safety\\Kses_Safety",
+                            "default": "\\WPMCP\\Safety\\Kses_Safety::__set_state(array(\n))"
+                        },
+                        {
+                            "name": "created_media",
+                            "type": "array",
+                            "default": "array (\n)"
+                        }
+                    ],
+                    "required": 0,
+                    "return": null
+                },
+                "handle": {
+                    "static": false,
+                    "params": [
+                        {
+                            "name": "args",
                             "type": "array"
                         }
                     ],
                     "required": 1,
-                    "return": null
-                },
-                "for_dialect": {
-                    "static": false,
+                    "return": "array"
+                }
+            }
+        },
+        "WPMCP\\Tools\\Compose\\Page_Spec": {
+            "kind": "class",
+            "constants": [
+                "MAX_BYTES",
+                "MAX_DEPTH",
+                "MAX_NODES",
+                "MAX_SECTIONS"
+            ],
+            "methods": {
+                "validate": {
+                    "static": true,
                     "params": [
                         {
-                            "name": "dialect",
-                            "type": "string"
+                            "name": "raw",
+                            "type": null
                         }
                     ],
                     "required": 1,
-                    "return": "?WPMCP\\Tools\\Compose\\Page_Composer"
-                },
-                "from_hooks": {
-                    "static": true,
-                    "params": [],
-                    "required": 0,
-                    "return": "WPMCP\\Tools\\Compose\\Page_Composers"
+                    "return": "array"
                 }
             }
         },
@@ -13813,6 +13837,75 @@
                     ],
                     "required": 1,
                     "return": "array"
+                }
+            }
+        },
+        "WPMCP\\Tools\\Elementor\\Elementor_Host": {
+            "kind": "class",
+            "constants": [],
+            "methods": {
+                "call": {
+                    "static": false,
+                    "params": [
+                        {
+                            "name": "object",
+                            "type": "?object"
+                        },
+                        {
+                            "name": "method",
+                            "type": "string"
+                        },
+                        {
+                            "name": "args",
+                            "type": "mixed",
+                            "variadic": true
+                        }
+                    ],
+                    "required": 2,
+                    "return": "mixed"
+                },
+                "installed_widget": {
+                    "static": false,
+                    "params": [
+                        {
+                            "name": "name",
+                            "type": "string"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "?object"
+                },
+                "plugin": {
+                    "static": false,
+                    "params": [],
+                    "required": 0,
+                    "return": "?object"
+                },
+                "service": {
+                    "static": false,
+                    "params": [
+                        {
+                            "name": "name",
+                            "type": "string"
+                        }
+                    ],
+                    "required": 1,
+                    "return": "?object"
+                },
+                "text": {
+                    "static": false,
+                    "params": [
+                        {
+                            "name": "object",
+                            "type": "?object"
+                        },
+                        {
+                            "name": "method",
+                            "type": "string"
+                        }
+                    ],
+                    "required": 2,
+                    "return": "string"
                 }
             }
         },
